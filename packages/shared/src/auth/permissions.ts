@@ -29,6 +29,15 @@ export const PERMISSIONS = [
   'asbuilt:review',
   /** Request and download the As-Built DXF. ASSUMPTION: pm and admin only. */
   'asbuilt:export',
+  /**
+   * Approve, reject or return execution update lines (ADR-063, owner 2026-11-28): qc, pm, admin,
+   * one level; one's own work may be approved.
+   */
+  'execution:review',
+  /** Read the takeoff and the client / contractor certificates (ADR-063): admin and pm (prices). */
+  'certificates:read',
+  /** Make, issue, revise certificates and record the client's approval (ADR-063): admin and pm. */
+  'certificates:write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -44,7 +53,7 @@ const READ: readonly Permission[] = [
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   admin: PERMISSIONS,
   pm: PERMISSIONS,
-  qc: [...READ, 'asbuilt:review'],
+  qc: [...READ, 'asbuilt:review', 'execution:review'],
   /**
    * ADR-054 (security review H1): a supervisor works only through the phone (sync and As-Built,
    * both filtered by his sites). He no longer reads project-wide routes (work orders, CAD files,

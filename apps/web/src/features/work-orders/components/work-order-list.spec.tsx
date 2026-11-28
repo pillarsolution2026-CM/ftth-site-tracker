@@ -12,6 +12,7 @@ function summary(overrides: Partial<WorkOrderSummary> = {}): WorkOrderSummary {
     title: 'أمر تكليف',
     issuedOn: '2026-03-01',
     central: null,
+    governorate: null,
     currency: 'EGP',
     source: 'import',
     itemCount: 12,

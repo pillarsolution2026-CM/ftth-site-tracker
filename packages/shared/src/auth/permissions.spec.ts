@@ -45,6 +45,17 @@ describe('permissions', () => {
     expect(hasPermission(['qc'], 'asbuilt:export')).toBe(false);
   });
 
+  it('Phase 5 (ADR-063): qc, pm and admin review lines; only pm and admin see certificates', () => {
+    for (const role of ['qc', 'pm', 'admin'] as const) {
+      expect(hasPermission([role], 'execution:review')).toBe(true);
+    }
+    expect(hasPermission(['supervisor'], 'execution:review')).toBe(false);
+    for (const permission of ['certificates:read', 'certificates:write'] as const) {
+      expect(hasPermission(['qc'], permission)).toBe(false);
+      expect(hasPermission(['supervisor'], permission)).toBe(false);
+    }
+  });
+
   it('gives contractor nothing for now', () => {
     for (const permission of PERMISSIONS) {
       expect(hasPermission(['contractor'], permission)).toBe(false);

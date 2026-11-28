@@ -16,6 +16,7 @@ const contract: ContractSummary = {
   currency: 'EGP',
   startsOn: null,
   durationDays: null,
+  vatPercent: null,
   status: 'approved',
   approvedAt: ISO,
   itemCount: 3,

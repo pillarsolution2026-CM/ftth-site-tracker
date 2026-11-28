@@ -528,3 +528,24 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Command line (2C):** AutoComplete, input recall and recent commands, ZOOM / PAN / REGEN / U / UNDO / REDO / OOPS, transparent 'ZOOM / 'PAN, ID / DIST / AREA / LIST / MEASUREGEOM, QSELECT, EXTEND, EXPLODE, PEDIT basics, ARRAYPOLAR, ARRAYPATH, CHAMFER, Utilities and Clipboard panels.
 - **Robustness (3E):** autosave of unsaved edits per drawing file with recovery on entering edit mode.
 - **Not done (still different from AutoCAD):** see `round3-done.md` in the session notes and ADR-062 consequences: MTEXT in-place editor, more dimension kinds, HATCHEDIT, table cells after save, Dynamic Input fields, ellipse / spline grips, associative arrays. Not tried in a browser by the owner.
+
+### Phase 5 — QC, takeoff and certificates (started 2026-11-28, owner «نفذ»; ADR-063)
+- **Plan:** all owner questions were answered on 2026-11-28, one at a time. The work is in 7 parts, one PR each. Android is not touched.
+- **Done (part 1, contracts):** shared contracts and ADR-063:
+  - exact decimal math (no rounding; rounding for display only);
+  - per-line review: approve / reject / return, the history, the supervisor's correction on the web;
+  - takeoff figures;
+  - client certificate: scope, draft → issue → versions → client approval, totals;
+  - contractor certificate;
+  - permissions `execution:review` / `certificates:read` / `certificates:write`;
+  - work-order governorate, contract VAT %, domain events.
+- **Not done:**
+  - parts 2–7: QC review API + web, takeoff, client certificate, certificate files, contractor certificate, materials + cross-connection;
+  - the dashboard and the daily report, which come after the certificates.
+- **Test report:**
+  - `turbo run typecheck lint test` for shared + web: shared 611 / 611, web 1300 / 1300.
+  - API unit tests: 738 / 738.
+  - API and mobile typecheck pass.
+  - API integration tests run in CI (Docker).
+- **Known issues:** the assumptions in ADR-063: update status derived from its lines, material lines reviewed, overlapping drafts refused, VAT % needed to issue, contractor certificate edits.
+- **Acceptance criteria met:** not yet (phase in progress).

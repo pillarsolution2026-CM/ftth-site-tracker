@@ -771,3 +771,51 @@ Implementation of the answers: one LABEL_MISSING place per feature (it names the
 - **Autosave (SAVETIME + Drawing Recovery).** The unsaved edits are kept in the browser (localStorage, per drawing file, each with its `ref`); entering edit mode with nothing pending brings them back as one Undo step. «حفظ» or discarding clears them.
 
 **Consequences:** no migration, no API change beyond the shared schemas; old views and corrections keep their meaning. Ellipse axes and spline ends are still not stretched on the web (AutoCAD keeps them as their own objects; the corrections have no ellipse / spline kind). Autosave lives in one browser only.
+
+## ADR-063: Phase 5 — per-line QC review, takeoff, client and contractor certificates (contracts first) — Accepted (owner «نفذ», 2026-11-28)
+**Context:** Phase 5 (QC, takeoff, certificates) was planned on 2026-11-26 and its open questions were answered by the owner one at a time on 2026-11-28 (the cross-connection and materials design too, recorded with the type-rules discussion). Today an update has one status (`execution_updates.status`), nobody can review it (QC has `asbuilt:review` only), and there is no takeoff, no certificate, no governorate and no VAT % on the contract. The Android app is on hold and is not touched.
+
+**Decision (owner, 2026-11-28):**
+- **Who reviews:** any one of QC, the PM or the admin (`execution:review`), one level; a PM / admin may approve work he recorded himself.
+- **Per line, not per update:** each line is approved, rejected with a reason (back to the supervisor, its quantity no longer counts), or **returned** for a quantity correction. QC never types the accepted quantity: the line stays pending until the supervisor records the right quantity, then it is reviewed again. Bulk approval over many lines. A decision may be **changed, with a reason, until the line is in a client certificate**; every decision and correction is kept (append-only). Approving above the work-order quantity is a **warning the reviewer confirms**, never a block (build plan).
+- **Supervisor on the web:** the supervisor already reads «الشغل المسجّل» for his sites (ADR-059). He corrects a returned line there, and completes the material details of his updates there (drum start / end and address optional; bundle no. among the cabinet's bundles; tube colour; patch cords), with the agreed checks on save. Photos and GPS stay phone-only.
+- **Takeoff:** accepted quantities only. Per item: contract, work order, executed, accepted, previous (invoiced), current, cumulative, remaining, % done. Accepted quantity beyond the work-order quantity is shown apart as «تجاوز أمر التكليف» and is never invoiced until the work-order quantity is raised. The printed invoice shows the current quantity only (like the client's invoice 55); the screen shows the full view.
+- **Client certificate:** made and issued by the PM or the admin. Scope = sites of the work order + Secondary cabinets as a whole (civil, installations or both) + Main routes by choice. It takes **all accepted quantity not yet invoiced** in that scope, up to the work-order quantity; **no period**, an issue date only. Lifecycle: **draft → issue** (next number per contract, gap-free; frozen version 1; documents made) → **edits after issue are new frozen versions under the same number, with a reason** → **client approval** (client quantity per item) → final. **Never cancelled.** What the client cut stays «مخصوم من العميل» and comes back only when the PM adds it to a later certificate.
+- **Money:** exact decimals, **no rounding in any calculation** («زي الإكسيل بالظبط»); only the display rounds (lines 2 decimals, totals 3, half away from zero). Totals in the client's order: works per section → علاوة (only when the contract has one; its design stays parked) → **VAT % stored on the contract** → grand total; the amount in words is before VAT. No discount % for incomplete items (a recorded item means its conditions are met) and no payment terms (90/10, guarantee, delay penalty): the certificate carries the works value only.
+- **Files:** civil and installations sheets (layouts confirmed 2026-11-17). The works invoice fills the **client's own empty Excel template, uploaded per contract**: the system finds its places from the labels already in it (no markers; a missing label is reported to the admin), writes code / description / unit / qty / price / line total from the system and keeps the client's total formulas. Word documents come from per-type letterhead templates, with an optional download → edit → upload, then a frozen PDF. Plus the materials sheet.
+- **Contractor certificate:** independent, made any time; the PM / admin picks the contractor and the cabinets / Main routes. It takes his accepted work not yet in a contractor certificate × **his price in force on the work day** (one row per price). **Own numbering per contractor per contract**, gap-free; **no deductions**; fixed system layout, Excel + PDF, seen from his account. It shows the work order, site, cabinets and **the supervisors, also to the contractor** (changes P3-3 of ADR-053 for the certificate only).
+- **Work order:** a **governorate** field next to the central, typed once by the PM / admin.
+- **Removed / later:** no variation orders (work with no BOQ item is handled administratively; the system records BOQ items only). The dashboard and the daily PM report come after the certificates.
+
+**Contracts (this change, `packages/shared`):**
+- `common/exact-decimal.ts`: `addExact`, `subtractExact`, `multiplyExact`, `percentOfExact`, `compareExact`, `minExact` / `maxExact` / `clampAtZero`, `roundForDisplay`, `percentage`; golden numbers from invoice 55.
+- `execution/line-review.schemas.ts`: `LINE_REVIEW_STATUSES` (pending / approved / rejected / returned), decisions, `ReviewLinesRequestSchema` with `expectedDecisionCount` / `expectedCorrectionCount` and `confirmAboveWorkOrder`, `CorrectReturnedLineRequestSchema`, line state with decision and correction history, `updateStatusOf`, conflict reasons.
+- `finance/takeoff.schemas.ts`: `takeoffFigures`, query and rows.
+- `finance/certificate.schemas.ts`: scope; draft, issue, revise and client-approval requests; `certificateTotals`; frozen lines, totals, history; conflict reasons.
+- `finance/contractor-certificate.schemas.ts`.
+- Permissions `execution:review` (qc, pm, admin) and `certificates:read` / `certificates:write` (admin, pm).
+- `governorate` on the work-order header and summary; `vatPercent` on the contract header and summary.
+- Domain events for line decisions / corrections and both certificate lifecycles.
+
+**Build parts (one PR each, after this one):**
+2. QC review: API, web inbox, supervisor correction on the web.
+3. Takeoff.
+4. Client certificate, with the governorate and the contract VAT %.
+5. Certificate files: sheets, client Excel template, Word → PDF.
+6. Contractor certificate.
+7. Materials: the link, the per-contract materials sheet, material details on the web, the cross-connection export.
+
+**Assumptions (to confirm):**
+- The update-level status the phone still reads is derived from its lines: any pending / returned → pending; all rejected → rejected; else approved.
+- Material lines are reviewed like work lines.
+- A draft whose quantities another open draft of the work order already holds is refused (`OVERLAPS_DRAFT`).
+- VAT % is needed to issue (`VAT_PERCENT_MISSING`).
+- An issued contractor certificate may be edited as a new version, and has no final step yet.
+
+**Consequences:**
+- No migration and no API behaviour change in this part (next migration 0032).
+- The new output fields `WorkOrderSummary.governorate` and `ContractSummary.vatPercent` default to null until the API sends them; the web test fixtures gained them.
+- Word → PDF needs a converter on the server (LibreOffice headless, its own ADR when part 5 starts).
+- Client Excel templates must open clean after filling.
+- Gap-free numbering needs a lock per contract (per contractor for contractor certificates).
+- A security review comes before the phase closes, in particular for the supervisor's web writes (his own lines, his sites only).
