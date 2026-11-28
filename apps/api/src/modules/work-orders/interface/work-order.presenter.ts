@@ -84,6 +84,8 @@ export function toSummaryDto(summary: WorkOrderSummary): SummaryDto {
     title: header.title,
     issuedOn: header.issuedOn,
     central: header.central,
+    // ADR-063: stored with part 4 (client certificate); not entered yet.
+    governorate: null,
     currency: header.currency,
     source: header.source,
     itemCount: summary.itemCount,
