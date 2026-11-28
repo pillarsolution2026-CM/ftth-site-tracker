@@ -60,6 +60,8 @@ export function toSummaryDto(summary: ContractSummaryRow): ContractSummary {
     currency: header.currency,
     startsOn: header.startsOn,
     durationDays: header.durationDays,
+    // ADR-063: stored with part 4 (client certificate); not entered yet.
+    vatPercent: null,
     status: header.status,
     approvedAt: header.approvedAt?.toISOString() ?? null,
     itemCount: summary.itemCount,

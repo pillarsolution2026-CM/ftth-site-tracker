@@ -29,6 +29,10 @@ export const EVENT_ENTITIES = {
   contractor: 'contractor',
   contractorRegistration: 'contractor_registration',
   contractorLine: 'contractor_line',
+  /** ADR-063: one line of an execution update (review decisions and corrections). */
+  executionUpdateLine: 'execution_update_line',
+  certificate: 'certificate',
+  contractorCertificate: 'contractor_certificate',
 } as const;
 
 export const EVENT_TYPES = {
@@ -133,5 +137,26 @@ export const EVENT_TYPES = {
   contractorLineRemoved: 'contractor_line.removed',
   /** Payload: effectiveFrom, unitPrice, previous price. */
   contractorPriceAdded: 'contractor_line.price_added',
+  /** ADR-063. Payload: updateId, lineNo, decisionNo, decision, reason, previous status. */
+  executionLineDecided: 'execution_update_line.decided',
+  /** ADR-063, the supervisor on the web. Payload: updateId, lineNo, correctionNo, quantity before / after, dimensions, note. */
+  executionLineCorrected: 'execution_update_line.corrected',
+  /** ADR-063. Payload: scope. */
+  certificateCreated: 'certificate.created',
+  /** Payload: { before, after } scope (drafts). */
+  certificateDraftChanged: 'certificate.draft_changed',
+  /** Payload: snapshot of the deleted draft (drafts only; an issued certificate is never removed). */
+  certificateDraftDeleted: 'certificate.draft_deleted',
+  /** Payload: number, issueDate, version 1 snapshot (lines + totals). */
+  certificateIssued: 'certificate.issued',
+  /** Payload: version, reason, snapshot of the new version. */
+  certificateRevised: 'certificate.revised',
+  /** Payload: approvedOn, client quantity and cut per item, note. */
+  certificateClientApproved: 'certificate.client_approved',
+  contractorCertificateCreated: 'contractor_certificate.created',
+  contractorCertificateDraftChanged: 'contractor_certificate.draft_changed',
+  contractorCertificateDraftDeleted: 'contractor_certificate.draft_deleted',
+  contractorCertificateIssued: 'contractor_certificate.issued',
+  contractorCertificateRevised: 'contractor_certificate.revised',
 } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];

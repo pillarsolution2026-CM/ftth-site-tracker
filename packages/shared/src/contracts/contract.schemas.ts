@@ -63,6 +63,12 @@ export function parentCodeOf(code: string, codes: ReadonlySet<string>): string |
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 const NameSchema = z.string().trim().min(1).max(200);
 
+/** A percentage 0..100 with at most 4 decimals, as a decimal string (never a float). */
+export const VatPercentSchema = Decimal4StringSchema.refine(
+  (value) => Number(value.split('.')[0]) < 100 || /^100(\.0+)?$/.test(value),
+  'Expected a percentage between 0 and 100',
+);
+
 /** Header of a contract. Number, name, client and currency are required. */
 export const ContractHeaderInputSchema = z.strictObject({
   number: z.string().trim().min(1).max(64),
@@ -73,6 +79,11 @@ export const ContractHeaderInputSchema = z.strictObject({
   /** Contract duration in days. */
   durationDays: z.number().int().min(1).max(36500).nullable().optional(),
   notes: optionalText(4000),
+  /**
+   * VAT % of the contract's certificates (ADR-063: financial terms live on the contract, owner
+   * 2026-11-18), e.g. «14». Needed before a certificate is issued.
+   */
+  vatPercent: VatPercentSchema.nullable().optional(),
 });
 export type ContractHeaderInput = z.infer<typeof ContractHeaderInputSchema>;
 
@@ -93,7 +104,8 @@ export const UpdateContractRequestSchema = ContractHeaderInputSchema.partial()
       body.client !== undefined ||
       body.startsOn !== undefined ||
       body.durationDays !== undefined ||
-      body.notes !== undefined,
+      body.notes !== undefined ||
+      body.vatPercent !== undefined,
     { message: 'Nothing to update' },
   );
 export type UpdateContractRequest = z.infer<typeof UpdateContractRequestSchema>;
@@ -228,6 +240,8 @@ export const ContractSummarySchema = z.object({
   currency: CurrencyCodeSchema,
   startsOn: z.iso.date().nullable(),
   durationDays: z.number().int().nullable(),
+  /** VAT % of its certificates (ADR-063); null until the admin enters it. */
+  vatPercent: DecimalStringSchema.nullable().default(null),
   status: ContractStatusSchema,
   approvedAt: z.iso.datetime({ offset: true }).nullable(),
   /** Priced items only (headings excluded). */

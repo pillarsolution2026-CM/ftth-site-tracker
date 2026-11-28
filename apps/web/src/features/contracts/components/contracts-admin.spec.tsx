@@ -24,6 +24,7 @@ const summary = (overrides: Partial<ContractSummary> = {}): ContractSummary => (
   currency: 'EGP',
   startsOn: null,
   durationDays: null,
+  vatPercent: null,
   status: 'draft',
   approvedAt: null,
   itemCount: 160,

@@ -38,6 +38,11 @@ export const WorkOrderHeaderInputSchema = z.object({
   notes: optionalText(4000),
   /** The work order's central (سنترال), one per work order (ADR-049). */
   central: optionalText(200),
+  /**
+   * The work order's governorate (المحافظة), typed once next to the central by the PM / admin
+   * (ADR-063, owner 2026-11-28); printed on the takeoff sheets and certificate documents.
+   */
+  governorate: optionalText(200),
 });
 export type WorkOrderHeaderInput = z.infer<typeof WorkOrderHeaderInputSchema>;
 
@@ -122,7 +127,8 @@ export const UpdateWorkOrderRequestSchema = WorkOrderHeaderInputSchema.partial()
       request.title !== undefined ||
       request.issuedOn !== undefined ||
       request.notes !== undefined ||
-      request.central !== undefined,
+      request.central !== undefined ||
+      request.governorate !== undefined,
     { message: 'Nothing to update' },
   );
 export type UpdateWorkOrderRequest = z.infer<typeof UpdateWorkOrderRequestSchema>;
@@ -260,6 +266,8 @@ export const WorkOrderSummarySchema = z.object({
   issuedOn: z.iso.date().nullable(),
   /** The work order's central (ADR-049); null when not entered. */
   central: z.string().nullable(),
+  /** The work order's governorate (ADR-063); null when not entered. */
+  governorate: z.string().nullable().default(null),
   /** Copied from the project when the work order is created. */
   currency: CurrencyCodeSchema,
   source: WorkOrderSourceSchema,

@@ -71,6 +71,7 @@ export function contractDetail(overrides: Partial<ContractDetail> = {}): Contrac
     currency: 'EGP',
     startsOn: '2026-01-01',
     durationDays: 365,
+    vatPercent: null,
     status: 'draft',
     approvedAt: null,
     itemCount: 2,
