@@ -5,6 +5,7 @@ import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import { UpdateFlagSchema, UpdateLineRoleSchema, UpdateStatusSchema } from './execution.schemas.js';
+import { LineReviewStateSchema, LineReviewStatusSchema } from './line-review.schemas.js';
 
 /**
  * Read-only web list of the execution updates recorded on the phones (ADR-059). Every name the
@@ -17,6 +18,11 @@ export const UPDATE_LIST_MAX_PAGE = 100;
 
 export const UpdateListQuerySchema = z.object({
   status: UpdateStatusSchema.optional(),
+  /**
+   * ADR-063: updates with at least one line in this review state (the QC inbox uses `pending`;
+   * a supervisor looks for `returned`).
+   */
+  lineStatus: LineReviewStatusSchema.optional(),
   siteId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(UPDATE_LIST_MAX_PAGE).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
@@ -35,6 +41,8 @@ export const UpdateListPerformerSchema = z.discriminatedUnion('kind', [
 export type UpdateListPerformer = z.infer<typeof UpdateListPerformerSchema>;
 
 export const UpdateListLineSchema = z.object({
+  /** ADR-063: the line number inside its update (the key of review decisions). */
+  lineNo: z.number().int().min(1).default(1),
   role: UpdateLineRoleSchema,
   workOrderNumber: z.string(),
   itemCode: z.string(),
@@ -43,6 +51,17 @@ export const UpdateListLineSchema = z.object({
   quantity: DecimalStringSchema,
   dimensions: LineDimensionsSchema.nullable(),
   performer: UpdateListPerformerSchema.nullable(),
+  /**
+   * ADR-063: the line's review state (status, quantity in force, history, `inCertificate`).
+   * `quantity` above stays the recorded one; `review.quantity` is the one in force.
+   */
+  review: LineReviewStateSchema.nullable().default(null),
+  /**
+   * ADR-063: what the caller may do on this line — `review` (QC / PM / admin, not in a
+   * certificate) and `correct` (the supervisor who recorded it, line returned).
+   */
+  canReview: z.boolean().default(false),
+  canCorrect: z.boolean().default(false),
 });
 export type UpdateListLine = z.infer<typeof UpdateListLineSchema>;
 
