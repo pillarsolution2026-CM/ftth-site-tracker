@@ -21,6 +21,11 @@ import {
   GetElementGroupsUseCase,
   ReplaceElementGroupsUseCase,
 } from './application/element-groups.use-cases.js';
+import type { LineReviewUnitOfWork } from './application/line-review.ports.js';
+import {
+  CorrectReturnedLineUseCase,
+  ReviewLinesUseCase,
+} from './application/line-review.use-cases.js';
 import { Phase2UnavailableCapabilities } from './application/phase2-capabilities.js';
 import {
   DiscardIdleUploadsUseCase,
@@ -47,6 +52,7 @@ import {
   EXECUTION_CLOCK,
   EXECUTION_READ_QUERIES,
   EXECUTION_UNIT_OF_WORK,
+  LINE_REVIEW_UNIT_OF_WORK,
   PHOTO_UPLOAD_UNIT_OF_WORK,
   SYNC_RATE_LIMITER,
   SYNC_RATE_LIMITS,
@@ -55,9 +61,11 @@ import {
 import { DrizzleElementGroupAdmin } from './infrastructure/drizzle-element-group-admin.js';
 import { DrizzleExecutionReadQueries } from './infrastructure/drizzle-execution-read.queries.js';
 import { DrizzleExecutionUnitOfWork } from './infrastructure/drizzle-execution.repository.js';
+import { DrizzleLineReviewUnitOfWork } from './infrastructure/drizzle-line-review.repository.js';
 import { DrizzlePhotoUploadUnitOfWork } from './infrastructure/drizzle-photo-upload.repository.js';
 import { DrizzleUpdateListQueries } from './infrastructure/drizzle-update-list.queries.js';
 import { AdminElementGroupsController } from './interface/admin-element-groups.controller.js';
+import { ExecutionReviewController } from './interface/execution-review.controller.js';
 import { ExecutionUpdatesController } from './interface/execution-updates.controller.js';
 import { SyncController } from './interface/sync.controller.js';
 import { SyncRateLimitGuard, type SyncRateLimits } from './interface/sync-rate-limit.guard.js';
@@ -162,6 +170,24 @@ const providers: Provider[] = [
     useFactory: (queries: UpdateListQueries, storage: ObjectStorage) =>
       new GetUpdatePhotoUseCase(queries, storage),
   },
+  // ADR-063: per-line QC review and the supervisor's correction of a returned line.
+  {
+    provide: LINE_REVIEW_UNIT_OF_WORK,
+    inject: [DB, APP_ENV],
+    useFactory: (db: Database, env: ApiEnv) =>
+      new DrizzleLineReviewUnitOfWork(db, env.SYNC_LOCK_TIMEOUT_MS),
+  },
+  {
+    provide: ReviewLinesUseCase,
+    inject: [LINE_REVIEW_UNIT_OF_WORK, EXECUTION_CLOCK],
+    useFactory: (uow: LineReviewUnitOfWork, clock: Clock) => new ReviewLinesUseCase(uow, clock),
+  },
+  {
+    provide: CorrectReturnedLineUseCase,
+    inject: [LINE_REVIEW_UNIT_OF_WORK, EXECUTION_CLOCK],
+    useFactory: (uow: LineReviewUnitOfWork, clock: Clock) =>
+      new CorrectReturnedLineUseCase(uow, clock),
+  },
   {
     provide: DiscardIdleUploadsUseCase,
     inject: [PHOTO_UPLOAD_UNIT_OF_WORK, EXECUTION_CLOCK, APP_ENV],
@@ -173,7 +199,12 @@ const providers: Provider[] = [
 /** Phase 3: offline execution updates, idempotent sync and resumable photos (ADR-024). */
 @Module({
   imports: [IdentityModule, AsBuiltModule],
-  controllers: [SyncController, ExecutionUpdatesController, AdminElementGroupsController],
+  controllers: [
+    SyncController,
+    ExecutionUpdatesController,
+    ExecutionReviewController,
+    AdminElementGroupsController,
+  ],
   providers,
 })
 export class ExecutionModule implements OnApplicationBootstrap, OnApplicationShutdown {

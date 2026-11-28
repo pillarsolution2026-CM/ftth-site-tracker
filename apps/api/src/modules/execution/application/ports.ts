@@ -435,12 +435,22 @@ export interface ElementGroupAdmin {
   run<T>(work: (tx: ElementGroupAdminTx) => Promise<T>): Promise<T>;
 }
 
+/** ADR-063: what the caller may do on the lines of the list (`canReview`, `canCorrect`). */
+export interface UpdateListCaller {
+  userId: string;
+  /** Holds `execution:review` in the project. */
+  canReview: boolean;
+  /** Sites where his `execution:write` reaches ('all' = whole project; [] = none). */
+  correctSiteIds: 'all' | readonly string[];
+}
+
 /** ADR-059: the read-only web list of recorded updates. Bound to `project_id` and the scope. */
 export interface UpdateListQueries {
   list(
     projectId: string,
     scope: ExecutionScope,
     query: UpdateListQuery,
+    caller: UpdateListCaller,
   ): Promise<{ items: UpdateListItem[]; total: number }>;
   /** Sites with at least one update in the scope, by name. */
   sites(projectId: string, scope: ExecutionScope): Promise<{ id: string; name: string }[]>;

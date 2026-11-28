@@ -1,0 +1,64 @@
+import type {
+  LineDecisionInput,
+  LineDimensions,
+  LineReviewState,
+  UpdateLineRef,
+} from '@ftth/shared';
+import type { DomainEventInput } from '../../../common/event-log.port.js';
+import type { ItemAcceptance, LineSnapshot } from '../domain/line-review.js';
+import type { ExecutionScope } from './ports.js';
+
+/** A line of an update with everything the review and correction rules read. */
+export interface LineFacts extends LineSnapshot {
+  updateId: string;
+  lineNo: number;
+  recordedBy: string;
+  /** Dimensions the line was recorded with (null: not a dimensioned line). */
+  dimensions: LineDimensions | null;
+  contractorLineId: string | null;
+}
+
+/** One write transaction of the line review (ADR-063). */
+export interface LineReviewTx {
+  /** Serialises with every writer that takes a `sync_seq` (the update status bumps it). */
+  lockProject(projectId: string): Promise<void>;
+  /**
+   * The lines (with their update rows locked `FOR UPDATE`) among `refs` that lie in the scope;
+   * unknown lines, lines of another project and lines outside the scope are simply absent.
+   */
+  lockLines(
+    projectId: string,
+    refs: readonly UpdateLineRef[],
+    scope: ExecutionScope,
+  ): Promise<LineFacts[]>;
+  /** Lines among `refs` that are in a client certificate (decisions locked). Part 4 fills it. */
+  linesInCertificate(projectId: string, refs: readonly UpdateLineRef[]): Promise<Set<string>>;
+  /** Work-order quantity and the approved quantity now of each item. */
+  acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]>;
+  /** True when `quantity` instead of the line's own would take the contractor line over its cap. */
+  contractorWouldExceed(projectId: string, line: LineFacts, newQuantity: string): Promise<boolean>;
+  insertDecision(input: {
+    projectId: string;
+    line: LineFacts;
+    input: LineDecisionInput;
+    deciderId: string;
+    at: Date;
+  }): Promise<void>;
+  insertCorrection(input: {
+    projectId: string;
+    line: LineFacts;
+    quantityAfter: string;
+    dimensions: LineDimensions | null;
+    note: string | null;
+    correctorId: string;
+    at: Date;
+  }): Promise<void>;
+  /** Sets `execution_updates.status` (and the review fields) from the states of its lines. */
+  refreshUpdateStatus(projectId: string, updateId: string, at: Date): Promise<void>;
+  readStates(projectId: string, refs: readonly UpdateLineRef[]): Promise<LineReviewState[]>;
+  appendEvent(event: DomainEventInput): Promise<void>;
+}
+
+export interface LineReviewUnitOfWork {
+  run<T>(work: (tx: LineReviewTx) => Promise<T>): Promise<T>;
+}

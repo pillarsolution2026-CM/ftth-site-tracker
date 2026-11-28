@@ -42,6 +42,7 @@ describe('ListUpdatesUseCase', () => {
       projectId: PROJECT,
       scope: SITES,
       query: { limit: 50, offset: 0 },
+      caller: { userId: PROJECT, canReview: false, correctSiteIds: [] },
     });
     expect(result).toEqual({
       items: [],

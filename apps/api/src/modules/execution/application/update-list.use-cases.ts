@@ -2,7 +2,7 @@ import type { Readable } from 'node:stream';
 import type { UpdateListQuery, UpdateListResponse } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { ObjectStorage } from '../../../common/object-storage.port.js';
-import type { ExecutionScope, UpdateListQueries } from './ports.js';
+import type { ExecutionScope, UpdateListCaller, UpdateListQueries } from './ports.js';
 
 /** ADR-059: one page of the recorded updates in the caller's reach, newest received first. */
 export class ListUpdatesUseCase {
@@ -12,8 +12,14 @@ export class ListUpdatesUseCase {
     projectId: string;
     scope: ExecutionScope;
     query: UpdateListQuery;
+    caller: UpdateListCaller;
   }): Promise<UpdateListResponse> {
-    const { items, total } = await this.queries.list(input.projectId, input.scope, input.query);
+    const { items, total } = await this.queries.list(
+      input.projectId,
+      input.scope,
+      input.query,
+      input.caller,
+    );
     const sites = await this.queries.sites(input.projectId, input.scope);
     return { items, total, sites };
   }

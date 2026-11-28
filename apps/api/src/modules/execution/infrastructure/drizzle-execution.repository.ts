@@ -266,10 +266,9 @@ export class DrizzleExecutionTx implements ExecutionTx {
     const recorded = await rowsOf<{ contractor_line_id: string; recorded: string }>(
       this.db,
       sql`SELECT l.contractor_line_id, sum(l.quantity)::text AS recorded
-          FROM execution_update_lines l
-          JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
+          FROM execution_line_state l
           WHERE l.project_id = ${projectId} AND l.contractor_line_id = ANY(${uuidArray(ids)})
-            AND u.status <> 'rejected'
+            AND l.status <> 'rejected'
           GROUP BY l.contractor_line_id`,
     );
     const recordedOf = new Map(recorded.map((row) => [row.contractor_line_id, row.recorded]));
@@ -299,10 +298,9 @@ export class DrizzleExecutionTx implements ExecutionTx {
             SELECT 1 FROM adding a
             JOIN work_order_items i ON i.project_id = ${projectId} AND i.id = a.item_id
             WHERE a.qty + COALESCE((
-              SELECT sum(l.quantity) FROM execution_update_lines l
-              JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
+              SELECT sum(l.quantity) FROM execution_line_state l
               WHERE l.project_id = ${projectId} AND l.work_order_item_id = a.item_id
-                AND u.status <> 'rejected'), 0) > i.quantity
+                AND l.status <> 'rejected'), 0) > i.quantity
           ) AS overrun`,
     );
     return row?.overrun === true;

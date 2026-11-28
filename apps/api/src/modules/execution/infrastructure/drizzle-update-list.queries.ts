@@ -8,8 +8,9 @@ import type {
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
-import type { ExecutionScope, UpdateListQueries } from '../application/ports.js';
+import type { ExecutionScope, UpdateListCaller, UpdateListQueries } from '../application/ports.js';
 import { rowsOf, uuidArray } from './drizzle-execution.repository.js';
+import { mapReviewState, REVIEW_STATE_JSON, type ReviewStateRow } from './line-review-sql.js';
 
 const iso = (value: Date | string): string => new Date(value).toISOString();
 
@@ -32,10 +33,20 @@ function filters(projectId: string, scope: ExecutionScope, query: UpdateListQuer
   const parts: SQL[] = [sql`u.project_id = ${projectId}`, inScope(scope)];
   if (query.status) parts.push(sql`u.status = ${query.status}`);
   if (query.siteId) parts.push(sql`d.site_id = ${query.siteId}`);
+  if (query.lineStatus) {
+    // ADR-063: at least one line of the update is in this review state.
+    parts.push(
+      sql`EXISTS (SELECT 1 FROM execution_line_state s
+                  WHERE s.project_id = u.project_id AND s.update_id = u.id
+                    AND s.status = ${query.lineStatus})`,
+    );
+  }
   return sql.join(parts, sql` AND `);
 }
 
 interface LineRow {
+  lineNo: number;
+  review: ReviewStateRow;
   role: UpdateListLine['role'];
   workOrderNumber: string;
   itemCode: string;
@@ -54,6 +65,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
     projectId: string,
     scope: ExecutionScope,
     query: UpdateListQuery,
+    caller: UpdateListCaller,
   ): Promise<{ items: UpdateListItem[]; total: number }> {
     const where = filters(projectId, scope, query);
     const [count] = await rowsOf<{ total: number }>(
@@ -62,6 +74,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
     );
     const rows = await rowsOf<{
       id: string;
+      user_id: string;
       status: UpdateListItem['status'];
       work_type: UpdateListItem['workType'];
       feature_id: string | null;
@@ -88,7 +101,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       photos: { photoId: string; requirementKey: string; stored: boolean }[];
     }>(
       this.db,
-      sql`SELECT u.id, u.status, u.work_type, u.feature_id, u.feature_type,
+      sql`SELECT u.id, u.user_id, u.status, u.work_type, u.feature_id, u.feature_type,
                  (SELECT df.code FROM design_features df
                   WHERE df.project_id = u.project_id AND df.revision_id = u.design_revision_id
                     AND df.feature_id = u.feature_id) AS feature_code,
@@ -99,6 +112,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                  u.gps_distance_m::text AS gps_distance_m, u.flags, u.label, u.note,
                  u.review_reason,
                  (SELECT COALESCE(json_agg(json_build_object(
+                     'lineNo', l.line_no,
+                     'review', ${REVIEW_STATE_JSON},
                      'role', l.role,
                      'workOrderNumber', o.number,
                      'itemCode', i.code,
@@ -114,6 +129,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                        WHEN 'self' THEN json_build_object('kind', 'self')
                      END) ORDER BY l.line_no), '[]')
                   FROM execution_update_lines l
+                  JOIN execution_line_state ls
+                    ON ls.update_id = l.update_id AND ls.line_no = l.line_no
                   JOIN work_order_items i ON i.project_id = l.project_id AND i.id = l.work_order_item_id
                   JOIN work_orders o ON o.project_id = i.project_id AND o.id = i.work_order_id
                   LEFT JOIN contractor_lines cl ON cl.id = l.contractor_line_id
@@ -159,17 +176,27 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       label: row.label,
       note: row.note,
       reviewReason: row.review_reason,
-      lines: row.lines.map((line) => ({
-        ...line,
-        quantity: toDecimalText(line.quantity),
-        dimensions: line.dimensions
-          ? {
-              lengthM: toDecimalText(line.dimensions.lengthM),
-              widthM: toDecimalText(line.dimensions.widthM),
-              depthM: toDecimalText(line.dimensions.depthM),
-            }
-          : null,
-      })),
+      lines: row.lines.map(({ review, ...line }) => {
+        const state = mapReviewState(review);
+        return {
+          ...line,
+          review: state,
+          canReview: caller.canReview && !state.inCertificate,
+          canCorrect:
+            state.status === 'returned' &&
+            row.user_id === caller.userId &&
+            (caller.correctSiteIds === 'all' ||
+              (row.site_id !== null && caller.correctSiteIds.includes(row.site_id))),
+          quantity: toDecimalText(line.quantity),
+          dimensions: line.dimensions
+            ? {
+                lengthM: toDecimalText(line.dimensions.lengthM),
+                widthM: toDecimalText(line.dimensions.widthM),
+                depthM: toDecimalText(line.dimensions.depthM),
+              }
+            : null,
+        };
+      }),
       photos: row.photos,
     }));
     return { items, total: count?.total ?? 0 };

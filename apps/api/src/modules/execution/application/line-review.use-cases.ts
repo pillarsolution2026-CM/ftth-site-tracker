@@ -1,0 +1,213 @@
+import {
+  EVENT_ENTITIES,
+  EVENT_TYPES,
+  sameQuantity,
+  volumeOf,
+  type CorrectReturnedLineRequest,
+  type LineReviewConflictReason,
+  type LineReviewState,
+  type ReviewLinesRequest,
+  type ReviewLinesResponse,
+} from '@ftth/shared';
+import { AppError } from '../../../common/app-error.js';
+import type { Clock } from '../../../common/clock.js';
+import { itemsAboveWorkOrder, refuseDecision } from '../domain/line-review.js';
+import type { LineFacts, LineReviewUnitOfWork } from './line-review.ports.js';
+import type { ExecutionScope } from './ports.js';
+
+const MESSAGES: Record<LineReviewConflictReason, string> = {
+  DECISION_CHANGED: 'The line was decided or corrected since you read it; reload it',
+  REASON_REQUIRED: 'A reason is required',
+  SAME_DECISION: 'The line already has this decision',
+  LINE_IN_CERTIFICATE: 'The line is in a certificate; its decision is locked',
+  ABOVE_WORK_ORDER: 'Approving takes the accepted quantity above the work-order quantity',
+  LINE_NOT_RETURNED: 'Only a returned line can be corrected',
+  NOT_OWN_LINE: 'Only the supervisor who recorded the line can correct it',
+  QUANTITY_NOT_VOLUME: 'The quantity must equal length × width × depth',
+};
+
+function conflict(
+  reason: LineReviewConflictReason,
+  details: Record<string, unknown> = {},
+): AppError {
+  return new AppError('CONFLICT', MESSAGES[reason], { reason, ...details });
+}
+
+const refOf = (line: LineFacts) => ({ updateId: line.updateId, lineNo: line.lineNo });
+
+/**
+ * ADR-063: QC / PM / admin decide on lines, one or many, all or nothing. Every decision is a new
+ * row; the line's status and the update's status are derived from the rows.
+ */
+export class ReviewLinesUseCase {
+  constructor(
+    private readonly uow: LineReviewUnitOfWork,
+    private readonly clock: Clock,
+  ) {}
+
+  execute(input: {
+    projectId: string;
+    reviewerId: string;
+    scope: ExecutionScope;
+    request: ReviewLinesRequest;
+  }): Promise<ReviewLinesResponse> {
+    const { projectId, request } = input;
+    return this.uow.run(async (tx) => {
+      await tx.lockProject(projectId);
+      const refs = request.decisions.map((d) => ({ updateId: d.updateId, lineNo: d.lineNo }));
+      const facts = await tx.lockLines(projectId, refs, input.scope);
+      const byKey = new Map(facts.map((line) => [`${line.updateId}:${line.lineNo}`, line]));
+      const pairs = request.decisions.map((decision) => {
+        const line = byKey.get(`${decision.updateId}:${decision.lineNo}`);
+        if (!line) throw new AppError('NOT_FOUND', 'Update line not found');
+        return { decision, line };
+      });
+      const locked = await tx.linesInCertificate(projectId, refs);
+      for (const { decision, line } of pairs) {
+        const refusal = refuseDecision(
+          line,
+          decision,
+          locked.has(`${line.updateId}:${line.lineNo}`),
+        );
+        if (refusal) {
+          throw conflict(refusal, { updateId: line.updateId, lineNo: line.lineNo });
+        }
+      }
+
+      // The reviewer's confirmation of the ABOVE_WORK_ORDER warning (never a block).
+      if (!request.confirmAboveWorkOrder) {
+        const itemIds = [
+          ...new Set(
+            pairs
+              .filter((p) => p.decision.decision === 'approve')
+              .map((p) => p.line.workOrderItemId),
+          ),
+        ];
+        if (itemIds.length > 0) {
+          const above = itemsAboveWorkOrder(
+            await tx.acceptanceOf(projectId, itemIds),
+            pairs.map((p) => ({ line: p.line, decision: p.decision.decision })),
+          );
+          if (above.length > 0) throw conflict('ABOVE_WORK_ORDER', { items: above });
+        }
+      }
+
+      const at = this.clock.now();
+      for (const { decision, line } of pairs) {
+        await tx.insertDecision({
+          projectId,
+          line,
+          input: decision,
+          deciderId: input.reviewerId,
+          at,
+        });
+        await tx.appendEvent({
+          projectId,
+          entity: EVENT_ENTITIES.executionUpdateLine,
+          entityId: `${line.updateId}:${line.lineNo}`,
+          type: EVENT_TYPES.executionLineDecided,
+          actorId: input.reviewerId,
+          payload: {
+            updateId: line.updateId,
+            lineNo: line.lineNo,
+            decisionNo: line.decisionCount + 1,
+            decision: decision.decision,
+            reason: decision.reason,
+            previousStatus: line.status,
+            quantity: line.quantity,
+            confirmedAboveWorkOrder: request.confirmAboveWorkOrder,
+          },
+        });
+      }
+      for (const updateId of new Set(pairs.map((p) => p.line.updateId))) {
+        await tx.refreshUpdateStatus(projectId, updateId, at);
+      }
+      return { lines: await tx.readStates(projectId, refs) };
+    });
+  }
+}
+
+/**
+ * ADR-063: the supervisor who recorded a returned line answers it with the right quantity from
+ * the web. Own line, his sites only; the line goes back to pending.
+ */
+export class CorrectReturnedLineUseCase {
+  constructor(
+    private readonly uow: LineReviewUnitOfWork,
+    private readonly clock: Clock,
+  ) {}
+
+  execute(input: {
+    projectId: string;
+    userId: string;
+    scope: ExecutionScope;
+    updateId: string;
+    lineNo: number;
+    request: CorrectReturnedLineRequest;
+  }): Promise<LineReviewState> {
+    const { projectId, request } = input;
+    const ref = { updateId: input.updateId, lineNo: input.lineNo };
+    return this.uow.run(async (tx) => {
+      await tx.lockProject(projectId);
+      // A line outside his sites is "not found" exactly like an unknown one (ADR-054).
+      const [line] = await tx.lockLines(projectId, [ref], input.scope);
+      if (!line) throw new AppError('NOT_FOUND', 'Update line not found');
+      if (line.recordedBy !== input.userId) throw conflict('NOT_OWN_LINE');
+      if (line.status !== 'returned') throw conflict('LINE_NOT_RETURNED');
+      if (line.decisionCount !== request.expectedDecisionCount) throw conflict('DECISION_CHANGED');
+
+      // ADR-056: a dimensioned line keeps quantity = L × W × D.
+      if (line.dimensions !== null) {
+        if (request.dimensions === null) {
+          throw new AppError('VALIDATION_FAILED', 'This line needs its dimensions again', {
+            reason: 'DIMENSIONS_REQUIRED',
+          });
+        }
+        if (!sameQuantity(volumeOf(request.dimensions), request.quantity)) {
+          throw conflict('QUANTITY_NOT_VOLUME', { expected: volumeOf(request.dimensions) });
+        }
+      } else if (request.dimensions !== null) {
+        throw new AppError('VALIDATION_FAILED', 'This line has no dimensions', {
+          reason: 'DIMENSIONS_NOT_ALLOWED',
+        });
+      }
+      // The contractor cap (ADR-052, P2-5) holds for the corrected quantity too.
+      if (await tx.contractorWouldExceed(projectId, line, request.quantity)) {
+        throw new AppError('CONFLICT', 'The contractor quantity would be exceeded', {
+          reason: 'CONTRACTOR_QUANTITY_EXCEEDED',
+        });
+      }
+
+      const at = this.clock.now();
+      await tx.insertCorrection({
+        projectId,
+        line,
+        quantityAfter: request.quantity,
+        dimensions: request.dimensions,
+        note: request.note,
+        correctorId: input.userId,
+        at,
+      });
+      await tx.appendEvent({
+        projectId,
+        entity: EVENT_ENTITIES.executionUpdateLine,
+        entityId: `${line.updateId}:${line.lineNo}`,
+        type: EVENT_TYPES.executionLineCorrected,
+        actorId: input.userId,
+        payload: {
+          updateId: line.updateId,
+          lineNo: line.lineNo,
+          correctionNo: line.correctionCount + 1,
+          quantityBefore: line.quantity,
+          quantityAfter: request.quantity,
+          dimensions: request.dimensions,
+          note: request.note,
+        },
+      });
+      await tx.refreshUpdateStatus(projectId, line.updateId, at);
+      const [state] = await tx.readStates(projectId, [refOf(line)]);
+      if (!state) throw new Error('line disappeared inside the transaction');
+      return state;
+    });
+  }
+}

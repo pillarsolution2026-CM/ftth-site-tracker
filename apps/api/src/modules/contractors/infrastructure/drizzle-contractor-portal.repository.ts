@@ -25,18 +25,24 @@ import type {
 function workLines(contractorId: string) {
   return sql`
     SELECT l.update_id, l.line_no, r.id AS registration_id, cl.id AS contractor_line_id,
-           u.feature_type, df.code, u.status,
-           CASE WHEN u.status = 'rejected' THEN u.review_reason END AS review_reason,
+           u.feature_type, df.code,
+           -- ADR-063: the status is the LINE's (a returned line is still pending for him).
+           CASE ls.status WHEN 'returned' THEN 'pending' ELSE ls.status END AS status,
+           CASE WHEN ls.status = 'rejected' THEN (
+             SELECT x.reason FROM execution_line_decisions x
+             WHERE x.update_id = l.update_id AND x.line_no = l.line_no
+             ORDER BY x.decision_no DESC LIMIT 1) END AS review_reason,
            u.captured_at,
            to_char(u.work_date, 'YYYY-MM-DD') AS work_date,
-           l.quantity::text AS quantity,
+           ls.quantity::text AS quantity,
            price.unit_price::text AS unit_price,
-           (l.quantity * price.unit_price)::text AS value,
+           (ls.quantity * price.unit_price)::text AS value,
            o.currency
     FROM contractor_registrations r
     JOIN contractor_lines cl ON cl.registration_id = r.id AND cl.project_id = r.project_id
     JOIN execution_update_lines l
       ON l.contractor_line_id = cl.id AND l.project_id = cl.project_id AND l.role = 'work'
+    JOIN execution_line_state ls ON ls.update_id = l.update_id AND ls.line_no = l.line_no
     JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
     JOIN work_orders o ON o.project_id = r.project_id AND o.id = r.work_order_id
     LEFT JOIN design_features df ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
@@ -130,9 +136,8 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
                  cl.scope, cl.quantity::text AS quantity,
                  COALESCE((
                    SELECT sum(l.quantity)
-                   FROM execution_update_lines l
-                   JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
-                   WHERE l.contractor_line_id = cl.id AND u.status <> 'rejected'
+                   FROM execution_line_state l
+                   WHERE l.contractor_line_id = cl.id AND l.status <> 'rejected'
                  ), 0)::text AS recorded_quantity
           FROM contractor_registrations r
           JOIN contractor_lines cl ON cl.registration_id = r.id AND cl.project_id = r.project_id
