@@ -549,3 +549,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - API integration tests run in CI (Docker).
 - **Known issues:** the assumptions in ADR-063: update status derived from its lines, material lines reviewed, overlapping drafts refused, VAT % needed to issue, contractor certificate edits.
 - **Acceptance criteria met:** not yet (phase in progress).
+- **Part 1 merged:** PR #81 (merge 4266846), 2026-11-28.
+- **Done (part 2, QC review):**
+  - migration `0032_line_review.sql`: append-only `execution_line_decisions` and `execution_line_corrections`, view `execution_line_state`, backfill of old update-level decisions, contractor-cap triggers per line;
+  - `POST /projects/:p/execution-review/decisions` (bulk, all or nothing, ABOVE_WORK_ORDER confirm) and the supervisor's `PUT …/execution-updates/:u/lines/:n/correction`;
+  - the update list carries the line state, history, `canReview` / `canCorrect` and the `lineStatus` filter;
+  - per-line quantities in the contractor cap, ITEM_OVERRUN, the catalog and the contractor portal;
+  - web: per-line review on «الشغل المسجّل» (status, history, approve / reject / return with reason, bulk approval, above-work-order warning, supervisor «صحّح الكمية»), proxy allow-list, ar / en / fr.
+- **Part 2 tests:** shared 611, API unit 757, web 1326, mobile 181 (unchanged app); new `line-review.int-spec.ts` 18 / 18 on PostGIS. Locally one older test (`sync.int-spec.ts` oversized photo upload) ends with ECONNRESET on Windows; CI is the judge.
+- **Part 2 assumptions:** a returned line still counts toward the caps (only rejected frees quantity); a correction over the contractor cap → `CONTRACTOR_QUANTITY_EXCEEDED`; LINE_IN_CERTIFICATE is enforced from part 4.
