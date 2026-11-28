@@ -1750,7 +1750,7 @@
         "modelHint": "Model space (this screen has no layouts)",
         "grid": "Display drawing grid (F7)",
         "snap": "Snap mode (F9)",
-        "snapMenu": "Snap mode options",
+        "snapMenu": "Object Snap overrides",
         "polarSnap": "Polar Snap",
         "gridSnap": "Grid Snap",
         "snapSettings": "Snap Settings...",
@@ -1781,7 +1781,6 @@
         "snapFrom": "From",
         "snapM2p": "Mid Between 2 Points",
         "snapNone": "None",
-        "snapMenu": "Object Snap overrides",
         "polarTip": "Polar",
         "trackTip": "Object Snap Tracking",
         "cycleTitle": "Selection",
@@ -3744,6 +3743,62 @@
       "REVISION_OUTDATED": "On an old revision",
       "FEATURE_REMOVED": "Element removed from the drawing"
     },
-    "none": "None"
+    "none": "None",
+    "review": {
+      "status": {
+        "pending": "Awaiting review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "returned": "Returned for correction"
+      },
+      "decision": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "return": "Return for quantity correction"
+      },
+      "actions": "Review decision",
+      "select": "Select line {code}",
+      "selectAll": "Select all lines awaiting review",
+      "approveSelected": "Approve selected",
+      "selectedCount": "Selected: {count}",
+      "reason": "Reason (required)",
+      "reasonOptional": "Reason (optional)",
+      "reasonRequired": "Write the reason first",
+      "reasonIs": "Reason: {reason}",
+      "returnReason": "Reason for the return:",
+      "rejectReason": "Reason for the rejection:",
+      "locked": "This line is in a client certificate, so its decision is locked",
+      "quantityInForce": "Quantity in force:",
+      "history": "Decisions and corrections ({count})",
+      "correction": "Quantity correction",
+      "above": {
+        "title": "Approving this takes the accepted quantity above the work-order quantity. Go on?",
+        "workOrderQuantity": "Work-order quantity",
+        "acceptedQuantity": "Accepted quantity",
+        "confirm": "Yes, approve anyway"
+      },
+      "correct": {
+        "open": "Correct the quantity",
+        "quantity": "Correct quantity ({unit})",
+        "length": "Length (m)",
+        "width": "Width (m)",
+        "depth": "Depth (m)",
+        "volume": "Quantity = length × width × depth =",
+        "note": "Note (optional)",
+        "send": "Send the correction",
+        "invalidQuantity": "Enter a quantity above zero (up to 4 decimals)",
+        "invalidDimensions": "Enter length, width and depth as numbers above zero"
+      },
+      "conflict": {
+        "DECISION_CHANGED": "Someone changed this line's decision or its quantity was corrected. The list was reloaded: check the new state and try again.",
+        "REASON_REQUIRED": "Rejecting, returning or changing an earlier decision needs a reason.",
+        "SAME_DECISION": "The line already has this decision.",
+        "LINE_IN_CERTIFICATE": "The line is in a client certificate: its decision is locked.",
+        "ABOVE_WORK_ORDER": "The accepted quantity would go above the work-order quantity.",
+        "LINE_NOT_RETURNED": "This line is not returned for a quantity correction.",
+        "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it.",
+        "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth."
+      }
+    }
   }
 }
