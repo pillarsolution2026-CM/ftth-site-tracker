@@ -378,6 +378,65 @@ describe('createApiProxy', () => {
     expect(seen).toHaveLength(0);
   });
 
+  it('allows only the review decisions and the line correction routes (ADR-063)', () => {
+    const U = '7a000000-0000-4000-8000-000000000001';
+    expect(upstreamPath([PROJECT, 'execution-review', 'decisions'])).toBe(
+      `/projects/${PROJECT}/execution-review/decisions`,
+    );
+    expect(upstreamPath([PROJECT, 'execution-review'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'execution-review', 'other'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'execution-review', 'decisions', 'x'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'execution-updates', U, 'lines', '2', 'correction'])).toBe(
+      `/projects/${PROJECT}/execution-updates/${U}/lines/2/correction`,
+    );
+  });
+
+  it('takes POST only on decisions and PUT only on the exact correction path (ADR-063)', async () => {
+    const proxy = createApiProxy({ apiUrl, session: session('access-1') });
+    const U = '7a000000-0000-4000-8000-000000000001';
+    const decisions = [PROJECT, 'execution-review', 'decisions'];
+    const get = await proxy(request('GET', decisions.join('/')), decisions);
+    expect(get.status).toBe(405);
+    const put = await proxy(
+      request('PUT', decisions.join('/'), { headers: jsonHeaders, body: '{}' }),
+      decisions,
+    );
+    expect(put.status).toBe(405);
+    const correction = [PROJECT, 'execution-updates', U, 'lines', '1', 'correction'];
+    const post = await proxy(
+      request('POST', correction.join('/'), { headers: jsonHeaders, body: '{}' }),
+      correction,
+    );
+    expect(post.status).toBe(405);
+    const wrongShape = [PROJECT, 'execution-updates', U, 'lines', 'x', 'correction'];
+    const bad = await proxy(
+      request('PUT', wrongShape.join('/'), { headers: jsonHeaders, body: '{}' }),
+      wrongShape,
+    );
+    expect(bad.status).toBe(405);
+    const other = [PROJECT, 'execution-updates', 'photos', 'abc-1'];
+    const deleted = await proxy(
+      request('DELETE', other.join('/'), { headers: jsonHeaders }),
+      other,
+    );
+    expect(deleted.status).toBe(405);
+    expect(seen).toHaveLength(0);
+    const okPost = await proxy(
+      request('POST', decisions.join('/'), { headers: jsonHeaders, body: '{}' }),
+      decisions,
+    );
+    expect(okPost.status).toBe(200);
+    const okPut = await proxy(
+      request('PUT', correction.join('/'), { headers: jsonHeaders, body: '{}' }),
+      correction,
+    );
+    expect(okPut.status).toBe(200);
+    expect(seen.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      `POST /projects/${PROJECT}/execution-review/decisions`,
+      `PUT /projects/${PROJECT}/execution-updates/${U}/lines/1/correction`,
+    ]);
+  });
+
   it('lets supervisor-sites take GET only and the supervisor sites route PUT only', async () => {
     const proxy = createApiProxy({ apiUrl, session: session('access-1') });
     const U = '7a000000-0000-4000-8000-000000000001';

@@ -41,6 +41,8 @@ const ALLOWED_RESOURCES = new Set([
   // ADR-059: read-only list of recorded updates and their photos.
   'execution-updates',
 ]);
+// ADR-063: the line review decisions have their own resource (POST only, see `reviewMethodOk`).
+const REVIEW_RESOURCE = 'execution-review';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 // `range` lets PMTiles clients read byte ranges of `…/tiles.pmtiles` (the API answers 206).
@@ -92,6 +94,35 @@ function supervisorSitesMethodOk(segments: readonly string[], method: string): b
   return true;
 }
 
+/** ADR-063: `[p, 'execution-review', 'decisions']` (POST) is the only review route. */
+function reviewPath(segments: readonly string[]): string | null {
+  const [projectId, , tail] = segments;
+  return segments.length === 3 && tail === 'decisions'
+    ? `/projects/${projectId}/execution-review/decisions`
+    : null;
+}
+
+/**
+ * ADR-063: recorded updates are read-only (GET: list and photos) except the supervisor's
+ * correction `[p, 'execution-updates', <uuid>, 'lines', <n>, 'correction']` (PUT); decisions are
+ * POST only.
+ */
+function reviewMethodOk(segments: readonly string[], method: string): boolean {
+  if (segments[1] === REVIEW_RESOURCE) return method === 'POST';
+  if (segments[1] !== 'execution-updates' || method === 'GET') return true;
+  const [, , updateId, lines, lineNo, correction] = segments;
+  return (
+    method === 'PUT' &&
+    segments.length === 6 &&
+    updateId !== undefined &&
+    UUID.test(updateId) &&
+    lines === 'lines' &&
+    lineNo !== undefined &&
+    /^[1-9][0-9]{0,5}$/.test(lineNo) &&
+    correction === 'correction'
+  );
+}
+
 /** `[projectId, resource, ...rest]` → upstream path, or null when it is not allowed. */
 export function upstreamPath(segments: readonly string[]): string | null {
   const [projectId, resource, ...rest] = segments;
@@ -99,6 +130,7 @@ export function upstreamPath(segments: readonly string[]): string | null {
   if (resource === 'supervisor-sites' || resource === 'supervisors') {
     return supervisorSitesPath(segments);
   }
+  if (resource === REVIEW_RESOURCE) return reviewPath(segments);
   if (!resource || !ALLOWED_RESOURCES.has(resource)) return null;
   const all = [projectId, resource, ...rest];
   // "." and ".." match the safe pattern but would climb out of the prefix.
@@ -210,7 +242,13 @@ export function createApiProxy(deps: ProxyDeps) {
     }
     const path = (deps.resolvePath ?? upstreamPath)(segments);
     if (!path) return errorResponse(404, 'NOT_FOUND', 'Not found');
-    if (!deps.resolvePath && !supervisorSitesMethodOk(segments, request.method)) {
+    if (
+      !deps.resolvePath &&
+      !(
+        supervisorSitesMethodOk(segments, request.method) &&
+        reviewMethodOk(segments, request.method)
+      )
+    ) {
       return errorResponse(405, 'FORBIDDEN', 'Method not allowed');
     }
     if (request.method !== 'GET' && !isTrustedProxyMutation(request)) {

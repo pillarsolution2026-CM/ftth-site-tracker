@@ -10,7 +10,8 @@ import { listQuery, UPDATES_PAGE_SIZE, type StatusFilter } from '../model/update
 export function useUpdateList(projectId: string) {
   const { can } = useProject();
   const canRead = can('execution:read');
-  const [status, setStatus] = useState<StatusFilter>('all');
+  // ADR-063: QC opens on the lines waiting for a decision.
+  const [status, setStatus] = useState<StatusFilter>(can('execution:review') ? 'pending' : 'all');
   const [siteId, setSiteId] = useState('');
   const [page, setPage] = useState(1);
   const query = useUpdates(projectId, listQuery(status, siteId, page), canRead);
