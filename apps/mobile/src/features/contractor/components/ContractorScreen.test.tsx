@@ -264,7 +264,8 @@ describe('portal cache', () => {
   it('returns null for an altered or foreign file', async () => {
     const { files, api } = memoryFiles();
     const vault = createVault(async () => new Uint8Array(32).fill(7), testRandom);
-    const cache = createPortalCache(vault, api);
+    // A fixed clock: with Date.now the fixture's serverTime ages past the 7-day limit.
+    const cache = createPortalCache(vault, api, () => Date.parse(PORTAL.serverTime));
     await cache.write({ me: CONTRACTOR_ME, portal: PORTAL });
     expect((await cache.read())?.portal.contractor.name).toBe('Delta Fibre');
     files.set(PORTAL_CACHE_FILE, JSON.stringify({ me: CONTRACTOR_ME, portal: PORTAL }));
