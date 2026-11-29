@@ -81,6 +81,7 @@ export function workOrderDetail(items: WorkOrderItem[] = [workOrderItem()]): Wor
     issuedOn: null,
     central: null,
     governorate: null,
+    allowancePercent: null,
     currency: 'EGP',
     source: 'manual',
     itemCount: items.length,

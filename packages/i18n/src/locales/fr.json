@@ -346,7 +346,9 @@
       "WORK_ORDER_HAS_CONTRACTORS": "Des sous-traitants sont enregistrés sur cet ordre de travail. Retirez-les d’abord."
     },
     "central": "Central",
-    "governorate": "Gouvernorat"
+    "governorate": "Gouvernorat",
+    "allowancePercent": "Taux de majoration %",
+    "allowancePercentInvalid": "Saisissez un pourcentage de 0 à 100 (jusqu’à 4 décimales)"
   },
   "sites": {
     "title": "Sites",
