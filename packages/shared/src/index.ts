@@ -47,6 +47,7 @@ export * from './execution/update-list.schemas.js';
 export * from './execution/work-date.js';
 export * from './execution/line-review.schemas.js';
 export * from './finance/takeoff.schemas.js';
+export * from './finance/invoice-template.schemas.js';
 export * from './finance/certificate.schemas.js';
 export * from './finance/contractor-certificate.schemas.js';
 export * from './asbuilt/asbuilt.schemas.js';
