@@ -61,8 +61,7 @@ def by_handle(reading: Reading, features: list[DesignFeatureDraft]) -> dict[str,
     }
 
 
-# Zone A: 0..100 x 0..100 (cabinet 1-1); zone B: 101..301 x 0..100 (cabinet 2-2); 1 m apart
-# so they are two zone groups.
+# Zone A: 0..100 x 0..100 (cabinet 1-1); zone B: 101..301 x 0..100 (cabinet 2-2); 1 m apart.
 A = square("ZA", 0, 0, 100, 100)
 B = square("ZB", 101, 0, 301, 100)
 CABS: tuple[tuple[str, str, Xy], ...] = (("CA", "1-1", (10, 10)), ("CB", "2-2", (291, 10)))
@@ -109,10 +108,46 @@ def test_zone_holding_two_cabinets_of_different_names_is_not_guessed() -> None:
     assert got == {"H1": "1-1"}
 
 
-def test_unowned_inner_zone_falls_to_the_owned_outer_zone() -> None:
-    inner = square("ZI", 40, 40, 60, 60)  # no cabinet in it
-    got = zone_cabinets(scene((A, inner), CABS[:1], (insert("H1", "HH", (50, 50)),)))
+def test_inner_face_without_a_cabinet_owns_nothing() -> None:
+    inner = square("ZI", 40, 40, 60, 60)  # no cabinet in it: a face of its own, not part of A
+    points = (insert("H1", "HH", (50, 50)), insert("H2", "HH", (20, 80)))
+    got = zone_cabinets(scene((A, inner), CABS[:1], points))
+    assert got == {"H1": None, "H2": "1-1"}
+
+
+def test_adjacent_squares_sharing_one_side_are_two_zones() -> None:
+    left = square("ZL", 0, 0, 100, 100)
+    right = square("ZR", 100, 0, 200, 100)  # its left side is ZL's right side
+    cabs = (("CL", "1-1", (10, 10)), ("CR", "2-2", (190, 10)))
+    points = (insert("H1", "HH", (50, 50)), insert("H2", "HH", (150, 50)))
+    routes = (line("R1", "12way", (30, 50), (130, 50)),)  # 70 m left, 30 m right
+    got = zone_cabinets(scene((left, right), cabs, points, routes))
+    assert got == {"H1": "1-1", "H2": "2-2", "R1": "1-1"}
+
+
+def test_one_outline_cut_by_a_shared_border_line() -> None:
+    outline = square("ZO", 0, 0, 200, 100)
+    border = line("ZM", "ZOUN", (100, 0), (100, 100))  # ends on the outline's sides
+    cabs = (("CL", "1-1", (10, 10)), ("CR", "2-2", (190, 10)))
+    got = zone_cabinets(scene((outline, border), cabs, (insert("H2", "HH", (150, 50)),)))
+    assert got == {"H2": "2-2"}
+
+
+def test_a_small_gap_is_closed_by_the_snap() -> None:
+    # Three sides and a fourth that stops 0.03 m short of the start (ZONE_TOUCH_M = 0.05).
+    open_a = line("ZA", "ZOUN", (0, 0), (100, 0), (100, 100), (0, 100), (0, 0.03))
+    got = zone_cabinets(scene((open_a,), CABS[:1], (insert("H1", "HH", (50, 50)),)))
     assert got == {"H1": "1-1"}
+    # A border line that stops 0.04 m short of the outline still cuts it in two.
+    outline = square("ZO", 0, 0, 200, 100)
+    border = line("ZM", "ZOUN", (100, 0.04), (100, 99.96))
+    cabs = (("CL", "1-1", (10, 10)), ("CR", "2-2", (190, 10)))
+    got = zone_cabinets(scene((outline, border), cabs, (insert("H2", "HH", (150, 50)),)))
+    assert got == {"H2": "2-2"}
+    # A wider gap stays open: no face, no zone.
+    open_b = line("ZA", "ZOUN", (0, 0), (100, 0), (100, 100), (0, 100), (0, 1))
+    got = zone_cabinets(scene((open_b,), CABS[:1], (insert("H1", "HH", (50, 50)),)))
+    assert got == {"H1": None}
 
 
 def test_route_mostly_in_one_zone() -> None:

@@ -26,11 +26,13 @@ before: a `set_text` / `add_text` / `move_layer` fixes role texts too). Mirror o
   is the convex hull of its vertices; a cabinet in a hull has a zone (smallest hull wins, keyed by
   the group's smallest handle).
 - Zone cabinet (Secondary, owner 2026-11-29): every element but boxes and cabinets gets
-  `attrs.zoneCabinet` = the name of the cabinet owning the zone that holds it (a zone is owned by
-  the cabinet whose `zoneHandle` it is; a zone no named cabinet owns is no zone). A point is in
-  the smallest owned hull covering it; a route goes to the owned zone holding the largest part of
-  its length (ties: the smaller zone, then the smaller handle). None = outside every owned zone.
-  A zone holding cabinets of two different names has no owner (not guessed).
+  `attrs.zoneCabinet` = the name of the cabinet owning the zone that holds it. Neighbouring zones
+  share border lines, so here a zone is a FACE (`zone_faces`): the zone lines, ends snapped within
+  `ZONE_TOUCH_M`, noded and polygonized. A face holding exactly one cabinet is that cabinet's
+  zone; a face with none or with two or more owns nothing (not guessed). A point is in the
+  smallest owned face covering it; a route goes to the owned face holding the largest part of
+  its length (ties: the smaller face, then the smaller handle). None = outside every owned face.
+  The cabinet's own `zoneHandle` (and its check) still uses the hull groups above.
 """
 
 from __future__ import annotations
@@ -271,7 +273,9 @@ def read_drawing(
             ft = by_feature.get(f.key, FeatureTexts())
             zone = zone_index.of(f.coords[0]) if zone_index is not None else None
             readings[f.key], codes[f.key] = _cabinet(ft, boxes_by_cabinet, secondary, zone)
-    zone_cabinets = _zone_cabinets(features, zones, readings) if secondary else {}
+    zone_cabinets = (
+        _zone_cabinets(features, zone_faces(curves, rules, place), readings) if secondary else {}
+    )
     return Reading(
         drawing_kind=drawing_kind,
         texts=tuple(read),
@@ -750,38 +754,111 @@ _ZONE_BATCH = 32
 _ROUTE_TIE_M = 1e-6
 
 
-def _zone_owners(
-    features: Sequence[DesignFeatureDraft], readings: Mapping[FeatureKey, Mapping[str, object]]
+# Noding grid of the zone faces (1 mm, technical): snap-rounding makes a line end moved onto
+# another line a real node.
+_FACE_GRID_M = 0.001
+
+
+def _zone_lines(
+    curves: Sequence[SourceCurve], rules: MappingRules, place: Placer
+) -> list[LineString]:
+    """Zone-layer curves in metres, each end moved onto the nearest other zone line (or onto its
+    own start) within ZONE_TOUCH_M, so small gaps close."""
+    zone_layers = rules.layers_with("zone")
+    # Stacked copies of one curve are one line.
+    unique: dict[tuple[Xy, ...], None] = {}
+    for c in curves:
+        if c.layer not in zone_layers:
+            continue
+        pts = tuple(place.to_project(p) for p in c.points)
+        if len(set(pts)) >= 2:
+            unique.setdefault(pts, None)
+    if not unique:
+        return []
+    lines: NDArray[np.object_] = np.empty(len(unique), dtype=object)
+    lines[:] = [LineString(pts) for pts in unique]
+    tree = STRtree(lines)
+    out: list[LineString] = []
+    for i, pts in enumerate(unique):
+        coords = list(pts)
+        if coords[0] != coords[-1] and math.dist(coords[0], coords[-1]) <= ZONE_TOUCH_M:
+            coords[-1] = coords[0]
+        else:
+            for end in (0, -1):
+                coords[end] = _snapped_end(coords[end], i, lines, tree)
+        out.append(LineString(coords))
+    return out
+
+
+def _snapped_end(end: Xy, own: int, lines: NDArray[np.object_], tree: STRtree) -> Xy:
+    """The end, or the nearest point of the nearest other line within ZONE_TOUCH_M (ties: the
+    first line) when it does not already lie on one."""
+    point = Point(end)
+    hits: NDArray[np.intp] = np.sort(tree.query(point, predicate="dwithin", distance=ZONE_TOUCH_M))
+    hits = hits[hits != own]
+    if not len(hits):
+        return end
+    dists: NDArray[np.float64] = shapely.distance(lines[hits], point)
+    nearest = int(np.argmin(dists))
+    if dists[nearest] == 0:
+        return end
+    target = lines[int(hits[nearest])]
+    on = target.interpolate(target.project(point))
+    return (float(on.x), float(on.y))
+
+
+def zone_faces(
+    curves: Sequence[SourceCurve], rules: MappingRules, place: Placer
+) -> list[ZoneGroup]:
+    """The faces the zone lines cut the plane into (noded, polygonized); neighbouring zones that
+    share a border line are two faces. Smallest first (area, then bounds); the handle is
+    `face:<rank>` in that order."""
+    lines = _zone_lines(curves, rules, place)
+    if not lines:
+        return []
+    noded = shapely.union_all(lines, grid_size=_FACE_GRID_M)
+    parts = shapely.get_parts(shapely.polygonize(shapely.get_parts(noded)))
+    faces = [p for p in parts if isinstance(p, Polygon) and p.area > 0]
+    faces.sort(key=lambda p: (p.area, *p.bounds))
+    return [ZoneGroup(f"face:{n:06d}", p, p.area) for n, p in enumerate(faces)]
+
+
+def _face_owners(
+    features: Sequence[DesignFeatureDraft],
+    faces: Sequence[ZoneGroup],
+    readings: Mapping[FeatureKey, Mapping[str, object]],
 ) -> dict[str, str]:
-    """Zone handle -> name of the cabinet owning it. Named cabinets only; a zone holding two
-    cabinets of different names has no owner (not guessed: its elements read as outside every
-    zone, so the certificate stops on them). Copies of one name: the smallest handle's text."""
-    named: dict[str, dict[str, tuple[str, str]]] = {}
+    """Face handle -> the name of the one cabinet in it. A face with no cabinet, with two or more
+    (copies of one name count once) or whose cabinet has no name owns nothing (not guessed)."""
+    if not faces:
+        return {}
+    tree = STRtree([z.hull for z in faces])
+    inside: dict[int, dict[str, str | None]] = {}
     for f in features:
         if f.feature_type != "cabinet":
             continue
-        r = readings.get(f.key, {})
-        zone, name = r.get("zoneHandle"), r.get("name")
-        if not isinstance(zone, str) or not isinstance(name, str) or not name:
-            continue
-        by_key = named.setdefault(zone, {})
-        key = cabinet_name_key(name)
-        held = by_key.get(key)
-        if held is None or f.source_handle < held[0]:
-            by_key[key] = (f.source_handle, name)
-    return {
-        zone: next(iter(by_key.values()))[1] for zone, by_key in named.items() if len(by_key) == 1
-    }
+        name = readings.get(f.key, {}).get("name")
+        named = name if isinstance(name, str) and name else None
+        who = f"name:{cabinet_name_key(named)}" if named else f"handle:{f.source_handle}"
+        for n in tree.query(Point(f.coords[0]), predicate="covered_by"):
+            held = inside.setdefault(int(n), {})
+            if who not in held or (named is not None and (held[who] or "") > named):
+                held[who] = named
+    out: dict[str, str] = {}
+    for n, held in inside.items():
+        if len(held) == 1 and (only := next(iter(held.values()))) is not None:
+            out[faces[n].handle] = only
+    return out
 
 
 def _zone_cabinets(
     features: Sequence[DesignFeatureDraft],
-    zones: Sequence[ZoneGroup],
+    faces: Sequence[ZoneGroup],
     readings: Mapping[FeatureKey, Mapping[str, object]],
 ) -> dict[FeatureKey, str | None]:
     """`attrs.zoneCabinet` of every Secondary feature but boxes and cabinets (module doc)."""
-    owners = _zone_owners(features, readings)
-    index = _ZoneIndex([z for z in zones if z.handle in owners])
+    owners = _face_owners(features, faces, readings)
+    index = _ZoneIndex([z for z in faces if z.handle in owners])
     out: dict[FeatureKey, str | None] = {}
     for f in features:
         if f.feature_type in _NO_ZONE_CABINET:
