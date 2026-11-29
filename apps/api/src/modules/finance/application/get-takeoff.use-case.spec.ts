@@ -23,7 +23,8 @@ const queries = (items: TakeoffItemFacts[], found = true): TakeoffQueries => ({
 });
 
 const zero: InvoicedQuantitiesPort = {
-  forItems: async (_p, ids) => new Map(ids.map((id) => [id, { invoiced: '0', clientCutOpen: '0' }])),
+  forItems: async (_p, ids) =>
+    new Map(ids.map((id) => [id, { invoiced: '0', clientCutOpen: '0' }])),
 };
 
 describe('GetTakeoffUseCase', () => {
