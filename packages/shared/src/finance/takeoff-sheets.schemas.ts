@@ -43,11 +43,12 @@ export const TAKEOFF_SHEETS_CONFLICT_REASONS = [
 ] as const;
 export type TakeoffSheetsConflictReason = (typeof TAKEOFF_SHEETS_CONFLICT_REASONS)[number];
 
-/** File name of a sheets download (ASCII; the web saves it as given). */
+/** File name of one sheet: certificate-{number}-v{version}-civil.xlsx / -installations.xlsx. */
 export function takeoffSheetsFileName(
   kind: TakeoffSheetKind,
-  certificateNumber: number,
+  certificateNumber: string | number,
   version: number,
 ): string {
-  return `certificate-${certificateNumber}-v${version}-${kind === 'civil' ? 'civil' : 'installations'}.xlsx`;
+  const suffix = kind === 'civil' ? 'civil' : 'installations';
+  return `certificate-${String(certificateNumber)}-v${String(version)}-${suffix}.xlsx`;
 }

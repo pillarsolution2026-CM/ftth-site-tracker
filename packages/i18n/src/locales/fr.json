@@ -3979,6 +3979,15 @@
       "VAT_PERCENT_MISSING": "Le contrat n'a pas encore de taux de TVA. L'administrateur doit le saisir d'abord.",
       "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord."
     },
+    "sheets": {
+      "civil": "Métré des travaux de génie civil (Excel)",
+      "installation": "Métré des installations (Excel)",
+      "reasons": {
+        "NOT_ISSUED": "Un brouillon n'a pas de métré. Émettez d'abord le certificat.",
+        "VERSION_NOT_FOUND": "Cette version n'existe pas pour le certificat.",
+        "NOTHING_OF_KIND": "Cette version n'a aucune ligne de ce type."
+      }
+    },
     "invoice": {
       "download": "Télécharger la facture Excel",
       "downloading": "Téléchargement…",

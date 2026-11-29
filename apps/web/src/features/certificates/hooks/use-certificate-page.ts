@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { takeoffSheetsFileName, type TakeoffSheetKind } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { errorCodeOf } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
@@ -9,6 +10,7 @@ import {
   useCertificateQuery,
   useDeleteCertificate,
   useDownloadInvoice,
+  useDownloadSheet,
   useIssueCertificate,
   useRecordClientApproval,
 } from '../api/queries';
@@ -16,6 +18,7 @@ import {
   buildApproval,
   certificateErrorKey,
   invoiceErrorOf,
+  sheetErrorKey,
   type InvoiceError,
   isIsoDate,
   isVersionChanged,
@@ -34,6 +37,7 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   const remove = useDeleteCertificate(projectId, certificateId);
   const approve = useRecordClientApproval(projectId, certificateId);
   const download = useDownloadInvoice(projectId, certificateId);
+  const sheet = useDownloadSheet(projectId, certificateId);
   const certificate = query.data ?? null;
 
   const [issueDate, setIssueDate] = useState(todayInCairo);
@@ -72,6 +76,26 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
       {
         onError: (error) => setInvoiceError(invoiceErrorOf(error)),
         onSettled: () => setDownloadingVersion(null),
+      },
+    );
+  };
+
+  const [sheetErrorKeyState, setSheetErrorKey] = useState<MessageKey | null>(null);
+  const [downloadingSheet, setDownloadingSheet] = useState<TakeoffSheetKind | null>(null);
+  const downloadSheetFile = (kind: TakeoffSheetKind) => {
+    if (!certificate) return;
+    setSheetErrorKey(null);
+    setDownloadingSheet(kind);
+    const number = String(certificate.number ?? certificate.id).replaceAll('/', '-');
+    sheet.mutate(
+      {
+        kind,
+        version: certificate.version,
+        fileName: takeoffSheetsFileName(kind, number, certificate.version),
+      },
+      {
+        onError: (error) => setSheetErrorKey(sheetErrorKey(error)),
+        onSettled: () => setDownloadingSheet(null),
       },
     );
   };
@@ -130,6 +154,9 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     invoiceError,
     downloadingVersion,
     downloadInvoiceFile,
+    sheetErrorKey: sheetErrorKeyState,
+    downloadingSheet,
+    downloadSheetFile,
     issueDate,
     setIssueDate,
     issueDateError,

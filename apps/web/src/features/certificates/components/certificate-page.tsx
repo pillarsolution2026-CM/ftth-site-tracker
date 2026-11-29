@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { Certificate } from '@ftth/shared';
+import { TAKEOFF_SHEET_KINDS, type Certificate } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Checkbox } from '@/shared/ui/form-controls';
@@ -30,6 +30,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     </div>
   );
 }
+
+const SHEET_KINDS = TAKEOFF_SHEET_KINDS;
 
 interface InvoiceDownload {
   busy: number | null;
@@ -180,8 +182,14 @@ export function CertificatePage({
         </Notice>
       ) : null}
 
+      {state.sheetErrorKey ? (
+        <Notice kind="warning">
+          <p className="m-0">{t(state.sheetErrorKey)}</p>
+        </Notice>
+      ) : null}
+
       {download ? (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             disabled={state.downloadingVersion !== null}
@@ -191,6 +199,20 @@ export function CertificatePage({
               ? t('certificates.invoice.downloading')
               : t('certificates.invoice.download')}
           </Button>
+          {SHEET_KINDS.filter((kind) =>
+            certificate.lines.some((line) => line.workType === kind),
+          ).map((kind) => (
+            <Button
+              key={kind}
+              variant="outline"
+              disabled={state.downloadingSheet !== null}
+              onClick={() => state.downloadSheetFile(kind)}
+            >
+              {state.downloadingSheet === kind
+                ? t('certificates.invoice.downloading')
+                : t(`certificates.sheets.${kind}`)}
+            </Button>
+          ))}
         </div>
       ) : null}
 

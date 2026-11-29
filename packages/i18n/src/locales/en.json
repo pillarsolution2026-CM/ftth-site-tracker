@@ -3979,6 +3979,15 @@
       "VAT_PERCENT_MISSING": "The contract has no VAT % yet. The admin must enter it first.",
       "OVERLAPS_DRAFT": "These quantities are held by another draft of this work order. Close or delete it first."
     },
+    "sheets": {
+      "civil": "Civil works takeoff (Excel)",
+      "installation": "Installations takeoff (Excel)",
+      "reasons": {
+        "NOT_ISSUED": "A draft has no takeoff sheets. Issue the certificate first.",
+        "VERSION_NOT_FOUND": "This version does not exist for the certificate.",
+        "NOTHING_OF_KIND": "This version has no lines of this kind."
+      }
+    },
     "invoice": {
       "download": "Download the Excel invoice",
       "downloading": "Downloading…",
