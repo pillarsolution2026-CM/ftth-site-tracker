@@ -294,7 +294,7 @@ export function WorkOrderDetail({
   workOrderId: string;
   listPath: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const state = useWorkOrderDetail(projectId, workOrderId);
 
   if (!state.canRead) return <ErrorNotice code="FORBIDDEN" />;
@@ -314,6 +314,14 @@ export function WorkOrderDetail({
         >
           {t('workOrders.backToList')}
         </Link>
+        {state.canTakeoff ? (
+          <Link
+            href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/takeoff`}
+            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+          >
+            {t('takeoff.open')}
+          </Link>
+        ) : null}
       </PageHeader>
       {state.editingHeader ? (
         <Card>

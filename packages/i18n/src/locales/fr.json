@@ -3800,5 +3800,36 @@
         "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur."
       }
     }
+  },
+  "takeoff": {
+    "title": "Métré",
+    "open": "Métré",
+    "back": "Retour à l’ordre de travail",
+    "hint": "Le métré ne compte que les quantités approuvées par le contrôle qualité.",
+    "empty": "Cet ordre de travail n’a aucun article.",
+    "aboveWarning": "Au-delà de l’ordre de travail :",
+    "filter": {
+      "all": "Tous",
+      "workType": "Type de travaux",
+      "site": "Site",
+      "contractor": "Sous-traitant"
+    },
+    "col": {
+      "lineNo": "Ligne",
+      "code": "Code",
+      "description": "Description",
+      "unit": "Unité",
+      "contractQuantity": "Quantité du contrat",
+      "workOrderQuantity": "Quantité de l’ordre",
+      "executed": "Exécuté",
+      "accepted": "Accepté",
+      "previous": "Précédent",
+      "current": "Actuel",
+      "cumulative": "Cumulé",
+      "remaining": "Restant",
+      "percentDone": "% réalisé",
+      "aboveWorkOrder": "Au-delà de l’ordre",
+      "clientCut": "Déduit par le client"
+    }
   }
 }

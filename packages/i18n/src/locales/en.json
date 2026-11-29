@@ -3800,5 +3800,36 @@
         "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth."
       }
     }
+  },
+  "takeoff": {
+    "title": "Takeoff",
+    "open": "Takeoff",
+    "back": "Back to the work order",
+    "hint": "The takeoff counts QC-approved quantities only.",
+    "empty": "This work order has no items.",
+    "aboveWarning": "Above the work order:",
+    "filter": {
+      "all": "All",
+      "workType": "Work type",
+      "site": "Site",
+      "contractor": "Contractor"
+    },
+    "col": {
+      "lineNo": "Line",
+      "code": "Code",
+      "description": "Description",
+      "unit": "Unit",
+      "contractQuantity": "Contract quantity",
+      "workOrderQuantity": "Work-order quantity",
+      "executed": "Executed",
+      "accepted": "Accepted",
+      "previous": "Previous",
+      "current": "Current",
+      "cumulative": "Cumulative",
+      "remaining": "Remaining",
+      "percentDone": "% done",
+      "aboveWorkOrder": "Above work order",
+      "clientCut": "Cut by client"
+    }
   }
 }
