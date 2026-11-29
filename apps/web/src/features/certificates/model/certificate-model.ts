@@ -1,5 +1,7 @@
 import {
   INVOICE_FILE_CONFLICT_REASONS,
+  TAKEOFF_SHEETS_CONFLICT_REASONS,
+  type TakeoffSheetsConflictReason,
   INVOICE_TEMPLATE_LABELS,
   type InvoiceFileConflictReason,
   type InvoiceTemplateLabel,
@@ -107,6 +109,20 @@ export function invoiceErrorOf(error: unknown): InvoiceError {
       : [],
   );
   return { key: INVOICE_REASON_MESSAGES[known], missing };
+}
+
+export const SHEET_REASON_MESSAGES: Readonly<Record<TakeoffSheetsConflictReason, MessageKey>> = {
+  NOT_ISSUED: 'certificates.sheets.reasons.NOT_ISSUED',
+  VERSION_NOT_FOUND: 'certificates.sheets.reasons.VERSION_NOT_FOUND',
+  NOTHING_OF_KIND: 'certificates.sheets.reasons.NOTHING_OF_KIND',
+};
+
+/** Message of a failed takeoff-sheet download: the 409 reason, else the error code. */
+export function sheetErrorKey(error: unknown): MessageKey {
+  const reason = errorReasonOf(error);
+  return (TAKEOFF_SHEETS_CONFLICT_REASONS as readonly string[]).includes(reason ?? '')
+    ? SHEET_REASON_MESSAGES[reason as TakeoffSheetsConflictReason]
+    : `errors.${errorCodeOf(error)}`;
 }
 
 export const isVersionChanged = (error: unknown): boolean =>

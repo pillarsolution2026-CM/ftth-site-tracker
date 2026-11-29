@@ -22,6 +22,10 @@ import {
   CertificateSchema,
   CreateCertificateRequestSchema,
   InvoiceFileQuerySchema,
+  TakeoffSheetKindSchema,
+  TakeoffSheetsQuerySchema,
+  type TakeoffSheetKind,
+  type TakeoffSheetsQuery,
   XLSX_CONTENT_TYPE,
   type InvoiceFileQuery,
   IssueCertificateRequestSchema,
@@ -50,6 +54,7 @@ import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
 import { ClientCertificateUseCases } from '../application/certificate.use-cases.js';
 import { GetInvoiceFileUseCase } from '../application/invoice-template.use-cases.js';
+import { GetTakeoffSheetsUseCase } from '../application/takeoff-sheets.use-case.js';
 
 /** DELETE …/certificates/:id?expectedVersion=n — the draft's version, as on every write. */
 const DeleteDraftQuerySchema = z.object({ expectedVersion: z.coerce.number().int().min(1) });
@@ -67,6 +72,7 @@ export class CertificatesController {
   constructor(
     @Inject(ClientCertificateUseCases) private readonly certificates: ClientCertificateUseCases,
     @Inject(GetInvoiceFileUseCase) private readonly invoiceFile: GetInvoiceFileUseCase,
+    @Inject(GetTakeoffSheetsUseCase) private readonly sheets: GetTakeoffSheetsUseCase,
   ) {}
 
   @Get('options')
@@ -113,6 +119,30 @@ export class CertificatesController {
     if (textCells.length > 0) {
       response.setHeader('X-Invoice-Text-Cells', encodeURIComponent(textCells.join(',')));
     }
+    sendDownload(response, {
+      stream: Readable.from([file]),
+      contentType: XLSX_CONTENT_TYPE,
+      fileName,
+      sizeBytes: file.length,
+    });
+  }
+
+  /** ADR-063 part 5-B: the civil / installations takeoff sheets of an issued version. */
+  @Get(':certificateId/sheets/:kind.xlsx')
+  @RequirePermission('certificates:read')
+  async takeoffSheets(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Param('kind', new ZodValidationPipe(TakeoffSheetKindSchema)) kind: TakeoffSheetKind,
+    @Query(new ZodValidationPipe(TakeoffSheetsQuerySchema)) query: TakeoffSheetsQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { file, fileName } = await this.sheets.execute({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
+      kind,
+      version: query.version,
+    });
     sendDownload(response, {
       stream: Readable.from([file]),
       contentType: XLSX_CONTENT_TYPE,
