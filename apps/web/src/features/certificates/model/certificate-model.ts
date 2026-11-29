@@ -1,4 +1,8 @@
 import {
+  INVOICE_FILE_CONFLICT_REASONS,
+  INVOICE_TEMPLATE_LABELS,
+  type InvoiceFileConflictReason,
+  type InvoiceTemplateLabel,
   CERTIFICATE_CONFLICT_REASONS,
   CertificateScopeSchema,
   compareExact,
@@ -11,7 +15,7 @@ import {
   type RecordClientApprovalRequest,
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
-import { errorCodeOf, errorReasonOf } from '@/shared/api/bff-client';
+import { ApiClientError, errorCodeOf, errorReasonOf } from '@/shared/api/bff-client';
 
 // ---------------------------------------------------------------------------------------------
 // Display (the only place that rounds; never Number()/parseFloat on money or quantities)
@@ -70,6 +74,39 @@ function knownReason(error: unknown): CertificateConflictReason | null {
 export function certificateErrorKey(error: unknown): MessageKey {
   const reason = knownReason(error);
   return reason ? REASON_MESSAGES[reason] : `errors.${errorCodeOf(error)}`;
+}
+
+export const INVOICE_REASON_MESSAGES: Readonly<Record<InvoiceFileConflictReason, MessageKey>> = {
+  NOT_ISSUED: 'certificates.invoice.reasons.NOT_ISSUED',
+  TEMPLATE_MISSING: 'certificates.invoice.reasons.TEMPLATE_MISSING',
+  TEMPLATE_LABELS_MISSING: 'certificates.invoice.reasons.TEMPLATE_LABELS_MISSING',
+  VERSION_NOT_FOUND: 'certificates.invoice.reasons.VERSION_NOT_FOUND',
+};
+
+export interface InvoiceError {
+  key: MessageKey;
+  /** TEMPLATE_LABELS_MISSING: the Arabic texts of the labels the template lacks. */
+  missing: string[];
+}
+
+/** Message of a failed invoice download: the 409 reason, with the missing labels when given. */
+export function invoiceErrorOf(error: unknown): InvoiceError {
+  const reason = errorReasonOf(error);
+  if (!(INVOICE_FILE_CONFLICT_REASONS as readonly string[]).includes(reason ?? '')) {
+    return { key: `errors.${errorCodeOf(error)}`, missing: [] };
+  }
+  const known = reason as InvoiceFileConflictReason;
+  const details = error instanceof ApiClientError ? error.details : null;
+  const raw =
+    known === 'TEMPLATE_LABELS_MISSING' && typeof details === 'object' && details !== null
+      ? (details as { missing?: unknown }).missing
+      : null;
+  const missing = (Array.isArray(raw) ? raw : []).flatMap((label: unknown) =>
+    typeof label === 'string' && label in INVOICE_TEMPLATE_LABELS
+      ? [INVOICE_TEMPLATE_LABELS[label as InvoiceTemplateLabel]]
+      : [],
+  );
+  return { key: INVOICE_REASON_MESSAGES[known], missing };
 }
 
 export const isVersionChanged = (error: unknown): boolean =>

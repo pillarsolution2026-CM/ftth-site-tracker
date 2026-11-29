@@ -103,6 +103,8 @@ export async function bffVoid(path: string, options: JsonOptions = {}): Promise<
 }
 
 export interface UploadOptions {
+  /** Default POST; the contract invoice template is replaced with PUT. */
+  method?: 'POST' | 'PUT';
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal | undefined;
 }
@@ -141,7 +143,7 @@ function parseJson(text: string): unknown {
 function xhrPost(path: string, form: FormData, options: UploadOptions): Promise<XhrResult> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', path);
+    xhr.open(options.method ?? 'POST', path);
     xhr.withCredentials = true;
     xhr.responseType = 'text';
     xhr.upload.onprogress = (event) => {
@@ -156,4 +158,36 @@ function xhrPost(path: string, form: FormData, options: UploadOptions): Promise<
     options.signal?.addEventListener('abort', () => xhr.abort());
     xhr.send(form);
   });
+}
+
+/**
+ * GET a file through the BFF as a Blob. Errors (e.g. a 409 with `details.reason`) come back as
+ * ApiClientError, which a plain `<a download>` link could not show.
+ */
+export async function bffBlob(path: string): Promise<Blob> {
+  let response = await send(path, {});
+  if (response.status === 401) {
+    const error = toClientError(
+      401,
+      await response
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    if (error.code === 'TOKEN_EXPIRED') response = await send(path, {});
+  }
+  if (!response.ok) throw toClientError(response.status, await response.json().catch(() => null));
+  return response.blob();
+}
+
+/** Saves a Blob through a temporary link (the browser download). */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

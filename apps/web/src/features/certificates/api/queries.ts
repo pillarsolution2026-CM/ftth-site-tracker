@@ -9,6 +9,7 @@ import type {
 import {
   createCertificate,
   deleteCertificate,
+  downloadInvoice,
   getCertificate,
   getCertificateOptions,
   issueCertificate,
@@ -101,5 +102,12 @@ export function useRecordClientApproval(projectId: string, id: string) {
   return useMutation({
     mutationFn: (body: RecordClientApprovalRequest) => recordClientApproval(projectId, id, body),
     onSuccess: invalidate,
+  });
+}
+
+export function useDownloadInvoice(projectId: string, id: string) {
+  return useMutation({
+    mutationFn: (input: { version: number; fileName: string }) =>
+      downloadInvoice(projectId, id, input.version, input.fileName),
   });
 }
