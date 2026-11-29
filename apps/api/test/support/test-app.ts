@@ -24,6 +24,17 @@ export interface ProviderOverride {
   value: unknown;
 }
 
+/**
+ * The env schema wants a POSIX-style absolute root (`/...`). On Windows the temp directory is
+ * `C:\...`: use it without the drive letter and with forward slashes (resolved on the current
+ * drive, so TEMP must be on the drive the tests run from). A no-op on Linux (CI).
+ */
+function storageRootEnv(directory: string): string {
+  return process.platform === 'win32'
+    ? directory.replace(/^[A-Za-z]:/, '').replaceAll('\\', '/')
+    : directory;
+}
+
 /** Boots the real application against the given PostGIS database and applies the dev seed. */
 export async function createTestContext(
   databaseUrl: string,
@@ -36,7 +47,7 @@ export async function createTestContext(
     DATABASE_URL: databaseUrl,
     REDIS_URL: 'redis://localhost:6379',
     STORAGE_DRIVER: 'fs',
-    STORAGE_FS_ROOT: storageRoot,
+    STORAGE_FS_ROOT: storageRootEnv(storageRoot),
     JWT_ACCESS_SECRET: 'integration-test-secret-integration-test-secret',
     CORS_ORIGINS: 'http://localhost:3000',
     // Generous by default so suites that log in repeatedly never trip the limiter.

@@ -204,6 +204,16 @@ describe('performer of a work line', () => {
     );
     expect(full).toMatchObject({ outcome: 'rejected', code: 'CONTRACTOR_QUANTITY_EXCEEDED' });
     if (first.outcome !== 'applied') return;
+    // ADR-063: the work is rejected on its lines (one decision each); the phone's status follows.
+    await ctx.pool.query(
+      `INSERT INTO execution_line_decisions
+         (project_id, update_id, line_no, decision_no, decision, reason, decided_by)
+       SELECT l.project_id, l.update_id, l.line_no, 1, 'reject', 'test', u.user_id
+       FROM execution_update_lines l
+       JOIN execution_updates u ON u.id = l.update_id AND u.project_id = l.project_id
+       WHERE l.update_id = $1`,
+      [first.updateId],
+    );
     await ctx.pool.query(
       `UPDATE execution_updates SET status = 'rejected', review_reason = 'test' WHERE id = $1`,
       [first.updateId],

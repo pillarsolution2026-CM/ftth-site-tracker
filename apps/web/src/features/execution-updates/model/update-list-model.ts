@@ -1,10 +1,23 @@
 import type { MessageKey } from '@ftth/i18n';
-import type { DrawingKind, UpdateFlag, UpdateListQuery, UpdateStatus } from '@ftth/shared';
+import type {
+  DrawingKind,
+  LineReviewStatus,
+  UpdateFlag,
+  UpdateListQuery,
+  UpdateStatus,
+} from '@ftth/shared';
 
 export const UPDATES_PAGE_SIZE = 20;
 
-export type StatusFilter = UpdateStatus | 'all';
-export const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'pending', 'approved', 'rejected'];
+/** ADR-063: the list is filtered by the review state of its lines. */
+export type StatusFilter = LineReviewStatus | 'all';
+export const STATUS_FILTERS: readonly StatusFilter[] = [
+  'all',
+  'pending',
+  'returned',
+  'approved',
+  'rejected',
+];
 
 export function isStatusFilter(value: string): value is StatusFilter {
   return (STATUS_FILTERS as readonly string[]).includes(value);
@@ -12,9 +25,10 @@ export function isStatusFilter(value: string): value is StatusFilter {
 
 export const FILTER_LABEL: Record<StatusFilter, MessageKey> = {
   all: 'updatesList.filter.all',
-  pending: 'updatesList.status.pending',
-  approved: 'updatesList.status.approved',
-  rejected: 'updatesList.status.rejected',
+  pending: 'updatesList.review.status.pending',
+  returned: 'updatesList.review.status.returned',
+  approved: 'updatesList.review.status.approved',
+  rejected: 'updatesList.review.status.rejected',
 };
 
 export const STATUS_LABEL: Record<UpdateStatus, MessageKey> = {
@@ -47,7 +61,7 @@ export function listQuery(
   page: number,
 ): Partial<UpdateListQuery> & { limit: number; offset: number } {
   return {
-    ...(status === 'all' ? {} : { status }),
+    ...(status === 'all' ? {} : { lineStatus: status }),
     ...(siteId ? { siteId } : {}),
     limit: UPDATES_PAGE_SIZE,
     offset: (Math.max(page, 1) - 1) * UPDATES_PAGE_SIZE,

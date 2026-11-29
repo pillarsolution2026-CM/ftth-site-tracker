@@ -1,0 +1,262 @@
+'use client';
+
+import type { LineReviewState, UpdateListItem, UpdateListLine } from '@ftth/shared';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { Textarea } from '@/shared/ui/form-controls';
+import { Ltr } from '@/shared/ui/ltr';
+import { Notice } from '@/shared/ui/notice';
+import { useI18n } from '@/shared/i18n/locale-provider';
+import { formatDateTime } from '@/shared/lib/format';
+import type { LineReviewController } from '../hooks/use-line-review';
+import { useLineActions } from '../hooks/use-line-actions';
+import {
+  availableDecisions,
+  DECISION_LABEL,
+  formVolume,
+  isDimensioned,
+  isLocked,
+  isReviewable,
+  LINE_STATUS_ICON,
+  LINE_STATUS_LABEL,
+  lineKey,
+  lineStatusOf,
+  reasonNeeded,
+} from '../model/line-review-model';
+
+/** Review status of a line: a mark and a word, never colour alone. */
+export function LineStatusBadge({ line }: { line: UpdateListLine }) {
+  const { t } = useI18n();
+  const status = lineStatusOf(line);
+  return (
+    <span
+      data-line-status={status}
+      className="inline-flex items-center gap-1 rounded-md border border-(--color-border) px-2 py-0.5 text-sm font-semibold"
+    >
+      <span aria-hidden="true">{LINE_STATUS_ICON[status]}</span>
+      {t(LINE_STATUS_LABEL[status])}
+    </span>
+  );
+}
+
+/** Every decision and correction of the line (append-only): who, when, why, quantity before → after. */
+export function LineHistory({ review }: { review: LineReviewState }) {
+  const { t, locale } = useI18n();
+  const count = review.decisions.length + review.corrections.length;
+  if (count === 0) return null;
+  return (
+    <details className="text-sm" data-line-history>
+      <summary className="cursor-pointer">{t('updatesList.review.history', { count })}</summary>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 pt-1">
+        {review.decisions.map((entry) => (
+          <li key={`d${entry.decisionNo}`} data-decision={entry.decision}>
+            <span className="font-semibold">{t(DECISION_LABEL[entry.decision])}</span>
+            {' · '}
+            {entry.decidedByName}
+            {' · '}
+            <Ltr>{formatDateTime(entry.decidedAt, locale)}</Ltr>
+            {entry.reason
+              ? ` · ${t('updatesList.review.reasonIs', { reason: entry.reason })}`
+              : null}
+          </li>
+        ))}
+        {review.corrections.map((entry) => (
+          <li key={`c${entry.correctionNo}`} data-correction={entry.correctionNo}>
+            <span className="font-semibold">{t('updatesList.review.correction')}</span>
+            {' · '}
+            {entry.correctedByName}
+            {' · '}
+            <Ltr>{formatDateTime(entry.correctedAt, locale)}</Ltr>
+            {' · '}
+            <Ltr>{`${entry.quantityBefore} → ${entry.quantityAfter}`}</Ltr>
+            {entry.note ? ` · ${entry.note}` : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function DimensionField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Input
+      id={id}
+      label={label}
+      value={value}
+      inputMode="decimal"
+      dir="ltr"
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+interface LineActionsProps {
+  review: LineReviewController;
+  update: UpdateListItem;
+  line: UpdateListLine;
+}
+
+/** Approve / reject / return (QC) and «صحّح الكمية» (the supervisor of a returned line). */
+export function LineActions({ review, update, line }: LineActionsProps) {
+  const { t } = useI18n();
+  const actions = useLineActions(review, update, line);
+  const key = lineKey(update.id, line.lineNo);
+  const state = line.review;
+  const { mode } = actions;
+  const dimensioned = isDimensioned(line);
+  const volume = formVolume(actions.form);
+
+  return (
+    <div className="flex flex-col gap-2" data-line-actions={key}>
+      {isLocked(line) ? (
+        <p className="m-0 text-sm" data-locked>
+          <span aria-hidden="true">🔒</span> {t('updatesList.review.locked')}
+        </p>
+      ) : null}
+      {state?.status === 'returned' && state.reason ? (
+        <p className="m-0 text-sm" data-return-reason>
+          <span className="font-semibold">{t('updatesList.review.returnReason')}</span>{' '}
+          {state.reason}
+        </p>
+      ) : null}
+      {state?.status === 'rejected' && state.reason ? (
+        <p className="m-0 text-sm">
+          <span className="font-semibold">{t('updatesList.review.rejectReason')}</span>{' '}
+          {state.reason}
+        </p>
+      ) : null}
+      {isReviewable(line) && mode === null ? (
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label={t('updatesList.review.actions')}
+        >
+          {availableDecisions(line).map((decision) => (
+            <Button
+              key={decision}
+              variant={decision === 'approve' ? 'primary' : 'outline'}
+              disabled={review.busy}
+              onClick={() => void actions.startDecision(decision)}
+            >
+              {t(DECISION_LABEL[decision])}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {line.canCorrect && mode === null ? (
+        <div>
+          <Button variant="outline" onClick={actions.startCorrection}>
+            {t('updatesList.review.correct.open')}
+          </Button>
+        </div>
+      ) : null}
+      {mode !== null && mode !== 'correct' ? (
+        <form
+          noValidate
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void actions.submitDecision();
+          }}
+        >
+          <Textarea
+            id={`reason-${key}`}
+            label={t(
+              reasonNeeded(mode, state)
+                ? 'updatesList.review.reason'
+                : 'updatesList.review.reasonOptional',
+            )}
+            value={actions.reason}
+            required
+            onChange={(event) => actions.setReason(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={review.busy}>
+              {t(DECISION_LABEL[mode])}
+            </Button>
+            <Button variant="outline" onClick={actions.close}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {mode === 'correct' ? (
+        <form
+          noValidate
+          className="flex flex-col gap-2"
+          aria-label={t('updatesList.review.correct.open')}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void actions.submitCorrection();
+          }}
+        >
+          {dimensioned ? (
+            <>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <DimensionField
+                  id={`len-${key}`}
+                  label={t('updatesList.review.correct.length')}
+                  value={actions.form.lengthM}
+                  onChange={(lengthM) => actions.setForm({ ...actions.form, lengthM })}
+                />
+                <DimensionField
+                  id={`wid-${key}`}
+                  label={t('updatesList.review.correct.width')}
+                  value={actions.form.widthM}
+                  onChange={(widthM) => actions.setForm({ ...actions.form, widthM })}
+                />
+                <DimensionField
+                  id={`dep-${key}`}
+                  label={t('updatesList.review.correct.depth')}
+                  value={actions.form.depthM}
+                  onChange={(depthM) => actions.setForm({ ...actions.form, depthM })}
+                />
+              </div>
+              <p className="m-0 text-sm" data-volume>
+                {t('updatesList.review.correct.volume')} <Ltr>{volume ?? '—'}</Ltr>{' '}
+                {t('qc.cubicUnit')}
+              </p>
+            </>
+          ) : (
+            <Input
+              id={`qty-${key}`}
+              label={t('updatesList.review.correct.quantity', { unit: line.unit })}
+              value={actions.form.quantity}
+              inputMode="decimal"
+              dir="ltr"
+              required
+              onChange={(event) =>
+                actions.setForm({ ...actions.form, quantity: event.target.value })
+              }
+            />
+          )}
+          <Textarea
+            id={`note-${key}`}
+            label={t('updatesList.review.correct.note')}
+            value={actions.form.note}
+            onChange={(event) => actions.setForm({ ...actions.form, note: event.target.value })}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={review.busy}>
+              {t('updatesList.review.correct.send')}
+            </Button>
+            <Button variant="outline" onClick={actions.close}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {actions.error ? <Notice kind="error">{t(actions.error)}</Notice> : null}
+    </div>
+  );
+}

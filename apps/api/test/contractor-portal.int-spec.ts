@@ -204,6 +204,16 @@ async function recordWork(work: RecordedWork): Promise<string> {
       `UPDATE execution_updates SET status = $2, review_reason = $3 WHERE id = $1`,
       [updateId, work.status, work.reason ?? null],
     );
+    // ADR-063: the status of work lives on its lines (one decision each), like the 0032 backfill.
+    await ctx.pool.query(
+      `INSERT INTO execution_line_decisions
+         (project_id, update_id, line_no, decision_no, decision, reason, decided_by)
+       SELECT project_id, update_id, line_no, 1,
+              CASE $2 WHEN 'approved' THEN 'approve' ELSE 'reject' END,
+              CASE $2 WHEN 'approved' THEN NULL ELSE COALESCE($3, 'x') END, $4
+       FROM execution_update_lines WHERE update_id = $1`,
+      [updateId, work.status, work.reason ?? null, world.userIds.supervisor1],
+    );
   }
   return updateId;
 }

@@ -1750,7 +1750,7 @@
         "modelHint": "Model space (الشاشة دي مفيهاش Layouts)",
         "grid": "Display drawing grid (F7)",
         "snap": "Snap mode (F9)",
-        "snapMenu": "Snap mode options",
+        "snapMenu": "Object Snap overrides",
         "polarSnap": "Polar Snap",
         "gridSnap": "Grid Snap",
         "snapSettings": "Snap Settings...",
@@ -1781,7 +1781,6 @@
         "snapFrom": "From",
         "snapM2p": "Mid Between 2 Points",
         "snapNone": "None",
-        "snapMenu": "Object Snap overrides",
         "polarTip": "Polar",
         "trackTip": "Object Snap Tracking",
         "cycleTitle": "Selection",
@@ -3744,6 +3743,62 @@
       "REVISION_OUTDATED": "على إصدار قديم",
       "FEATURE_REMOVED": "العنصر اتشال من الرسمة"
     },
-    "none": "مفيش"
+    "none": "مفيش",
+    "review": {
+      "status": {
+        "pending": "مستني المراجعة",
+        "approved": "اتقبل",
+        "rejected": "اترفض",
+        "returned": "مرجّع لتصحيح الكمية"
+      },
+      "decision": {
+        "approve": "اعتمد",
+        "reject": "ارفض",
+        "return": "رجّع لتصحيح الكمية"
+      },
+      "actions": "قرار المراجعة",
+      "select": "اختار البند {code}",
+      "selectAll": "اختار كل البنود المستنية",
+      "approveSelected": "اعتماد المحدد",
+      "selectedCount": "المحدد: {count}",
+      "reason": "السبب (مطلوب)",
+      "reasonOptional": "السبب (اختياري)",
+      "reasonRequired": "اكتب السبب الأول",
+      "reasonIs": "السبب: {reason}",
+      "returnReason": "سبب الإرجاع:",
+      "rejectReason": "سبب الرفض:",
+      "locked": "البند ده في شهادة العميل، فقراره مقفول",
+      "quantityInForce": "الكمية المعتمدة:",
+      "history": "سجل القرارات والتصحيحات ({count})",
+      "correction": "تصحيح كمية",
+      "above": {
+        "title": "الاعتماد ده هيخلي الكمية المقبولة أكبر من كمية أمر الشغل. تكمّل؟",
+        "workOrderQuantity": "كمية أمر الشغل",
+        "acceptedQuantity": "الكمية المقبولة",
+        "confirm": "أيوه، اعتمد برضه"
+      },
+      "correct": {
+        "open": "صحّح الكمية",
+        "quantity": "الكمية الصح ({unit})",
+        "length": "الطول (م)",
+        "width": "العرض (م)",
+        "depth": "العمق (م)",
+        "volume": "الكمية = الطول × العرض × العمق =",
+        "note": "ملاحظة (اختياري)",
+        "send": "ابعت التصحيح",
+        "invalidQuantity": "اكتب كمية صح أكبر من صفر (لحد 4 أرقام عشرية)",
+        "invalidDimensions": "اكتب الطول والعرض والعمق بأرقام أكبر من صفر"
+      },
+      "conflict": {
+        "DECISION_CHANGED": "حد غيّر قرار البند ده أو اتصحّحت كميته. حدّثنا القايمة، راجع الوضع الجديد وجرّب تاني.",
+        "REASON_REQUIRED": "الرفض أو الإرجاع أو تغيير قرار قديم لازم له سبب.",
+        "SAME_DECISION": "البند ده عليه نفس القرار بالفعل.",
+        "LINE_IN_CERTIFICATE": "البند ده دخل شهادة عميل، فقراره اتقفل.",
+        "ABOVE_WORK_ORDER": "الكمية المقبولة هتعدّي كمية أمر الشغل.",
+        "LINE_NOT_RETURNED": "البند ده مش مرجّع لتصحيح الكمية.",
+        "NOT_OWN_LINE": "المشرف اللي سجّل البند بس هو اللي يصحّحه.",
+        "QUANTITY_NOT_VOLUME": "الكمية لازم تساوي الطول × العرض × العمق."
+      }
+    }
   }
 }

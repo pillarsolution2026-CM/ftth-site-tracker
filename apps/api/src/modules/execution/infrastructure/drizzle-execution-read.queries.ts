@@ -177,10 +177,9 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
       sql`SELECT i.id, i.work_order_id, o.number, i.line_no, i.code, i.description, i.unit,
                  i.quantity::text AS quantity, i.work_type, i.contract_item_id,
                  COALESCE((
-                   SELECT sum(l.quantity) FROM execution_update_lines l
-                   JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
+                   SELECT sum(l.quantity) FROM execution_line_state l
                    WHERE l.project_id = i.project_id AND l.work_order_item_id = i.id
-                     AND u.status <> 'rejected'), 0)::text AS recorded
+                     AND l.status <> 'rejected'), 0)::text AS recorded
           FROM work_order_items i
           JOIN work_orders o ON o.project_id = i.project_id AND o.id = i.work_order_id
           WHERE i.project_id = ${projectId} AND ${inScope}
@@ -202,9 +201,8 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                  cl.scope, cl.quantity::text AS quantity,
                  to_char(r.registered_on, 'YYYY-MM-DD') AS registered_on,
                  COALESCE((
-                   SELECT sum(l.quantity) FROM execution_update_lines l
-                   JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
-                   WHERE l.contractor_line_id = cl.id AND u.status <> 'rejected'), 0)::text AS recorded
+                   SELECT sum(l.quantity) FROM execution_line_state l
+                   WHERE l.contractor_line_id = cl.id AND l.status <> 'rejected'), 0)::text AS recorded
           FROM contractor_lines cl
           JOIN contractor_registrations r ON r.project_id = cl.project_id AND r.id = cl.registration_id
           JOIN contractors c ON c.id = r.contractor_id

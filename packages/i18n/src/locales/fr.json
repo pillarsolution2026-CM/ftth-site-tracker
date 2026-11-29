@@ -1750,7 +1750,7 @@
         "modelHint": "Espace objet (cet écran n'a pas de présentations)",
         "grid": "Afficher la grille du dessin (F7)",
         "snap": "Mode d'accrochage (F9)",
-        "snapMenu": "Options du mode d'accrochage",
+        "snapMenu": "Accrochages ponctuels",
         "polarSnap": "Accrochage polaire",
         "gridSnap": "Accrochage à la grille",
         "snapSettings": "Paramètres d'accrochage...",
@@ -1781,7 +1781,6 @@
         "snapFrom": "Depuis",
         "snapM2p": "Milieu entre 2 points",
         "snapNone": "Aucun",
-        "snapMenu": "Accrochages ponctuels",
         "polarTip": "Polaire",
         "trackTip": "Repérage par accrochage aux objets",
         "cycleTitle": "Sélection",
@@ -3744,6 +3743,62 @@
       "REVISION_OUTDATED": "Sur une ancienne révision",
       "FEATURE_REMOVED": "Élément retiré du plan"
     },
-    "none": "Aucune"
+    "none": "Aucune",
+    "review": {
+      "status": {
+        "pending": "En attente de contrôle",
+        "approved": "Approuvée",
+        "rejected": "Rejetée",
+        "returned": "Renvoyée pour correction"
+      },
+      "decision": {
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "return": "Renvoyer pour correction de quantité"
+      },
+      "actions": "Décision de contrôle",
+      "select": "Sélectionner la ligne {code}",
+      "selectAll": "Sélectionner toutes les lignes en attente",
+      "approveSelected": "Approuver la sélection",
+      "selectedCount": "Sélection : {count}",
+      "reason": "Motif (obligatoire)",
+      "reasonOptional": "Motif (facultatif)",
+      "reasonRequired": "Écrivez d'abord le motif",
+      "reasonIs": "Motif : {reason}",
+      "returnReason": "Motif du renvoi :",
+      "rejectReason": "Motif du rejet :",
+      "locked": "Cette ligne est dans un certificat client : sa décision est verrouillée",
+      "quantityInForce": "Quantité retenue :",
+      "history": "Décisions et corrections ({count})",
+      "correction": "Correction de quantité",
+      "above": {
+        "title": "Cette approbation porte la quantité acceptée au-dessus de la quantité de l'ordre de travail. Continuer ?",
+        "workOrderQuantity": "Quantité de l'ordre de travail",
+        "acceptedQuantity": "Quantité acceptée",
+        "confirm": "Oui, approuver quand même"
+      },
+      "correct": {
+        "open": "Corriger la quantité",
+        "quantity": "Quantité correcte ({unit})",
+        "length": "Longueur (m)",
+        "width": "Largeur (m)",
+        "depth": "Profondeur (m)",
+        "volume": "Quantité = longueur × largeur × profondeur =",
+        "note": "Note (facultative)",
+        "send": "Envoyer la correction",
+        "invalidQuantity": "Saisissez une quantité supérieure à zéro (4 décimales au plus)",
+        "invalidDimensions": "Saisissez la longueur, la largeur et la profondeur (nombres supérieurs à zéro)"
+      },
+      "conflict": {
+        "DECISION_CHANGED": "Quelqu'un a changé la décision de cette ligne ou sa quantité a été corrigée. La liste a été rechargée : vérifiez le nouvel état et réessayez.",
+        "REASON_REQUIRED": "Rejeter, renvoyer ou changer une décision antérieure exige un motif.",
+        "SAME_DECISION": "La ligne a déjà cette décision.",
+        "LINE_IN_CERTIFICATE": "La ligne est dans un certificat client : sa décision est verrouillée.",
+        "ABOVE_WORK_ORDER": "La quantité acceptée dépasserait celle de l'ordre de travail.",
+        "LINE_NOT_RETURNED": "Cette ligne n'est pas renvoyée pour correction de quantité.",
+        "NOT_OWN_LINE": "Seul le superviseur qui a enregistré la ligne peut la corriger.",
+        "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur."
+      }
+    }
   }
 }

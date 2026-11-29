@@ -1,0 +1,235 @@
+import { updateStatusOf, type LineReviewState, type UpdateLineRef } from '@ftth/shared';
+import { sql, type SQL } from 'drizzle-orm';
+import type { DomainEventInput } from '../../../common/event-log.port.js';
+import { lockProjectForSync } from '../../../common/project-sync-lock.js';
+import { toDecimalText } from '../../../common/decimal-text.js';
+import type { Database, DbHandle } from '../../../db/db.module.js';
+import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
+import { rowsOf, uuidArray } from '../../../db/sql.js';
+import type {
+  LineFacts,
+  LineReviewTx,
+  LineReviewUnitOfWork,
+} from '../application/line-review.ports.js';
+import type { ExecutionScope } from '../application/ports.js';
+import type { ItemAcceptance } from '../domain/line-review.js';
+import { mapReviewState, REVIEW_STATE_JSON, type ReviewStateRow } from './line-review-sql.js';
+
+/** `<updateId>:<lineNo>`: the key a line has in events and in lookups. */
+export const lineKey = (ref: UpdateLineRef): string => `${ref.updateId}:${ref.lineNo}`;
+
+function keyArray(refs: readonly UpdateLineRef[]): SQL {
+  if (refs.length === 0) return sql`ARRAY[]::text[]`;
+  return sql`ARRAY[${sql.join(
+    refs.map((ref) => sql`${lineKey(ref)}`),
+    sql`, `,
+  )}]::text[]`;
+}
+
+/** The line key as SQL, matching `keyArray` (alias `ls` of the view). */
+const LINE_KEY_SQL = sql`(ls.update_id::text || ':' || ls.line_no::text)`;
+
+export class DrizzleLineReviewTx implements LineReviewTx {
+  private readonly events: DrizzleEventLog;
+
+  constructor(
+    private readonly db: DbHandle,
+    private readonly lockTimeoutMs: number,
+  ) {
+    this.events = new DrizzleEventLog(db);
+  }
+
+  lockProject(projectId: string): Promise<void> {
+    return lockProjectForSync(this.db, projectId, this.lockTimeoutMs);
+  }
+
+  async lockLines(
+    projectId: string,
+    refs: readonly UpdateLineRef[],
+    scope: ExecutionScope,
+  ): Promise<LineFacts[]> {
+    // The reach of the drawing the update was recorded on (ADR-054); a line outside it is absent.
+    const inScope =
+      scope.kind === 'project'
+        ? sql`true`
+        : scope.siteIds.length === 0
+          ? sql`false`
+          : sql`d.site_id = ANY(${uuidArray(scope.siteIds)})`;
+    const rows = await rowsOf<{
+      update_id: string;
+      line_no: number;
+      status: LineFacts['status'];
+      quantity: string;
+      decision_count: number;
+      correction_count: number;
+      work_order_item_id: string;
+      contractor_line_id: string | null;
+      recorded_by: string;
+      length_m: string | null;
+      width_m: string | null;
+      depth_m: string | null;
+    }>(
+      this.db,
+      sql`SELECT ls.update_id, ls.line_no, ls.status, ls.quantity::text AS quantity,
+                 ls.decision_count, ls.correction_count, ls.work_order_item_id,
+                 ls.contractor_line_id, u.user_id AS recorded_by,
+                 l.length_m::text AS length_m, l.width_m::text AS width_m, l.depth_m::text AS depth_m
+          FROM execution_updates u
+          JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
+          JOIN site_drawings d
+            ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
+          JOIN execution_line_state ls ON ls.project_id = u.project_id AND ls.update_id = u.id
+          JOIN execution_update_lines l ON l.update_id = ls.update_id AND l.line_no = ls.line_no
+          WHERE u.project_id = ${projectId} AND ${LINE_KEY_SQL} = ANY(${keyArray(refs)})
+            AND ${inScope}
+          ORDER BY u.id, ls.line_no
+          FOR UPDATE OF u`,
+    );
+    return rows.map((row) => ({
+      updateId: row.update_id,
+      lineNo: row.line_no,
+      status: row.status,
+      quantity: toDecimalText(row.quantity),
+      decisionCount: row.decision_count,
+      correctionCount: row.correction_count,
+      workOrderItemId: row.work_order_item_id,
+      contractorLineId: row.contractor_line_id,
+      recordedBy: row.recorded_by,
+      dimensions:
+        row.length_m === null || row.width_m === null || row.depth_m === null
+          ? null
+          : {
+              lengthM: toDecimalText(row.length_m),
+              widthM: toDecimalText(row.width_m),
+              depthM: toDecimalText(row.depth_m),
+            },
+    }));
+  }
+
+  async linesInCertificate(): Promise<Set<string>> {
+    // Client certificates arrive with part 4 of ADR-063; until then no line can be in one. That
+    // part replaces this body with a lookup of the certificate lines.
+    return new Set();
+  }
+
+  async acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]> {
+    const rows = await rowsOf<{ id: string; code: string; quantity: string; accepted: string }>(
+      this.db,
+      sql`SELECT i.id, i.code, i.quantity::text AS quantity,
+                 COALESCE((SELECT sum(s.quantity) FROM execution_line_state s
+                           WHERE s.project_id = i.project_id AND s.work_order_item_id = i.id
+                             AND s.status = 'approved'), 0)::text AS accepted
+          FROM work_order_items i
+          WHERE i.project_id = ${projectId} AND i.id = ANY(${uuidArray(itemIds)})
+          ORDER BY i.id`,
+    );
+    return rows.map((row) => ({
+      workOrderItemId: row.id,
+      code: row.code,
+      workOrderQuantity: toDecimalText(row.quantity),
+      acceptedNow: toDecimalText(row.accepted),
+    }));
+  }
+
+  async contractorWouldExceed(
+    projectId: string,
+    line: LineFacts,
+    newQuantity: string,
+  ): Promise<boolean> {
+    if (line.contractorLineId === null) return false;
+    const [row] = await rowsOf<{ exceeded: boolean }>(
+      this.db,
+      sql`SELECT (${newQuantity}::numeric + COALESCE((
+                   SELECT sum(s.quantity) FROM execution_line_state s
+                   WHERE s.contractor_line_id = cl.id AND s.status <> 'rejected'
+                     AND NOT (s.update_id = ${line.updateId} AND s.line_no = ${line.lineNo})
+                 ), 0)) > cl.quantity AS exceeded
+          FROM contractor_lines cl
+          WHERE cl.project_id = ${projectId} AND cl.id = ${line.contractorLineId}
+          FOR UPDATE OF cl`,
+    );
+    return row?.exceeded === true;
+  }
+
+  async insertDecision(input: Parameters<LineReviewTx['insertDecision']>[0]): Promise<void> {
+    const { line, input: decision } = input;
+    await this.db.execute(
+      sql`INSERT INTO execution_line_decisions
+            (project_id, update_id, line_no, decision_no, decision, reason, decided_by, decided_at)
+          VALUES (${input.projectId}, ${line.updateId}, ${line.lineNo}, ${line.decisionCount + 1},
+                  ${decision.decision}, ${decision.reason}, ${input.deciderId}, ${input.at})`,
+    );
+  }
+
+  async insertCorrection(input: Parameters<LineReviewTx['insertCorrection']>[0]): Promise<void> {
+    const { line, dimensions } = input;
+    await this.db.execute(
+      sql`INSERT INTO execution_line_corrections
+            (project_id, update_id, line_no, correction_no, decision_no, quantity_before,
+             quantity_after, length_m, width_m, depth_m, note, corrected_by, corrected_at)
+          VALUES (${input.projectId}, ${line.updateId}, ${line.lineNo}, ${line.correctionCount + 1},
+                  ${line.decisionCount}, ${line.quantity}::numeric, ${input.quantityAfter}::numeric,
+                  ${dimensions?.lengthM ?? null}::numeric, ${dimensions?.widthM ?? null}::numeric,
+                  ${dimensions?.depthM ?? null}::numeric, ${input.note}, ${input.correctorId},
+                  ${input.at})`,
+    );
+  }
+
+  async refreshUpdateStatus(projectId: string, updateId: string, at: Date): Promise<void> {
+    const states = await rowsOf<{ status: LineReviewState['status'] }>(
+      this.db,
+      sql`SELECT status FROM execution_line_state
+          WHERE project_id = ${projectId} AND update_id = ${updateId}`,
+    );
+    const status = updateStatusOf(states.map((state) => state.status));
+    // The phone reads the update status (and the reason of a rejection): the latest decision of
+    // the update tells who and why. The update guard allows exactly these columns to change and
+    // bumps `sync_seq` so the phone pulls it.
+    const [latest] = await rowsOf<{ decided_by: string; reason: string | null }>(
+      this.db,
+      sql`SELECT decided_by, reason FROM execution_line_decisions
+          WHERE project_id = ${projectId} AND update_id = ${updateId}
+          ORDER BY decided_at DESC, line_no DESC, decision_no DESC LIMIT 1`,
+    );
+    const decided = status !== 'pending' && latest !== undefined;
+    await this.db.execute(
+      sql`UPDATE execution_updates
+          SET status = ${status},
+              review_reason = ${decided && status === 'rejected' ? latest.reason : null},
+              reviewed_by = ${decided ? latest.decided_by : null},
+              reviewed_at = ${decided ? at : null}
+          WHERE project_id = ${projectId} AND id = ${updateId}
+            AND (status IS DISTINCT FROM ${status})`,
+    );
+  }
+
+  async readStates(projectId: string, refs: readonly UpdateLineRef[]): Promise<LineReviewState[]> {
+    const rows = await rowsOf<{ state: ReviewStateRow }>(
+      this.db,
+      sql`SELECT ${REVIEW_STATE_JSON} AS state
+          FROM execution_line_state ls
+          WHERE ls.project_id = ${projectId} AND ${LINE_KEY_SQL} = ANY(${keyArray(refs)})
+          ORDER BY ls.update_id, ls.line_no`,
+    );
+    const byKey = new Map(rows.map((row) => [lineKey(row.state), mapReviewState(row.state)]));
+    return refs.flatMap((ref) => {
+      const state = byKey.get(lineKey(ref));
+      return state ? [state] : [];
+    });
+  }
+
+  appendEvent(event: DomainEventInput): Promise<void> {
+    return this.events.append(event);
+  }
+}
+
+export class DrizzleLineReviewUnitOfWork implements LineReviewUnitOfWork {
+  constructor(
+    private readonly db: Database,
+    private readonly lockTimeoutMs: number,
+  ) {}
+
+  run<T>(work: (tx: LineReviewTx) => Promise<T>): Promise<T> {
+    return this.db.transaction((tx) => work(new DrizzleLineReviewTx(tx, this.lockTimeoutMs)));
+  }
+}

@@ -1,18 +1,22 @@
 'use client';
 
 import type { UpdateListItem, UpdateListLine } from '@ftth/shared';
+import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { DrawingKindBadge } from '@/shared/ui/drawing-kind-badge';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Ltr } from '@/shared/ui/ltr';
 import { Pagination } from '@/shared/ui/pagination';
-import { Select } from '@/shared/ui/form-controls';
+import { Checkbox, Select } from '@/shared/ui/form-controls';
+import { Notice } from '@/shared/ui/notice';
 import { PageHeader } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { updatePhotoUrl } from '../api/updates-api';
+import { useLineReview, type LineReviewController } from '../hooks/use-line-review';
 import { useUpdateList } from '../hooks/use-update-list';
+import { isSelectable, lineKey } from '../model/line-review-model';
 import {
   drawingLabel,
   FILTER_LABEL,
@@ -25,6 +29,7 @@ import {
   type StatusFilter,
 } from '../model/update-list-model';
 import { LineDimensionsText } from './line-dimensions';
+import { LineActions, LineHistory, LineStatusBadge } from './line-review';
 import { UpdateElement } from './update-element';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -36,8 +41,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function LineRow({ line }: { line: UpdateListLine }) {
+function LineRow({
+  update,
+  line,
+  review,
+}: {
+  update: UpdateListItem;
+  line: UpdateListLine;
+  review: LineReviewController;
+}) {
   const { t } = useI18n();
+  const key = lineKey(update.id, line.lineNo);
+  const inForce = line.review?.quantity ?? line.quantity;
   const performer =
     line.performer === null
       ? null
@@ -47,8 +62,20 @@ function LineRow({ line }: { line: UpdateListLine }) {
           ? `${line.performer.contractorName} — ${line.performer.scope}`
           : line.performer.contractorName;
   return (
-    <li className="flex flex-col gap-0.5 border-t border-(--color-border) py-1 first:border-t-0">
-      <span>
+    <li
+      className="flex flex-col gap-1 border-t border-(--color-border) py-2 first:border-t-0"
+      data-line={key}
+    >
+      <span className="flex flex-wrap items-center gap-2">
+        {isSelectable(line) ? (
+          <Checkbox
+            id={`select-${key}`}
+            label={t('updatesList.review.select', { code: line.itemCode })}
+            checked={review.selected.has(key)}
+            onChange={() => review.toggle(update.id, line.lineNo)}
+          />
+        ) : null}
+        <LineStatusBadge line={line} />
         <span className="font-semibold">
           {t(line.role === 'work' ? 'updatesList.line.work' : 'updatesList.line.material')}
         </span>
@@ -67,11 +94,26 @@ function LineRow({ line }: { line: UpdateListLine }) {
         {t('updatesList.line.workOrder', { number: line.workOrderNumber })}
         {performer ? ` · ${performer}` : null}
       </span>
+      {inForce !== line.quantity ? (
+        <span className="text-sm" data-quantity-in-force>
+          {t('updatesList.review.quantityInForce')} <Ltr>{inForce}</Ltr> {line.unit}
+        </span>
+      ) : null}
+      {line.review ? <LineHistory review={line.review} /> : null}
+      <LineActions review={review} update={update} line={line} />
     </li>
   );
 }
 
-export function UpdateCard({ projectId, update }: { projectId: string; update: UpdateListItem }) {
+export function UpdateCard({
+  projectId,
+  update,
+  review,
+}: {
+  projectId: string;
+  update: UpdateListItem;
+  review: LineReviewController;
+}) {
   const { t, locale } = useI18n();
   const drawing = drawingLabel(update.drawingKind, update.drawingOrdinal);
   return (
@@ -152,8 +194,8 @@ export function UpdateCard({ projectId, update }: { projectId: string; update: U
       <section aria-label={t('updatesList.field.lines')}>
         <h3 className="m-0 text-base font-semibold">{t('updatesList.field.lines')}</h3>
         <ul className="m-0 list-none p-0">
-          {update.lines.map((line, index) => (
-            <LineRow key={index} line={line} />
+          {update.lines.map((line) => (
+            <LineRow key={line.lineNo} update={update} line={line} review={review} />
           ))}
         </ul>
       </section>
@@ -203,8 +245,71 @@ export function UpdateCard({ projectId, update }: { projectId: string; update: U
   );
 }
 
+/** Bulk approval, the above-work-order warning and the error of the last review request. */
+function ReviewBar({ review, items }: { review: LineReviewController; items: UpdateListItem[] }) {
+  const { t } = useI18n();
+  const selectable = items.flatMap((update) =>
+    update.lines.filter(isSelectable).map((line) => lineKey(update.id, line.lineNo)),
+  );
+  if (selectable.length === 0 && !review.warning && !review.error) return null;
+  const allSelected = selectable.length > 0 && selectable.every((key) => review.selected.has(key));
+  return (
+    <div className="sticky top-0 z-10 flex flex-col gap-2 bg-(--color-surface) py-1">
+      {selectable.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Checkbox
+            id="select-all-lines"
+            label={t('updatesList.review.selectAll')}
+            checked={allSelected}
+            onChange={() => review.setMany(selectable, !allSelected)}
+          />
+          <Button
+            disabled={review.busy || review.selected.size === 0}
+            onClick={() => void review.approveSelected()}
+          >
+            {t('updatesList.review.approveSelected')}
+          </Button>
+          <span className="text-sm">
+            {t('updatesList.review.selectedCount', { count: review.selected.size })}
+          </span>
+        </div>
+      ) : null}
+      {review.error ? <Notice kind="error">{t(review.error)}</Notice> : null}
+      {review.warning ? (
+        <Notice kind="warning">
+          <div className="flex flex-col gap-2" data-above-work-order>
+            <p className="m-0 font-semibold">{t('updatesList.review.above.title')}</p>
+            <ul className="m-0 list-none p-0">
+              {review.warning.items.map((item) => (
+                <li key={item.workOrderItemId}>
+                  <Ltr>{item.code}</Ltr>
+                  {' · '}
+                  {t('updatesList.review.above.workOrderQuantity')}{' '}
+                  <Ltr>{item.workOrderQuantity}</Ltr>
+                  {' · '}
+                  {t('updatesList.review.above.acceptedQuantity')}{' '}
+                  <Ltr>{item.acceptedQuantity}</Ltr>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={review.busy} onClick={() => void review.confirmAbove()}>
+                {t('updatesList.review.above.confirm')}
+              </Button>
+              <Button variant="outline" onClick={review.dismissWarning}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </div>
+        </Notice>
+      ) : null}
+    </div>
+  );
+}
+
 interface UpdateListViewProps {
   projectId: string;
+  review: LineReviewController;
   items: UpdateListItem[] | null;
   total: number;
   sites: { id: string; name: string }[];
@@ -220,6 +325,7 @@ interface UpdateListViewProps {
 
 export function UpdateListView({
   projectId,
+  review,
   items,
   total,
   sites,
@@ -276,10 +382,11 @@ export function UpdateListView({
       {items && items.length > 0 ? (
         <>
           <p className="m-0">{t('updatesList.count', { count: total })}</p>
+          <ReviewBar review={review} items={items} />
           <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t('updatesList.title')}>
             {items.map((update) => (
               <li key={update.id}>
-                <UpdateCard projectId={projectId} update={update} />
+                <UpdateCard projectId={projectId} update={update} review={review} />
               </li>
             ))}
           </ul>
@@ -292,9 +399,12 @@ export function UpdateListView({
 
 export function UpdateList({ projectId }: { projectId: string }) {
   const state = useUpdateList(projectId);
+  const review = useLineReview(projectId, state.items);
+  const { clearSelection } = review;
   return (
     <UpdateListView
       projectId={projectId}
+      review={review}
       items={state.canRead ? state.items : []}
       total={state.total}
       sites={state.sites}
@@ -303,9 +413,18 @@ export function UpdateList({ projectId }: { projectId: string }) {
       status={state.status}
       siteId={state.siteId}
       errorCode={!state.canRead ? 'FORBIDDEN' : state.errorCode}
-      onStatusChange={state.changeStatus}
-      onSiteChange={state.changeSite}
-      onPageChange={state.changePage}
+      onStatusChange={(next) => {
+        clearSelection();
+        state.changeStatus(next);
+      }}
+      onSiteChange={(next) => {
+        clearSelection();
+        state.changeSite(next);
+      }}
+      onPageChange={(next) => {
+        clearSelection();
+        state.changePage(next);
+      }}
     />
   );
 }
