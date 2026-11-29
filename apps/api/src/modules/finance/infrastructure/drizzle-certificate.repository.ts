@@ -26,7 +26,7 @@ import type {
 import type { CandidateLine, DrawingKind, ItemFacts } from '../domain/certificate.js';
 
 /** cabinetNameKey of the shared package, in SQL. */
-const cabinetKey = (value: SQL): SQL =>
+export const cabinetKey = (value: SQL): SQL =>
   sql`NULLIF(upper(regexp_replace(${value}, '[[:space:]]', '', 'g')), '')`;
 
 /**
@@ -34,7 +34,7 @@ const cabinetKey = (value: SQL): SQL =>
  * own revision: a cabinet by its code (any drawing), a Secondary box by its reading cabinet, any
  * other Secondary element by `attrs.zoneCabinet` (absent / null = outside every zone).
  */
-const ELEMENT_CABINET = sql`CASE
+export const ELEMENT_CABINET = sql`CASE
   WHEN df.feature_type = 'cabinet' THEN ${cabinetKey(sql`df.code`)}
   WHEN d.drawing_kind <> 'secondary' THEN NULL
   WHEN df.feature_type = 'box' THEN

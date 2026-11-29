@@ -31,6 +31,9 @@ import { DrizzleInvoicedQuantities } from './infrastructure/drizzle-invoiced-qua
 import { DrizzleInvoiceTemplateRepository } from './infrastructure/drizzle-invoice-template.repository.js';
 import { DrizzleTakeoffQueries } from './infrastructure/drizzle-takeoff.queries.js';
 import { ExcelJsInvoiceWorkbook } from './infrastructure/exceljs-invoice-workbook.js';
+import { DrizzleTakeoffSheetQueries } from './infrastructure/drizzle-takeoff-sheet.queries.js';
+import { a4RowsPerPage, ExcelJsTakeoffSheets } from './infrastructure/exceljs-takeoff-sheets.js';
+import { GetTakeoffSheetsUseCase } from './application/takeoff-sheets.use-case.js';
 import { AdminInvoiceTemplateController } from './interface/admin-invoice-template.controller.js';
 import { CertificatesController } from './interface/certificates.controller.js';
 import { TakeoffController } from './interface/takeoff.controller.js';
@@ -102,6 +105,18 @@ const providers: Provider[] = [
       workbook: InvoiceWorkbook,
       storage: ObjectStorage,
     ) => new GetInvoiceFileUseCase(uow, templates, workbook, storage),
+  },
+  // ADR-063 part 5-B: the civil / installations takeoff sheets.
+  {
+    provide: GetTakeoffSheetsUseCase,
+    inject: [CERTIFICATE_UNIT_OF_WORK, DB],
+    useFactory: (uow: CertificateUnitOfWork, db: Database) =>
+      new GetTakeoffSheetsUseCase(
+        uow,
+        new DrizzleTakeoffSheetQueries(db),
+        new ExcelJsTakeoffSheets(),
+        a4RowsPerPage,
+      ),
   },
 ];
 
