@@ -25,6 +25,12 @@ before: a `set_text` / `add_text` / `move_layer` fixes role texts too). Mirror o
 - Zones (Secondary): curves on `zone` layers touching within `ZONE_TOUCH_M` form a group; its area
   is the convex hull of its vertices; a cabinet in a hull has a zone (smallest hull wins, keyed by
   the group's smallest handle).
+- Zone cabinet (Secondary, owner 2026-11-29): every element but boxes and cabinets gets
+  `attrs.zoneCabinet` = the name of the cabinet owning the zone that holds it (a zone is owned by
+  the cabinet whose `zoneHandle` it is; a zone no named cabinet owns is no zone). A point is in
+  the smallest owned hull covering it; a route goes to the owned zone holding the largest part of
+  its length (ties: the smaller zone, then the smaller handle). None = outside every owned zone.
+  A zone holding cabinets of two different names has no owner (not guessed).
 """
 
 from __future__ import annotations
@@ -60,6 +66,10 @@ from cad_worker.domain.text_roles import (
 )
 
 READING_ATTR_KEY = "reading"
+# Mirror of `ZONE_CABINET_ATTR_KEY` (feature-reading.schemas.ts); Secondary drawings only.
+ZONE_CABINET_ATTR_KEY = "zoneCabinet"
+# Never get a zone cabinet: a box's cabinet is written on it, a cabinet is its own name.
+_NO_ZONE_CABINET: frozenset[str] = frozenset({"box", "cabinet"})
 # End caps per spare single (owner: bundle end + cabinet side; `END_CAPS_PER_SPARE`).
 END_CAPS_PER_SPARE = 2
 # Radius of a role text, in text heights. ADR-041 reuses ADR-019's 15 heights; on the Al-Fath
@@ -172,6 +182,9 @@ class Reading:
     one_way_ends: tuple[Xy, ...]
     zones: tuple[ZoneGroup, ...]
     unread_texts: int = 0
+    # Secondary only: feature -> `attrs.zoneCabinet` (None = outside every owned zone), for every
+    # feature but boxes and cabinets. Empty on a General drawing (the key is not written).
+    zone_cabinets: Mapping[FeatureKey, str | None] = field(default_factory=dict)
 
     def reading_of(self, key: FeatureKey) -> Mapping[str, object]:
         return self.readings.get(key, {})
@@ -258,6 +271,7 @@ def read_drawing(
             ft = by_feature.get(f.key, FeatureTexts())
             zone = zone_index.of(f.coords[0]) if zone_index is not None else None
             readings[f.key], codes[f.key] = _cabinet(ft, boxes_by_cabinet, secondary, zone)
+    zone_cabinets = _zone_cabinets(features, zones, readings) if secondary else {}
     return Reading(
         drawing_kind=drawing_kind,
         texts=tuple(read),
@@ -269,6 +283,7 @@ def read_drawing(
         one_way_ends=ends,
         zones=tuple(zones),
         unread_texts=unread,
+        zone_cabinets=zone_cabinets,
     )
 
 
@@ -710,8 +725,70 @@ class _ZoneIndex:
                 return self.zones[int(batch[covered[0]])]
         return None
 
+    def of_route(self, coords: Sequence[Xy]) -> ZoneGroup | None:
+        """The zone whose hull holds the largest part of the route's length; ties go to the
+        smaller zone (area), then the smaller handle. None when no hull holds any of it."""
+        if self.tree is None or len(coords) < 2:
+            return None
+        route = LineString(coords)
+        candidates: NDArray[np.intp] = np.sort(self.tree.query(route))
+        if not len(candidates):
+            return None
+        inside: NDArray[np.float64] = shapely.length(
+            shapely.intersection(self.hulls[candidates], route)
+        )
+        best = float(inside.max())
+        if not best > 0:
+            return None
+        # Candidates are smallest first, so the first one at the best length wins a tie.
+        first = int(np.flatnonzero(inside >= best - _ROUTE_TIE_M)[0])
+        return self.zones[int(candidates[first])]
+
 
 _ZONE_BATCH = 32
+# Two lengths inside closer than this are a tie (float noise; technical, not a business rule).
+_ROUTE_TIE_M = 1e-6
+
+
+def _zone_owners(
+    features: Sequence[DesignFeatureDraft], readings: Mapping[FeatureKey, Mapping[str, object]]
+) -> dict[str, str]:
+    """Zone handle -> name of the cabinet owning it. Named cabinets only; a zone holding two
+    cabinets of different names has no owner (not guessed: its elements read as outside every
+    zone, so the certificate stops on them). Copies of one name: the smallest handle's text."""
+    named: dict[str, dict[str, tuple[str, str]]] = {}
+    for f in features:
+        if f.feature_type != "cabinet":
+            continue
+        r = readings.get(f.key, {})
+        zone, name = r.get("zoneHandle"), r.get("name")
+        if not isinstance(zone, str) or not isinstance(name, str) or not name:
+            continue
+        by_key = named.setdefault(zone, {})
+        key = cabinet_name_key(name)
+        held = by_key.get(key)
+        if held is None or f.source_handle < held[0]:
+            by_key[key] = (f.source_handle, name)
+    return {
+        zone: next(iter(by_key.values()))[1] for zone, by_key in named.items() if len(by_key) == 1
+    }
+
+
+def _zone_cabinets(
+    features: Sequence[DesignFeatureDraft],
+    zones: Sequence[ZoneGroup],
+    readings: Mapping[FeatureKey, Mapping[str, object]],
+) -> dict[FeatureKey, str | None]:
+    """`attrs.zoneCabinet` of every Secondary feature but boxes and cabinets (module doc)."""
+    owners = _zone_owners(features, readings)
+    index = _ZoneIndex([z for z in zones if z.handle in owners])
+    out: dict[FeatureKey, str | None] = {}
+    for f in features:
+        if f.feature_type in _NO_ZONE_CABINET:
+            continue
+        zone = index.of_route(f.coords) if f.is_route else index.of(f.coords[0])
+        out[f.key] = owners[zone.handle] if zone is not None else None
+    return out
 
 
 # ---------- totals (`counts.reading`) ----------
