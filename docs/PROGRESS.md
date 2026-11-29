@@ -565,3 +565,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - previous (invoiced) and «مخصوم من العميل» are 0 until part 4 (one port, `InvoicedQuantitiesPort`, swapped there);
   - web: «الحصر» page from the work-order page (shown with `certificates:read`), exact quantities (no rounding), above-work-order rows marked, filters in the query string, ar / en / fr.
 - **Part 3 tests:** new `takeoff.int-spec.ts` 12 / 12 on PostGIS; use-case unit spec 3; API unit 760; web 1334.
+- **Part 3 merged:** PR #83 (merge 59d4ad3), 2026-11-29.
+- **Part 4 owner decisions (2026-11-29, in ADR-063):** Secondary element → cabinet by its zone (route: largest length share); work outside every zone blocks the issue; التخطيط taken automatically with its drawing's work, warning when missing; General scope = any element.
+- **Done (part 4, client certificate; branch `feat/phase5-client-certificate`):**
+  - contract: `mainElements` (was `mainRoutes`), `confirmNoPlanning`, `checks` (planningMissing / outsideZone), reasons `ELEMENT_NOT_FOUND` / `OUTSIDE_ZONE_WORK` / `PLANNING_MISSING`, certificate options, `attrs.zoneCabinet`;
+  - worker: `zoneCabinet` from zone FACES (polygonize of the noded zone lines; a face owns a cabinet when it holds exactly one); Al-Fath: 7 / 8 cabinets, 208 / 237 routes; cabinet 1-2's zone line stops 0.84 m short, so its 29 routes are outside every zone (shown as the error);
+  - migration `0033_client_certificates.sql`: contract VAT %, work-order governorate, certificates, gap-free counter per contract, frozen versions / lines / sources (append-only), client approval columns set once;
+  - API: options, list, detail, draft create / edit / delete, issue, revisions (same number, reason), client approval (final); planning auto, outside-zone error, cap at the work-order quantity, add-back cuts, exact money (`certificateTotals`, علاوة null); real invoiced / «مخصوم من العميل» in the takeoff; LINE_IN_CERTIFICATE locks review decisions;
+  - web: «المستخلصات» (list, picker, certificate page with totals rounded for display only, checks, issue, revision, client approval, history), contract VAT % field, work-order governorate field, ar / en / fr.
+- **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

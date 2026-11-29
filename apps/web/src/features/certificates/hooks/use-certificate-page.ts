@@ -71,8 +71,9 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   };
 
   const submitDelete = () => {
+    if (!certificate) return;
     clearError();
-    remove.mutate(undefined, { onSuccess: () => router.push(listPath), onError: fail });
+    remove.mutate(certificate.version, { onSuccess: () => router.push(listPath), onError: fail });
   };
 
   const submitApproval = () => {

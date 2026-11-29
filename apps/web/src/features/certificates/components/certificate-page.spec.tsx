@@ -250,7 +250,9 @@ describe('CertificatePage issue', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete draft' }));
     expect(deleteCertificate).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
-    await waitFor(() => expect(deleteCertificate).toHaveBeenCalledWith(PROJECT_ID, CERT_ID));
+    await waitFor(() =>
+      expect(deleteCertificate).toHaveBeenCalledWith(PROJECT_ID, CERT_ID, expect.any(Number)),
+    );
     await waitFor(() => expect(push).toHaveBeenCalledWith(BASE));
   });
 });

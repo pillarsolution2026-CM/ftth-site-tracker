@@ -43,8 +43,15 @@ export function updateCertificateScope(
   return bffJson(`${one(projectId, id)}/scope`, CertificateSchema, { method: 'PUT', body });
 }
 
-export function deleteCertificate(projectId: string, id: string): Promise<void> {
-  return bffVoid(one(projectId, id), { method: 'DELETE' });
+/** Drafts only; the API takes the draft's version as `?expectedVersion=` (no request body). */
+export function deleteCertificate(
+  projectId: string,
+  id: string,
+  expectedVersion: number,
+): Promise<void> {
+  return bffVoid(`${one(projectId, id)}?expectedVersion=${String(expectedVersion)}`, {
+    method: 'DELETE',
+  });
 }
 
 export function issueCertificate(

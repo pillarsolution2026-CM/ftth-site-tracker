@@ -75,7 +75,7 @@ export function useUpdateCertificateScope(projectId: string, id: string) {
 export function useDeleteCertificate(projectId: string, id: string) {
   const invalidate = useInvalidate(projectId);
   return useMutation({
-    mutationFn: () => deleteCertificate(projectId, id),
+    mutationFn: (expectedVersion: number) => deleteCertificate(projectId, id, expectedVersion),
     onSuccess: invalidate,
   });
 }
