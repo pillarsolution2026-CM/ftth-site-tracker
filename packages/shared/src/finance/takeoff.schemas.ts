@@ -58,7 +58,11 @@ export function takeoffFigures(inputs: TakeoffInputs): TakeoffFigures {
   };
 }
 
-/** GET /projects/:projectId/takeoff (permission `certificates:read`). */
+/**
+ * GET /projects/:projectId/work-orders/:workOrderId/takeoff (permission `certificates:read`).
+ * The filters narrow the executed / accepted figures to the updates of one site, one work type or
+ * one contractor; the work-order quantity of each row stays the whole item quantity.
+ */
 export const TakeoffQuerySchema = z.object({
   siteId: z.uuid().optional(),
   workType: WorkTypeSchema.optional(),
@@ -68,11 +72,15 @@ export type TakeoffQuery = z.infer<typeof TakeoffQuerySchema>;
 
 export const TakeoffRowSchema = z.object({
   workOrderItemId: z.uuid(),
+  /** The item's line number in the work order (rows come in this order). */
+  lineNo: z.number().int().min(1),
   code: z.string(),
   description: z.string(),
   unit: z.string(),
-  workType: WorkTypeSchema,
-  contractQuantity: DecimalStringSchema,
+  /** From the linked contract item; null when the work-order line has no contract item. */
+  workType: WorkTypeSchema.nullable(),
+  /** كمية التعاقد of the linked contract item; null when there is none. */
+  contractQuantity: DecimalStringSchema.nullable(),
   workOrderQuantity: DecimalStringSchema,
   executed: DecimalStringSchema,
   accepted: DecimalStringSchema,
@@ -86,5 +94,15 @@ export const TakeoffRowSchema = z.object({
 });
 export type TakeoffRow = z.infer<typeof TakeoffRowSchema>;
 
-export const TakeoffResponseSchema = z.object({ rows: z.array(TakeoffRowSchema) });
+export const TakeoffWorkOrderSchema = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  title: z.string().nullable(),
+});
+
+export const TakeoffResponseSchema = z.object({
+  workOrder: TakeoffWorkOrderSchema,
+  /** Every item of the work order, by line number, also those with nothing recorded yet. */
+  rows: z.array(TakeoffRowSchema),
+});
 export type TakeoffResponse = z.infer<typeof TakeoffResponseSchema>;

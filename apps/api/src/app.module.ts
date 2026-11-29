@@ -13,6 +13,7 @@ import { CadModule } from './modules/cad/cad.module.js';
 import { AsBuiltModule } from './modules/asbuilt/asbuilt.module.js';
 import { ExecutionModule } from './modules/execution/execution.module.js';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module.js';
+import { FinanceModule } from './modules/finance/finance.module.js';
 import { StorageModule } from './common/storage/storage.module.js';
 
 @Module({
@@ -29,6 +30,7 @@ import { StorageModule } from './common/storage/storage.module.js';
     CadModule,
     ExecutionModule,
     AsBuiltModule,
+    FinanceModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
