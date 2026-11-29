@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/shared/api/bff-client';
-import { PROJECT_ID, renderScreen } from '@/test-utils/render';
+import { PROJECT_ID, QC_ACCESS, renderScreen } from '@/test-utils/render';
 import {
   ITEM_A,
   ITEM_B,
@@ -180,5 +180,25 @@ describe('WorkOrderDetail lines (ADR-028)', () => {
       'The item is already a line of the work order.',
     );
     expect(ITEM_A).toBeTruthy();
+  });
+});
+
+describe('WorkOrderDetail takeoff link (ADR-063)', () => {
+  it('links to the takeoff for users with certificates:read', async () => {
+    renderDetail();
+    const link = await screen.findByRole('link', { name: 'Takeoff' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/en/projects/${PROJECT_ID}/work-orders/${WORK_ORDER_ID}/takeoff`,
+    );
+  });
+
+  it('hides the link without certificates:read', async () => {
+    renderScreen(
+      <WorkOrderDetail projectId={PROJECT_ID} workOrderId={WORK_ORDER_ID} listPath="/en/p" />,
+      { access: QC_ACCESS },
+    );
+    await screen.findByRole('link', { name: 'Back to the list' }).catch(() => null);
+    expect(screen.queryByRole('link', { name: 'Takeoff' })).not.toBeInTheDocument();
   });
 });

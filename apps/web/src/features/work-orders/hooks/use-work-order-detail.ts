@@ -104,6 +104,7 @@ export function useWorkOrderDetail(projectId: string, workOrderId: string) {
   return {
     canRead,
     canWrite: can('work_orders:write'),
+    canTakeoff: can('certificates:read'),
     workOrder: data ?? null,
     loadErrorCode: query.error ? errorCodeOf(query.error) : null,
     form,

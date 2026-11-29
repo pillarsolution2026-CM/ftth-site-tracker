@@ -3800,5 +3800,36 @@
         "QUANTITY_NOT_VOLUME": "الكمية لازم تساوي الطول × العرض × العمق."
       }
     }
+  },
+  "takeoff": {
+    "title": "الحصر",
+    "open": "الحصر",
+    "back": "العودة إلى أمر التكليف",
+    "hint": "الحصر بيعدّ الكميات المعتمدة من الجودة بس.",
+    "empty": "مفيش بنود في أمر التكليف ده.",
+    "aboveWarning": "تجاوز أمر التكليف:",
+    "filter": {
+      "all": "الكل",
+      "workType": "نوع الأعمال",
+      "site": "الموقع",
+      "contractor": "المقاول"
+    },
+    "col": {
+      "lineNo": "البند",
+      "code": "الكود",
+      "description": "الوصف",
+      "unit": "الوحدة",
+      "contractQuantity": "كمية التعاقد",
+      "workOrderQuantity": "كمية أمر التكليف",
+      "executed": "المنفذ",
+      "accepted": "المعتمد",
+      "previous": "السابق",
+      "current": "الحالي",
+      "cumulative": "الإجمالي",
+      "remaining": "المتبقي",
+      "percentDone": "نسبة الإنجاز",
+      "aboveWorkOrder": "تجاوز أمر التكليف",
+      "clientCut": "مخصوم من العميل"
+    }
   }
 }
