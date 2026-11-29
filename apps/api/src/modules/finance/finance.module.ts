@@ -1,6 +1,7 @@
 import { Module, type Provider } from '@nestjs/common';
 import type { ApiEnv } from '@ftth/shared';
 import { systemClock, uuidGenerator } from '../../common/clock.js';
+import { OBJECT_STORAGE, type ObjectStorage } from '../../common/object-storage.port.js';
 import { PermissionGuard } from '../../common/permission.guard.js';
 import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
@@ -8,15 +9,29 @@ import { IdentityModule } from '../identity/identity.module.js';
 import type { CertificateUnitOfWork } from './application/certificate.ports.js';
 import { ClientCertificateUseCases } from './application/certificate.use-cases.js';
 import { GetTakeoffUseCase } from './application/get-takeoff.use-case.js';
+import type {
+  InvoiceTemplateRepository,
+  InvoiceWorkbook,
+} from './application/invoice-template.ports.js';
+import {
+  GetInvoiceFileUseCase,
+  GetInvoiceTemplateUseCase,
+  UploadInvoiceTemplateUseCase,
+} from './application/invoice-template.use-cases.js';
 import type { InvoicedQuantitiesPort, TakeoffQueries } from './application/ports.js';
 import {
   CERTIFICATE_UNIT_OF_WORK,
   INVOICED_QUANTITIES,
+  INVOICE_TEMPLATE_REPOSITORY,
+  INVOICE_WORKBOOK,
   TAKEOFF_QUERIES,
 } from './finance.tokens.js';
 import { DrizzleCertificateUnitOfWork } from './infrastructure/drizzle-certificate.repository.js';
 import { DrizzleInvoicedQuantities } from './infrastructure/drizzle-invoiced-quantities.js';
+import { DrizzleInvoiceTemplateRepository } from './infrastructure/drizzle-invoice-template.repository.js';
 import { DrizzleTakeoffQueries } from './infrastructure/drizzle-takeoff.queries.js';
+import { ExcelJsInvoiceWorkbook } from './infrastructure/exceljs-invoice-workbook.js';
+import { AdminInvoiceTemplateController } from './interface/admin-invoice-template.controller.js';
 import { CertificatesController } from './interface/certificates.controller.js';
 import { TakeoffController } from './interface/takeoff.controller.js';
 
@@ -52,12 +67,48 @@ const providers: Provider[] = [
     useFactory: (uow: CertificateUnitOfWork) =>
       new ClientCertificateUseCases(uow, systemClock, uuidGenerator),
   },
+  // ADR-063 part 5-A: the client's invoice template and the invoice file.
+  {
+    provide: INVOICE_TEMPLATE_REPOSITORY,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleInvoiceTemplateRepository(db),
+  },
+  { provide: INVOICE_WORKBOOK, useValue: new ExcelJsInvoiceWorkbook() },
+  {
+    provide: UploadInvoiceTemplateUseCase,
+    inject: [INVOICE_TEMPLATE_REPOSITORY, INVOICE_WORKBOOK, OBJECT_STORAGE],
+    useFactory: (
+      templates: InvoiceTemplateRepository,
+      workbook: InvoiceWorkbook,
+      storage: ObjectStorage,
+    ) => new UploadInvoiceTemplateUseCase(templates, workbook, storage, systemClock, uuidGenerator),
+  },
+  {
+    provide: GetInvoiceTemplateUseCase,
+    inject: [INVOICE_TEMPLATE_REPOSITORY],
+    useFactory: (templates: InvoiceTemplateRepository) => new GetInvoiceTemplateUseCase(templates),
+  },
+  {
+    provide: GetInvoiceFileUseCase,
+    inject: [
+      CERTIFICATE_UNIT_OF_WORK,
+      INVOICE_TEMPLATE_REPOSITORY,
+      INVOICE_WORKBOOK,
+      OBJECT_STORAGE,
+    ],
+    useFactory: (
+      uow: CertificateUnitOfWork,
+      templates: InvoiceTemplateRepository,
+      workbook: InvoiceWorkbook,
+      storage: ObjectStorage,
+    ) => new GetInvoiceFileUseCase(uow, templates, workbook, storage),
+  },
 ];
 
 /** Phase 5: takeoff, client certificates and invoices (ADR-063). */
 @Module({
   imports: [IdentityModule],
-  controllers: [TakeoffController, CertificatesController],
+  controllers: [TakeoffController, CertificatesController, AdminInvoiceTemplateController],
   providers,
 })
 export class FinanceModule {}

@@ -541,11 +541,16 @@ export class DrizzleCertificateTx implements CertificateTx {
     await this.db.execute(
       sql`INSERT INTO client_certificate_versions
             (certificate_id, project_id, version, number, scope, issue_date, reason, vat_percent,
-             currency, totals, created_by, created_at)
+             currency, totals, created_by, created_at, invoice_template_id)
           VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${version.number},
                   ${JSON.stringify(version.scope)}::jsonb, ${version.issueDate}::date,
                   ${version.reason}, ${version.vatPercent}::numeric, ${version.currency},
-                  ${JSON.stringify(version.totals)}::jsonb, ${input.userId}, ${input.at})`,
+                  ${JSON.stringify(version.totals)}::jsonb, ${input.userId}, ${input.at},
+                  -- ADR-063 part 5-A: the version keeps the contract's current usable template.
+                  (SELECT t.id FROM contract_invoice_templates t
+                   WHERE t.contract_id = ${certificate.contractId} AND cardinality(t.missing) = 0
+                     AND t.seq = (SELECT max(seq) FROM contract_invoice_templates
+                                  WHERE contract_id = ${certificate.contractId})))`,
     );
     let position = 0;
     for (const line of version.lines) {
