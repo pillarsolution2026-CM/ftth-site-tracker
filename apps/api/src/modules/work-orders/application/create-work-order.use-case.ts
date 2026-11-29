@@ -1,5 +1,6 @@
 import { EVENT_ENTITIES, EVENT_TYPES, type CreateWorkOrderRequest } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
+import { blankToNull } from './snapshots.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
 import { assertLinesFit, lineFromContract } from '../domain/contract-lines.js';
 import { Decimal } from '../domain/decimal.js';
@@ -46,6 +47,7 @@ export class CreateWorkOrderUseCase {
           issuedOn: request.issuedOn,
           notes: request.notes,
           central: request.central,
+          governorate: blankToNull(request.governorate),
           currency,
           source: 'manual',
           items: lines,

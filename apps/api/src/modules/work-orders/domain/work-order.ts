@@ -39,6 +39,8 @@ export interface WorkOrderHeader {
   notes: string | null;
   /** The work order's central (ADR-049). */
   central: string | null;
+  /** The work order's governorate (ADR-063). */
+  governorate: string | null;
   /** Copied from the project at creation; immutable. */
   currency: string;
   source: WorkOrderSource;
@@ -70,6 +72,7 @@ export interface HeaderPatch {
   issuedOn?: string | null;
   notes?: string | null;
   central?: string | null;
+  governorate?: string | null;
 }
 
 export interface NewWorkOrder {
@@ -79,6 +82,7 @@ export interface NewWorkOrder {
   issuedOn?: string | null;
   notes?: string | null;
   central?: string | null;
+  governorate?: string | null;
   currency: string;
   source: WorkOrderSource;
   items: readonly NewItem[];
@@ -111,6 +115,7 @@ export class WorkOrder {
       issuedOn: input.issuedOn ?? null,
       notes: input.notes ?? null,
       central: input.central ?? null,
+      governorate: input.governorate ?? null,
       currency: input.currency,
       source: input.source,
       version: 1,

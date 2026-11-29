@@ -13,7 +13,12 @@ import type {
 } from '../application/line-review.ports.js';
 import type { ExecutionScope } from '../application/ports.js';
 import type { ItemAcceptance } from '../domain/line-review.js';
-import { mapReviewState, REVIEW_STATE_JSON, type ReviewStateRow } from './line-review-sql.js';
+import {
+  IN_CERTIFICATE_SQL,
+  mapReviewState,
+  REVIEW_STATE_JSON,
+  type ReviewStateRow,
+} from './line-review-sql.js';
 
 /** `<updateId>:<lineNo>`: the key a line has in events and in lookups. */
 export const lineKey = (ref: UpdateLineRef): string => `${ref.updateId}:${ref.lineNo}`;
@@ -106,10 +111,19 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     }));
   }
 
-  async linesInCertificate(): Promise<Set<string>> {
-    // Client certificates arrive with part 4 of ADR-063; until then no line can be in one. That
-    // part replaces this body with a lookup of the certificate lines.
-    return new Set();
+  /** ADR-063 part 4: lines in the latest version of an issued client certificate. */
+  async linesInCertificate(
+    projectId: string,
+    refs: readonly UpdateLineRef[],
+  ): Promise<Set<string>> {
+    if (refs.length === 0) return new Set();
+    const rows = await rowsOf<{ update_id: string; line_no: number }>(
+      this.db,
+      sql`SELECT ls.update_id, ls.line_no FROM execution_line_state ls
+          WHERE ls.project_id = ${projectId} AND ${LINE_KEY_SQL} = ANY(${keyArray(refs)})
+            AND ${IN_CERTIFICATE_SQL}`,
+    );
+    return new Set(rows.map((row) => lineKey({ updateId: row.update_id, lineNo: row.line_no })));
   }
 
   async acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]> {

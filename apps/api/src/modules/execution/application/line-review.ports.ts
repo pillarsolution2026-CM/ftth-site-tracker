@@ -31,7 +31,7 @@ export interface LineReviewTx {
     refs: readonly UpdateLineRef[],
     scope: ExecutionScope,
   ): Promise<LineFacts[]>;
-  /** Lines among `refs` that are in a client certificate (decisions locked). Part 4 fills it. */
+  /** Lines among `refs` in the latest version of an issued client certificate (decisions locked). */
   linesInCertificate(projectId: string, refs: readonly UpdateLineRef[]): Promise<Set<string>>;
   /** Work-order quantity and the approved quantity now of each item. */
   acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]>;

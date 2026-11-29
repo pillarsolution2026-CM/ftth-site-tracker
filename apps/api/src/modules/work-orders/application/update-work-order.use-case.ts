@@ -2,7 +2,7 @@ import { EVENT_ENTITIES, EVENT_TYPES, type UpdateWorkOrderRequest } from '@ftth/
 import { AppError } from '../../../common/app-error.js';
 import { WorkOrder, type HeaderPatch } from '../domain/work-order.js';
 import type { WorkOrderUnitOfWork } from '../domain/work-order.repository.js';
-import { diffFields } from './snapshots.js';
+import { blankToNull, diffFields } from './snapshots.js';
 import type { WorkOrderView } from './work-order-queries.js';
 
 export class UpdateWorkOrderUseCase {
@@ -26,6 +26,9 @@ export class UpdateWorkOrderUseCase {
         ...(request.issuedOn !== undefined ? { issuedOn: request.issuedOn } : {}),
         ...(request.notes !== undefined ? { notes: request.notes } : {}),
         ...(request.central !== undefined ? { central: request.central } : {}),
+        ...(request.governorate !== undefined
+          ? { governorate: blankToNull(request.governorate) }
+          : {}),
       };
       const updated = await tx.orders.updateHeader(projectId, workOrderId, patch);
       const { header } = order;
@@ -36,6 +39,7 @@ export class UpdateWorkOrderUseCase {
           issuedOn: header.issuedOn,
           notes: header.notes,
           central: header.central,
+          governorate: header.governorate,
         },
         { ...patch },
       );

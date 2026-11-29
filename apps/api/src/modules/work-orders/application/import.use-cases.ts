@@ -10,6 +10,7 @@ import {
   type WorkOrderImportPreviewResponse,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
+import { blankToNull } from './snapshots.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
 import { storageKeys, type ObjectStorage } from '../../../common/object-storage.port.js';
 import { discardObject } from '../../../common/storage/discard-object.js';
@@ -209,6 +210,7 @@ export class CommitImportUseCase {
         issuedOn: payload.workOrder.issuedOn,
         notes: payload.workOrder.notes,
         central: payload.workOrder.central,
+        governorate: blankToNull(payload.workOrder.governorate),
         currency,
         source: 'import',
         items: lines,
