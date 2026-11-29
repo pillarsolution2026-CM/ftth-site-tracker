@@ -558,3 +558,10 @@ Added because staging had no way to create a project, a user or an assignment. I
   - web: per-line review on «الشغل المسجّل» (status, history, approve / reject / return with reason, bulk approval, above-work-order warning, supervisor «صحّح الكمية»), proxy allow-list, ar / en / fr.
 - **Part 2 tests:** shared 611, API unit 757, web 1326, mobile 181 (unchanged app); new `line-review.int-spec.ts` 18 / 18 on PostGIS. Locally one older test (`sync.int-spec.ts` oversized photo upload) ends with ECONNRESET on Windows; CI is the judge.
 - **Part 2 assumptions:** a returned line still counts toward the caps (only rejected frees quantity); a correction over the contractor cap → `CONTRACTOR_QUANTITY_EXCEEDED`; LINE_IN_CERTIFICATE is enforced from part 4.
+- **Part 2 merged:** PR #82 (merge bf34b41), 2026-11-29.
+- **Done (part 3, takeoff; branch `feat/phase5-takeoff`):**
+  - contract: takeoff per work order (`GET /projects/:p/work-orders/:wo/takeoff`), `lineNo` on each row, contract quantity / work type null when a line has no contract item;
+  - API: new `finance` module; per item executed (lines not rejected) and accepted (approved) at the quantity in force, kept apart; current / cumulative / remaining / % / «تجاوز أمر التكليف» only from the shared `takeoffFigures`; filters work type, site, contractor (they narrow executed / accepted only); `certificates:read` (admin, pm);
+  - previous (invoiced) and «مخصوم من العميل» are 0 until part 4 (one port, `InvoicedQuantitiesPort`, swapped there);
+  - web: «الحصر» page from the work-order page (shown with `certificates:read`), exact quantities (no rounding), above-work-order rows marked, filters in the query string, ar / en / fr.
+- **Part 3 tests:** new `takeoff.int-spec.ts` 12 / 12 on PostGIS; use-case unit spec 3; API unit 760; web 1334.
