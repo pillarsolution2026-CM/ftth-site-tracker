@@ -70,10 +70,16 @@ function normalizeScope(scope: CertificateScope): CertificateScope {
   };
 }
 
+/** Works → علاوة (the work order's %, none when null) → VAT on both → grand total. */
 const totalsOf = (
   lines: readonly CertificateLine[],
-  vatPercent: string | null,
-): CertificateTotals => certificateTotals({ lines, allowancePercent: null, vatPercent });
+  percents: { allowancePercent: string | null; vatPercent: string | null },
+): CertificateTotals =>
+  certificateTotals({
+    lines,
+    allowancePercent: percents.allowancePercent,
+    vatPercent: percents.vatPercent,
+  });
 
 /**
  * ADR-063 part 4: the client certificate. Draft (live) → issue (number of the contract, frozen
@@ -287,6 +293,7 @@ export class ClientCertificateUseCases {
         issueDate: request.issueDate,
         reason: null,
         vatPercent,
+        allowancePercent: context.allowancePercent,
         currency: record.currency,
       });
       const at = this.clock.now();
@@ -361,6 +368,7 @@ export class ClientCertificateUseCases {
         issueDate: request.issueDate ?? previous.issueDate,
         reason: request.reason,
         vatPercent,
+        allowancePercent: context.allowancePercent,
         currency: record.currency,
       });
       await tx.insertVersion({
@@ -588,7 +596,7 @@ function freeze(
     ...header,
     scope,
     lines: computed.lines,
-    totals: totalsOf(computed.lines, header.vatPercent),
+    totals: totalsOf(computed.lines, header),
   };
 }
 
@@ -596,6 +604,7 @@ function snapshotOf(frozen: FrozenVersion, computed: ComputedCertificate) {
   return {
     scope: frozen.scope,
     vatPercent: frozen.vatPercent,
+    allowancePercent: frozen.allowancePercent,
     totals: frozen.totals,
     lines: frozen.lines,
     sources: computed.sources,
@@ -608,7 +617,7 @@ async function draftFigures(
   context: WorkOrderContext,
 ): Promise<{ lines: CertificateLine[]; totals: CertificateTotals; computed: ComputedCertificate }> {
   const { computed } = await compute(tx, record.projectId, context, record.scope, null);
-  return { lines: computed.lines, totals: totalsOf(computed.lines, context.vatPercent), computed };
+  return { lines: computed.lines, totals: totalsOf(computed.lines, context), computed };
 }
 
 async function view(

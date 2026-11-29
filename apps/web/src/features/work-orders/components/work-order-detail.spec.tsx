@@ -220,3 +220,16 @@ describe('WorkOrderDetail takeoff link (ADR-063)', () => {
     expect(screen.queryByRole('link', { name: 'Takeoff' })).not.toBeInTheDocument();
   });
 });
+
+describe('WorkOrderDetail allowance percent (ADR-063)', () => {
+  it('shows the percent as an LTR number, and a dash when there is none', async () => {
+    getWorkOrder.mockResolvedValue({ ...workOrderDetail(), allowancePercent: '15.5' });
+    const { unmount } = renderDetail();
+    expect(await screen.findByText('15.5%')).toBeInTheDocument();
+    unmount();
+    getWorkOrder.mockResolvedValue(workOrderDetail());
+    renderDetail();
+    await screen.findByText('Allowance %');
+    expect(screen.queryByText('15.5%')).not.toBeInTheDocument();
+  });
+});

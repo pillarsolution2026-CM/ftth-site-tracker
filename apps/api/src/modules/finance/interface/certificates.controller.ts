@@ -10,14 +10,20 @@ import {
   Put,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CertificateListResponseSchema,
   CertificateOptionsResponseSchema,
   CertificateSchema,
   CreateCertificateRequestSchema,
+  InvoiceFileQuerySchema,
+  XLSX_CONTENT_TYPE,
+  type InvoiceFileQuery,
   IssueCertificateRequestSchema,
   RecordClientApprovalRequestSchema,
   ReviseCertificateRequestSchema,
@@ -32,6 +38,7 @@ import {
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
 import { z } from 'zod';
+import { sendDownload } from '../../../common/http/download.js';
 import { ProjectIdParam } from '../../../common/http/params.js';
 import { actorIdOf } from '../../../common/http/request-actor.js';
 import { UuidParamPipe } from '../../../common/http/uuid-param.pipe.js';
@@ -42,6 +49,7 @@ import type { AuthenticatedRequest } from '../../identity/interface/auth-request
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
 import { ClientCertificateUseCases } from '../application/certificate.use-cases.js';
+import { GetInvoiceFileUseCase } from '../application/invoice-template.use-cases.js';
 
 /** DELETE …/certificates/:id?expectedVersion=n — the draft's version, as on every write. */
 const DeleteDraftQuerySchema = z.object({ expectedVersion: z.coerce.number().int().min(1) });
@@ -58,6 +66,7 @@ const canonical = (uuid: string): string => uuid.toLowerCase();
 export class CertificatesController {
   constructor(
     @Inject(ClientCertificateUseCases) private readonly certificates: ClientCertificateUseCases,
+    @Inject(GetInvoiceFileUseCase) private readonly invoiceFile: GetInvoiceFileUseCase,
   ) {}
 
   @Get('options')
@@ -82,6 +91,34 @@ export class CertificatesController {
     @Param('certificateId', UuidParamPipe) certificateId: string,
   ): Promise<Certificate> {
     return this.certificates.get(canonical(projectId), canonical(certificateId));
+  }
+
+  /**
+   * ADR-063 part 5-A: the works invoice on the client's template. `X-Invoice-Text-Cells` lists
+   * quantity / price cells written as exact text (more digits than an Excel number keeps).
+   */
+  @Get(':certificateId/invoice.xlsx')
+  @RequirePermission('certificates:read')
+  async invoice(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Query(new ZodValidationPipe(InvoiceFileQuerySchema)) query: InvoiceFileQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { file, fileName, textCells } = await this.invoiceFile.execute({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
+      version: query.version,
+    });
+    if (textCells.length > 0) {
+      response.setHeader('X-Invoice-Text-Cells', encodeURIComponent(textCells.join(',')));
+    }
+    sendDownload(response, {
+      stream: Readable.from([file]),
+      contentType: XLSX_CONTENT_TYPE,
+      fileName,
+      sizeBytes: file.length,
+    });
   }
 
   @Post()

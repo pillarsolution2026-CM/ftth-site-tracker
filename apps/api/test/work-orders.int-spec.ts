@@ -351,6 +351,54 @@ describe('work order from contract lines', () => {
     ]);
   });
 
+  it('saves, presents and clears the work order علاوة % (ADR-063 part 5-A)', async () => {
+    const s = await scenario();
+    const order = await createOrder(s, { A: '2', B: '1' }, { allowancePercent: '15.50' });
+    expect(order.allowancePercent).toBe('15.5');
+    const stored = await ctx.pool.query<{ allowance_percent: string }>(
+      'SELECT allowance_percent::text FROM work_orders WHERE id = $1',
+      [order.id],
+    );
+    expect(stored.rows[0]?.allowance_percent).toBe('15.5000');
+    const patch = (body: Record<string, unknown>, token = pm) =>
+      auth(token)(http().patch(`${base(s.projectId)}/${order.id}`)).send(body);
+
+    const changed = await patch({ allowancePercent: '12.5', expectedVersion: 1 });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(WorkOrderDetailSchema.parse(changed.body).allowancePercent).toBe('12.5');
+    const listed = WorkOrderListResponseSchema.parse(
+      (await auth(pm)(http().get(base(s.projectId)))).body,
+    );
+    expect(listed.items.find((item) => item.id === order.id)?.allowancePercent).toBe('12.5');
+    expect((await patch({ allowancePercent: '100.5', expectedVersion: 2 })).status).toBe(400);
+    expect((await patch({ allowancePercent: '-1', expectedVersion: 2 })).status).toBe(400);
+    expect((await patch({ allowancePercent: '5', expectedVersion: 2 }, qc)).status).toBe(403);
+
+    const cleared = await patch({ allowancePercent: null, expectedVersion: 2 });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ allowancePercent: null, version: 3 });
+    const read = await auth(pm)(http().get(`${base(s.projectId)}/${order.id}`));
+    expect(read.body.allowancePercent).toBeNull();
+    const events = await ctx.pool.query<{ type: string; payload: Record<string, unknown> }>(
+      `SELECT type, payload FROM events WHERE entity_id = $1 ORDER BY id`,
+      [order.id],
+    );
+    expect(events.rows.map((row) => row.payload)).toEqual([
+      expect.objectContaining({ allowancePercent: '15.5' }),
+      expect.objectContaining({
+        before: { allowancePercent: '15.5' },
+        after: { allowancePercent: '12.5' },
+      }),
+      expect.objectContaining({
+        before: { allowancePercent: '12.5' },
+        after: { allowancePercent: null },
+      }),
+    ]);
+    await expect(
+      ctx.pool.query('UPDATE work_orders SET allowance_percent = 101 WHERE id = $1', [order.id]),
+    ).rejects.toThrow(/allowance_percent_range/);
+  });
+
   it('answers 400 for a malformed id', async () => {
     const s = await scenario();
     const res = await auth(pm)(http().get(`${base(s.projectId)}/not-a-uuid`));

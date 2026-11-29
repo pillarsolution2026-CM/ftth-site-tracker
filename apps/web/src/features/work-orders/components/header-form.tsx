@@ -98,6 +98,15 @@ export function HeaderFormView({
         error={err('governorate')}
       />
       <Input
+        id={`${idPrefix}-allowancePercent`}
+        dir="ltr"
+        inputMode="decimal"
+        label={t('workOrders.allowancePercent')}
+        value={values.allowancePercent}
+        onChange={onChange('allowancePercent')}
+        error={err('allowancePercent')}
+      />
+      <Input
         id={`${idPrefix}-title`}
         label={t('workOrders.title')}
         value={values.title}

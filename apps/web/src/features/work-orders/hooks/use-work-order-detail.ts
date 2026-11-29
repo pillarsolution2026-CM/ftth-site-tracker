@@ -36,6 +36,7 @@ export function useWorkOrderDetail(projectId: string, workOrderId: string) {
     notes: '',
     central: '',
     governorate: '',
+    allowancePercent: '',
   });
   const [editingHeader, setEditingHeader] = useState(false);
   const [conflict, setConflict] = useState(false);

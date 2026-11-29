@@ -160,6 +160,13 @@ describe('upstreamPath (allow-list)', () => {
     );
   });
 
+  it('allows the certificate invoice file (ADR-063 part 5-A)', () => {
+    const CERT = 'c1000000-0000-4000-8000-000000000001';
+    expect(upstreamPath([PROJECT, 'certificates', CERT, 'invoice.xlsx'])).toBe(
+      `/projects/${PROJECT}/certificates/${CERT}/invoice.xlsx`,
+    );
+  });
+
   it('allows the read-only contract of the project', () => {
     expect(upstreamPath([PROJECT, 'contract'])).toBe(`/projects/${PROJECT}/contract`);
     expect(upstreamPath([PROJECT, 'contractors'])).toBe(`/projects/${PROJECT}/contractors`);
@@ -589,6 +596,26 @@ describe('createApiProxy', () => {
     expect(response.status).toBe(200);
     expect(seen[0]?.bytes).toBe(total);
     expect(seen[0]?.headers['content-type']).toBe(`multipart/form-data; boundary=${boundary}`);
+  });
+
+  it('passes a multipart PUT through (the invoice template replace)', async () => {
+    const boundary = '----ftth';
+    const body = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="t.xlsx"\r\nContent-Type: application/octet-stream\r\n\r\nxlsx\r\n--${boundary}--\r\n`;
+    const proxy = createApiProxy({
+      apiUrl,
+      session: session('access-1'),
+      resolvePath: (segments) => `/admin/${segments.join('/')}`,
+    });
+    const response = await proxy(
+      request('PUT', 'contracts/c1/invoice-template', {
+        headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN },
+        body,
+      }),
+      ['contracts', 'c1', 'invoice-template'],
+    );
+    expect(response.status).toBe(200);
+    expect(seen[0]?.method).toBe('PUT');
+    expect(seen[0]?.bytes).toBe(Buffer.byteLength(body));
   });
 
   it('streams downloads chunk by chunk and keeps Content-Disposition', async () => {

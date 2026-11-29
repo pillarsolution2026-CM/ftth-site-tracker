@@ -1,5 +1,6 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { AppError } from '../../../common/app-error.js';
+import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import {
   restrictingConstraint,
@@ -30,6 +31,7 @@ const toHeader = (row: OrderRow): WorkOrderHeader => ({
   notes: row.notes,
   central: row.central,
   governorate: row.governorate,
+  allowancePercent: toDecimalTextOrNull(row.allowancePercent),
   currency: row.currency,
   source: row.source,
   version: row.version,
@@ -234,6 +236,7 @@ export class DrizzleWorkOrderRepository implements WorkOrderRepository {
         notes: header.notes,
         central: header.central,
         governorate: header.governorate,
+        allowancePercent: header.allowancePercent,
         currency: header.currency,
         source: header.source,
         version: header.version,

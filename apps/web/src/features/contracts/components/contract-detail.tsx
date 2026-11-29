@@ -17,6 +17,7 @@ import { ContractFields } from './contract-fields';
 import { GroupEditor } from './group-editor';
 import { GroupSummary } from './group-summary';
 import { ContractSummaryFields } from './contract-summary';
+import { InvoiceTemplateCard } from './invoice-template-card';
 import { LineForm } from './line-form';
 
 const LINK =
@@ -216,6 +217,7 @@ export function ContractDetailView({ model }: { model: ContractDetailModel }) {
       </PageHeader>
       <HeaderCard model={model} />
       <BoqSection model={model} />
+      <InvoiceTemplateCard contractId={contract.id} />
       <ContractAttachments contractId={contract.id} attachments={contract.attachments} />
     </div>
   );

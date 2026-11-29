@@ -8,6 +8,7 @@ import {
 } from './certificate.schemas.js';
 import { ContractorCertificateScopeSchema } from './contractor-certificate.schemas.js';
 import { zoneCabinetOf } from '../design/feature-reading.schemas.js';
+import { UpdateWorkOrderRequestSchema } from '../work-orders/work-order.schemas.js';
 import { takeoffFigures, TakeoffResponseSchema } from './takeoff.schemas.js';
 
 const SITE = '11111111-1111-4111-8111-111111111111';
@@ -228,5 +229,32 @@ describe('Secondary zone cabinet (owner 2026-11-29)', () => {
       IssueCertificateRequestSchema.parse({ issueDate: '2026-11-29', expectedVersion: 1 })
         .confirmNoPlanning,
     ).toBe(false);
+  });
+});
+
+describe('work-order allowance % (owner 2026-11-29)', () => {
+  it('accepts a percentage or null and refuses above 100', () => {
+    expect(
+      UpdateWorkOrderRequestSchema.safeParse({ allowancePercent: '15', expectedVersion: 1 })
+        .success,
+    ).toBe(true);
+    expect(
+      UpdateWorkOrderRequestSchema.safeParse({ allowancePercent: null, expectedVersion: 1 })
+        .success,
+    ).toBe(true);
+    expect(
+      UpdateWorkOrderRequestSchema.safeParse({ allowancePercent: '100.5', expectedVersion: 1 })
+        .success,
+    ).toBe(false);
+  });
+
+  it('totals put the allowance before VAT, like invoice 55', () => {
+    const totals = certificateTotals({
+      lines: [{ workType: 'civil', lineTotal: '100' }],
+      allowancePercent: '15',
+      vatPercent: '14',
+    });
+    expect(totals).toMatchObject({ allowance: '15', totalBeforeVat: '115', vat: '16.1' });
+    expect(totals.grandTotal).toBe('131.1');
   });
 });

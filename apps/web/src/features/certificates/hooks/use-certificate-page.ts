@@ -8,12 +8,15 @@ import { useProject } from '@/features/projects/hooks/project-access-context';
 import {
   useCertificateQuery,
   useDeleteCertificate,
+  useDownloadInvoice,
   useIssueCertificate,
   useRecordClientApproval,
 } from '../api/queries';
 import {
   buildApproval,
   certificateErrorKey,
+  invoiceErrorOf,
+  type InvoiceError,
   isIsoDate,
   isVersionChanged,
   todayInCairo,
@@ -30,6 +33,7 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   const issue = useIssueCertificate(projectId, certificateId);
   const remove = useDeleteCertificate(projectId, certificateId);
   const approve = useRecordClientApproval(projectId, certificateId);
+  const download = useDownloadInvoice(projectId, certificateId);
   const certificate = query.data ?? null;
 
   const [issueDate, setIssueDate] = useState(todayInCairo);
@@ -54,6 +58,22 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   const clearError = () => {
     setErrorKey(null);
     setVersionChanged(false);
+  };
+
+  const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(null);
+  const [downloadingVersion, setDownloadingVersion] = useState<number | null>(null);
+  const downloadInvoiceFile = (version: number) => {
+    if (!certificate) return;
+    setInvoiceError(null);
+    setDownloadingVersion(version);
+    const number = String(certificate.number ?? certificate.id);
+    download.mutate(
+      { version, fileName: `invoice-${number.replaceAll('/', '-')}-v${String(version)}.xlsx` },
+      {
+        onError: (error) => setInvoiceError(invoiceErrorOf(error)),
+        onSettled: () => setDownloadingVersion(null),
+      },
+    );
   };
 
   const submitIssue = () => {
@@ -107,6 +127,9 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     },
     errorKey,
     versionChanged,
+    invoiceError,
+    downloadingVersion,
+    downloadInvoiceFile,
     issueDate,
     setIssueDate,
     issueDateError,

@@ -242,7 +242,26 @@
         "cancel": "Cancel",
         "approveCodes": "Lines without a group:"
       },
-      "vatPercent": "VAT %"
+      "vatPercent": "VAT %",
+      "invoiceTemplate": {
+        "title": "Client invoice template",
+        "note": "Upload the client's Excel file empty: the headings and the totals formulas, without items.",
+        "none": "No template uploaded yet. Certificates of this contract cannot produce an Excel invoice without it.",
+        "file": "File",
+        "uploadedBy": "Uploaded by",
+        "uploadedAt": "Uploaded at",
+        "foundTitle": "Labels found",
+        "missingTitle": "Missing labels",
+        "missingHint": "The template lacks these labels with this text. Fix the file and upload it again.",
+        "usable": "The template is ready: every label was found.",
+        "upload": "Upload the template",
+        "replace": "Replace the template",
+        "uploading": "Uploading the template…",
+        "onlyXlsx": "The file must be an Excel file (.xlsx).",
+        "tooBig": "The file is larger than {max}.",
+        "replaceHint": "A new template applies to certificates issued from now on; earlier versions keep theirs.",
+        "readOnly": "Only the admin can upload."
+      }
     }
   },
   "validation": {
@@ -327,7 +346,9 @@
       "WORK_ORDER_HAS_CONTRACTORS": "Subcontractors are registered on this work order. Remove them first."
     },
     "central": "Central",
-    "governorate": "Governorate"
+    "governorate": "Governorate",
+    "allowancePercent": "Allowance %",
+    "allowancePercentInvalid": "Enter a percentage from 0 to 100 (up to 4 decimals)"
   },
   "sites": {
     "title": "Sites",
@@ -3957,6 +3978,18 @@
       "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "The client quantity is above the quantity in the certificate.",
       "VAT_PERCENT_MISSING": "The contract has no VAT % yet. The admin must enter it first.",
       "OVERLAPS_DRAFT": "These quantities are held by another draft of this work order. Close or delete it first."
+    },
+    "invoice": {
+      "download": "Download the Excel invoice",
+      "downloading": "Downloading…",
+      "downloadVersion": "Download the invoice of version {version}",
+      "missingList": "Missing labels: {labels}",
+      "reasons": {
+        "NOT_ISSUED": "A draft has no invoice. Issue the certificate first.",
+        "TEMPLATE_MISSING": "The contract has no invoice template. Upload the client template on the contract page.",
+        "TEMPLATE_LABELS_MISSING": "The invoice template lacks labels, so the invoice cannot be made. The admin must fix the template.",
+        "VERSION_NOT_FOUND": "This version does not exist for the certificate."
+      }
     }
   }
 }
