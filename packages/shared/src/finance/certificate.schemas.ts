@@ -17,7 +17,13 @@ import { WORK_TYPES, WorkTypeSchema, type WorkType } from '../work-orders/work-o
  * certificate is never cancelled. PM or admin only (`certificates:write`).
  *
  * Scope: sites of the work order; Secondary cabinets as a whole (civil, installations or both);
- * Main routes by choice. It takes every ACCEPTED quantity not yet invoiced in that scope, up to the
+ * any element of the Main (General) drawing by choice — route, room, joint… (owner 2026-11-29).
+ * A Secondary element belongs to the cabinet written on it (box) or to the cabinet whose zone holds
+ * it (`attrs.zoneCabinet`, see feature-reading.schemas.ts); accepted work on a Secondary element
+ * outside every zone blocks the issue (OUTSIDE_ZONE_WORK) so it is not forgotten (owner 2026-11-29).
+ * التخطيط (planning) is never picked: a certificate that takes work of a drawing takes with it all
+ * accepted, not-yet-invoiced planning of that drawing; none → a warning the PM confirms at issue
+ * (PLANNING_MISSING, owner 2026-11-29). It takes every ACCEPTED quantity not yet invoiced in that scope, up to the
  * work-order quantity; no period, an issue date only. Client cuts come back only when added here.
  *
  * Money: exact decimals, no rounding anywhere in the calculation (only the display rounds: lines 2
@@ -36,7 +42,7 @@ export const CertificatePartSchema = z.enum(CERTIFICATE_PARTS);
 export type CertificatePart = z.infer<typeof CertificatePartSchema>;
 
 /** technical limits of one scope. */
-export const CERTIFICATE_SCOPE_LIMITS = { sites: 500, cabinets: 2000, routes: 5000, cuts: 5000 };
+export const CERTIFICATE_SCOPE_LIMITS = { sites: 500, cabinets: 2000, elements: 5000, cuts: 5000 };
 export const CERTIFICATE_REASON_MAX_LENGTH = 2000;
 
 const CabinetNameSchema = z.string().trim().min(1).max(64);
@@ -49,12 +55,12 @@ export const CertificateCabinetSchema = z.object({
 });
 export type CertificateCabinet = z.infer<typeof CertificateCabinetSchema>;
 
-/** A route of a Main (General) drawing, chosen one by one. */
-export const CertificateMainRouteSchema = z.object({
+/** Any element of a Main (General) drawing (route, room, joint…), chosen one by one. */
+export const CertificateMainElementSchema = z.object({
   featureId: z.uuid(),
   part: CertificatePartSchema,
 });
-export type CertificateMainRoute = z.infer<typeof CertificateMainRouteSchema>;
+export type CertificateMainElement = z.infer<typeof CertificateMainElementSchema>;
 
 /** A quantity the client cut earlier, added back to this certificate by choice. */
 export const CertificateCutAddBackSchema = z.object({
@@ -67,9 +73,9 @@ export const CertificateScopeSchema = z
   .object({
     siteIds: z.array(z.uuid()).min(1).max(CERTIFICATE_SCOPE_LIMITS.sites),
     cabinets: z.array(CertificateCabinetSchema).max(CERTIFICATE_SCOPE_LIMITS.cabinets).default([]),
-    mainRoutes: z
-      .array(CertificateMainRouteSchema)
-      .max(CERTIFICATE_SCOPE_LIMITS.routes)
+    mainElements: z
+      .array(CertificateMainElementSchema)
+      .max(CERTIFICATE_SCOPE_LIMITS.elements)
       .default([]),
     addClientCuts: z
       .array(CertificateCutAddBackSchema)
@@ -77,11 +83,11 @@ export const CertificateScopeSchema = z
       .default([]),
   })
   .superRefine((scope, ctx) => {
-    if (scope.cabinets.length + scope.mainRoutes.length + scope.addClientCuts.length === 0) {
+    if (scope.cabinets.length + scope.mainElements.length + scope.addClientCuts.length === 0) {
       ctx.addIssue({
         code: 'custom',
         path: ['cabinets'],
-        message: 'Pick a cabinet, a route or a cut',
+        message: 'Pick a cabinet, an element or a cut',
       });
     }
     if (new Set(scope.siteIds).size !== scope.siteIds.length) {
@@ -108,9 +114,10 @@ export const CertificateScopeSchema = z
       cabinetKeys.add(key);
     });
     if (
-      new Set(scope.mainRoutes.map((route) => route.featureId)).size !== scope.mainRoutes.length
+      new Set(scope.mainElements.map((element) => element.featureId)).size !==
+      scope.mainElements.length
     ) {
-      ctx.addIssue({ code: 'custom', path: ['mainRoutes'], message: 'A route appears twice' });
+      ctx.addIssue({ code: 'custom', path: ['mainElements'], message: 'An element appears twice' });
     }
     if (
       new Set(scope.addClientCuts.map((cut) => cut.workOrderItemId)).size !==
@@ -138,6 +145,8 @@ export type UpdateCertificateDraftRequest = z.infer<typeof UpdateCertificateDraf
 /** POST …/certificates/:certificateId/issue — gives the next number and freezes version 1. */
 export const IssueCertificateRequestSchema = z.strictObject({
   issueDate: z.iso.date(),
+  /** The PM saw that a drawing of the certificate has no accepted planning, and goes on. */
+  confirmNoPlanning: z.boolean().default(false),
   expectedVersion: ExpectedVersionSchema,
 });
 export type IssueCertificateRequest = z.infer<typeof IssueCertificateRequestSchema>;
@@ -146,6 +155,7 @@ export type IssueCertificateRequest = z.infer<typeof IssueCertificateRequestSche
 export const ReviseCertificateRequestSchema = z.strictObject({
   scope: CertificateScopeSchema,
   issueDate: z.iso.date().optional(),
+  confirmNoPlanning: z.boolean().default(false),
   reason: ReasonSchema,
   expectedVersion: ExpectedVersionSchema,
 });
@@ -177,8 +187,12 @@ export type RecordClientApprovalRequest = z.infer<typeof RecordClientApprovalReq
  * - VERSION_CHANGED: someone changed the certificate since it was read.
  * - NOT_DRAFT / NOT_ISSUED / FINAL: the action does not fit the status (FINAL = client approved).
  * - NOTHING_TO_INVOICE: the scope holds no accepted quantity that is not invoiced yet.
- * - SITE_NOT_IN_WORK_ORDER / CABINET_NOT_FOUND / ROUTE_NOT_FOUND: the scope names something the
- *   work order does not have (details carry the ids / names).
+ * - SITE_NOT_IN_WORK_ORDER / CABINET_NOT_FOUND / ELEMENT_NOT_FOUND: the scope names something the
+ *   work order does not have, or an element that is not in a Main drawing (details carry the ids).
+ * - OUTSIDE_ZONE_WORK: accepted, not-invoiced work on Secondary elements of the certificate's sites
+ *   that are outside every zone (details: the elements); blocks the issue and revisions.
+ * - PLANNING_MISSING: a drawing of the certificate has no accepted planning; send again with
+ *   `confirmNoPlanning` (details: the drawings).
  * - CUT_NOT_AVAILABLE: more client cut added back than is open for the item.
  * - CLIENT_QUANTITY_ABOVE_CERTIFICATE: the client approved more than the certificate holds.
  * - VAT_PERCENT_MISSING: the contract has no VAT % yet (needed to issue).
@@ -192,7 +206,9 @@ export const CERTIFICATE_CONFLICT_REASONS = [
   'NOTHING_TO_INVOICE',
   'SITE_NOT_IN_WORK_ORDER',
   'CABINET_NOT_FOUND',
-  'ROUTE_NOT_FOUND',
+  'ELEMENT_NOT_FOUND',
+  'OUTSIDE_ZONE_WORK',
+  'PLANNING_MISSING',
   'CUT_NOT_AVAILABLE',
   'CLIENT_QUANTITY_ABOVE_CERTIFICATE',
   'VAT_PERCENT_MISSING',
@@ -283,6 +299,25 @@ export const CertificateVersionEntrySchema = z.object({
 });
 export type CertificateVersionEntry = z.infer<typeof CertificateVersionEntrySchema>;
 
+/** What the draft (or a revision) would hit at issue, shown before the PM presses issue. */
+export const CertificateChecksSchema = z.object({
+  /** Drawings of the certificate with no accepted, not-invoiced planning (warning). */
+  planningMissing: z.array(
+    z.object({ drawingId: z.uuid(), siteId: z.uuid(), kind: z.enum(['general', 'secondary']) }),
+  ),
+  /** Secondary elements outside every zone holding accepted, not-invoiced work (error). */
+  outsideZone: z.array(
+    z.object({
+      featureId: z.uuid(),
+      featureType: z.string(),
+      featureCode: z.string().nullable(),
+      siteId: z.uuid(),
+      accepted: DecimalStringSchema,
+    }),
+  ),
+});
+export type CertificateChecks = z.infer<typeof CertificateChecksSchema>;
+
 export const CertificateSchema = z.object({
   id: z.uuid(),
   contractId: z.uuid(),
@@ -297,6 +332,8 @@ export const CertificateSchema = z.object({
   lines: z.array(CertificateLineSchema),
   totals: CertificateTotalsSchema,
   history: z.array(CertificateVersionEntrySchema),
+  /** Live checks of a draft; on an issued certificate the checks of a revision of the same scope. */
+  checks: CertificateChecksSchema,
   createdAt: z.iso.datetime({ offset: true }),
   issuedAt: z.iso.datetime({ offset: true }).nullable(),
   clientApprovedOn: z.iso.date().nullable(),

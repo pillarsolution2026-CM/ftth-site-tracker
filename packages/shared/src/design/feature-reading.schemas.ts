@@ -13,6 +13,23 @@ import { BoxShapeSignatureSchema, BoxTypeOnBoxSchema } from '../cad/box-types.sc
  */
 export const READING_ATTR_KEY = 'reading';
 
+/**
+ * Secondary drawing (owner 2026-11-29): `design_features.attrs.zoneCabinet` = the name of the
+ * cabinet whose zone holds the element, for every element but boxes (their cabinet is written on
+ * them) and cabinets (their own name). A point is in the smallest zone hull that covers it; a route
+ * goes to the zone holding the largest part of its length (ties: the smaller zone, then the
+ * smaller handle). null = outside every zone. Absent on General drawings and on revisions built
+ * before; the certificate reads it.
+ */
+export const ZONE_CABINET_ATTR_KEY = 'zoneCabinet';
+export const ZoneCabinetSchema = z.string().min(1).max(64).nullable();
+
+/** The zone cabinet of a Secondary element, or null (outside every zone / not set). */
+export function zoneCabinetOf(attrs: Readonly<Record<string, unknown>>): string | null {
+  const parsed = ZoneCabinetSchema.safeParse(attrs[ZONE_CABINET_ATTR_KEY]);
+  return parsed.success ? parsed.data : null;
+}
+
 /** Technical bounds; a value outside them is dropped (null / 0) for its field only. */
 export const MAX_READING_CORES = 100_000;
 export const MAX_READING_COUNT = 1_000_000;
