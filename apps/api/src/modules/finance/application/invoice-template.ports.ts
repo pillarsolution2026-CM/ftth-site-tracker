@@ -24,13 +24,22 @@ export interface InvoiceFill {
   central: string;
   lines: readonly CertificateLine[];
   totals: CertificateTotals;
+  /** The version's frozen علاوة % (null = none: the template's allowance row is written as 0). */
+  allowancePercent: string | null;
+  /** The contract VAT % frozen with the version. */
+  vatPercent: string;
 }
 
 /** The Excel side: reading a template and writing an invoice on it. */
 export interface InvoiceWorkbook {
   /** Throws AppError UNSUPPORTED_FILE (422) when the file is not a readable .xlsx. */
   scan(file: Buffer): Promise<ScannedTemplate>;
-  /** `textCells`: quantity / price cells written as exact text (a JS number would lose a digit). */
+  /**
+   * `textCells`: quantity / price cells written as exact text (a JS number would lose a digit).
+   * Throws AppError CONFLICT TEMPLATE_LABELS_MISSING (details.missing ['allowance'] / ['vat']) when
+   * the template has no row for a figure the version carries, or its formula holds no percentage
+   * the system can rewrite.
+   */
   fill(template: Buffer, invoice: InvoiceFill): Promise<{ file: Buffer; textCells: string[] }>;
 }
 

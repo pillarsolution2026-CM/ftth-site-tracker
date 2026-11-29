@@ -11,7 +11,9 @@ import {
   invoiceDate,
   rowPlan,
   shiftFormulaRows,
+  withFormulaPercent,
   withHeaderValue,
+  withLabelPercent,
   type CellResolver,
   type FormulaValue,
 } from './invoice-formula.js';
@@ -209,5 +211,53 @@ describe('header cells', () => {
 
   it('formats the issue date dd/mm/yyyy', () => {
     expect(invoiceDate('2026-11-29')).toBe('29/11/2026');
+  });
+});
+
+describe('withFormulaPercent (the work order علاوة %, the contract VAT %)', () => {
+  it('rewrites «N/100», «N%» and a factor «0.N» in place, the rest is the client formula', () => {
+    expect(withFormulaPercent('G15*15/100', '0')).toBe('G15*0/100');
+    expect(withFormulaPercent('G15*15/100', '12.5')).toBe('G15*12.5/100');
+    expect(withFormulaPercent('G15 * 15 / 100', '15')).toBe('G15 * 15 / 100');
+    expect(withFormulaPercent('G17*14%', '10')).toBe('G17*10%');
+    expect(withFormulaPercent('14%*G17', '14')).toBe('14%*G17');
+    expect(withFormulaPercent('ROUND(G17*14%,2)', '12.25')).toBe('ROUND(G17*12.25%,2)');
+    expect(withFormulaPercent('G17*0.14', '10')).toBe('G17*0.1');
+    expect(withFormulaPercent('0.15*G17', '0')).toBe('0*G17');
+    expect(withFormulaPercent('G17*(15/100)', '7.5')).toBe('G17*(7.5/100)');
+    // References, sheet names and strings are never touched.
+    expect(withFormulaPercent('\'Sheet 15\'!G15*15%+0*LEN("15%")', '5')).toBe(
+      '\'Sheet 15\'!G15*5%+0*LEN("15%")',
+    );
+    expect(withFormulaPercent('G15*15%+G16*15%', '9')).toBe('G15*9%+G16*9%');
+  });
+
+  it('is null when the formula holds no rate or several different ones', () => {
+    expect(withFormulaPercent('G15*H16', '15')).toBeNull();
+    expect(withFormulaPercent('G15*H16/100', '15')).toBeNull();
+    expect(withFormulaPercent('G18+G17', '15')).toBeNull();
+    expect(withFormulaPercent('G17*1.14', '14')).toBeNull();
+    expect(withFormulaPercent('G15*15%+G16*14%', '9')).toBeNull();
+  });
+
+  it('the rewritten formula evaluates to the exact percentage of its base', () => {
+    const resolver: CellResolver = { cell: () => ({ kind: 'number', value: '223.5' }) };
+    const at = (formula: string | null) => evaluateFormula(formula ?? '', resolver);
+    expect(at(withFormulaPercent('G15*15/100', '12.5'))).toBe('27.9375');
+    expect(at(withFormulaPercent('G15*15/100', '0'))).toBe('0');
+    expect(at(withFormulaPercent('G17*14%', '14'))).toBe('31.29');
+    expect(at(withFormulaPercent('G17*0.14', '12.5'))).toBe('27.9375');
+  });
+});
+
+describe('withLabelPercent', () => {
+  it('rewrites the rate a label shows and keeps the rest', () => {
+    expect(withLabelPercent('قيمة 15% علاوة', '0')).toBe('قيمة 0% علاوة');
+    expect(withLabelPercent('قيمة 15% علاوة', '12.5')).toBe('قيمة 12.5% علاوة');
+    expect(withLabelPercent('ضريبة القيمة المضافة 14% ', '14')).toBe('ضريبة القيمة المضافة 14% ');
+    expect(withLabelPercent('ضريبة القيمة المضافة 14 % ', '10')).toBe('ضريبة القيمة المضافة 10 % ');
+    expect(withLabelPercent('علاوة ١٥٪', '7.5')).toBe('علاوة 7.5٪');
+    expect(withLabelPercent('علاوة %15', '5')).toBe('علاوة %5');
+    expect(withLabelPercent('قيمة العلاوة', '15')).toBe('قيمة العلاوة');
   });
 });

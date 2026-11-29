@@ -759,6 +759,85 @@ describe('quantities and money', () => {
     );
     expect(stored.rows[0]?.line_total).toBe('3.8559064320');
   });
+
+  it('the work order علاوة %: live in drafts, frozen at issue, kept when the work order changes', async () => {
+    await newWorld();
+    const a = w.secondaryA;
+    const workOrder = `/projects/${w.projectId}/work-orders/${w.workOrderId}`;
+    const setAllowance = async (allowancePercent: string | null) => {
+      const current = await as(tokens.pm)(http().get(workOrder));
+      const res = await as(tokens.pm)(http().patch(workOrder)).send({
+        allowancePercent,
+        expectedVersion: current.body.version,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await setAllowance('15');
+    await accepted(on(a.box14, 'box', a.revisionId), 'civil', [
+      { item: w.items.C02, quantity: '2' },
+    ]);
+    await accepted(on(a.cab14, 'cabinet', a.revisionId), 'installation', [
+      { item: w.items.I01, quantity: '1' },
+    ]);
+    const civil = await draft(
+      scope({ cabinets: [{ siteId: w.siteA, cabinetName: '1-4', part: 'civil' }] }),
+    );
+    expect(civil.totals).toEqual(
+      certificateTotals({ lines: civil.lines, allowancePercent: '15', vatPercent: '14' }),
+    );
+    expect(civil.totals.allowance).not.toBeNull();
+    // A draft follows the work order.
+    await setAllowance('12.5');
+    const live = await as(tokens.pm)(http().get(`${base()}/${civil.id}`));
+    expect(live.body.totals.allowancePercent).toBe('12.5');
+    const cert = await issued(live.body as Certificate);
+    expect(cert.totals).toEqual(
+      certificateTotals({ lines: cert.lines, allowancePercent: '12.5', vatPercent: '14' }),
+    );
+    const frozen = async () =>
+      (
+        await ctx.pool.query<{
+          version: number;
+          allowance_percent: string | null;
+          totals: unknown;
+        }>(
+          `SELECT version, allowance_percent::text, totals FROM client_certificate_versions
+           WHERE certificate_id = $1 ORDER BY version`,
+          [cert.id],
+        )
+      ).rows;
+    expect((await frozen())[0]).toMatchObject({
+      allowance_percent: '12.5000',
+      totals: cert.totals,
+    });
+    const event = await ctx.pool.query<{ payload: { allowancePercent: string } }>(
+      `SELECT payload FROM events WHERE entity_id = $1 AND type = 'certificate.issued'`,
+      [cert.id],
+    );
+    expect(event.rows[0]?.payload.allowancePercent).toBe('12.5');
+
+    // The work order changes: the issued version keeps its frozen % and totals.
+    await setAllowance(null);
+    const read = CertificateSchema.parse(
+      (await as(tokens.pm)(http().get(`${base()}/${cert.id}`))).body,
+    );
+    expect(read.totals).toEqual(cert.totals);
+    // A revision freezes the work order's % of its day (none now).
+    const res = await as(tokens.pm)(http().post(`${base()}/${cert.id}/revisions`)).send({
+      scope: scope({ cabinets: [{ siteId: w.siteA, cabinetName: '1-4', part: 'both' }] }),
+      reason: 'Installations added',
+      confirmNoPlanning: true,
+      expectedVersion: 1,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const revised = CertificateSchema.parse(res.body);
+    expect(revised.totals).toMatchObject({ allowancePercent: null, allowance: null });
+    expect(revised.totals.grandTotal).toBe(
+      certificateTotals({ lines: revised.lines, allowancePercent: null, vatPercent: '14' })
+        .grandTotal,
+    );
+    expect((await frozen()).map((row) => row.allowance_percent)).toEqual(['12.5000', null]);
+  });
 });
 
 describe('lifecycle', () => {

@@ -174,6 +174,8 @@ export class GetInvoiceFileUseCase {
         central,
         lines: frozen.lines,
         totals: frozen.totals,
+        allowancePercent: frozen.allowancePercent,
+        vatPercent: frozen.vatPercent,
       },
     );
     return {

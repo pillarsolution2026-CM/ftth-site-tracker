@@ -23,6 +23,7 @@ class FakeTx implements CertificateTx {
     contractId: 'contract',
     currency: 'EGP',
     vatPercent: '14',
+    allowancePercent: null,
   };
   records = new Map<string, CertificateRecord>();
   versions = new Map<string, FrozenVersion>();
@@ -327,6 +328,52 @@ describe('ClientCertificateUseCases', () => {
     expect(approved).toMatchObject({ status: 'client_approved', clientApprovedOn: '2026-12-01' });
     expect(approved.lines[0]).toMatchObject({ clientQuantity: '2', clientCut: '1' });
     expect(await reason(approve('2'))).toBe('FINAL');
+  });
+
+  it('drafts use the work order allowance % live; issue and revision freeze it', async () => {
+    tx.context = { ...(tx.context as WorkOrderContext), allowancePercent: '15' };
+    const draft = await useCases().create({
+      projectId: P,
+      userId: 'pm',
+      request: { scope: scope() },
+    });
+    // 30 works → 4.5 علاوة → 34.5 → VAT 14% 4.83 → 39.33.
+    expect(draft.totals).toMatchObject({
+      worksTotal: '30',
+      allowancePercent: '15',
+      allowance: '4.5',
+      totalBeforeVat: '34.5',
+      vatPercent: '14',
+      vat: '4.83',
+      grandTotal: '39.33',
+    });
+    tx.context = { ...tx.context, allowancePercent: '12.5' };
+    expect((await useCases().get(P, draft.id)).totals.allowance).toBe('3.75');
+    const issued = await useCases().issue({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
+    });
+    expect(tx.versions.get(`${draft.id}:1`)?.allowancePercent).toBe('12.5');
+    expect(issued.totals).toMatchObject({ allowance: '3.75', grandTotal: '38.475' });
+    expect(tx.events.at(-1)?.payload).toMatchObject({ allowancePercent: '12.5' });
+
+    // The work order changes: the issued version keeps its frozen %; a revision takes the new one.
+    tx.context = { ...tx.context, allowancePercent: null };
+    expect((await useCases().get(P, draft.id)).totals.allowancePercent).toBe('12.5');
+    const revised = await useCases().revise({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: { scope: scope(), reason: 'fix', confirmNoPlanning: true, expectedVersion: 1 },
+    });
+    expect(tx.versions.get(`${draft.id}:2`)?.allowancePercent).toBeNull();
+    expect(revised.totals).toMatchObject({
+      allowancePercent: null,
+      allowance: null,
+      grandTotal: '34.2',
+    });
   });
 
   it('edits and deletes drafts only, with the version', async () => {

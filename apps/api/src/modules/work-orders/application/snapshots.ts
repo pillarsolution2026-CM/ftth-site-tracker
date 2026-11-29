@@ -1,3 +1,4 @@
+import { toDecimalText } from '../../../common/decimal-text.js';
 import { itemAmount, type WorkOrder, type WorkOrderItem } from '../domain/work-order.js';
 
 /** Event payload fragments. Money and quantities are decimal strings; dates are ISO text. */
@@ -29,6 +30,7 @@ export function orderSnapshot(order: WorkOrder): Record<string, unknown> {
     notes: header.notes,
     central: header.central,
     governorate: header.governorate,
+    allowancePercent: header.allowancePercent,
     currency: header.currency,
     source: header.source,
     version: header.version,
@@ -49,6 +51,11 @@ export function diffFields(
     changed.after[key] = after[key];
   }
   return changed;
+}
+
+/** A percentage as its shortest decimal text («15.50» → «15.5»); null / undefined kept. */
+export function percentOrNull(value: string | null | undefined): string | null {
+  return value === undefined || value === null ? null : toDecimalText(value);
 }
 
 /** An empty optional text is no value (the trimmed `''` the schemas let through). */

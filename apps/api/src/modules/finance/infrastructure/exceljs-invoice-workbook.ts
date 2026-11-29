@@ -22,7 +22,9 @@ import {
   exactNumberOrNull,
   rowPlan,
   shiftFormulaRows,
+  withFormulaPercent,
   withHeaderValue,
+  withLabelPercent,
   type CellResolver,
   type FormulaValue,
   type RowPlan,
@@ -30,7 +32,9 @@ import {
 } from '../domain/invoice-formula.js';
 import {
   findInvoiceLabels,
+  footerRateCells,
   labelEnd,
+  type FooterRate,
   type LabelPlace,
   type TemplateSheetText,
 } from '../domain/invoice-template.js';
@@ -331,8 +335,10 @@ export class ExcelJsInvoiceWorkbook implements InvoiceWorkbook {
    * Writes the frozen certificate version into the template: the header values after their
    * labels; civil, installation (and, when present, planning) lines in rows inserted under their
    * titles, styled like the template's first item row; the client's subtotal / total / علاوة /
-   * VAT formulas kept, their ranges following the rows. Cached results come from the frozen
-   * totals; Excel recalculates on open.
+   * VAT formulas kept, their ranges following the rows, the rate inside the علاوة and VAT formulas
+   * (and shown in their labels) set to the version's frozen علاوة % (0 when none) and VAT %, so the
+   * file's grand total is the frozen one. Cached results come from the frozen totals; Excel
+   * recalculates on open.
    */
   async fill(
     template: Buffer,
@@ -340,7 +346,8 @@ export class ExcelJsInvoiceWorkbook implements InvoiceWorkbook {
   ): Promise<{ file: Buffer; textCells: string[] }> {
     const workbook = await load(template);
     unshareFormulas(workbook);
-    const { places } = findInvoiceLabels(sheetTexts(workbook));
+    const texts = sheetTexts(workbook);
+    const { places } = findInvoiceLabels(texts);
     const civilTitle = required(places, 'civilSection');
     const installationTitle = required(places, 'installationSection');
     const totalLabel = required(places, 'total');
@@ -576,6 +583,27 @@ export class ExcelJsInvoiceWorkbook implements InvoiceWorkbook {
       }
     }
 
+    // The علاوة and VAT rows after the works total: the version's rates in the client's formulas.
+    const invoiceText = texts.find((text) => text.name === sheet.name) ?? { name: '', cells: [] };
+    const rateCells = footerRateCells(invoiceText, totalLabel.row);
+    const rates: [FooterRate, string | null, string | null][] = [
+      ['allowance', invoice.allowancePercent, invoice.totals.allowance],
+      ['vat', invoice.vatPercent, invoice.totals.vat],
+    ];
+    for (const [rate, percent, amount] of rates) {
+      const written = writeRate(newRows, plan, rateCells[rate], totalColumn, percent ?? '0');
+      if (written) {
+        exact.set(written, amount ?? '0');
+        continue;
+      }
+      // No allowance row and no allowance: nothing to write. Anything else cannot match.
+      if (rate === 'allowance' && percent === null && rateCells.allowance.length === 0) continue;
+      throw new AppError('CONFLICT', 'The invoice template lacks labels', {
+        reason: 'TEMPLATE_LABELS_MISSING',
+        missing: [rate],
+      });
+    }
+
     // Rewrite the sheet: merges off, every row cleared, the planned rows written, merges back.
     for (const { range } of merges) sheet.unMergeCells(range);
     for (let rowNumber = 1; rowNumber <= Math.max(oldLast, newLast); rowNumber += 1) {
@@ -598,6 +626,54 @@ export class ExcelJsInvoiceWorkbook implements InvoiceWorkbook {
     workbook.calcProperties.fullCalcOnLoad = true;
     return { file: Buffer.from(await workbook.xlsx.writeBuffer()), textCells };
   }
+}
+
+/**
+ * Sets the rate of the first candidate row whose formula holds one (`withFormulaPercent`) and the
+ * rate its label shows; returns the address of that formula cell, or null when no row has one.
+ */
+function writeRate(
+  rows: ReadonlyMap<number, RowSnap>,
+  plan: RowPlan,
+  candidates: readonly { row: number; column: number }[],
+  totalColumn: number,
+  percent: string,
+): string | null {
+  for (const candidate of candidates) {
+    const rowNumber = plan.keptRow(candidate.row);
+    const row = rowNumber === null ? undefined : rows.get(rowNumber);
+    if (rowNumber === null || !row) continue;
+    const formulaCells = row.cells.filter((cell) => formulaOf(cell.value) !== null);
+    const target =
+      formulaCells.find((cell) => cell.column === totalColumn) ??
+      formulaCells.find((cell) => cell.column > candidate.column) ??
+      formulaCells[0];
+    const formula = target ? formulaOf(target.value) : null;
+    const rewritten = formula ? withFormulaPercent(formula.formula, percent) : null;
+    if (!target || !formula || rewritten === null) continue;
+    target.value = { ...formula, formula: rewritten } as ExcelJS.CellValue;
+    const label = row.cells.find((cell) => cell.column === candidate.column);
+    const text = label ? textOf(label.value) : null;
+    if (label && text !== null) {
+      const relabelled = withLabelPercent(text, percent);
+      const current = label.value;
+      if (relabelled !== text) {
+        label.value =
+          typeof current === 'object' && current !== null && 'richText' in current
+            ? {
+                richText: [
+                  {
+                    ...(current.richText[0]?.font ? { font: current.richText[0].font } : {}),
+                    text: relabelled,
+                  },
+                ],
+              }
+            : relabelled;
+      }
+    }
+    return addressOf(target.column, rowNumber);
+  }
+  return null;
 }
 
 /** Everything else that points at the invoice sheet's rows follows the plan. */

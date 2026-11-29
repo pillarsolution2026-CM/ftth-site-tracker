@@ -15,6 +15,8 @@ export interface WorkOrderContext {
   currency: string;
   /** The contract's VAT %; null until the admin enters it. */
   vatPercent: string | null;
+  /** The work order's علاوة % now (ADR-063 part 5-A); null = no allowance line. */
+  allowancePercent: string | null;
 }
 
 /** The header row of a certificate. */
@@ -42,6 +44,8 @@ export interface FrozenVersion {
   issueDate: string;
   reason: string | null;
   vatPercent: string;
+  /** The work order's علاوة % frozen with the version; null = none (and every version before 0035). */
+  allowancePercent: string | null;
   currency: string;
   totals: CertificateTotals;
   lines: CertificateLine[];

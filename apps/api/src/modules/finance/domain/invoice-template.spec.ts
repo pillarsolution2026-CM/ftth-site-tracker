@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findInvoiceLabels, labelEnd, type TemplateSheetText } from './invoice-template.js';
+import {
+  findInvoiceLabels,
+  footerRateCells,
+  labelEnd,
+  type TemplateSheetText,
+} from './invoice-template.js';
 
 const sheet = (name: string, rows: [number, number, string][]): TemplateSheetText => ({
   name,
@@ -81,5 +86,23 @@ describe('labelEnd', () => {
     expect(labelEnd('أمر تكليف : 13', 'workOrder')).toBe(9);
     expect(labelEnd('فاتورة  رقم ( 55 )', 'invoiceNumber')).toBe(11);
     expect(labelEnd('بلا', 'date')).toBe(3);
+  });
+});
+
+describe('footerRateCells', () => {
+  it('finds the علاوة and VAT rows after the works total only, in order', () => {
+    const footer = sheet('Inv', [
+      [18, 1, 'إجمالى  الأعمال المدنية غير شامل ضريبة القيمة المضافة'],
+      [30, 1, 'الاجـــــمالـــــــي غير شامل ضريبة القيمة المضافة'],
+      [31, 1, 'قيمة 15% علاوة'],
+      [32, 1, 'الاجـــــمالـــــــي شامل العلاوة'],
+      [33, 1, 'ضريبة القيمه المضافه 14% '],
+      [34, 1, 'الاجمالي شامل ضريبة القيمة المضافة'],
+    ]);
+    const cells = footerRateCells(footer, 30);
+    expect(cells.allowance.map((c) => c.row)).toEqual([31, 32]);
+    expect(cells.vat.map((c) => c.row)).toEqual([33, 34]);
+    expect(footerRateCells(sheet('Inv', [[31, 1, 'القيمة المضافة']]), 30).vat).toHaveLength(1);
+    expect(footerRateCells(footer, 34)).toEqual({ allowance: [], vat: [] });
   });
 });

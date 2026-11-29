@@ -1,4 +1,10 @@
-import { addExact, multiplyExact, roundForDisplay, subtractExact } from '@ftth/shared';
+import {
+  addExact,
+  compareExact,
+  multiplyExact,
+  roundForDisplay,
+  subtractExact,
+} from '@ftth/shared';
 
 /**
  * ADR-063 part 5-A: the pieces of the client's invoice template the system rewrites — row moves,
@@ -225,6 +231,95 @@ export function addToReference(formula: string, column: number, row: number, ter
   if (!found || found.kind !== 'ref') return `(${formula})+${term}`;
   tokens[index] = { kind: 'text', text: `(${found.body}+${term})` };
   return join(tokens);
+}
+
+// ---------- the percentages of the client's علاوة / VAT formulas ----------
+
+/** A number literal outside references, strings and names (e.g. «15» in «G17*15/100»). */
+const NUMBER_LITERAL = /(?<![A-Za-z_\d.$\u0080-￿])(\d+(?:\.\d+)?|\.\d+)(?![\d.A-Za-z_(])/g;
+
+interface PercentLiteral {
+  /** Position of the literal in its text token. */
+  index: number;
+  length: number;
+  /** «15%» or «15/100»: written as the percentage; «0.15» (a factor): written as percent ÷ 100. */
+  kind: 'percent' | 'factor';
+  /** The percentage it stands for. */
+  percent: string;
+}
+
+function percentLiterals(text: string): PercentLiteral[] {
+  const found: PercentLiteral[] = [];
+  for (const match of text.matchAll(NUMBER_LITERAL)) {
+    const literal = match[0];
+    const index = match.index;
+    const after = text.slice(index + literal.length);
+    const before = text.slice(0, index);
+    const value = addExact(literal.startsWith('.') ? `0${literal}` : literal);
+    if (/^\s*%/.test(after) || /^\s*\/\s*100(?![\d.])/.test(after)) {
+      found.push({ index, length: literal.length, kind: 'percent', percent: value });
+    } else if (
+      literal.includes('.') &&
+      compareExact(value, '1') < 0 &&
+      compareExact(value, '0') > 0 &&
+      (/\*\s*$/.test(before) || /^\s*\*/.test(after))
+    ) {
+      found.push({
+        index,
+        length: literal.length,
+        kind: 'factor',
+        percent: multiplyExact(value, '100'),
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * The client's علاوة / VAT formula with its percentage set to `percent` (ADR-063 part 5-A): the
+ * literal written as «N%», «N/100» or a factor «0.N» after / before «*» is rewritten in place, the
+ * rest of the formula (its references, its rounding) is the client's. Null when the formula holds
+ * no such literal, or several with different values — the system cannot tell which is the rate.
+ */
+export function withFormulaPercent(formula: string, percent: string): string | null {
+  const tokens = tokenize(formula);
+  const literals = tokens.flatMap((token, tokenIndex) =>
+    token.kind === 'text' && !token.text.startsWith('"') && !token.text.startsWith('[')
+      ? percentLiterals(token.text).map((literal) => ({ ...literal, tokenIndex }))
+      : [],
+  );
+  const first = literals[0];
+  if (!first || literals.some((literal) => compareExact(literal.percent, first.percent) !== 0)) {
+    return null;
+  }
+  const factor = divideExact(percent, '100') ?? '0';
+  for (const tokenIndex of new Set(literals.map((literal) => literal.tokenIndex))) {
+    const token = tokens[tokenIndex];
+    if (!token || token.kind !== 'text') continue;
+    let text = token.text;
+    const own = literals.filter((literal) => literal.tokenIndex === tokenIndex).reverse();
+    for (const literal of own) {
+      const written = literal.kind === 'percent' ? percent : factor;
+      text = text.slice(0, literal.index) + written + text.slice(literal.index + literal.length);
+    }
+    tokens[tokenIndex] = { kind: 'text', text };
+  }
+  return join(tokens);
+}
+
+const LABEL_PERCENT = /([0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?)(\s*[%٪])/;
+const LABEL_PERCENT_BEFORE = /([%٪]\s*)([0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?)/;
+
+/**
+ * A label that shows its rate («قيمة 15% علاوة», «ضريبة القيمة المضافة 14% ») with the rate set to
+ * `percent`; the first «N%» (or «%N») is rewritten, the rest of the label kept. Unchanged when the
+ * label shows no rate.
+ */
+export function withLabelPercent(label: string, percent: string): string {
+  if (LABEL_PERCENT.test(label)) {
+    return label.replace(LABEL_PERCENT, (_whole, _n: string, sign: string) => `${percent}${sign}`);
+  }
+  return label.replace(LABEL_PERCENT_BEFORE, (_whole, sign: string) => `${sign}${percent}`);
 }
 
 // ---------- exact numbers ----------

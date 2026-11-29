@@ -179,6 +179,8 @@ export const workOrders = pgTable(
     central: text('central'),
     /** The work order's governorate (ADR-063, migration 0033). */
     governorate: text('governorate'),
+    /** The work order's علاوة % (ADR-063 part 5-A, migration 0035); null = none. */
+    allowancePercent: numeric('allowance_percent', { precision: 7, scale: 4 }),
     currency: char('currency', { length: 3 }).notNull(),
     source: text('source').$type<'manual' | 'import'>().notNull().default('manual'),
     version: integer('version').notNull().default(1),

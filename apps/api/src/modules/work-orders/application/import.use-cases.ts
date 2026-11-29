@@ -10,7 +10,7 @@ import {
   type WorkOrderImportPreviewResponse,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import { blankToNull } from './snapshots.js';
+import { blankToNull, percentOrNull } from './snapshots.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
 import { storageKeys, type ObjectStorage } from '../../../common/object-storage.port.js';
 import { discardObject } from '../../../common/storage/discard-object.js';
@@ -211,6 +211,7 @@ export class CommitImportUseCase {
         notes: payload.workOrder.notes,
         central: payload.workOrder.central,
         governorate: blankToNull(payload.workOrder.governorate),
+        allowancePercent: percentOrNull(payload.workOrder.allowancePercent),
         currency,
         source: 'import',
         items: lines,
@@ -264,6 +265,7 @@ export class CommitImportUseCase {
           actorId,
           payload: {
             number: order.header.number,
+            allowancePercent: order.header.allowancePercent,
             currency,
             contractId: contract.id,
             fileName: file.fileName,

@@ -85,6 +85,7 @@ function frozen(version: number): FrozenVersion {
     issueDate: '2026-11-29',
     reason: version === 1 ? null : 'r',
     vatPercent: '14',
+    allowancePercent: null,
     currency: 'EGP',
     totals: certificateTotals({ lines: [line], allowancePercent: null, vatPercent: '14' }),
     lines: [line],

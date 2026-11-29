@@ -113,3 +113,28 @@ export function labelEnd(text: string, label: InvoiceTemplateLabel): number {
   }
   return text.length;
 }
+
+/** The footer figures whose percentage the system writes into the client's formula. */
+export type FooterRate = 'allowance' | 'vat';
+
+/** Normalised words of the footer rows (owner 2026-11-29): «علاوة»; «ضريبة» / «القيمة المضافة». */
+const FOOTER_WORDS: Record<FooterRate, readonly string[]> = {
+  allowance: ['علاوة'].map(normaliseInvoiceLabel),
+  vat: ['ضريبة', 'القيمة المضافة'].map(normaliseInvoiceLabel),
+};
+
+/**
+ * The text cells after the works total (`afterRow`) whose text names the علاوة or the VAT, in row
+ * order — the candidates for that figure's row; the first whose formula holds a rate is it.
+ */
+export function footerRateCells(
+  sheet: TemplateSheetText,
+  afterRow: number,
+): Record<FooterRate, TemplateTextCell[]> {
+  const after = sheet.cells.filter((cell) => cell.row > afterRow);
+  const holds = (rate: FooterRate) => (cell: TemplateTextCell) => {
+    const text = normaliseInvoiceLabel(cell.text);
+    return FOOTER_WORDS[rate].some((word) => text.includes(word));
+  };
+  return { allowance: after.filter(holds('allowance')), vat: after.filter(holds('vat')) };
+}

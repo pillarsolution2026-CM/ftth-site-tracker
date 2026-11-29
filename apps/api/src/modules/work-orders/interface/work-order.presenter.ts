@@ -85,6 +85,7 @@ export function toSummaryDto(summary: WorkOrderSummary): SummaryDto {
     issuedOn: header.issuedOn,
     central: header.central,
     governorate: header.governorate,
+    allowancePercent: header.allowancePercent,
     currency: header.currency,
     source: header.source,
     itemCount: summary.itemCount,

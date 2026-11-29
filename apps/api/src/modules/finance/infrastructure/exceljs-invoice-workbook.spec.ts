@@ -15,6 +15,7 @@ import {
   wellFormedProblem,
   xlsxPackageProblems,
 } from '../testing/xlsx-package-checks.js';
+import { evaluateCell } from '../testing/evaluate-cell.js';
 import { ExcelJsInvoiceWorkbook, PLANNING_SUBTOTAL_LABEL } from './exceljs-invoice-workbook.js';
 
 const workbook = new ExcelJsInvoiceWorkbook();
@@ -41,7 +42,11 @@ function line(
   };
 }
 
-function fillOf(lines: CertificateLine[], vatPercent = '14'): InvoiceFill {
+function fillOf(
+  lines: CertificateLine[],
+  vatPercent = '14',
+  allowancePercent: string | null = null,
+): InvoiceFill {
   return {
     invoiceNumber: '7',
     workOrderNumber: 'WO-9',
@@ -49,7 +54,9 @@ function fillOf(lines: CertificateLine[], vatPercent = '14'): InvoiceFill {
     site: 'موقع 1، موقع 2',
     central: 'سنترال تجريبي - محافظة تجريبية',
     lines,
-    totals: certificateTotals({ lines, allowancePercent: null, vatPercent }),
+    totals: certificateTotals({ lines, allowancePercent, vatPercent }),
+    allowancePercent,
+    vatPercent,
   };
 }
 
@@ -60,6 +67,9 @@ async function reload(file: Buffer): Promise<ExcelJS.Worksheet> {
   if (!sheet) throw new Error('sheet missing');
   return sheet;
 }
+
+/** The cached result as read back (exceljs never writes a cached 0; Excel recalculates on open). */
+const cached = (decimal: string) => (Number(decimal) === 0 ? undefined : Number(decimal));
 
 const formulaAt = (sheet: ExcelJS.Worksheet, address: string) => {
   const value = sheet.getCell(address).value as { formula?: string; result?: unknown } | null;
@@ -186,10 +196,95 @@ describe('fill', () => {
     expect(formulaAt(sheet, 'G17')).toEqual({ formula: 'SUM(G9+(G12+G16))', result: 223 });
     expect(Number(invoice.totals.worksTotal)).toBe(223);
     expect(sheet.model.merges).toEqual(expect.arrayContaining(['A13:G13', 'A16:F16', 'A17:F17']));
-    // The client's علاوة row stays a formula of the client (15 % of the works total).
-    expect(formulaAt(sheet, 'G18')).toEqual({ formula: 'G17*15/100', result: 33.45 });
-    expect(formulaAt(sheet, 'G19')).toEqual({ formula: 'G18+G17', result: 256.45 });
-    expect(formulaAt(sheet, 'G20').formula).toBe('G19*14%');
+    // No allowance on the work order: the client's علاوة row stays, at 0 %.
+    expect(formulaAt(sheet, 'G18')).toEqual({ formula: 'G17*0/100', result: cached('0') });
+    expect(sheet.getCell('A18').value).toBe('قيمة 0% علاوة');
+    expect(formulaAt(sheet, 'G19')).toEqual({ formula: 'G18+G17', result: 223 });
+    expect(formulaAt(sheet, 'G20')).toEqual({
+      formula: 'G19*14%',
+      result: Number(invoice.totals.vat),
+    });
+    expect(formulaAt(sheet, 'G21').result).toBe(Number(invoice.totals.grandTotal));
+  });
+
+  describe('the work order علاوة % and the contract VAT % in the client formulas', () => {
+    const lines = () => [
+      line('C-1', 'civil', '30.5', '12.5'),
+      line('C-2', 'civil', '2', '3.123456'),
+      line('I-1', 'installation', '4', '7'),
+      line('I-2', 'installation', '1.25', '19.99'),
+    ];
+    // Rows: civil 8-9 + subtotal 10, installation 12-13 + subtotal 14, works 15, علاوة 16,
+    // works + علاوة 17, VAT 18, grand total 19.
+    it.each([
+      { allowance: '15', vat: '14' },
+      { allowance: '12.5', vat: '10' },
+      { allowance: null, vat: '14' },
+      { allowance: '0', vat: '14' },
+    ])(
+      'allowance $allowance, VAT $vat: the file total is the frozen grand total',
+      async ({ allowance, vat }) => {
+        const invoice = fillOf(lines(), vat, allowance);
+        const { file } = await workbook.fill(
+          await invoiceTemplateFixture({ allowance: true }),
+          invoice,
+        );
+        expect(xlsxPackageProblems(file)).toEqual([]);
+        const sheet = await reload(file);
+        const { totals } = invoice;
+        expect(formulaAt(sheet, 'G16')).toEqual({
+          formula: `G15*${allowance ?? '0'}/100`,
+          result: cached(totals.allowance ?? '0'),
+        });
+        expect(sheet.getCell('A16').value).toBe(`قيمة ${allowance ?? '0'}% علاوة`);
+        expect(formulaAt(sheet, 'G17')).toEqual({
+          formula: 'G16+G15',
+          result: Number(totals.totalBeforeVat),
+        });
+        expect(formulaAt(sheet, 'G18')).toEqual({
+          formula: `G17*${vat}%`,
+          result: Number(totals.vat),
+        });
+        expect(sheet.getCell('A18').value).toBe(`ضريبة القيمة المضافة ${vat}% `);
+        expect(formulaAt(sheet, 'G19')).toEqual({
+          formula: 'G18+G17',
+          result: Number(totals.grandTotal),
+        });
+        // Recomputed from the written cells (no cached result used), exactly.
+        expect(evaluateCell(sheet, 'G15')).toBe(totals.worksTotal);
+        expect(evaluateCell(sheet, 'G16')).toBe(totals.allowance ?? '0');
+        expect(evaluateCell(sheet, 'G18')).toBe(totals.vat);
+        expect(evaluateCell(sheet, 'G19')).toBe(totals.grandTotal);
+      },
+    );
+
+    it('a template without an allowance row: VAT only, refused when the version has a %', async () => {
+      const without = await invoiceTemplateFixture();
+      const plain = fillOf(lines(), '12');
+      const sheet = await reload((await workbook.fill(without, plain)).file);
+      expect(formulaAt(sheet, 'G16')).toEqual({
+        formula: 'G15*12%',
+        result: Number(plain.totals.vat),
+      });
+      expect(evaluateCell(sheet, 'G17')).toBe(plain.totals.grandTotal);
+      await expect(workbook.fill(without, fillOf(lines(), '14', '15'))).rejects.toMatchObject({
+        code: 'CONFLICT',
+        httpStatus: 409,
+        details: { reason: 'TEMPLATE_LABELS_MISSING', missing: ['allowance'] },
+      });
+    });
+
+    it('refuses a VAT row whose formula holds no rate it can rewrite', async () => {
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load((await invoiceTemplateFixture()) as unknown as ArrayBuffer);
+      const sheet = book.getWorksheet(FIXTURE_SHEET);
+      if (!sheet) throw new Error('sheet missing');
+      sheet.getCell('G16').value = { formula: 'G15*H16', result: 0 };
+      const template = Buffer.from(await book.xlsx.writeBuffer());
+      await expect(workbook.fill(template, fillOf(lines()))).rejects.toMatchObject({
+        details: { reason: 'TEMPLATE_LABELS_MISSING', missing: ['vat'] },
+      });
+    });
   });
 
   it('writes 4-decimal quantities × 6-decimal prices exactly', async () => {

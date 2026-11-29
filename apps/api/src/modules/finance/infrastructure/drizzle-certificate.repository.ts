@@ -142,10 +142,11 @@ export class DrizzleCertificateTx implements CertificateTx {
       contract_id: string;
       currency: string;
       vat_percent: string | null;
+      allowance_percent: string | null;
     }>(
       this.db,
       sql`SELECT o.id AS work_order_id, c.id AS contract_id, c.currency,
-                 c.vat_percent::text AS vat_percent
+                 c.vat_percent::text AS vat_percent, o.allowance_percent::text AS allowance_percent
           FROM work_orders o
           JOIN projects p ON p.id = o.project_id
           JOIN contracts c ON c.id = p.contract_id
@@ -157,6 +158,7 @@ export class DrizzleCertificateTx implements CertificateTx {
       contractId: row.contract_id,
       currency: row.currency,
       vatPercent: toDecimalTextOrNull(row.vat_percent),
+      allowancePercent: toDecimalTextOrNull(row.allowance_percent),
     };
   }
 
@@ -397,12 +399,14 @@ export class DrizzleCertificateTx implements CertificateTx {
       issue_date: string;
       reason: string | null;
       vat_percent: string;
+      allowance_percent: string | null;
       currency: string;
       totals: unknown;
     }>(
       this.db,
       sql`SELECT version, number, scope, to_char(issue_date, 'YYYY-MM-DD') AS issue_date, reason,
-                 vat_percent::text AS vat_percent, currency, totals
+                 vat_percent::text AS vat_percent, allowance_percent::text AS allowance_percent,
+                 currency, totals
           FROM client_certificate_versions
           WHERE certificate_id = ${certificateId} AND version = ${version}`,
     );
@@ -434,6 +438,7 @@ export class DrizzleCertificateTx implements CertificateTx {
       issueDate: row.issue_date,
       reason: row.reason,
       vatPercent: toDecimalText(row.vat_percent),
+      allowancePercent: toDecimalTextOrNull(row.allowance_percent),
       currency: row.currency,
       totals: CertificateTotalsSchema.parse(row.totals),
       lines: lines.map((line): CertificateLine => {
@@ -541,7 +546,7 @@ export class DrizzleCertificateTx implements CertificateTx {
     await this.db.execute(
       sql`INSERT INTO client_certificate_versions
             (certificate_id, project_id, version, number, scope, issue_date, reason, vat_percent,
-             currency, totals, created_by, created_at, invoice_template_id)
+             currency, totals, created_by, created_at, invoice_template_id, allowance_percent)
           VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${version.number},
                   ${JSON.stringify(version.scope)}::jsonb, ${version.issueDate}::date,
                   ${version.reason}, ${version.vatPercent}::numeric, ${version.currency},
@@ -550,7 +555,8 @@ export class DrizzleCertificateTx implements CertificateTx {
                   (SELECT t.id FROM contract_invoice_templates t
                    WHERE t.contract_id = ${certificate.contractId} AND cardinality(t.missing) = 0
                      AND t.seq = (SELECT max(seq) FROM contract_invoice_templates
-                                  WHERE contract_id = ${certificate.contractId})))`,
+                                  WHERE contract_id = ${certificate.contractId})),
+                  ${version.allowancePercent}::numeric)`,
     );
     let position = 0;
     for (const line of version.lines) {

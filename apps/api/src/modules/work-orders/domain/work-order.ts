@@ -41,6 +41,11 @@ export interface WorkOrderHeader {
   central: string | null;
   /** The work order's governorate (ADR-063). */
   governorate: string | null;
+  /**
+   * The work order's علاوة % (ADR-063 part 5-A), shortest decimal text; null = no allowance line.
+   * Certificates freeze it at issue / revision.
+   */
+  allowancePercent: string | null;
   /** Copied from the project at creation; immutable. */
   currency: string;
   source: WorkOrderSource;
@@ -73,6 +78,7 @@ export interface HeaderPatch {
   notes?: string | null;
   central?: string | null;
   governorate?: string | null;
+  allowancePercent?: string | null;
 }
 
 export interface NewWorkOrder {
@@ -83,6 +89,7 @@ export interface NewWorkOrder {
   notes?: string | null;
   central?: string | null;
   governorate?: string | null;
+  allowancePercent?: string | null;
   currency: string;
   source: WorkOrderSource;
   items: readonly NewItem[];
@@ -116,6 +123,7 @@ export class WorkOrder {
       notes: input.notes ?? null,
       central: input.central ?? null,
       governorate: input.governorate ?? null,
+      allowancePercent: input.allowancePercent ?? null,
       currency: input.currency,
       source: input.source,
       version: 1,

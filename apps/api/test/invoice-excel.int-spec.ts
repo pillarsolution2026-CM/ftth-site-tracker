@@ -14,6 +14,7 @@ import {
   invoiceTemplateFixture,
   type TemplateFixtureOptions,
 } from '../src/modules/finance/testing/invoice-template-fixture.js';
+import { evaluateCell } from '../src/modules/finance/testing/evaluate-cell.js';
 import { xlsxPackageProblems } from '../src/modules/finance/testing/xlsx-package-checks.js';
 import {
   createApprovedContract,
@@ -46,6 +47,7 @@ let supervisorId = '';
 interface World {
   contractId: string;
   projectId: string;
+  workOrderId: string;
   workOrderNumber: string;
   siteId: string;
   drawingId: string;
@@ -126,6 +128,7 @@ async function newWorld(): Promise<World> {
   w = {
     contractId: contract.contractId,
     projectId,
+    workOrderId: order.workOrderId,
     workOrderNumber: rows[0]?.number ?? '',
     siteId,
     drawingId: drawing.rows[0]?.drawing_id ?? '',
@@ -411,6 +414,7 @@ describe('invoice file of a certificate', () => {
       formula: 'G15+G14',
       result: Number(cert.totals.grandTotal),
     });
+    expect(evaluateCell(sheet, 'G16')).toBe(cert.totals.grandTotal);
     sheet.eachRow((row) =>
       row.eachCell((cell) => expect(cell.value).not.toBe(INVOICE_PLANNING_SECTION_TITLE)),
     );
@@ -523,9 +527,72 @@ describe('invoice file of a certificate', () => {
       sheet.eachRow((row) => texts.push(row.getCell(1).value));
       return texts;
     };
-    expect(labels(v1)).not.toContain('قيمة 15% علاوة');
-    expect(labels(v2)).toContain('قيمة 15% علاوة');
+    expect(labels(v1).some((text) => String(text).includes('علاوة'))).toBe(false);
+    // The work order has no علاوة %: the client's row stays, at 0 %.
+    expect(labels(v2)).toContain('قيمة 0% علاوة');
+    expect(evaluateCell(v2, 'G17')).toBe(CertificateSchema.parse(revised.body).totals.grandTotal);
     const res = await download(cert.id);
     expect(res.headers['content-disposition']).toContain(`certificate-${cert.number}-v2.xlsx`);
+  });
+
+  it('writes the work order علاوة % and the contract VAT % into the client formulas', async () => {
+    await newWorld();
+    await ctx.pool.query('UPDATE contracts SET vat_percent = 12 WHERE id = $1', [w.contractId]);
+    const workOrder = `/projects/${w.projectId}/work-orders/${w.workOrderId}`;
+    const current = await as(tokens.pm)(http().get(workOrder));
+    const patched = await as(tokens.pm)(http().patch(workOrder)).send({
+      allowancePercent: '12.5',
+      expectedVersion: current.body.version,
+    });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    await accepted({ featureId: w.box, featureType: 'box' }, 'civil', [
+      { item: w.items.C01, quantity: '30.5' },
+      { item: w.items.C02, quantity: '2.1234' },
+    ]);
+    await accepted({ featureId: w.cabinet, featureType: 'cabinet' }, 'installation', [
+      { item: w.items.I01, quantity: '3' },
+    ]);
+    const cert = await issuedCertificate();
+    expect(cert.totals).toMatchObject({ allowancePercent: '12.5', vatPercent: '12' });
+    // Issued before any template: the file uses the contract's current one. Without an allowance
+    // row it cannot carry the version's علاوة.
+    await uploadTemplate(await invoiceTemplateFixture());
+    const refused = await download(cert.id);
+    expect(refused.status).toBe(409);
+    expect(JSON.parse((refused.body as Buffer).toString()).details).toMatchObject({
+      reason: 'TEMPLATE_LABELS_MISSING',
+      missing: ['allowance'],
+    });
+
+    await uploadTemplate(await invoiceTemplateFixture({ allowance: true }));
+    const sheet = await sheetOf(await download(cert.id));
+    // civil 8-9, subtotal 10, installation 12, subtotal 13, works 14, علاوة 15, + علاوة 16,
+    // VAT 17, grand total 18.
+    expect(formulaAt(sheet, 'G15')).toEqual({
+      formula: 'G14*12.5/100',
+      result: Number(cert.totals.allowance),
+    });
+    expect(sheet.getCell('A15').value).toBe('قيمة 12.5% علاوة');
+    expect(formulaAt(sheet, 'G17')).toEqual({
+      formula: 'G16*12%',
+      result: Number(cert.totals.vat),
+    });
+    expect(sheet.getCell('A17').value).toBe('ضريبة القيمة المضافة 12% ');
+    expect(formulaAt(sheet, 'G18')).toEqual({
+      formula: 'G17+G16',
+      result: Number(cert.totals.grandTotal),
+    });
+    expect(evaluateCell(sheet, 'G15')).toBe(cert.totals.allowance);
+    expect(evaluateCell(sheet, 'G18')).toBe(cert.totals.grandTotal);
+
+    // The work order changes later: the issued version's file keeps its frozen %.
+    const again = await as(tokens.pm)(http().get(workOrder));
+    await as(tokens.pm)(http().patch(workOrder)).send({
+      allowancePercent: null,
+      expectedVersion: again.body.version,
+    });
+    const later = await sheetOf(await download(cert.id));
+    expect(formulaAt(later, 'G15').formula).toBe('G14*12.5/100');
+    expect(evaluateCell(later, 'G18')).toBe(cert.totals.grandTotal);
   });
 });
