@@ -8,6 +8,7 @@ import {
   type CreateCertificateRequest,
   type IssueCertificateRequest,
   type RecordClientApprovalRequest,
+  type TakeoffSheetKind,
   type ReviseCertificateRequest,
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
@@ -26,6 +27,27 @@ export async function downloadInvoice(
   fileName: string,
 ): Promise<void> {
   saveBlob(await bffBlob(invoiceFilePath(projectId, id, version)), fileName);
+}
+
+/** Path of one takeoff sheet (حصر) of an issued version. */
+export function sheetFilePath(
+  projectId: string,
+  id: string,
+  kind: TakeoffSheetKind,
+  version: number,
+): string {
+  return `${projectApiPath(projectId, `/certificates/${encodeURIComponent(id)}/sheets/${kind}.xlsx`)}?version=${String(version)}`;
+}
+
+/** Fetches a takeoff sheet (a 409 comes back as ApiClientError with `details.reason`) and saves it. */
+export async function downloadSheet(
+  projectId: string,
+  id: string,
+  kind: TakeoffSheetKind,
+  version: number,
+  fileName: string,
+): Promise<void> {
+  saveBlob(await bffBlob(sheetFilePath(projectId, id, kind, version)), fileName);
 }
 
 const root = (projectId: string) => projectApiPath(projectId, '/certificates');

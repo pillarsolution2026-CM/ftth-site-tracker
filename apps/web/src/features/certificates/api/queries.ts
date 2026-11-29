@@ -4,12 +4,14 @@ import type {
   IssueCertificateRequest,
   RecordClientApprovalRequest,
   ReviseCertificateRequest,
+  TakeoffSheetKind,
   UpdateCertificateDraftRequest,
 } from '@ftth/shared';
 import {
   createCertificate,
   deleteCertificate,
   downloadInvoice,
+  downloadSheet,
   getCertificate,
   getCertificateOptions,
   issueCertificate,
@@ -109,5 +111,12 @@ export function useDownloadInvoice(projectId: string, id: string) {
   return useMutation({
     mutationFn: (input: { version: number; fileName: string }) =>
       downloadInvoice(projectId, id, input.version, input.fileName),
+  });
+}
+
+export function useDownloadSheet(projectId: string, id: string) {
+  return useMutation({
+    mutationFn: (input: { kind: TakeoffSheetKind; version: number; fileName: string }) =>
+      downloadSheet(projectId, id, input.kind, input.version, input.fileName),
   });
 }
