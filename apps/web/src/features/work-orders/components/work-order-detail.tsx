@@ -49,6 +49,9 @@ function HeaderSummary({
         <Field label={t('workOrders.title')}>{workOrder.title ?? '—'}</Field>
         <Field label={t('workOrders.central')}>{workOrder.central ?? '—'}</Field>
         <Field label={t('workOrders.governorate')}>{workOrder.governorate ?? '—'}</Field>
+        <Field label={t('workOrders.allowancePercent')}>
+          {workOrder.allowancePercent !== null ? <Ltr>{workOrder.allowancePercent}%</Ltr> : '—'}
+        </Field>
         <Field label={t('workOrders.issuedOn')}>
           {workOrder.issuedOn ? <Ltr>{workOrder.issuedOn}</Ltr> : '—'}
         </Field>

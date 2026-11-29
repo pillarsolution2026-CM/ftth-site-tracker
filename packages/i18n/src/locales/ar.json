@@ -346,7 +346,9 @@
       "WORK_ORDER_HAS_CONTRACTORS": "يوجد مقاولون باطن مسجَّلون على أمر التكليف. احذفهم أولًا."
     },
     "central": "السنترال",
-    "governorate": "المحافظة"
+    "governorate": "المحافظة",
+    "allowancePercent": "نسبة العلاوة %",
+    "allowancePercentInvalid": "أدخل نسبة من 0 إلى 100 (حتى 4 خانات عشرية)"
   },
   "sites": {
     "title": "المواقع",

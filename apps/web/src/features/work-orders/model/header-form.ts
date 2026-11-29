@@ -1,4 +1,5 @@
 import type { MessageKey } from '@ftth/i18n';
+import { PercentStringSchema } from '@ftth/shared';
 import type { UpdateWorkOrderRequest, WorkOrderDetail } from '@ftth/shared';
 
 export interface HeaderFormValues {
@@ -10,6 +11,8 @@ export interface HeaderFormValues {
   central: string;
   /** The work order's governorate (ADR-063). */
   governorate: string;
+  /** Allowance percent as a decimal string, empty = none (ADR-063). */
+  allowancePercent: string;
 }
 
 export type HeaderFormErrors = Partial<Record<keyof HeaderFormValues, MessageKey>>;
@@ -21,12 +24,13 @@ export const EMPTY_HEADER_FORM: HeaderFormValues = {
   notes: '',
   central: '',
   governorate: '',
+  allowancePercent: '',
 };
 
 export function headerToFormValues(
   workOrder: Pick<
     WorkOrderDetail,
-    'number' | 'title' | 'issuedOn' | 'notes' | 'central' | 'governorate'
+    'number' | 'title' | 'issuedOn' | 'notes' | 'central' | 'governorate' | 'allowancePercent'
   >,
 ): HeaderFormValues {
   return {
@@ -36,6 +40,7 @@ export function headerToFormValues(
     notes: workOrder.notes ?? '',
     central: workOrder.central ?? '',
     governorate: workOrder.governorate ?? '',
+    allowancePercent: workOrder.allowancePercent ?? '',
   };
 }
 
@@ -48,6 +53,10 @@ export function validateHeader(values: HeaderFormValues): HeaderFormErrors {
   if (values.notes.trim().length > 4000) errors.notes = 'validation.tooLong';
   if (values.central.trim().length > 200) errors.central = 'validation.tooLong';
   if (values.governorate.trim().length > 200) errors.governorate = 'validation.tooLong';
+  const allowance = values.allowancePercent.trim();
+  if (allowance !== '' && !PercentStringSchema.safeParse(allowance).success) {
+    errors.allowancePercent = 'workOrders.allowancePercentInvalid';
+  }
   if (values.issuedOn !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(values.issuedOn)) {
     errors.issuedOn = 'validation.date';
   }
@@ -64,6 +73,7 @@ export function headerPayload(values: HeaderFormValues) {
     notes: orNull(values.notes),
     central: orNull(values.central),
     governorate: orNull(values.governorate),
+    allowancePercent: orNull(values.allowancePercent),
   };
 }
 
@@ -80,6 +90,9 @@ export function headerChanges(
   if (next.notes !== current.notes) changes.notes = next.notes;
   if (next.central !== current.central) changes.central = next.central;
   if (next.governorate !== current.governorate) changes.governorate = next.governorate;
+  if (next.allowancePercent !== current.allowancePercent) {
+    changes.allowancePercent = next.allowancePercent;
+  }
   return Object.keys(changes).length === 0
     ? null
     : { ...changes, expectedVersion: current.version };
