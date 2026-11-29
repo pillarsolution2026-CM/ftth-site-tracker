@@ -242,7 +242,26 @@
         "cancel": "Annuler",
         "approveCodes": "Lignes sans groupe :"
       },
-      "vatPercent": "Taux de TVA %"
+      "vatPercent": "Taux de TVA %",
+      "invoiceTemplate": {
+        "title": "Modèle de facture du client",
+        "note": "Téléversez le fichier Excel du client vide : les titres et les formules de totaux, sans lignes.",
+        "none": "Aucun modèle téléversé. Les décomptes de ce contrat ne peuvent pas produire de facture Excel sans lui.",
+        "file": "Fichier",
+        "uploadedBy": "Téléversé par",
+        "uploadedAt": "Téléversé le",
+        "foundTitle": "Titres trouvés",
+        "missingTitle": "Titres manquants",
+        "missingHint": "Le modèle ne contient pas ces titres avec ce texte. Corrigez le fichier et téléversez-le à nouveau.",
+        "usable": "Le modèle est prêt : tous les titres ont été trouvés.",
+        "upload": "Téléverser le modèle",
+        "replace": "Remplacer le modèle",
+        "uploading": "Téléversement du modèle…",
+        "onlyXlsx": "Le fichier doit être un fichier Excel (.xlsx).",
+        "tooBig": "Le fichier dépasse {max}.",
+        "replaceHint": "Le nouveau modèle s'applique aux décomptes émis à partir de maintenant ; les versions antérieures gardent le leur.",
+        "readOnly": "Seul l'administrateur peut téléverser."
+      }
     }
   },
   "validation": {
@@ -3957,6 +3976,18 @@
       "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "La quantité client dépasse la quantité du décompte.",
       "VAT_PERCENT_MISSING": "Le contrat n'a pas encore de taux de TVA. L'administrateur doit le saisir d'abord.",
       "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord."
+    },
+    "invoice": {
+      "download": "Télécharger la facture Excel",
+      "downloading": "Téléchargement…",
+      "downloadVersion": "Télécharger la facture de la version {version}",
+      "missingList": "Titres manquants : {labels}",
+      "reasons": {
+        "NOT_ISSUED": "Un brouillon n'a pas de facture. Émettez d'abord le décompte.",
+        "TEMPLATE_MISSING": "Le contrat n'a pas de modèle de facture. Téléversez le modèle du client sur la page du contrat.",
+        "TEMPLATE_LABELS_MISSING": "Le modèle de facture manque de titres, la facture ne peut pas être faite. L'administrateur doit corriger le modèle.",
+        "VERSION_NOT_FOUND": "Cette version n'existe pas pour le décompte."
+      }
     }
   }
 }

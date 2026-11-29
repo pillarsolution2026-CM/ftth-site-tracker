@@ -24,6 +24,10 @@ const api = vi.hoisted(() => ({
     `/api/admin/contracts/${contractId}/attachments/${attachmentId}`,
 }));
 vi.mock('../api/contracts-api', () => api);
+vi.mock('../api/invoice-template-api', () => ({
+  getInvoiceTemplate: () => Promise.resolve({ template: null }),
+  uploadInvoiceTemplate: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const conflict = (reason: string) => new ApiClientError('CONFLICT', 409, { reason });

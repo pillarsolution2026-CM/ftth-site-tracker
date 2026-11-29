@@ -12,6 +12,12 @@ describe('adminUpstreamPath', () => {
     expect(adminUpstreamPath(['users', 'abc', 'deactivate'])).toBe('/admin/users/abc/deactivate');
   });
 
+  it('maps the contract invoice template (ADR-063 part 5-A)', () => {
+    expect(adminUpstreamPath(['contracts', 'abc', 'invoice-template'])).toBe(
+      '/admin/contracts/abc/invoice-template',
+    );
+  });
+
   it('rejects other resources and path tricks', () => {
     expect(adminUpstreamPath([])).toBeNull();
     expect(adminUpstreamPath(['auth', 'login'])).toBeNull();

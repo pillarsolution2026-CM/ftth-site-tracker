@@ -31,7 +31,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function History({ history }: { history: Certificate['history'] }) {
+interface InvoiceDownload {
+  busy: number | null;
+  onDownload: (version: number) => void;
+}
+
+function History({
+  history,
+  download,
+}: {
+  history: Certificate['history'];
+  download: InvoiceDownload | null;
+}) {
   const { t, locale } = useI18n();
   return (
     <section aria-label={t('certificates.history.title')}>
@@ -43,6 +54,7 @@ function History({ history }: { history: Certificate['history'] }) {
             <Th>{t('certificates.history.reason')}</Th>
             <Th>{t('certificates.history.by')}</Th>
             <Th>{t('certificates.history.at')}</Th>
+            {download ? <Th>{t('certificates.invoice.download')}</Th> : null}
           </tr>
         </thead>
         <tbody>
@@ -56,6 +68,19 @@ function History({ history }: { history: Certificate['history'] }) {
               <Td>
                 <Ltr>{formatDateTime(entry.at, locale)}</Ltr>
               </Td>
+              {download ? (
+                <Td>
+                  <Button
+                    variant="outline"
+                    disabled={download.busy !== null}
+                    onClick={() => download.onDownload(entry.version)}
+                  >
+                    {download.busy === entry.version
+                      ? t('certificates.invoice.downloading')
+                      : t('certificates.invoice.downloadVersion', { version: entry.version })}
+                  </Button>
+                </Td>
+              ) : null}
             </tr>
           ))}
         </tbody>
@@ -88,6 +113,9 @@ export function CertificatePage({
 
   const draft = certificate.status === 'draft';
   const issued = certificate.status === 'issued';
+  const download: InvoiceDownload | null = draft
+    ? null
+    : { busy: state.downloadingVersion, onDownload: state.downloadInvoiceFile };
   const blocked = issueBlocked(certificate);
   const needsConfirm = hasPlanningMissing(certificate);
   const issueDisabled = blocked || (needsConfirm && !state.confirmNoPlanning) || state.issuing;
@@ -137,6 +165,33 @@ export function CertificatePage({
             </Button>
           ) : null}
         </Notice>
+      ) : null}
+
+      {state.invoiceError ? (
+        <Notice kind="warning">
+          <p className="m-0">{t(state.invoiceError.key)}</p>
+          {state.invoiceError.missing.length > 0 ? (
+            <p className="m-0">
+              {t('certificates.invoice.missingList', {
+                labels: state.invoiceError.missing.join('، '),
+              })}
+            </p>
+          ) : null}
+        </Notice>
+      ) : null}
+
+      {download ? (
+        <div>
+          <Button
+            variant="outline"
+            disabled={state.downloadingVersion !== null}
+            onClick={() => state.downloadInvoiceFile(certificate.version)}
+          >
+            {state.downloadingVersion === certificate.version
+              ? t('certificates.invoice.downloading')
+              : t('certificates.invoice.download')}
+          </Button>
+        </div>
       ) : null}
 
       {!state.approving ? (
@@ -221,7 +276,7 @@ export function CertificatePage({
         />
       ) : null}
 
-      <History history={certificate.history} />
+      <History history={certificate.history} download={download} />
     </div>
   );
 }

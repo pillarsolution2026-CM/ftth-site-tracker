@@ -11,7 +11,22 @@ import {
   type ReviseCertificateRequest,
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
-import { bffJson, bffVoid, projectApiPath } from '@/shared/api/bff-client';
+import { bffBlob, bffJson, bffVoid, projectApiPath, saveBlob } from '@/shared/api/bff-client';
+
+/** Path of the Excel invoice of one version (BFF; the browser never sees a token). */
+export function invoiceFilePath(projectId: string, id: string, version: number): string {
+  return `${projectApiPath(projectId, `/certificates/${encodeURIComponent(id)}/invoice.xlsx`)}?version=${String(version)}`;
+}
+
+/** Fetches the invoice (a 409 comes back as ApiClientError with `details.reason`) and saves it. */
+export async function downloadInvoice(
+  projectId: string,
+  id: string,
+  version: number,
+  fileName: string,
+): Promise<void> {
+  saveBlob(await bffBlob(invoiceFilePath(projectId, id, version)), fileName);
+}
 
 const root = (projectId: string) => projectApiPath(projectId, '/certificates');
 const one = (projectId: string, id: string) => `${root(projectId)}/${encodeURIComponent(id)}`;
