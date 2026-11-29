@@ -354,3 +354,49 @@ export type CertificateSummary = z.infer<typeof CertificateSummarySchema>;
 
 export const CertificateListResponseSchema = z.object({ items: z.array(CertificateSummarySchema) });
 export type CertificateListResponse = z.infer<typeof CertificateListResponseSchema>;
+
+// ---------- what can be picked ----------
+
+/**
+ * GET /projects/:projectId/certificates/options — what the PM can pick for a new certificate: the
+ * work order's sites, the Secondary cabinets of each site and the elements of each General
+ * drawing, each with its accepted quantity not yet invoiced (all items together, display only).
+ */
+export const CertificateOptionCabinetSchema = z.object({
+  siteId: z.uuid(),
+  cabinetName: z.string(),
+  civilOpen: z.boolean(),
+  installationOpen: z.boolean(),
+});
+export type CertificateOptionCabinet = z.infer<typeof CertificateOptionCabinetSchema>;
+
+export const CertificateOptionElementSchema = z.object({
+  siteId: z.uuid(),
+  featureId: z.uuid(),
+  featureType: z.string(),
+  /** Its code or name in the drawing; null when it has none. */
+  featureCode: z.string().nullable(),
+  civilOpen: z.boolean(),
+  installationOpen: z.boolean(),
+});
+export type CertificateOptionElement = z.infer<typeof CertificateOptionElementSchema>;
+
+export const CertificateOptionCutSchema = z.object({
+  workOrderItemId: z.uuid(),
+  code: z.string(),
+  description: z.string(),
+  unit: z.string(),
+  /** Cut by the client and not added back yet («مخصوم من العميل»). */
+  open: DecimalStringSchema,
+});
+export type CertificateOptionCut = z.infer<typeof CertificateOptionCutSchema>;
+
+export const CertificateOptionsResponseSchema = z.object({
+  sites: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  cabinets: z.array(CertificateOptionCabinetSchema),
+  mainElements: z.array(CertificateOptionElementSchema),
+  clientCuts: z.array(CertificateOptionCutSchema),
+  /** The contract's VAT %; null until the admin enters it (needed to issue). */
+  vatPercent: DecimalStringSchema.nullable(),
+});
+export type CertificateOptionsResponse = z.infer<typeof CertificateOptionsResponseSchema>;
