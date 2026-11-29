@@ -17,6 +17,7 @@ import { hasPlanningMissing, issueBlocked, textOrDash } from '../model/certifica
 import { CertificateChecks } from './certificate-checks';
 import { CertificateStatusLabel } from './certificate-list';
 import { CertificateLinesTable, CertificateTotalsBlock } from './certificate-tables';
+import { CertificateDocuments } from './certificate-documents';
 import { ClientApprovalForm } from './client-approval-form';
 
 const LINK =
@@ -214,6 +215,15 @@ export function CertificatePage({
             </Button>
           ))}
         </div>
+      ) : null}
+
+      {download ? (
+        <CertificateDocuments
+          projectId={projectId}
+          certificateId={certificate.id}
+          version={certificate.version}
+          number={String(certificate.number ?? certificate.id)}
+        />
       ) : null}
 
       {!state.approving ? (

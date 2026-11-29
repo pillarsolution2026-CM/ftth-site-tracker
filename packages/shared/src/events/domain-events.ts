@@ -106,6 +106,12 @@ export const EVENT_TYPES = {
   contractApproved: 'contract.approved',
   /** Payload: the template row (file name, size, sha256, found / missing labels), ADR-063 part 5-A. */
   contractInvoiceTemplateUploaded: 'contract.invoice_template_uploaded',
+  /** ADR-064: a Word template of a certificate document type (type, file, sha256, found / missing). */
+  contractDocumentTemplateUploaded: 'contract.document_template_uploaded',
+  /** ADR-064: an edited Word of a certificate document uploaded (certificateId, version, type, sha256). */
+  certificateDocumentEdited: 'certificate.document_edited',
+  /** ADR-064: a PDF frozen (certificateId, version, type, sha256, fromEdited). */
+  certificateDocumentPdfFrozen: 'certificate.document_pdf_frozen',
   contractItemAdded: 'contract_item.added',
   contractItemUpdated: 'contract_item.updated',
   contractItemRemoved: 'contract_item.removed',

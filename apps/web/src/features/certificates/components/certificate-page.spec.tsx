@@ -34,6 +34,10 @@ vi.mock('../api/certificates-api', () => ({
   deleteCertificate: (...a: unknown[]) => deleteCertificate(...a),
   recordClientApproval: (...a: unknown[]) => recordClientApproval(...a),
 }));
+vi.mock('../api/certificate-documents-api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getCertificateDocuments: () => new Promise(() => undefined),
+}));
 vi.mock('@/features/work-orders/api/work-orders-api', () => ({
   getSites: () =>
     Promise.resolve({

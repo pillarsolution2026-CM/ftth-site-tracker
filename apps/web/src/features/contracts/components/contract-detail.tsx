@@ -17,6 +17,7 @@ import { ContractFields } from './contract-fields';
 import { GroupEditor } from './group-editor';
 import { GroupSummary } from './group-summary';
 import { ContractSummaryFields } from './contract-summary';
+import { DocumentTemplatesCard } from './document-templates-card';
 import { InvoiceTemplateCard } from './invoice-template-card';
 import { LineForm } from './line-form';
 
@@ -218,6 +219,7 @@ export function ContractDetailView({ model }: { model: ContractDetailModel }) {
       <HeaderCard model={model} />
       <BoqSection model={model} />
       <InvoiceTemplateCard contractId={contract.id} />
+      <DocumentTemplatesCard contractId={contract.id} />
       <ContractAttachments contractId={contract.id} attachments={contract.attachments} />
     </div>
   );

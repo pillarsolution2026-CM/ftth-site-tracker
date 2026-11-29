@@ -591,4 +591,38 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 5-B assumptions (told to the owner):** elements of a cabinet zone not reached from its routes go to a page «عناصر غير متصلة بمسار من الكابينة»; planning lines are not in these sheets; issued versions only; no per-version sheet button in the history (current version only).
 - **Part 5-B not checked:** opening the files in real Excel / printing on paper (structural checks only).
 - **Part 5-B tests:** shared 622, API unit 848, web 1405 / 1406 in the full run (1 corrections-panel test timed out under load, 12 / 12 when run alone; no change in that area); int specs takeoff-sheets + client-certificate + invoice-excel 28 / 28, line-review passes (work-orders delete test needs TEMP on the same drive locally); lint and format clean.
+- **Part 5-B merged:** PR #86 (merge 0ec266a), 2026-11-29.
+- **Owner decision (part 5-C, 2026-11-29):** «ايوه». The places in the Word template are found from the words already in its text. The value replaces the brackets or the dots after the word, and a missing word is reported to the admin by name. Plan accepted («نفذ»).
+- **Done (part 5-C, Word documents → PDF; ADR-064; branch `feat/phase5-word-pdf`):**
+  - Contract `finance/certificate-documents.schemas.ts`:
+    - 3 types: warranty / sectorLetter / handover;
+    - labels and the required labels per type;
+    - the place rule;
+    - `formatDocumentTotal` (digits, thousands «,», 3 decimals);
+    - normalisation that also unifies Persian ی / ک / ھ;
+    - endpoints and conflict reasons.
+  - 3 events.
+  - Migration `0036_certificate_documents.sql`:
+    - `contract_document_templates`, append-only per contract and type;
+    - `certificate_document_files`: edited uploads and frozen PDFs per certificate version and type, append-only, with sha256 and the template used.
+  - API:
+    - `PUT` / `GET /admin/contracts/:c/document-templates[/:type]` (labels found / missing);
+    - `/projects/:p/certificates/:id/documents`: status list, `GET` / `PUT :type.docx`, `POST :type/pdf`, `GET :type.pdf`, with `?version=`, issued only;
+    - JSZip filling of word/document.xml plus headers and footers, across split runs;
+    - LibreOffice headless converter: one at a time, fresh profile, 60 s timeout, 503 `CONVERTER_UNAVAILABLE`.
+  - API image: `libreoffice-writer-nogui` plus Noto / Liberation / DejaVu / Amiri fonts. CI installs LibreOffice, so the real conversion test runs there.
+  - Web:
+    - a «قوالب المستندات» card on the contract page: 3 types, missing words named, .docx upload;
+    - a «المستندات» block on the issued certificate: per type, Word download / upload of an edited Word / make PDF with a confirmation / PDF download, and 409 / 503 messages;
+    - ar / en / fr.
+- **Part 5-C assumptions:**
+  - The system's Word is not stored; it is made again from the contract's current template on each download. PDF rows record the template used.
+  - A null central or governorate leaves its place empty.
+  - Date blanks stay empty.
+  - File names carry no version.
+  - In the warranty sample the sites and central have no label word before them, so they are filled only if the template writes «مواقع (…)» / «سنترال ……».
+- **Part 5-C not checked:**
+  - a real client / company template (only fixtures built like the 3 samples of certificate 71);
+  - the look of the PDF against Word, beyond a LibreOffice run in Docker on the fixtures.
+
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

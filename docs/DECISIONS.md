@@ -830,3 +830,42 @@ Implementation of the answers: one LABEL_MISSING place per feature (it names the
 - Client Excel templates must open clean after filling.
 - Gap-free numbering needs a lock per contract (per contractor for contractor certificates).
 - A security review comes before the phase closes, in particular for the supervisor's web writes (his own lines, his sites only).
+
+## ADR-064: Phase 5 part 5-C — certificate Word documents and a frozen PDF made by LibreOffice on the server — Accepted (owner «نفذ», 2026-11-29); builds on ADR-063
+**Context:** an issued client certificate goes to the client with three documents (owner samples of certificate 71):
+- «شهادة الضمان» and «الخطاب لرئيس القطاع», on the company letterhead;
+- «شهادة التسليم الابتدائي», on the client letterhead.
+
+Today they are typed by hand in Word.
+
+**Decision:**
+- **Templates:** each type has a Word (.docx) template per contract, uploaded by the admin, append-only, latest is current. The fixed text is already in it.
+- **Finding the places:** the system finds where to write from the words already in the text, never from markers (owner 2026-11-29 «ايوه»).
+  - Labels: «مستخلص … رقم», «أمر تكليف رقم», «سنترال», «محافظة», «مواقع», «إجمالي قيمة».
+  - The value replaces the brackets' content or the dots right after the label.
+  - A required label with no place is reported to the admin by name at upload, and that document cannot be made until the template is fixed.
+- **Values** (from the frozen certificate version):
+  - certificate number;
+  - work-order number, central and governorate;
+  - the certificate's site names;
+  - total before VAT including the علاوة, in digits like the sample: «91,798.577».
+
+  Date blanks stay empty.
+- **Flow per issued version and type:**
+  - download the system's Word;
+  - optionally upload an edited Word;
+  - freeze a PDF from the latest Word.
+
+  Edited uploads and PDFs are append-only rows with sha256, and each one is a domain event.
+- **Converter:** LibreOffice headless (`soffice --headless --convert-to pdf`) in the API image, with Arabic-capable fonts (Noto Naskh / Noto Sans Arabic, Liberation, DejaVu, Amiri).
+  - The API runs one conversion at a time, in a fresh temporary profile directory, with a timeout.
+  - No converter → 503 `CONVERTER_UNAVAILABLE`.
+  - Chosen over a separate worker because the conversion is short and the user waits for the file.
+
+**Contracts:** `packages/shared/src/finance/certificate-documents.schemas.ts` and events `contract.document_template_uploaded`, `certificate.document_edited` and `certificate.document_pdf_frozen`.
+
+**Consequences:**
+- The API image grows by about 300–400 MB.
+- LibreOffice's Arabic layout may differ slightly from Word, so the first real template must be checked by eye.
+- The warranty sample has its site and central without a label word before them («ام شيحان – العوجة»). They are filled only if the template writes «مواقع (…)» / «سنترال …» there; otherwise they stay as typed.
+- Migration 0036.

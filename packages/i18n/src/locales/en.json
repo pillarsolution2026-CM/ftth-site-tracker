@@ -261,6 +261,19 @@
         "tooBig": "The file is larger than {max}.",
         "replaceHint": "A new template applies to certificates issued from now on; earlier versions keep theirs.",
         "readOnly": "Only the admin can upload."
+      },
+      "documentTemplates": {
+        "title": "Document templates",
+        "note": "Upload a Word file for each document (warranty certificate, letter to the sector head, initial handover certificate) with its fixed text. The system writes the values in their places when certificates are issued.",
+        "hint": "The system looks for these words in the template and writes the value inside the brackets or in place of the dots after the word: «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «مواقع (…)», «إجمالي قيمة (…)».",
+        "none": "No template uploaded for this document yet.",
+        "missingTitle": "Words missing from the template",
+        "missingHint": "Write the word followed by brackets or dots: the value goes inside the brackets or in place of the dots. Fix the file and upload it again.",
+        "usable": "The template is ready: every required word was found.",
+        "foundTitle": "Words found",
+        "upload": "Upload the Word template",
+        "replace": "Replace the Word template",
+        "uploading": "Uploading the template…"
       }
     }
   },
@@ -3998,6 +4011,44 @@
         "TEMPLATE_MISSING": "The contract has no invoice template. Upload the client template on the contract page.",
         "TEMPLATE_LABELS_MISSING": "The invoice template lacks labels, so the invoice cannot be made. The admin must fix the template.",
         "VERSION_NOT_FOUND": "This version does not exist for the certificate."
+      }
+    },
+    "documents": {
+      "title": "Documents",
+      "note": "Download the Word file, edit it if needed and upload it back, then make a frozen PDF from it.",
+      "templateReady": "The template is ready.",
+      "templateMissing": "The template lacks these words:",
+      "templateNone": "The contract has no template for this document.",
+      "askAdmin": "The admin adds or fixes the template on the contract page.",
+      "downloadWord": "Download Word",
+      "uploadEdited": "Upload edited Word",
+      "makePdf": "Make PDF",
+      "makingPdf": "Making the PDF…",
+      "downloadPdf": "Download PDF",
+      "uploading": "Uploading the file…",
+      "edited": "Latest edited Word:",
+      "noEdited": "No edited Word. The system's file is used.",
+      "pdfInfo": "PDF made by",
+      "pdfFromEdited": "from the edited Word",
+      "pdfFromSystem": "from the system's Word",
+      "noPdf": "No PDF made yet.",
+      "confirmEdited": "The PDF will be frozen from the edited Word that was uploaded. Continue?",
+      "confirmSystem": "The PDF will be frozen from the current Word made by the system. Continue?",
+      "confirmYes": "Yes, make the PDF",
+      "onlyDocx": "The file must be a Word file (.docx).",
+      "tooBig": "The file is larger than {max}.",
+      "converterUnavailable": "The PDF conversion service is not available now. Try again later.",
+      "reasons": {
+        "NOT_ISSUED": "A draft has no documents. Issue the certificate first.",
+        "VERSION_NOT_FOUND": "This version does not exist for the certificate.",
+        "DOCUMENT_TEMPLATE_MISSING": "The contract has no template for this document. The admin uploads it on the contract page.",
+        "DOCUMENT_TEMPLATE_LABELS_MISSING": "The template lacks required words, so the document cannot be made. The admin must fix the template.",
+        "PDF_MISSING": "No PDF has been made for this document. Make the PDF first."
+      },
+      "types": {
+        "warranty": "Warranty certificate",
+        "sectorLetter": "Letter to the sector head",
+        "handover": "Initial handover certificate"
       }
     }
   }

@@ -6,6 +6,17 @@ import { PermissionGuard } from '../../common/permission.guard.js';
 import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import type {
+  CertificateDocumentRepository,
+  DocumentPdfConverter,
+  DocumentTemplateRepository,
+  WordDocuments,
+} from './application/certificate-document.ports.js';
+import {
+  CertificateDocumentUseCases,
+  GetDocumentTemplatesUseCase,
+  UploadDocumentTemplateUseCase,
+} from './application/certificate-document.use-cases.js';
 import type { CertificateUnitOfWork } from './application/certificate.ports.js';
 import { ClientCertificateUseCases } from './application/certificate.use-cases.js';
 import { GetTakeoffUseCase } from './application/get-takeoff.use-case.js';
@@ -20,12 +31,22 @@ import {
 } from './application/invoice-template.use-cases.js';
 import type { InvoicedQuantitiesPort, TakeoffQueries } from './application/ports.js';
 import {
+  CERTIFICATE_DOCUMENT_REPOSITORY,
   CERTIFICATE_UNIT_OF_WORK,
+  DOCUMENT_PDF_CONVERTER,
+  DOCUMENT_TEMPLATE_REPOSITORY,
   INVOICED_QUANTITIES,
   INVOICE_TEMPLATE_REPOSITORY,
   INVOICE_WORKBOOK,
   TAKEOFF_QUERIES,
+  WORD_DOCUMENTS,
 } from './finance.tokens.js';
+import {
+  DrizzleCertificateDocumentRepository,
+  DrizzleDocumentTemplateRepository,
+} from './infrastructure/drizzle-certificate-document.repository.js';
+import { JsZipWordDocuments } from './infrastructure/jszip-word-documents.js';
+import { SofficePdfConverter } from './infrastructure/soffice-pdf-converter.js';
 import { DrizzleCertificateUnitOfWork } from './infrastructure/drizzle-certificate.repository.js';
 import { DrizzleInvoicedQuantities } from './infrastructure/drizzle-invoiced-quantities.js';
 import { DrizzleInvoiceTemplateRepository } from './infrastructure/drizzle-invoice-template.repository.js';
@@ -34,6 +55,8 @@ import { ExcelJsInvoiceWorkbook } from './infrastructure/exceljs-invoice-workboo
 import { DrizzleTakeoffSheetQueries } from './infrastructure/drizzle-takeoff-sheet.queries.js';
 import { a4RowsPerPage, ExcelJsTakeoffSheets } from './infrastructure/exceljs-takeoff-sheets.js';
 import { GetTakeoffSheetsUseCase } from './application/takeoff-sheets.use-case.js';
+import { AdminDocumentTemplateController } from './interface/admin-document-template.controller.js';
+import { CertificateDocumentsController } from './interface/certificate-documents.controller.js';
 import { AdminInvoiceTemplateController } from './interface/admin-invoice-template.controller.js';
 import { CertificatesController } from './interface/certificates.controller.js';
 import { TakeoffController } from './interface/takeoff.controller.js';
@@ -118,12 +141,82 @@ const providers: Provider[] = [
         a4RowsPerPage,
       ),
   },
+  // ADR-064 part 5-C: Word documents of a certificate and their frozen PDFs.
+  {
+    provide: DOCUMENT_TEMPLATE_REPOSITORY,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleDocumentTemplateRepository(db),
+  },
+  {
+    provide: CERTIFICATE_DOCUMENT_REPOSITORY,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleCertificateDocumentRepository(db),
+  },
+  { provide: WORD_DOCUMENTS, useValue: new JsZipWordDocuments() },
+  {
+    provide: DOCUMENT_PDF_CONVERTER,
+    // The LibreOffice binary: SOFFICE_PATH, else `soffice` on the PATH.
+    useFactory: () => new SofficePdfConverter(process.env['SOFFICE_PATH'] || 'soffice'),
+  },
+  {
+    provide: UploadDocumentTemplateUseCase,
+    inject: [DOCUMENT_TEMPLATE_REPOSITORY, WORD_DOCUMENTS, OBJECT_STORAGE],
+    useFactory: (
+      templates: DocumentTemplateRepository,
+      words: WordDocuments,
+      storage: ObjectStorage,
+    ) => new UploadDocumentTemplateUseCase(templates, words, storage, systemClock, uuidGenerator),
+  },
+  {
+    provide: GetDocumentTemplatesUseCase,
+    inject: [DOCUMENT_TEMPLATE_REPOSITORY],
+    useFactory: (templates: DocumentTemplateRepository) =>
+      new GetDocumentTemplatesUseCase(templates),
+  },
+  {
+    provide: CertificateDocumentUseCases,
+    inject: [
+      CERTIFICATE_UNIT_OF_WORK,
+      DOCUMENT_TEMPLATE_REPOSITORY,
+      CERTIFICATE_DOCUMENT_REPOSITORY,
+      INVOICE_TEMPLATE_REPOSITORY,
+      WORD_DOCUMENTS,
+      DOCUMENT_PDF_CONVERTER,
+      OBJECT_STORAGE,
+    ],
+    useFactory: (
+      uow: CertificateUnitOfWork,
+      templates: DocumentTemplateRepository,
+      files: CertificateDocumentRepository,
+      facts: InvoiceTemplateRepository,
+      words: WordDocuments,
+      converter: DocumentPdfConverter,
+      storage: ObjectStorage,
+    ) =>
+      new CertificateDocumentUseCases(
+        uow,
+        templates,
+        files,
+        facts,
+        words,
+        converter,
+        storage,
+        systemClock,
+        uuidGenerator,
+      ),
+  },
 ];
 
 /** Phase 5: takeoff, client certificates and invoices (ADR-063). */
 @Module({
   imports: [IdentityModule],
-  controllers: [TakeoffController, CertificatesController, AdminInvoiceTemplateController],
+  controllers: [
+    TakeoffController,
+    CertificatesController,
+    CertificateDocumentsController,
+    AdminInvoiceTemplateController,
+    AdminDocumentTemplateController,
+  ],
   providers,
 })
 export class FinanceModule {}
