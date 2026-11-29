@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import {
+  EVENT_TYPES,
   INVOICE_TEMPLATE_MAX_BYTES,
   XLSX_CONTENT_TYPE,
   type InvoiceFileConflictReason,
@@ -19,11 +20,8 @@ import type {
   InvoiceWorkbook,
 } from './invoice-template.ports.js';
 
-/**
- * Event of an upload (entity `contract`, project_id NULL like every contract event). Not in the
- * shared EVENT_TYPES yet.
- */
-export const INVOICE_TEMPLATE_UPLOADED = 'contract.invoice_template_uploaded';
+/** Event of an upload (entity `contract`, project_id NULL like every contract event). */
+export const INVOICE_TEMPLATE_UPLOADED = EVENT_TYPES.contractInvoiceTemplateUploaded;
 
 const MESSAGES: Record<InvoiceFileConflictReason, string> = {
   NOT_ISSUED: 'A draft has no invoice file',

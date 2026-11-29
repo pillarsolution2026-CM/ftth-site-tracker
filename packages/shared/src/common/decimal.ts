@@ -24,6 +24,12 @@ export const Decimal4StringSchema = z
   .regex(DECIMAL4_PATTERN, 'Expected a non-negative decimal string with at most 4 decimals');
 export type Decimal4String = z.infer<typeof Decimal4StringSchema>;
 
+/** A percentage 0..100 with at most 4 decimals, as a decimal string (never a float). */
+export const PercentStringSchema = Decimal4StringSchema.refine(
+  (value) => Number(value.split('.')[0]) < 100 || /^100(\.0+)?$/.test(value),
+  'Expected a percentage between 0 and 100',
+);
+
 /** Unit-price input: non-negative decimal string, ≤ 14 integer and ≤ 6 fraction digits. */
 export const Decimal6StringSchema = z
   .string()

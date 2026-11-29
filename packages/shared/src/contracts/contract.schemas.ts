@@ -4,6 +4,7 @@ import {
   Decimal4StringSchema,
   Decimal6StringSchema,
   DecimalStringSchema,
+  PercentStringSchema,
 } from '../common/decimal.js';
 import {
   ITEM_TEXT_LIMITS,
@@ -63,11 +64,8 @@ export function parentCodeOf(code: string, codes: ReadonlySet<string>): string |
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 const NameSchema = z.string().trim().min(1).max(200);
 
-/** A percentage 0..100 with at most 4 decimals, as a decimal string (never a float). */
-export const VatPercentSchema = Decimal4StringSchema.refine(
-  (value) => Number(value.split('.')[0]) < 100 || /^100(\.0+)?$/.test(value),
-  'Expected a percentage between 0 and 100',
-);
+/** The contract's VAT % (the client's VAT is fixed, 14 today; owner 2026-11-29). */
+export const VatPercentSchema = PercentStringSchema;
 
 /** Header of a contract. Number, name, client and currency are required. */
 export const ContractHeaderInputSchema = z.strictObject({

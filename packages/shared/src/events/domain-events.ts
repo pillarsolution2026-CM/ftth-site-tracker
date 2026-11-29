@@ -104,6 +104,8 @@ export const EVENT_TYPES = {
   contractImported: 'contract.imported',
   /** Payload: full snapshot of the approved BOQ (lines, total). */
   contractApproved: 'contract.approved',
+  /** Payload: the template row (file name, size, sha256, found / missing labels), ADR-063 part 5-A. */
+  contractInvoiceTemplateUploaded: 'contract.invoice_template_uploaded',
   contractItemAdded: 'contract_item.added',
   contractItemUpdated: 'contract_item.updated',
   contractItemRemoved: 'contract_item.removed',

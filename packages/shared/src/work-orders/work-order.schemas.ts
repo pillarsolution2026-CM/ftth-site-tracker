@@ -5,6 +5,7 @@ import {
   Decimal4StringSchema,
   Decimal6StringSchema,
   DecimalStringSchema,
+  PercentStringSchema,
 } from '../common/decimal.js';
 
 /** Upper bound for items in one request (create or import). Technical limit, not a business rule. */
@@ -43,6 +44,11 @@ export const WorkOrderHeaderInputSchema = z.object({
    * (ADR-063, owner 2026-11-28); printed on the takeoff sheets and certificate documents.
    */
   governorate: optionalText(200),
+  /**
+   * علاوة % of this work order's place (owner 2026-11-29: some places have one, others not);
+   * null = no allowance line. PM / admin. Certificates freeze it at issue.
+   */
+  allowancePercent: PercentStringSchema.nullable().optional(),
 });
 export type WorkOrderHeaderInput = z.infer<typeof WorkOrderHeaderInputSchema>;
 
@@ -128,7 +134,8 @@ export const UpdateWorkOrderRequestSchema = WorkOrderHeaderInputSchema.partial()
       request.issuedOn !== undefined ||
       request.notes !== undefined ||
       request.central !== undefined ||
-      request.governorate !== undefined,
+      request.governorate !== undefined ||
+      request.allowancePercent !== undefined,
     { message: 'Nothing to update' },
   );
 export type UpdateWorkOrderRequest = z.infer<typeof UpdateWorkOrderRequestSchema>;
@@ -268,6 +275,8 @@ export const WorkOrderSummarySchema = z.object({
   central: z.string().nullable(),
   /** The work order's governorate (ADR-063); null when not entered. */
   governorate: z.string().nullable().default(null),
+  /** The work order's علاوة % (ADR-063 part 5-A); null = none. */
+  allowancePercent: DecimalStringSchema.nullable().default(null),
   /** Copied from the project when the work order is created. */
   currency: CurrencyCodeSchema,
   source: WorkOrderSourceSchema,
