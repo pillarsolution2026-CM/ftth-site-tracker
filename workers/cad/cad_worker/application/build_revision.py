@@ -75,7 +75,12 @@ from cad_worker.domain.placement import (
     parse_placement,
 )
 from cad_worker.domain.revision_match import BaseFeature, diff_counts, match_revision
-from cad_worker.domain.role_reading import READING_ATTR_KEY, read_drawing, reading_totals
+from cad_worker.domain.role_reading import (
+    READING_ATTR_KEY,
+    ZONE_CABINET_ATTR_KEY,
+    read_drawing,
+    reading_totals,
+)
 from cad_worker.domain.text_links import (
     TextLinkDraft,
     box_codes,
@@ -269,7 +274,13 @@ def compose_design(
         )
         codes = {k: c for k, c in reading.codes.items() if c is not None}
         features = [
-            _with_links(f, codes.get(f.key), linked.get(f.key), reading.readings.get(f.key))
+            _with_links(
+                f,
+                codes.get(f.key),
+                linked.get(f.key),
+                reading.readings.get(f.key),
+                reading.zone_cabinets,
+            )
             for f in built.features
         ]
     else:
@@ -370,10 +381,13 @@ def _with_links(
     code: str | None,
     texts: dict[str, list[str]] | None,
     reading: dict[str, object] | None = None,
+    zone_cabinets: Mapping[FeatureKey, str | None] | None = None,
 ) -> DesignFeatureDraft:
     attrs = {**feature.attrs, "texts": texts} if texts else dict(feature.attrs)
     if reading is not None:
         attrs[READING_ATTR_KEY] = reading
+    if zone_cabinets is not None and feature.key in zone_cabinets:
+        attrs[ZONE_CABINET_ATTR_KEY] = zone_cabinets[feature.key]
     return dataclasses.replace(feature, code=code, attrs=attrs)
 
 
