@@ -6,7 +6,7 @@ import {
   ReviseCertificateRequestSchema,
 } from './certificate.schemas.js';
 import { ContractorCertificateScopeSchema } from './contractor-certificate.schemas.js';
-import { takeoffFigures } from './takeoff.schemas.js';
+import { takeoffFigures, TakeoffResponseSchema } from './takeoff.schemas.js';
 
 const SITE = '11111111-1111-4111-8111-111111111111';
 const OTHER_SITE = '22222222-2222-4222-8222-222222222222';
@@ -61,6 +61,35 @@ describe('takeoffFigures (ADR-063)', () => {
     expect(
       takeoffFigures({ workOrderQuantity: '0', accepted: '5', invoiced: '0', clientCutOpen: '0' }),
     ).toMatchObject({ current: '0', percentDone: null, aboveWorkOrder: '5' });
+  });
+
+  it('accepts a row of a work-order line with no contract item', () => {
+    const zero = '0';
+    const parsed = TakeoffResponseSchema.safeParse({
+      workOrder: { id: SITE, number: 'WO-1', title: null },
+      rows: [
+        {
+          workOrderItemId: ITEM,
+          lineNo: 1,
+          code: 'C-1',
+          description: 'line',
+          unit: 'm',
+          workType: null,
+          contractQuantity: null,
+          workOrderQuantity: '10',
+          executed: zero,
+          accepted: zero,
+          invoiced: zero,
+          clientCutOpen: zero,
+          current: zero,
+          cumulative: zero,
+          remaining: '10',
+          percentDone: '0',
+          aboveWorkOrder: zero,
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
   });
 });
 
