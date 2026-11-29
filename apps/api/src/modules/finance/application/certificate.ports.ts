@@ -1,0 +1,130 @@
+import type {
+  CertificateLine,
+  CertificateScope,
+  CertificateStatus,
+  CertificateTotals,
+  CertificateVersionEntry,
+} from '@ftth/shared';
+import type { DomainEventInput } from '../../../common/event-log.port.js';
+import type { Allocation, CandidateLine, ItemFacts, ScopeTargets } from '../domain/certificate.js';
+
+/** The project's work order and the contract it bills (ADR-063: project = one work order). */
+export interface WorkOrderContext {
+  workOrderId: string;
+  contractId: string;
+  currency: string;
+  /** The contract's VAT %; null until the admin enters it. */
+  vatPercent: string | null;
+}
+
+/** The header row of a certificate. */
+export interface CertificateRecord {
+  id: string;
+  projectId: string;
+  workOrderId: string;
+  contractId: string;
+  status: CertificateStatus;
+  number: number | null;
+  /** Draft: edit count. Issued: latest frozen version. */
+  version: number;
+  scope: CertificateScope;
+  currency: string;
+  createdAt: Date;
+  issuedAt: Date | null;
+  clientApprovedOn: string | null;
+}
+
+/** One frozen version (issue or revision) with its lines. */
+export interface FrozenVersion {
+  version: number;
+  number: number;
+  scope: CertificateScope;
+  issueDate: string;
+  reason: string | null;
+  vatPercent: string;
+  currency: string;
+  totals: CertificateTotals;
+  lines: CertificateLine[];
+}
+
+/** Everything a scope is computed from, for the sites of the scope. */
+export interface ScopeFacts {
+  targets: ScopeTargets;
+  lines: CandidateLine[];
+  items: ItemFacts[];
+}
+
+export interface OptionsFacts {
+  sites: { id: string; name: string }[];
+  /** Cabinets of the current published Secondary drawings, one per site and name key. */
+  cabinets: { siteId: string; cabinetName: string; key: string }[];
+  /** Features of the current published General drawings. */
+  elements: {
+    siteId: string;
+    featureId: string;
+    featureType: string;
+    featureCode: string | null;
+  }[];
+  lines: CandidateLine[];
+  items: ItemFacts[];
+}
+
+/** One transaction of the client certificates. */
+export interface CertificateTx {
+  /** Serialises with the line review (same per-project lock): decisions and certificates never race. */
+  lockProject(projectId: string): Promise<void>;
+  workOrderContext(projectId: string): Promise<WorkOrderContext | null>;
+  find(projectId: string, certificateId: string, lock: boolean): Promise<CertificateRecord | null>;
+  list(projectId: string): Promise<CertificateRecord[]>;
+  /**
+   * Accepted lines, items and scope targets for the scope's sites. `excludeCertificateId`: a
+   * certificate being revised, whose latest version is not counted as taken / invoiced.
+   */
+  scopeFacts(
+    projectId: string,
+    workOrderId: string,
+    siteIds: readonly string[],
+    mainElementIds: readonly string[],
+    excludeCertificateId: string | null,
+  ): Promise<ScopeFacts>;
+  optionsFacts(projectId: string, workOrderId: string): Promise<OptionsFacts>;
+  latestVersion(certificateId: string, version: number): Promise<FrozenVersion>;
+  /** Draft entries (create and scope edits) from the events, oldest first. */
+  draftHistory(certificateId: string): Promise<CertificateVersionEntry[]>;
+  /** The frozen versions, oldest first. */
+  versionHistory(certificateId: string): Promise<CertificateVersionEntry[]>;
+  insertDraft(record: CertificateRecord, userId: string): Promise<void>;
+  updateDraftScope(certificateId: string, scope: CertificateScope, version: number): Promise<void>;
+  deleteDraft(certificateId: string): Promise<void>;
+  /** Next number of the contract, gap-free (the counter row stays locked until commit). */
+  takeNextNumber(contractId: string): Promise<number>;
+  insertVersion(input: {
+    certificate: CertificateRecord;
+    version: FrozenVersion;
+    sources: readonly Allocation[];
+    userId: string;
+    at: Date;
+  }): Promise<void>;
+  /** Header after a new frozen version: status issued, number, version, scope. */
+  markVersion(input: {
+    certificateId: string;
+    number: number;
+    version: number;
+    scope: CertificateScope;
+    issuedAt: Date | null;
+  }): Promise<void>;
+  recordClientApproval(input: {
+    certificateId: string;
+    version: number;
+    lines: readonly CertificateLine[];
+    approvedOn: string;
+    note: string | null;
+    userId: string;
+    at: Date;
+  }): Promise<void>;
+  appendEvent(event: DomainEventInput): Promise<void>;
+}
+
+export interface CertificateUnitOfWork {
+  run<T>(work: (tx: CertificateTx) => Promise<T>): Promise<T>;
+}

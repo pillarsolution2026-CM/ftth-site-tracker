@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   certificateTotals,
   CertificateScopeSchema,
+  IssueCertificateRequestSchema,
   RecordClientApprovalRequestSchema,
   ReviseCertificateRequestSchema,
 } from './certificate.schemas.js';
 import { ContractorCertificateScopeSchema } from './contractor-certificate.schemas.js';
+import { zoneCabinetOf } from '../design/feature-reading.schemas.js';
 import { takeoffFigures, TakeoffResponseSchema } from './takeoff.schemas.js';
 
 const SITE = '11111111-1111-4111-8111-111111111111';
@@ -134,11 +136,11 @@ describe('certificateTotals (exact, invoice 55 order)', () => {
 });
 
 describe('certificate scopes', () => {
-  it('accepts whole cabinets with their part and Main routes', () => {
+  it('accepts whole cabinets with their part and Main elements', () => {
     const scope = CertificateScopeSchema.parse({
       siteIds: [SITE],
       cabinets: [{ siteId: SITE, cabinetName: '1-4', part: 'both' }],
-      mainRoutes: [{ featureId: ROUTE, part: 'civil' }],
+      mainElements: [{ featureId: ROUTE, part: 'civil' }],
     });
     expect(scope.addClientCuts).toEqual([]);
   });
@@ -205,8 +207,26 @@ describe('certificate scopes', () => {
   it('a contractor certificate needs a cabinet or a route', () => {
     expect(ContractorCertificateScopeSchema.safeParse({ siteIds: [SITE] }).success).toBe(false);
     expect(
-      ContractorCertificateScopeSchema.safeParse({ siteIds: [SITE], mainRouteFeatureIds: [ROUTE] })
-        .success,
+      ContractorCertificateScopeSchema.safeParse({
+        siteIds: [SITE],
+        mainElementFeatureIds: [ROUTE],
+      }).success,
     ).toBe(true);
+  });
+});
+
+describe('Secondary zone cabinet (owner 2026-11-29)', () => {
+  it('reads the zone cabinet and treats anything else as outside every zone', () => {
+    expect(zoneCabinetOf({ zoneCabinet: '1-4' })).toBe('1-4');
+    expect(zoneCabinetOf({ zoneCabinet: null })).toBeNull();
+    expect(zoneCabinetOf({})).toBeNull();
+    expect(zoneCabinetOf({ zoneCabinet: 7 })).toBeNull();
+  });
+
+  it('issue confirms a missing planning only when asked', () => {
+    expect(
+      IssueCertificateRequestSchema.parse({ issueDate: '2026-11-29', expectedVersion: 1 })
+        .confirmNoPlanning,
+    ).toBe(false);
   });
 });

@@ -28,6 +28,7 @@ export function orderSnapshot(order: WorkOrder): Record<string, unknown> {
     issuedOn: header.issuedOn,
     notes: header.notes,
     central: header.central,
+    governorate: header.governorate,
     currency: header.currency,
     source: header.source,
     version: header.version,
@@ -48,4 +49,9 @@ export function diffFields(
     changed.after[key] = after[key];
   }
   return changed;
+}
+
+/** An empty optional text is no value (the trimmed `''` the schemas let through). */
+export function blankToNull(value: string | null | undefined): string | null {
+  return value === undefined || value === null || value.trim() === '' ? null : value;
 }

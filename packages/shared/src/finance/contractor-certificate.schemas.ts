@@ -7,7 +7,7 @@ import { CERTIFICATE_SCOPE_LIMITS, CERTIFICATE_REASON_MAX_LENGTH } from './certi
  * Contractor certificate (مستخلص المقاول), ADR-063, owner 2026-11-28.
  *
  * - Independent of the client certificate, made any time by the PM or the admin: pick the
- *   contractor and the cabinets / Main routes; it takes all of that contractor's ACCEPTED work
+ *   contractor and the cabinets / Main elements; it takes all of that contractor's ACCEPTED work
  *   (lines recorded on him, ADR-052) not yet in a contractor certificate.
  * - Priced at HIS price in force on the day the work was done (ADR-052 P3-5, ADR-057), so an item
  *   whose price changed inside one certificate has one row per price.
@@ -31,11 +31,11 @@ export const ContractorCertificateScopeSchema = z
       .array(z.object({ siteId: z.uuid(), cabinetName: z.string().trim().min(1).max(64) }))
       .max(CERTIFICATE_SCOPE_LIMITS.cabinets)
       .default([]),
-    mainRouteFeatureIds: z.array(z.uuid()).max(CERTIFICATE_SCOPE_LIMITS.routes).default([]),
+    mainElementFeatureIds: z.array(z.uuid()).max(CERTIFICATE_SCOPE_LIMITS.elements).default([]),
   })
   .superRefine((scope, ctx) => {
-    if (scope.cabinets.length + scope.mainRouteFeatureIds.length === 0) {
-      ctx.addIssue({ code: 'custom', path: ['cabinets'], message: 'Pick a cabinet or a route' });
+    if (scope.cabinets.length + scope.mainElementFeatureIds.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['cabinets'], message: 'Pick a cabinet or an element' });
     }
     const sites = new Set(scope.siteIds);
     if (sites.size !== scope.siteIds.length) {
@@ -60,11 +60,11 @@ export const ContractorCertificateScopeSchema = z
       }
       keys.add(key);
     });
-    if (new Set(scope.mainRouteFeatureIds).size !== scope.mainRouteFeatureIds.length) {
+    if (new Set(scope.mainElementFeatureIds).size !== scope.mainElementFeatureIds.length) {
       ctx.addIssue({
         code: 'custom',
-        path: ['mainRouteFeatureIds'],
-        message: 'A route appears twice',
+        path: ['mainElementFeatureIds'],
+        message: 'An element appears twice',
       });
     }
   });
@@ -110,7 +110,7 @@ export type ReviseContractorCertificateRequest = z.infer<
 /**
  * `details.reason` of 409 CONFLICT: VERSION_CHANGED, NOT_DRAFT, NOT_ISSUED, NOTHING_TO_INVOICE,
  * CONTRACTOR_NOT_REGISTERED (not on this work order), SITE_NOT_IN_WORK_ORDER, CABINET_NOT_FOUND,
- * ROUTE_NOT_FOUND, OVERLAPS_DRAFT.
+ * ELEMENT_NOT_FOUND, OVERLAPS_DRAFT.
  */
 export const CONTRACTOR_CERTIFICATE_CONFLICT_REASONS = [
   'VERSION_CHANGED',
@@ -120,7 +120,7 @@ export const CONTRACTOR_CERTIFICATE_CONFLICT_REASONS = [
   'CONTRACTOR_NOT_REGISTERED',
   'SITE_NOT_IN_WORK_ORDER',
   'CABINET_NOT_FOUND',
-  'ROUTE_NOT_FOUND',
+  'ELEMENT_NOT_FOUND',
   'OVERLAPS_DRAFT',
 ] as const;
 export type ContractorCertificateConflictReason =

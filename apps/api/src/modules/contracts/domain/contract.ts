@@ -44,6 +44,8 @@ export interface ContractHeader {
   startsOn: string | null;
   durationDays: number | null;
   notes: string | null;
+  /** VAT % of its certificates (ADR-063), exact decimal text; null until entered. */
+  vatPercent: string | null;
   status: ContractStatus;
   approvedAt: Date | null;
   approvedById: string | null;
@@ -76,6 +78,7 @@ export interface HeaderPatch {
   startsOn?: string | null;
   durationDays?: number | null;
   notes?: string | null;
+  vatPercent?: string | null;
 }
 
 export interface NewContract {
@@ -86,6 +89,7 @@ export interface NewContract {
   startsOn?: string | null;
   durationDays?: number | null;
   notes?: string | null;
+  vatPercent?: string | null;
   createdById: string | null;
 }
 
@@ -113,6 +117,7 @@ export class Contract {
         startsOn: input.startsOn ?? null,
         durationDays: input.durationDays ?? null,
         notes: input.notes ?? null,
+        vatPercent: input.vatPercent ?? null,
         status: 'draft',
         approvedAt: null,
         approvedById: null,

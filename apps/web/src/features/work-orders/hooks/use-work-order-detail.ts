@@ -29,7 +29,14 @@ export function useWorkOrderDetail(projectId: string, workOrderId: string) {
   const removeOrder = useDeleteWorkOrder(projectId, workOrderId);
   const removeItem = useDeleteItem(projectId, workOrderId);
 
-  const form = useHeaderForm({ number: '', title: '', issuedOn: '', notes: '', central: '' });
+  const form = useHeaderForm({
+    number: '',
+    title: '',
+    issuedOn: '',
+    notes: '',
+    central: '',
+    governorate: '',
+  });
   const [editingHeader, setEditingHeader] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [itemEditor, setItemEditor] = useState<ItemEditor>(null);

@@ -177,6 +177,8 @@ export const workOrders = pgTable(
     notes: text('notes'),
     /** The work order's central (ADR-049). */
     central: text('central'),
+    /** The work order's governorate (ADR-063, migration 0033). */
+    governorate: text('governorate'),
     currency: char('currency', { length: 3 }).notNull(),
     source: text('source').$type<'manual' | 'import'>().notNull().default('manual'),
     version: integer('version').notNull().default(1),
@@ -945,6 +947,8 @@ export const contracts = pgTable(
     startsOn: date('starts_on', { mode: 'string' }),
     durationDays: integer('duration_days'),
     notes: text('notes'),
+    /** VAT % of its certificates (ADR-063, migration 0033). */
+    vatPercent: numeric('vat_percent', { precision: 7, scale: 4 }),
     status: text('status').$type<'draft' | 'approved'>().notNull().default('draft'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),

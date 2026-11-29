@@ -1,5 +1,6 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { AppError } from '../../../common/app-error.js';
+import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { restrictViolation, uniqueViolation } from '../../../db/pg-errors.js';
 import { contractItems, contracts, projects } from '../../../db/schema.js';
@@ -26,6 +27,7 @@ const toHeader = (row: ContractRow): ContractHeader => ({
   startsOn: row.startsOn,
   durationDays: row.durationDays,
   notes: row.notes,
+  vatPercent: toDecimalTextOrNull(row.vatPercent),
   status: row.status,
   approvedAt: row.approvedAt,
   approvedById: row.approvedBy,
@@ -153,6 +155,7 @@ export class DrizzleContractRepository implements ContractRepository {
         startsOn: header.startsOn,
         durationDays: header.durationDays,
         notes: header.notes,
+        vatPercent: header.vatPercent,
         status: header.status,
         version: header.version,
         createdBy: header.createdById,

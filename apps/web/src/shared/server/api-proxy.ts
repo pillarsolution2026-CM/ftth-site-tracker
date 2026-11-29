@@ -40,6 +40,8 @@ const ALLOWED_RESOURCES = new Set([
   'gps-proposals',
   // ADR-059: read-only list of recorded updates and their photos.
   'execution-updates',
+  // ADR-063 part 4: client certificates (options, drafts, issue, revisions, client approval).
+  'certificates',
 ]);
 // ADR-063: the line review decisions have their own resource (POST only, see `reviewMethodOk`).
 const REVIEW_RESOURCE = 'execution-review';

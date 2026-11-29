@@ -812,6 +812,11 @@ Implementation of the answers: one LABEL_MISSING place per feature (it names the
 - VAT % is needed to issue (`VAT_PERCENT_MISSING`).
 - An issued contractor certificate may be edited as a new version, and has no final step yet.
 
+**Part 4 decisions (owner, 2026-11-29):**
+- **Secondary element → cabinet:** a box belongs to the cabinet written on it; any other Secondary element (route, joint, room…) belongs to the cabinet whose zone holds it (route: the zone with the largest part of its length). The worker writes it as `design_features.attrs.zoneCabinet`. Accepted, not-invoiced work on an element outside every zone is an **error before issue** (`OUTSIDE_ZONE_WORK`), «علشان ما يتنسيش».
+- **التخطيط:** never picked on its own. A certificate that takes work of a drawing takes **automatically** all accepted, not-yet-invoiced planning of that drawing, up to the work-order quantity; none → a **warning** the PM confirms at issue (`PLANNING_MISSING`, `confirmNoPlanning`). The As-Built export stays at the latest approved update.
+- **General scope:** any element of the General (route, room, joint…), one by one, civil / installations / both (`mainElements`, was `mainRoutes`).
+
 **Consequences:**
 - No migration and no API behaviour change in this part (next migration 0032).
 - The new output fields `WorkOrderSummary.governorate` and `ContractSummary.vatPercent` default to null until the API sends them; the web test fixtures gained them.

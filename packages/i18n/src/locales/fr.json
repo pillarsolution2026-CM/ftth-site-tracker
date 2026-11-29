@@ -176,7 +176,8 @@
       "version": "Version",
       "approvedOn": "Approuvé le",
       "validation": {
-        "duration": "Saisissez un nombre entier de jours (1 à 36500)"
+        "duration": "Saisissez un nombre entier de jours (1 à 36500)",
+        "vatPercent": "Saisissez un pourcentage de 0 à 100 (4 décimales au plus)"
       },
       "reload": "Recharger",
       "reasons": {
@@ -240,7 +241,8 @@
         "reset": "Revenir à la règle",
         "cancel": "Annuler",
         "approveCodes": "Lignes sans groupe :"
-      }
+      },
+      "vatPercent": "Taux de TVA %"
     }
   },
   "validation": {
@@ -324,7 +326,8 @@
       "LINE_HAS_CONTRACTORS": "Cette ligne est confiée à un sous-traitant et ne peut pas être supprimée.",
       "WORK_ORDER_HAS_CONTRACTORS": "Des sous-traitants sont enregistrés sur cet ordre de travail. Retirez-les d’abord."
     },
-    "central": "Central"
+    "central": "Central",
+    "governorate": "Gouvernorat"
   },
   "sites": {
     "title": "Sites",
@@ -3830,6 +3833,130 @@
       "percentDone": "% réalisé",
       "aboveWorkOrder": "Au-delà de l’ordre",
       "clientCut": "Déduit par le client"
+    }
+  },
+  "certificates": {
+    "title": "Décomptes",
+    "open": "Décomptes",
+    "one": "Décompte",
+    "new": "Nouveau décompte",
+    "empty": "Aucun décompte pour le moment.",
+    "number": "Numéro",
+    "draftNumber": "Brouillon",
+    "statusLabel": "Statut",
+    "status": {
+      "draft": "Brouillon",
+      "issued": "Émis",
+      "client_approved": "Approuvé par le client"
+    },
+    "version": "Version",
+    "issueDate": "Date d'émission",
+    "currency": "Devise",
+    "lineCount": "Lignes",
+    "lines": "Lignes du décompte",
+    "noLines": "Ce décompte n'a aucune ligne.",
+    "backToWorkOrder": "Retour à l'ordre de travail",
+    "backToList": "Retour aux décomptes",
+    "reload": "Recharger",
+    "actions": "Actions du décompte",
+    "issue": "Émettre",
+    "editScope": "Modifier le contenu",
+    "delete": "Supprimer le brouillon",
+    "deleteConfirm": "Le brouillon sera supprimé définitivement. Confirmer ?",
+    "deleteYes": "Oui, supprimer",
+    "col": {
+      "code": "Code",
+      "description": "Désignation",
+      "unit": "Unité",
+      "workType": "Type de travaux",
+      "quantity": "Quantité",
+      "addedBackCut": "Retenue réintégrée",
+      "unitPrice": "Prix unitaire",
+      "lineTotal": "Total ligne",
+      "clientQuantity": "Quantité client",
+      "clientCut": "Retenue client"
+    },
+    "totals": {
+      "title": "Totaux",
+      "works": "Total des travaux",
+      "allowance": "Majoration",
+      "beforeVat": "Total avant TVA",
+      "vat": "TVA",
+      "grandTotal": "Total général"
+    },
+    "parts": {
+      "civil": "Génie civil",
+      "installation": "Installations",
+      "both": "Les deux"
+    },
+    "picker": {
+      "createTitle": "Nouveau décompte",
+      "editTitle": "Modifier le brouillon du décompte",
+      "reviseTitle": "Réviser un décompte émis",
+      "planningNote": "La planification est ajoutée automatiquement avec les travaux choisis.",
+      "noSites": "Choisissez au moins un site.",
+      "nothingPicked": "Choisissez une armoire, un élément ou une retenue avant d’enregistrer.",
+      "sites": "Sites",
+      "cabinets": "Armoires (plan secondaire)",
+      "noCabinets": "Aucune armoire ouverte sur ce site.",
+      "elements": "Éléments du plan général",
+      "noElements": "Aucun élément ouvert sur ce site.",
+      "cuts": "Retenues client à réintégrer",
+      "noCuts": "Aucune retenue client ouverte.",
+      "cutOpen": "Ouvert",
+      "cutAdd": "Quantité à réintégrer",
+      "partNone": "Aucun",
+      "cutInvalid": "Saisissez une quantité supérieure à zéro (4 décimales au plus).",
+      "cutAboveOpen": "La quantité dépasse la retenue ouverte."
+    },
+    "checks": {
+      "outsideZone": "Travaux hors de toute zone : à corriger avant l’émission",
+      "outsideZoneList": "Éléments hors de toute zone",
+      "accepted": "Accepté",
+      "planningMissing": "Ce plan n'a aucune planification acceptée.",
+      "drawingKinds": {
+        "general": "Plan général",
+        "secondary": "Plan secondaire"
+      },
+      "confirmNoPlanning": "Je sais qu’il n’y a pas de planification acceptée et je continue",
+      "vatMissing": "Le contrat n'a pas de taux de TVA. L'administrateur doit le saisir dans le contrat avant l'émission."
+    },
+    "revise": {
+      "open": "Réviser",
+      "reason": "Motif de la révision"
+    },
+    "approval": {
+      "open": "Enregistrer l'approbation du client",
+      "title": "Approbation du client",
+      "hint": "Saisissez la quantité approuvée par le client pour chaque ligne. L’écart est enregistré comme retenue client.",
+      "date": "Date d'approbation",
+      "note": "Note",
+      "submit": "Enregistrer l'approbation",
+      "approvedOn": "Approuvé par le client le",
+      "invalid": "Saisissez une quantité valide (4 décimales au plus).",
+      "aboveLine": "La quantité client dépasse la quantité de la ligne."
+    },
+    "history": {
+      "title": "Historique des versions",
+      "reason": "Motif",
+      "by": "Par",
+      "at": "Le"
+    },
+    "reasons": {
+      "VERSION_CHANGED": "Quelqu’un d’autre a modifié ce décompte. Rechargez la page et réessayez.",
+      "NOT_DRAFT": "Ce décompte n'est pas un brouillon : il ne peut être ni modifié, ni supprimé, ni émis.",
+      "NOT_ISSUED": "Ce décompte n'est pas encore émis : pas de révision ni d'approbation client possibles.",
+      "FINAL": "Le client a approuvé ce décompte, il est clos. Aucune modification possible.",
+      "NOTHING_TO_INVOICE": "Aucune quantité acceptée et non facturée dans votre sélection.",
+      "SITE_NOT_IN_WORK_ORDER": "Un site choisi n'appartient pas à cet ordre de travail.",
+      "CABINET_NOT_FOUND": "Une armoire choisie n'est pas dans le plan.",
+      "ELEMENT_NOT_FOUND": "Un élément choisi n'est pas dans le plan général.",
+      "OUTSIDE_ZONE_WORK": "Des travaux acceptés sont hors de toute zone. Corrigez-les avant l'émission.",
+      "PLANNING_MISSING": "Ce plan n'a aucune planification acceptée. Cochez la confirmation pour émettre sans elle.",
+      "CUT_NOT_AVAILABLE": "La retenue réintégrée dépasse ce qui est ouvert pour la ligne.",
+      "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "La quantité client dépasse la quantité du décompte.",
+      "VAT_PERCENT_MISSING": "Le contrat n'a pas encore de taux de TVA. L'administrateur doit le saisir d'abord.",
+      "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord."
     }
   }
 }

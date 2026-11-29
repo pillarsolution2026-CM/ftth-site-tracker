@@ -176,7 +176,8 @@
       "version": "Version",
       "approvedOn": "Approved on",
       "validation": {
-        "duration": "Enter a whole number of days (1 to 36500)"
+        "duration": "Enter a whole number of days (1 to 36500)",
+        "vatPercent": "Enter a percentage from 0 to 100 (up to 4 decimals)"
       },
       "reload": "Reload",
       "reasons": {
@@ -240,7 +241,8 @@
         "reset": "Back to the rule",
         "cancel": "Cancel",
         "approveCodes": "Lines without a group:"
-      }
+      },
+      "vatPercent": "VAT %"
     }
   },
   "validation": {
@@ -324,7 +326,8 @@
       "LINE_HAS_CONTRACTORS": "This line is given to a subcontractor and cannot be removed.",
       "WORK_ORDER_HAS_CONTRACTORS": "Subcontractors are registered on this work order. Remove them first."
     },
-    "central": "Central"
+    "central": "Central",
+    "governorate": "Governorate"
   },
   "sites": {
     "title": "Sites",
@@ -3830,6 +3833,130 @@
       "percentDone": "% done",
       "aboveWorkOrder": "Above work order",
       "clientCut": "Cut by client"
+    }
+  },
+  "certificates": {
+    "title": "Certificates",
+    "open": "Certificates",
+    "one": "Certificate",
+    "new": "New certificate",
+    "empty": "No certificates yet.",
+    "number": "Number",
+    "draftNumber": "Draft",
+    "statusLabel": "Status",
+    "status": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "client_approved": "Client approved"
+    },
+    "version": "Version",
+    "issueDate": "Issue date",
+    "currency": "Currency",
+    "lineCount": "Lines",
+    "lines": "Certificate lines",
+    "noLines": "This certificate has no lines.",
+    "backToWorkOrder": "Back to the work order",
+    "backToList": "Back to certificates",
+    "reload": "Reload",
+    "actions": "Certificate actions",
+    "issue": "Issue",
+    "editScope": "Edit contents",
+    "delete": "Delete draft",
+    "deleteConfirm": "This deletes the draft for good. Are you sure?",
+    "deleteYes": "Yes, delete",
+    "col": {
+      "code": "Code",
+      "description": "Description",
+      "unit": "Unit",
+      "workType": "Work type",
+      "quantity": "Quantity",
+      "addedBackCut": "Cut added back",
+      "unitPrice": "Unit price",
+      "lineTotal": "Line total",
+      "clientQuantity": "Client quantity",
+      "clientCut": "Client cut"
+    },
+    "totals": {
+      "title": "Totals",
+      "works": "Works total",
+      "allowance": "Allowance",
+      "beforeVat": "Total before VAT",
+      "vat": "VAT",
+      "grandTotal": "Grand total"
+    },
+    "parts": {
+      "civil": "Civil",
+      "installation": "Installations",
+      "both": "Both"
+    },
+    "picker": {
+      "createTitle": "New certificate",
+      "editTitle": "Edit certificate draft",
+      "reviseTitle": "Revise issued certificate",
+      "planningNote": "Planning is added automatically with the work you pick.",
+      "noSites": "Pick at least one site.",
+      "nothingPicked": "Pick a cabinet, an element or a cut before saving.",
+      "sites": "Sites",
+      "cabinets": "Cabinets (Secondary drawing)",
+      "noCabinets": "No open cabinets in this site.",
+      "elements": "General drawing elements",
+      "noElements": "No open elements in this site.",
+      "cuts": "Client cuts to add back",
+      "noCuts": "No open client cuts.",
+      "cutOpen": "Open",
+      "cutAdd": "Quantity to add back",
+      "partNone": "None",
+      "cutInvalid": "Enter a quantity above zero (up to 4 decimals).",
+      "cutAboveOpen": "The quantity is above the open cut."
+    },
+    "checks": {
+      "outsideZone": "Work outside every zone: fix it before issuing",
+      "outsideZoneList": "Elements outside every zone",
+      "accepted": "Accepted",
+      "planningMissing": "This drawing has no accepted planning.",
+      "drawingKinds": {
+        "general": "General drawing",
+        "secondary": "Secondary drawing"
+      },
+      "confirmNoPlanning": "I know there is no accepted planning and I want to go on",
+      "vatMissing": "The contract has no VAT %. The admin must enter it in the contract details before issuing."
+    },
+    "revise": {
+      "open": "Revise",
+      "reason": "Reason for the revision"
+    },
+    "approval": {
+      "open": "Record client approval",
+      "title": "Client approval",
+      "hint": "Enter the quantity the client approved for each line. The difference is recorded as the client cut.",
+      "date": "Approval date",
+      "note": "Note",
+      "submit": "Record approval",
+      "approvedOn": "Client approved on",
+      "invalid": "Enter a valid quantity (up to 4 decimals).",
+      "aboveLine": "The client quantity is above the line quantity."
+    },
+    "history": {
+      "title": "Version history",
+      "reason": "Reason",
+      "by": "By",
+      "at": "At"
+    },
+    "reasons": {
+      "VERSION_CHANGED": "Someone else changed this certificate. Reload the page and try again.",
+      "NOT_DRAFT": "This certificate is not a draft, so it cannot be edited, deleted or issued.",
+      "NOT_ISSUED": "This certificate is not issued yet, so it cannot be revised or approved by the client.",
+      "FINAL": "The client approved this certificate and it is closed. It cannot be changed.",
+      "NOTHING_TO_INVOICE": "There is no accepted, not-yet-invoiced quantity in what you picked.",
+      "SITE_NOT_IN_WORK_ORDER": "A picked site does not belong to this work order.",
+      "CABINET_NOT_FOUND": "A picked cabinet is not in the drawing.",
+      "ELEMENT_NOT_FOUND": "A picked element is not in the General drawing.",
+      "OUTSIDE_ZONE_WORK": "There is accepted work outside every zone. Fix it before issuing.",
+      "PLANNING_MISSING": "This drawing has no accepted planning. Tick the confirmation to issue without it.",
+      "CUT_NOT_AVAILABLE": "The cut you add back is above what is open for the item.",
+      "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "The client quantity is above the quantity in the certificate.",
+      "VAT_PERCENT_MISSING": "The contract has no VAT % yet. The admin must enter it first.",
+      "OVERLAPS_DRAFT": "These quantities are held by another draft of this work order. Close or delete it first."
     }
   }
 }

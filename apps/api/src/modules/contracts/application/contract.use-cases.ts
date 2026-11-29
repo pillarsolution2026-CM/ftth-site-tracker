@@ -11,6 +11,7 @@ import {
   type UpdateContractRequest,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
+import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
 import { Decimal } from '../../work-orders/domain/decimal.js';
 import { Contract, type HeaderPatch, type LineValues } from '../domain/contract.js';
@@ -50,7 +51,14 @@ export class CreateContractUseCase {
   execute(input: { actorId: string; request: CreateContractRequest }): Promise<ContractView> {
     const { actorId, request } = input;
     const contract = Contract.create(
-      { ...request, createdById: actorId },
+      {
+        ...request,
+        vatPercent:
+          request.vatPercent === undefined || request.vatPercent === null
+            ? null
+            : toDecimalText(request.vatPercent),
+        createdById: actorId,
+      },
       this.ids,
       this.clock.now(),
     );
@@ -69,6 +77,7 @@ export class CreateContractUseCase {
           currency: contract.header.currency,
           startsOn: contract.header.startsOn,
           durationDays: contract.header.durationDays,
+          vatPercent: contract.header.vatPercent,
         },
       });
       return viewInTx(tx, contract.header.id);
@@ -96,6 +105,9 @@ export class UpdateContractUseCase {
         ...(request.startsOn !== undefined ? { startsOn: request.startsOn } : {}),
         ...(request.durationDays !== undefined ? { durationDays: request.durationDays } : {}),
         ...(request.notes !== undefined ? { notes: request.notes } : {}),
+        ...(request.vatPercent !== undefined
+          ? { vatPercent: request.vatPercent === null ? null : toDecimalText(request.vatPercent) }
+          : {}),
       };
       const { header } = contract;
       const before: Record<string, unknown> = {};

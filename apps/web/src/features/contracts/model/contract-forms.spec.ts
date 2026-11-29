@@ -34,9 +34,22 @@ describe('validateCreateContract', () => {
         currency: 'EGP',
         startsOn: null,
         durationDays: null,
+        vatPercent: null,
         notes: null,
       },
     });
+  });
+
+  it('sends the VAT % as the decimal string and refuses one above 100 (ADR-063)', () => {
+    const ok = validateCreateContract({ ...header, vatPercent: ' 14.5 ' });
+    expect(ok.ok && ok.payload.vatPercent).toBe('14.5');
+    const bad = validateCreateContract({ ...header, vatPercent: '100.5' });
+    expect(bad).toEqual({
+      ok: false,
+      errors: { vatPercent: 'admin.contracts.validation.vatPercent' },
+    });
+    const text = validateCreateContract({ ...header, vatPercent: 'abc' });
+    expect(text.ok).toBe(false);
   });
 
   it('flags missing required fields, a bad currency and a non-numeric duration', () => {
