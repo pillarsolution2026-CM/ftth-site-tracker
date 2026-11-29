@@ -378,6 +378,17 @@ describe('createApiProxy', () => {
     expect(seen).toHaveLength(0);
   });
 
+  it('exposes the certificates resource (ADR-063 part 4)', () => {
+    const C = '7a000000-0000-4000-8000-000000000002';
+    expect(upstreamPath([PROJECT, 'certificates', 'options'])).toBe(
+      `/projects/${PROJECT}/certificates/options`,
+    );
+    expect(upstreamPath([PROJECT, 'certificates', C, 'client-approval'])).toBe(
+      `/projects/${PROJECT}/certificates/${C}/client-approval`,
+    );
+    expect(upstreamPath([PROJECT, 'certificates', '..', 'x'])).toBeNull();
+  });
+
   it('allows only the review decisions and the line correction routes (ADR-063)', () => {
     const U = '7a000000-0000-4000-8000-000000000001';
     expect(upstreamPath([PROJECT, 'execution-review', 'decisions'])).toBe(

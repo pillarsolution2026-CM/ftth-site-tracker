@@ -1,0 +1,242 @@
+import {
+  CERTIFICATE_CONFLICT_REASONS,
+  CertificateScopeSchema,
+  compareExact,
+  roundForDisplay,
+  type Certificate,
+  type CertificateConflictReason,
+  type CertificateOptionsResponse,
+  type CertificatePart,
+  type CertificateScope,
+  type RecordClientApprovalRequest,
+} from '@ftth/shared';
+import type { MessageKey } from '@ftth/i18n';
+import { errorCodeOf, errorReasonOf } from '@/shared/api/bff-client';
+
+// ---------------------------------------------------------------------------------------------
+// Display (the only place that rounds; never Number()/parseFloat on money or quantities)
+// ---------------------------------------------------------------------------------------------
+
+/** Line money: 2 decimals. */
+export const lineMoneyText = (value: string): string => roundForDisplay(value, 2);
+/** Totals: 3 decimals. */
+export const totalMoneyText = (value: string): string => roundForDisplay(value, 3);
+
+export const textOrDash = (value: string | null): string => value ?? '—';
+
+/** Today's calendar date in Cairo, `YYYY-MM-DD` (the default issue / approval date). */
+export function todayInCairo(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+export const isIsoDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+// ---------------------------------------------------------------------------------------------
+// Errors: a clear message for every conflict reason
+// ---------------------------------------------------------------------------------------------
+
+export const REASON_MESSAGES: Readonly<Record<CertificateConflictReason, MessageKey>> = {
+  VERSION_CHANGED: 'certificates.reasons.VERSION_CHANGED',
+  NOT_DRAFT: 'certificates.reasons.NOT_DRAFT',
+  NOT_ISSUED: 'certificates.reasons.NOT_ISSUED',
+  FINAL: 'certificates.reasons.FINAL',
+  NOTHING_TO_INVOICE: 'certificates.reasons.NOTHING_TO_INVOICE',
+  SITE_NOT_IN_WORK_ORDER: 'certificates.reasons.SITE_NOT_IN_WORK_ORDER',
+  CABINET_NOT_FOUND: 'certificates.reasons.CABINET_NOT_FOUND',
+  ELEMENT_NOT_FOUND: 'certificates.reasons.ELEMENT_NOT_FOUND',
+  OUTSIDE_ZONE_WORK: 'certificates.reasons.OUTSIDE_ZONE_WORK',
+  PLANNING_MISSING: 'certificates.reasons.PLANNING_MISSING',
+  CUT_NOT_AVAILABLE: 'certificates.reasons.CUT_NOT_AVAILABLE',
+  CLIENT_QUANTITY_ABOVE_CERTIFICATE: 'certificates.reasons.CLIENT_QUANTITY_ABOVE_CERTIFICATE',
+  VAT_PERCENT_MISSING: 'certificates.reasons.VAT_PERCENT_MISSING',
+  OVERLAPS_DRAFT: 'certificates.reasons.OVERLAPS_DRAFT',
+};
+
+function knownReason(error: unknown): CertificateConflictReason | null {
+  const reason = errorReasonOf(error);
+  return (CERTIFICATE_CONFLICT_REASONS as readonly string[]).includes(reason ?? '')
+    ? (reason as CertificateConflictReason)
+    : null;
+}
+
+/** Message of a failed certificate call: the 409 `details.reason` when known, else the code. */
+export function certificateErrorKey(error: unknown): MessageKey {
+  const reason = knownReason(error);
+  return reason ? REASON_MESSAGES[reason] : `errors.${errorCodeOf(error)}`;
+}
+
+export const isVersionChanged = (error: unknown): boolean =>
+  knownReason(error) === 'VERSION_CHANGED';
+
+// ---------------------------------------------------------------------------------------------
+// Checks (shown before issue)
+// ---------------------------------------------------------------------------------------------
+
+export const hasOutsideZone = (certificate: Certificate): boolean =>
+  certificate.checks.outsideZone.length > 0;
+export const hasPlanningMissing = (certificate: Certificate): boolean =>
+  certificate.checks.planningMissing.length > 0;
+
+/** Issue (or a revision) is blocked by work outside every zone, or by a missing contract VAT %. */
+export function issueBlocked(certificate: Certificate): boolean {
+  return hasOutsideZone(certificate) || certificate.totals.vatPercent === null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scope picker
+// ---------------------------------------------------------------------------------------------
+
+export type PartChoice = CertificatePart | '';
+
+export interface ScopeDraft {
+  siteIds: string[];
+  /** Part per Secondary cabinet, key = `siteId::cabinetName`. */
+  cabinets: Record<string, PartChoice>;
+  /** Part per General element, key = featureId. */
+  elements: Record<string, PartChoice>;
+  /** Client cut quantity to add back per item (text as typed). */
+  cuts: Record<string, string>;
+}
+
+export const EMPTY_SCOPE_DRAFT: ScopeDraft = { siteIds: [], cabinets: {}, elements: {}, cuts: {} };
+
+export const cabinetKey = (siteId: string, cabinetName: string): string =>
+  `${siteId}::${cabinetName}`;
+
+/** A part can be picked only when something of it is open. «both» needs both parts open. */
+export function partAvailable(
+  open: { civilOpen: boolean; installationOpen: boolean },
+  part: CertificatePart,
+): boolean {
+  if (part === 'civil') return open.civilOpen;
+  if (part === 'installation') return open.installationOpen;
+  return open.civilOpen && open.installationOpen;
+}
+
+export function scopeToDraft(scope: CertificateScope): ScopeDraft {
+  return {
+    siteIds: [...scope.siteIds],
+    cabinets: Object.fromEntries(
+      scope.cabinets.map((c) => [cabinetKey(c.siteId, c.cabinetName), c.part]),
+    ),
+    elements: Object.fromEntries(scope.mainElements.map((e) => [e.featureId, e.part])),
+    cuts: Object.fromEntries(scope.addClientCuts.map((c) => [c.workOrderItemId, c.quantity])),
+  };
+}
+
+export type ScopeErrors = {
+  /** No site picked. */
+  sites?: true;
+  /** Nothing picked: no cabinet, element or cut. */
+  empty?: true;
+  /** Cut text per item: not a quantity, zero, or above what is open. */
+  cuts: Record<string, MessageKey>;
+};
+
+export type ScopeResult =
+  { ok: true; scope: CertificateScope } | { ok: false; errors: ScopeErrors };
+
+const QUANTITY = /^\d+(\.\d{1,4})?$/;
+const ZERO = /^0(\.0+)?$/;
+
+/** Validates one cut text against what is open (exact compare, never a float). */
+export function cutError(text: string, open: string): MessageKey | null {
+  const value = text.trim();
+  if (value === '') return null;
+  if (!QUANTITY.test(value) || ZERO.test(value)) return 'certificates.picker.cutInvalid';
+  return compareExact(value, open) > 0 ? 'certificates.picker.cutAboveOpen' : null;
+}
+
+/** Builds the request scope from the picks; picks of unticked sites are left out. */
+export function buildScope(options: CertificateOptionsResponse, draft: ScopeDraft): ScopeResult {
+  const sites = new Set(draft.siteIds);
+  const siteIds = options.sites.filter((s) => sites.has(s.id)).map((s) => s.id);
+  const errors: ScopeErrors = { cuts: {} };
+  if (siteIds.length === 0) errors.sites = true;
+
+  const cabinets = options.cabinets.flatMap((cabinet) => {
+    const part = draft.cabinets[cabinetKey(cabinet.siteId, cabinet.cabinetName)] ?? '';
+    return part !== '' && sites.has(cabinet.siteId)
+      ? [{ siteId: cabinet.siteId, cabinetName: cabinet.cabinetName, part }]
+      : [];
+  });
+  const mainElements = options.mainElements.flatMap((element) => {
+    const part = draft.elements[element.featureId] ?? '';
+    return part !== '' && sites.has(element.siteId) ? [{ featureId: element.featureId, part }] : [];
+  });
+  const addClientCuts = options.clientCuts.flatMap((cut) => {
+    const text = (draft.cuts[cut.workOrderItemId] ?? '').trim();
+    if (text === '') return [];
+    const problem = cutError(text, cut.open);
+    if (problem) {
+      errors.cuts[cut.workOrderItemId] = problem;
+      return [];
+    }
+    return [{ workOrderItemId: cut.workOrderItemId, quantity: text }];
+  });
+
+  if (cabinets.length + mainElements.length + addClientCuts.length === 0 && !errors.sites) {
+    errors.empty = true;
+  }
+  if (errors.sites || errors.empty || Object.keys(errors.cuts).length > 0) {
+    return { ok: false, errors };
+  }
+  const parsed = CertificateScopeSchema.safeParse({
+    siteIds,
+    cabinets,
+    mainElements,
+    addClientCuts,
+  });
+  return parsed.success
+    ? { ok: true, scope: parsed.data }
+    : { ok: false, errors: { empty: true, cuts: {} } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Client approval
+// ---------------------------------------------------------------------------------------------
+
+export interface ApprovalForm {
+  approvedOn: string;
+  note: string;
+  /** Client quantity per item (text as typed); missing = the line quantity. */
+  quantities: Record<string, string>;
+}
+
+export const clientQuantityOf = (form: ApprovalForm, line: Certificate['lines'][number]): string =>
+  form.quantities[line.workOrderItemId] ?? line.quantity;
+
+/** Error of one client quantity: not a quantity, or above the line (exact compare). */
+export function approvalLineError(text: string, lineQuantity: string): MessageKey | null {
+  const value = text.trim();
+  if (!QUANTITY.test(value)) return 'certificates.approval.invalid';
+  return compareExact(value, lineQuantity) > 0 ? 'certificates.approval.aboveLine' : null;
+}
+
+export type ApprovalResult =
+  | { ok: true; request: Omit<RecordClientApprovalRequest, 'expectedVersion'> }
+  | { ok: false; lineErrors: Record<string, MessageKey>; dateError: boolean };
+
+export function buildApproval(certificate: Certificate, form: ApprovalForm): ApprovalResult {
+  const lineErrors: Record<string, MessageKey> = {};
+  const lines = certificate.lines.map((line) => {
+    const text = clientQuantityOf(form, line).trim();
+    const problem = approvalLineError(text, line.quantity);
+    if (problem) lineErrors[line.workOrderItemId] = problem;
+    return { workOrderItemId: line.workOrderItemId, clientQuantity: text };
+  });
+  const dateError = !isIsoDate(form.approvedOn);
+  if (dateError || Object.keys(lineErrors).length > 0) return { ok: false, lineErrors, dateError };
+  const note = form.note.trim();
+  return {
+    ok: true,
+    request: { approvedOn: form.approvedOn, lines, note: note === '' ? null : note },
+  };
+}

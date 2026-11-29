@@ -91,6 +91,13 @@ export function HeaderFormView({
         error={err('central')}
       />
       <Input
+        id={`${idPrefix}-governorate`}
+        label={t('workOrders.governorate')}
+        value={values.governorate}
+        onChange={onChange('governorate')}
+        error={err('governorate')}
+      />
+      <Input
         id={`${idPrefix}-title`}
         label={t('workOrders.title')}
         value={values.title}

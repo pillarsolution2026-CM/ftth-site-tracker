@@ -39,6 +39,9 @@ export function ContractSummaryFields({ contract }: { contract: ContractDetail }
       <Field label={t('admin.contracts.startsOn')}>
         {contract.startsOn ? <Ltr>{contract.startsOn}</Ltr> : '—'}
       </Field>
+      <Field label={t('admin.contracts.vatPercent')}>
+        {contract.vatPercent === null ? '—' : <Ltr>{contract.vatPercent}</Ltr>}
+      </Field>
       <Field label={t('admin.contracts.durationDays')}>
         {contract.durationDays === null ? '—' : <Ltr>{contract.durationDays}</Ltr>}
       </Field>
