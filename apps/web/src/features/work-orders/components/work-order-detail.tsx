@@ -48,6 +48,7 @@ function HeaderSummary({
         </Field>
         <Field label={t('workOrders.title')}>{workOrder.title ?? '—'}</Field>
         <Field label={t('workOrders.central')}>{workOrder.central ?? '—'}</Field>
+        <Field label={t('workOrders.governorate')}>{workOrder.governorate ?? '—'}</Field>
         <Field label={t('workOrders.issuedOn')}>
           {workOrder.issuedOn ? <Ltr>{workOrder.issuedOn}</Ltr> : '—'}
         </Field>
@@ -320,6 +321,14 @@ export function WorkOrderDetail({
             className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           >
             {t('takeoff.open')}
+          </Link>
+        ) : null}
+        {state.canTakeoff ? (
+          <Link
+            href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/certificates`}
+            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+          >
+            {t('certificates.open')}
           </Link>
         ) : null}
       </PageHeader>

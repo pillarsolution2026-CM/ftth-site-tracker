@@ -1,0 +1,147 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { MessageKey } from '@ftth/i18n';
+import { errorCodeOf } from '@/shared/api/bff-client';
+import { useProject } from '@/features/projects/hooks/project-access-context';
+import {
+  useCertificateOptions,
+  useCertificateQuery,
+  useCreateCertificate,
+  useReviseCertificate,
+  useUpdateCertificateScope,
+} from '../api/queries';
+import {
+  buildScope,
+  certificateErrorKey,
+  EMPTY_SCOPE_DRAFT,
+  isVersionChanged,
+  scopeToDraft,
+  type PartChoice,
+  type ScopeDraft,
+  type ScopeErrors,
+} from '../model/certificate-model';
+
+export type PickerMode = 'create' | 'edit' | 'revise';
+
+/** State of the scope picker: new draft, edit of a draft, or the scope of a revision. */
+export function useScopePicker(projectId: string, certificateId: string | null, basePath: string) {
+  const router = useRouter();
+  const { can } = useProject();
+  const canWrite = can('certificates:write');
+  const options = useCertificateOptions(projectId, canWrite);
+  const existing = useCertificateQuery(projectId, certificateId ?? '', canWrite && !!certificateId);
+  const create = useCreateCertificate(projectId);
+  const update = useUpdateCertificateScope(projectId, certificateId ?? '');
+  const revise = useReviseCertificate(projectId, certificateId ?? '');
+
+  // The draft starts from the certificate being edited (loaded once).
+  const [edited, setEdited] = useState<ScopeDraft | null>(null);
+  const [loadedFrom, setLoadedFrom] = useState<string | null>(null);
+  const certificate = existing.data ?? null;
+  if (certificate && loadedFrom !== `${certificate.id}:${certificate.version}`) {
+    setLoadedFrom(`${certificate.id}:${certificate.version}`);
+    setEdited(scopeToDraft(certificate.scope));
+  }
+  const draft = edited ?? EMPTY_SCOPE_DRAFT;
+  const [errors, setErrors] = useState<ScopeErrors | null>(null);
+  const [reason, setReason] = useState('');
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const [confirmNoPlanning, setConfirmNoPlanning] = useState(false);
+  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const [versionChanged, setVersionChanged] = useState(false);
+
+  const mode: PickerMode = !certificateId
+    ? 'create'
+    : certificate && certificate.status !== 'draft'
+      ? 'revise'
+      : 'edit';
+
+  const change = (next: (current: ScopeDraft) => ScopeDraft) => {
+    setEdited((current) => next(current ?? EMPTY_SCOPE_DRAFT));
+    setErrors(null);
+  };
+
+  const toggleSite = (siteId: string) =>
+    change((current) => ({
+      ...current,
+      siteIds: current.siteIds.includes(siteId)
+        ? current.siteIds.filter((id) => id !== siteId)
+        : [...current.siteIds, siteId],
+    }));
+  const setCabinetPart = (key: string, part: PartChoice) =>
+    change((current) => ({ ...current, cabinets: { ...current.cabinets, [key]: part } }));
+  const setElementPart = (featureId: string, part: PartChoice) =>
+    change((current) => ({ ...current, elements: { ...current.elements, [featureId]: part } }));
+  const setCut = (itemId: string, text: string) =>
+    change((current) => ({ ...current, cuts: { ...current.cuts, [itemId]: text } }));
+
+  const done = (id: string) => router.push(`${basePath}/${id}`);
+  const fail = (error: unknown) => {
+    setVersionChanged(isVersionChanged(error));
+    setErrorKey(certificateErrorKey(error));
+  };
+
+  const submit = () => {
+    if (!options.data) return;
+    setErrorKey(null);
+    setVersionChanged(false);
+    const result = buildScope(options.data, draft);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors(null);
+    if (mode === 'create') {
+      create.mutate({ scope: result.scope }, { onSuccess: (c) => done(c.id), onError: fail });
+      return;
+    }
+    if (!certificate || !certificateId) return;
+    if (mode === 'edit') {
+      update.mutate(
+        { scope: result.scope, expectedVersion: certificate.version },
+        { onSuccess: (c) => done(c.id), onError: fail },
+      );
+      return;
+    }
+    if (reason.trim() === '') {
+      setReasonMissing(true);
+      return;
+    }
+    setReasonMissing(false);
+    revise.mutate(
+      {
+        scope: result.scope,
+        confirmNoPlanning,
+        reason: reason.trim(),
+        expectedVersion: certificate.version,
+      },
+      { onSuccess: (c) => done(c.id), onError: fail },
+    );
+  };
+
+  const loadError = options.error ?? existing.error;
+  return {
+    canWrite,
+    mode,
+    options: options.data ?? null,
+    certificate,
+    draft,
+    errors,
+    loadErrorCode: loadError ? errorCodeOf(loadError) : null,
+    pending: create.isPending || update.isPending || revise.isPending,
+    errorKey,
+    versionChanged,
+    reason,
+    reasonMissing,
+    confirmNoPlanning,
+    setReason,
+    setConfirmNoPlanning,
+    toggleSite,
+    setCabinetPart,
+    setElementPart,
+    setCut,
+    submit,
+  };
+}

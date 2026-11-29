@@ -106,6 +106,7 @@ describe('ContractsAdmin', () => {
       currency: 'USD',
       startsOn: null,
       durationDays: 90,
+      vatPercent: null,
       notes: null,
     });
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(`/en/admin/contracts/${CONTRACT_ID}`));

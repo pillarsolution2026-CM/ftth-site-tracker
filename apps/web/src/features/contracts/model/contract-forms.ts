@@ -21,7 +21,7 @@ import {
 // ---------------------------------------------------------------------------------------------
 
 export type ContractField =
-  'number' | 'name' | 'client' | 'currency' | 'startsOn' | 'durationDays' | 'notes';
+  'number' | 'name' | 'client' | 'currency' | 'startsOn' | 'durationDays' | 'vatPercent' | 'notes';
 export type ContractFormValues = Record<ContractField, string>;
 export type ContractFormErrors = Partial<Record<ContractField, MessageKey>>;
 
@@ -32,6 +32,7 @@ export const EMPTY_CONTRACT_FORM: ContractFormValues = {
   currency: '',
   startsOn: '',
   durationDays: '',
+  vatPercent: '',
   notes: '',
 };
 
@@ -43,6 +44,7 @@ export function contractToForm(contract: ContractDetail): ContractFormValues {
     currency: contract.currency,
     startsOn: contract.startsOn ?? '',
     durationDays: contract.durationDays === null ? '' : String(contract.durationDays),
+    vatPercent: contract.vatPercent ?? '',
     notes: contract.notes ?? '',
   };
 }
@@ -54,6 +56,7 @@ const MESSAGES: Record<ContractField, MessageKey> = {
   currency: 'admin.validation.currency',
   startsOn: 'validation.date',
   durationDays: 'admin.contracts.validation.duration',
+  vatPercent: 'admin.contracts.validation.vatPercent',
   notes: 'validation.tooLong',
 };
 
@@ -77,6 +80,7 @@ function headerParts(values: ContractFormValues): {
     client: values.client.trim(),
     startsOn: values.startsOn.trim() === '' ? null : values.startsOn.trim(),
     durationDays,
+    vatPercent: values.vatPercent.trim() === '' ? null : values.vatPercent.trim(),
     notes: values.notes.trim() === '' ? null : values.notes.trim(),
   };
   return { payload, errors };

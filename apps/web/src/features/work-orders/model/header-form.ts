@@ -8,6 +8,8 @@ export interface HeaderFormValues {
   notes: string;
   /** The work order's central (ADR-049). */
   central: string;
+  /** The work order's governorate (ADR-063). */
+  governorate: string;
 }
 
 export type HeaderFormErrors = Partial<Record<keyof HeaderFormValues, MessageKey>>;
@@ -18,10 +20,14 @@ export const EMPTY_HEADER_FORM: HeaderFormValues = {
   issuedOn: '',
   notes: '',
   central: '',
+  governorate: '',
 };
 
 export function headerToFormValues(
-  workOrder: Pick<WorkOrderDetail, 'number' | 'title' | 'issuedOn' | 'notes' | 'central'>,
+  workOrder: Pick<
+    WorkOrderDetail,
+    'number' | 'title' | 'issuedOn' | 'notes' | 'central' | 'governorate'
+  >,
 ): HeaderFormValues {
   return {
     number: workOrder.number,
@@ -29,6 +35,7 @@ export function headerToFormValues(
     issuedOn: workOrder.issuedOn ?? '',
     notes: workOrder.notes ?? '',
     central: workOrder.central ?? '',
+    governorate: workOrder.governorate ?? '',
   };
 }
 
@@ -40,6 +47,7 @@ export function validateHeader(values: HeaderFormValues): HeaderFormErrors {
   if (values.title.trim().length > 200) errors.title = 'validation.tooLong';
   if (values.notes.trim().length > 4000) errors.notes = 'validation.tooLong';
   if (values.central.trim().length > 200) errors.central = 'validation.tooLong';
+  if (values.governorate.trim().length > 200) errors.governorate = 'validation.tooLong';
   if (values.issuedOn !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(values.issuedOn)) {
     errors.issuedOn = 'validation.date';
   }
@@ -55,6 +63,7 @@ export function headerPayload(values: HeaderFormValues) {
     issuedOn: values.issuedOn === '' ? null : values.issuedOn,
     notes: orNull(values.notes),
     central: orNull(values.central),
+    governorate: orNull(values.governorate),
   };
 }
 
@@ -70,6 +79,7 @@ export function headerChanges(
   if (next.issuedOn !== current.issuedOn) changes.issuedOn = next.issuedOn;
   if (next.notes !== current.notes) changes.notes = next.notes;
   if (next.central !== current.central) changes.central = next.central;
+  if (next.governorate !== current.governorate) changes.governorate = next.governorate;
   return Object.keys(changes).length === 0
     ? null
     : { ...changes, expectedVersion: current.version };

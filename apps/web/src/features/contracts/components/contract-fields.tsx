@@ -91,6 +91,15 @@ export function ContractFields({
         error={err('durationDays')}
         onChange={(event) => onChange('durationDays', event.target.value)}
       />
+      <Input
+        id={id('vatPercent')}
+        dir="ltr"
+        inputMode="decimal"
+        label={t('admin.contracts.vatPercent')}
+        value={values.vatPercent}
+        error={err('vatPercent')}
+        onChange={(event) => onChange('vatPercent', event.target.value)}
+      />
       <div className="sm:col-span-2">
         <Textarea
           id={id('notes')}
