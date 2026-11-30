@@ -1,0 +1,102 @@
+import { Module, type Provider } from '@nestjs/common';
+import { systemClock, uuidGenerator } from '../../common/clock.js';
+import { OBJECT_STORAGE, type ObjectStorage } from '../../common/object-storage.port.js';
+import { DB, type Database } from '../../db/db.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
+import type { WorkbookReader } from '../work-orders/application/ports.js';
+import { ExcelJsWorkbookReader } from '../work-orders/infrastructure/exceljs-workbook-reader.js';
+import {
+  GetContractMaterialsUseCase,
+  GetMaterialsAdminUseCase,
+  RemoveContractMaterialsUseCase,
+  SetBaseMaterialUseCase,
+  SetMaterialChoiceUseCase,
+  UploadContractMaterialsUseCase,
+} from './application/materials.use-cases.js';
+import type { MaterialsQueries, MaterialsUnitOfWork } from './application/ports.js';
+import {
+  DrizzleMaterialsQueries,
+  DrizzleMaterialsUnitOfWork,
+} from './infrastructure/drizzle-materials.repository.js';
+import { AdminMaterialsController } from './interface/admin-materials.controller.js';
+import {
+  MATERIALS_QUERIES,
+  MATERIALS_UNIT_OF_WORK,
+  MATERIALS_WORKBOOK_READER,
+} from './materials.tokens.js';
+
+const providers: Provider[] = [
+  {
+    provide: MATERIALS_QUERIES,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleMaterialsQueries(db),
+  },
+  {
+    provide: MATERIALS_UNIT_OF_WORK,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleMaterialsUnitOfWork(db),
+  },
+  { provide: MATERIALS_WORKBOOK_READER, useValue: new ExcelJsWorkbookReader() },
+  {
+    provide: GetMaterialsAdminUseCase,
+    inject: [MATERIALS_QUERIES],
+    useFactory: (queries: MaterialsQueries) => new GetMaterialsAdminUseCase(queries),
+  },
+  {
+    provide: SetMaterialChoiceUseCase,
+    inject: [MATERIALS_UNIT_OF_WORK, GetMaterialsAdminUseCase],
+    useFactory: (uow: MaterialsUnitOfWork, get: GetMaterialsAdminUseCase) =>
+      new SetMaterialChoiceUseCase(uow, systemClock, get),
+  },
+  {
+    provide: SetBaseMaterialUseCase,
+    inject: [MATERIALS_UNIT_OF_WORK, GetMaterialsAdminUseCase],
+    useFactory: (uow: MaterialsUnitOfWork, get: GetMaterialsAdminUseCase) =>
+      new SetBaseMaterialUseCase(uow, systemClock, get),
+  },
+  {
+    provide: GetContractMaterialsUseCase,
+    inject: [MATERIALS_QUERIES],
+    useFactory: (queries: MaterialsQueries) => new GetContractMaterialsUseCase(queries),
+  },
+  {
+    provide: UploadContractMaterialsUseCase,
+    inject: [
+      MATERIALS_QUERIES,
+      MATERIALS_UNIT_OF_WORK,
+      MATERIALS_WORKBOOK_READER,
+      OBJECT_STORAGE,
+      GetContractMaterialsUseCase,
+    ],
+    useFactory: (
+      queries: MaterialsQueries,
+      uow: MaterialsUnitOfWork,
+      reader: WorkbookReader,
+      storage: ObjectStorage,
+      get: GetContractMaterialsUseCase,
+    ) =>
+      new UploadContractMaterialsUseCase(
+        queries,
+        uow,
+        reader,
+        storage,
+        systemClock,
+        uuidGenerator,
+        get,
+      ),
+  },
+  {
+    provide: RemoveContractMaterialsUseCase,
+    inject: [MATERIALS_UNIT_OF_WORK, GetContractMaterialsUseCase],
+    useFactory: (uow: MaterialsUnitOfWork, get: GetContractMaterialsUseCase) =>
+      new RemoveContractMaterialsUseCase(uow, systemClock, uuidGenerator, get),
+  },
+];
+
+/** Phase 5 part 7-A: the materials lists (ADR-065). */
+@Module({
+  imports: [IdentityModule],
+  controllers: [AdminMaterialsController],
+  providers,
+})
+export class MaterialsModule {}

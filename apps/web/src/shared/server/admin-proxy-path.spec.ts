@@ -49,4 +49,22 @@ describe('adminUpstreamPath', () => {
     expect(adminUpstreamPath(['element-groups', '..'])).toBeNull();
     expect(adminUpstreamPath(['element-groups', 'box', 'extra'])).toBeNull();
   });
+
+  it('exposes only the three materials paths (ADR-065)', () => {
+    expect(adminUpstreamPath(['materials'])).toBe('/admin/materials');
+    expect(adminUpstreamPath(['materials', 'choice'])).toBe('/admin/materials/choice');
+    expect(adminUpstreamPath(['materials', 'base'])).toBe('/admin/materials/base');
+    expect(adminUpstreamPath(['materials', 'other'])).toBeNull();
+    expect(adminUpstreamPath(['materials', '..'])).toBeNull();
+    expect(adminUpstreamPath(['materials', 'choice', 'x'])).toBeNull();
+  });
+
+  it('maps the contract materials sheet (ADR-065)', () => {
+    expect(adminUpstreamPath(['contracts', 'abc', 'materials'])).toBe(
+      '/admin/contracts/abc/materials',
+    );
+    expect(adminUpstreamPath(['contracts', 'abc', 'materials', 'sheet'])).toBe(
+      '/admin/contracts/abc/materials/sheet',
+    );
+  });
 });
