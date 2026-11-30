@@ -3,12 +3,14 @@ import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText } from '../../../common/decimal-text.js';
 
 /**
- * ADR-063 part 4: the line (alias `ls`) is in the latest version of an issued client certificate;
- * its decision is locked from then on.
+ * ADR-063 parts 4 and 6: the line (alias `ls`) is in the latest version of an issued client or
+ * contractor certificate; its decision is locked from then on.
  */
-export const IN_CERTIFICATE_SQL: SQL = sql`EXISTS (
+export const IN_CERTIFICATE_SQL: SQL = sql`(EXISTS (
   SELECT 1 FROM client_certificate_sources_in_force cs
-  WHERE cs.update_id = ls.update_id AND cs.line_no = ls.line_no)`;
+  WHERE cs.update_id = ls.update_id AND cs.line_no = ls.line_no) OR EXISTS (
+  SELECT 1 FROM contractor_certificate_sources_in_force ks
+  WHERE ks.update_id = ls.update_id AND ks.line_no = ls.line_no))`;
 
 /**
  * ADR-063: the review state of one line as JSON, read from the view `execution_line_state`

@@ -71,6 +71,13 @@ export const storageKeys = {
     fileId: string,
     ext: 'docx' | 'pdf',
   ) => `projects/${projectId}/certificates/${certificateId}/documents/${fileId}.${ext}`,
+  /** ADR-063 part 6: the PDF of a contractor certificate version; write-once, kept forever. */
+  contractorCertificatePdf: (
+    projectId: string,
+    certificateId: string,
+    version: number,
+    fileId: string,
+  ) => `projects/${projectId}/contractor-certificates/${certificateId}/v${version}/${fileId}.pdf`,
   /** Sheet a contractor's lines were uploaded from (ADR-036); kept for the registration's life. */
   contractorImportFile: (projectId: string, registrationId: string, fileId: string) =>
     `projects/${projectId}/contractors/${registrationId}/imports/${fileId}.xlsx`,

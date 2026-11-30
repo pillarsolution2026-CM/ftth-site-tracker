@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Logger } from '@nestjs/common';
 import { AppError } from '../../../common/app-error.js';
-import type { DocumentPdfConverter } from '../application/certificate-document.ports.js';
+import type {
+  DocumentPdfConverter,
+  PdfSourceExtension,
+} from '../application/certificate-document.ports.js';
 
 const TIMEOUT_MS = 60_000;
 
@@ -18,7 +21,7 @@ const unavailable = (why: string) =>
   );
 
 /**
- * ADR-064: Word to PDF with LibreOffice headless. One conversion at a time (a queue in this
+ * ADR-064: Word (and, ADR-063 part 6, Excel) to PDF with LibreOffice headless. One conversion at a time (a queue in this
  * process), each in its own temporary directory and fresh profile, killed after 60 seconds.
  * No binary, a failure or a timeout is 503 CONVERTER_UNAVAILABLE.
  */
@@ -31,18 +34,18 @@ export class SofficePdfConverter implements DocumentPdfConverter {
     private readonly timeoutMs: number = TIMEOUT_MS,
   ) {}
 
-  toPdf(docx: Buffer): Promise<Buffer> {
-    const run = this.tail.then(() => this.convert(docx));
+  toPdf(file: Buffer, extension: PdfSourceExtension = 'docx'): Promise<Buffer> {
+    const run = this.tail.then(() => this.convert(file, extension));
     this.tail = run.catch(() => undefined);
     return run;
   }
 
-  private async convert(docx: Buffer): Promise<Buffer> {
+  private async convert(file: Buffer, extension: PdfSourceExtension): Promise<Buffer> {
     const dir = await mkdtemp(join(tmpdir(), 'ftth-pdf-'));
     try {
-      const input = join(dir, 'document.docx');
+      const input = join(dir, `document.${extension}`);
       const outDir = join(dir, 'out');
-      await writeFile(input, docx);
+      await writeFile(input, file);
       await this.run([
         '--headless',
         '--norestore',

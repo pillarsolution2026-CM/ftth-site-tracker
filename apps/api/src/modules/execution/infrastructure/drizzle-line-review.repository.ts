@@ -111,7 +111,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     }));
   }
 
-  /** ADR-063 part 4: lines in the latest version of an issued client certificate. */
+  /** ADR-063: lines in the latest version of an issued client or contractor certificate. */
   async linesInCertificate(
     projectId: string,
     refs: readonly UpdateLineRef[],
