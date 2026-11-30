@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { OfferedMaterial, UpdateListItem, UpdateMaterialsResponse } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
@@ -34,6 +34,7 @@ function AddMaterial({
 }) {
   const { t } = useI18n();
   const [pick, setPick] = useState('');
+  const pickId = useId();
   if (offered.length === 0) {
     return <p className="m-0 text-sm">{t('installedMaterials.edit.nothingOffered')}</p>;
   }
@@ -45,7 +46,7 @@ function AddMaterial({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Select
-        id="material-add-pick"
+        id={pickId}
         label={t('installedMaterials.edit.add')}
         value={pick}
         onChange={(event) => setPick(event.target.value)}
