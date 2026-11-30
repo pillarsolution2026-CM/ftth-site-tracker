@@ -662,5 +662,12 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-C limit:** a material accepted after its certificate became final, with no works left on that cabinet and part, enters no sheet (owner to decide).
 - **Part 7-C tests:** shared, API unit and web suites; `certificate-materials.int-spec.ts` 16 passed.
 - **Part 7-C merged:** PR #92 (merge 78b1464), on staging, 2026-11-30. Its limit is gone with ADR-066.
+- **Done (one recording, part 1; ADR-066; branch `feat/phase5-one-recording`):**
+  - Contracts: a works line carries its materials; migration `0041_line_materials.sql`. The phone code is untouched (the new fields are optional).
+  - API: materials stored and checked with the recording, followed by the line's review and certificate; corrected with the returned line; the separate 7-B save / review removed.
+  - Web: materials under each works line, corrected with its quantity; ar / en / fr.
+- **One recording, part 1 not checked:** the screens in a browser.
+- **One recording, part 1 tests:** shared 675, API unit and web suites; `installed-materials.int-spec.ts` 22 and `certificate-materials.int-spec.ts` 18 passed.
+- **Next:** part 2, the web recording screen; then 7-D.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.
