@@ -202,6 +202,24 @@ describe('WorkOrderDetail takeoff link (ADR-063)', () => {
     );
   });
 
+  it('links to the contractor certificates next to the certificates', async () => {
+    renderDetail();
+    const link = await screen.findByRole('link', { name: 'Contractor certificates' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/en/projects/${PROJECT_ID}/work-orders/${WORK_ORDER_ID}/contractor-certificates`,
+    );
+  });
+
+  it('hides the contractor certificates link without certificates:read', async () => {
+    renderScreen(
+      <WorkOrderDetail projectId={PROJECT_ID} workOrderId={WORK_ORDER_ID} listPath="/en/p" />,
+      { access: QC_ACCESS },
+    );
+    await screen.findByRole('link', { name: 'Back to the list' }).catch(() => null);
+    expect(screen.queryByRole('link', { name: 'Contractor certificates' })).not.toBeInTheDocument();
+  });
+
   it('hides the certificates link without certificates:read', async () => {
     renderScreen(
       <WorkOrderDetail projectId={PROJECT_ID} workOrderId={WORK_ORDER_ID} listPath="/en/p" />,

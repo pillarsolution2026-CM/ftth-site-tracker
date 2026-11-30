@@ -410,6 +410,42 @@ describe('createApiProxy', () => {
     expect(upstreamPath([PROJECT, 'certificates', '..', 'x'])).toBeNull();
   });
 
+  it('exposes only the exact contractor certificate routes (ADR-063 part 6)', () => {
+    const C = '7a000000-0000-4000-8000-000000000002';
+    const base = `/projects/${PROJECT}/contractor-certificates`;
+    const ok = (tail: string[]) => upstreamPath([PROJECT, 'contractor-certificates', ...tail]);
+    expect(ok([])).toBe(base);
+    expect(ok(['options'])).toBe(`${base}/options`);
+    expect(ok([C])).toBe(`${base}/${C}`);
+    for (const tail of ['scope', 'issue', 'revisions', 'certificate.xlsx', 'certificate.pdf']) {
+      expect(ok([C, tail])).toBe(`${base}/${C}/${tail}`);
+    }
+    expect(ok([C, 'documents'])).toBeNull();
+    expect(ok([C, 'issue', 'x'])).toBeNull();
+    expect(ok(['not-a-uuid'])).toBeNull();
+    expect(ok(['options', 'x'])).toBeNull();
+    expect(ok(['..', 'x'])).toBeNull();
+  });
+
+  it('checks the method of each contractor certificate route', async () => {
+    const C = '7a000000-0000-4000-8000-000000000002';
+    const proxy = createApiProxy({ apiUrl, session: session('access-1') });
+    const attempt = async (method: string, tail: string[]) => {
+      const segments = [PROJECT, 'contractor-certificates', ...tail];
+      const response = await proxy(
+        request(method, segments.join('/'), { headers: jsonHeaders }),
+        segments,
+      );
+      return response.status;
+    };
+    expect(await attempt('PUT', [C, 'issue'])).toBe(405);
+    expect(await attempt('POST', [C, 'certificate.pdf'])).toBe(405);
+    expect(await attempt('DELETE', ['options'])).toBe(405);
+    expect(await attempt('GET', [C, 'scope'])).toBe(405);
+    expect(await attempt('GET', [C, 'certificate.xlsx'])).toBe(200);
+    expect(await attempt('DELETE', [C])).toBe(200);
+  });
+
   it('allows only the review decisions and the line correction routes (ADR-063)', () => {
     const U = '7a000000-0000-4000-8000-000000000001';
     expect(upstreamPath([PROJECT, 'execution-review', 'decisions'])).toBe(

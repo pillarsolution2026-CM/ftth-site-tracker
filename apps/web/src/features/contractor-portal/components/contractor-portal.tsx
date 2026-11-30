@@ -16,6 +16,7 @@ import {
   type ContractorPortalModel,
 } from '../hooks/use-contractor-portal';
 import { STATUS_OPTIONS } from '../model/portal-model';
+import { OwnCertificates } from './own-certificates';
 
 const STATUS_ICON: Record<UpdateStatus, string> = { approved: '✓', pending: '◔', rejected: '✕' };
 const STATUS_KEY: Record<UpdateStatus, MessageKey> = {
@@ -280,7 +281,13 @@ function WorkList({ model }: { model: ContractorPortalModel }) {
 }
 
 /** Presentational: the contractor's read-only page. No drawing, photos or supervisor. */
-export function ContractorPortalView({ model }: { model: ContractorPortalModel }) {
+export function ContractorPortalView({
+  model,
+  children,
+}: {
+  model: ContractorPortalModel;
+  children?: React.ReactNode;
+}) {
   const { t } = useI18n();
   if (model.errorCode) return <ErrorNotice code={model.errorCode} />;
   const data = model.data;
@@ -314,11 +321,16 @@ export function ContractorPortalView({ model }: { model: ContractorPortalModel }
           ))
         )}
       </section>
+      {children}
       <WorkList model={model} />
     </div>
   );
 }
 
 export function ContractorPortal() {
-  return <ContractorPortalView model={useContractorPortalPage()} />;
+  return (
+    <ContractorPortalView model={useContractorPortalPage()}>
+      <OwnCertificates />
+    </ContractorPortalView>
+  );
 }
