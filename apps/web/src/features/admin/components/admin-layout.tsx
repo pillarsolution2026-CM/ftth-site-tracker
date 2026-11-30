@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Notice } from '@/shared/ui/notice';
 import { UnlinkedNavBadge } from '@/features/element-groups/components/unlinked-nav-badge';
+import { MaterialsNavBadge } from '@/features/materials/components/materials-nav-badge';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useAdminSession } from '../hooks/use-admin-session';
 
@@ -33,6 +34,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       label: t('elementGroups.title'),
       exact: false,
       badge: <UnlinkedNavBadge />,
+    },
+    {
+      href: `/${locale}/admin/materials`,
+      label: t('materials.title'),
+      exact: false,
+      badge: <MaterialsNavBadge />,
     },
     { href: `/${locale}/admin/users`, label: t('admin.users.title'), exact: false },
   ];

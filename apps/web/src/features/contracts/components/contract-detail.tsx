@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ContractMaterialsCard } from '@/features/materials/components/contract-materials-card';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { ErrorNotice } from '@/shared/ui/error-notice';
@@ -219,6 +220,7 @@ export function ContractDetailView({ model }: { model: ContractDetailModel }) {
       <HeaderCard model={model} />
       <BoqSection model={model} />
       <InvoiceTemplateCard contractId={contract.id} />
+      <ContractMaterialsCard contractId={contract.id} />
       <DocumentTemplatesCard contractId={contract.id} />
       <ContractAttachments contractId={contract.id} attachments={contract.attachments} />
     </div>
