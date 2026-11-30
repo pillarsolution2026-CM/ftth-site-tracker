@@ -878,3 +878,20 @@ Today they are typed by hand in Word.
 - LibreOffice's Arabic layout may differ slightly from Word, so the first real template must be checked by eye.
 - The warranty sample has its site and central without a label word before them («ام شيحان – العوجة»). They are filled only if the template writes «مواقع (…)» / «سنترال …» there; otherwise they stay as typed.
 - Migration 0036.
+
+## ADR-065: Phase 5 part 7 — materials (المهمات) and the cross-connection export — Accepted (owner «نفذ», 2026-11-30); builds on ADR-048, ADR-056 and ADR-063
+**Context:** the certificate needs «كشف المهمات المستخدمة بالمستخلص» and each cabinet needs a cross-connection file. Both need the materials with their specs. The phone's material step records a work-order line with no kind or specs, so it cannot feed them; it is left as it is.
+
+**Decision (owner, 2026-11-27 … 2026-11-30):**
+- Four parts: **7-A** materials lists, **7-B** the supervisor's materials on the web, **7-C** the materials sheet, **7-D** the cross-connection export.
+- Materials are tracked only as installed with the works: no store issue, no balance, no prices.
+- **7-A:**
+  - One system rule reads a material's kind and specs from its name (Arabic / English) and links the kind to a works main group (ADR-048).
+  - A name with «PLC» is the box splitter; any other splitter is the cabinet's (LGX). The patch cord goes with the cabinet's splitter group; the box riser with BOX; a single microduct with بنادل.
+  - The material is the physical capacity, the works line is what is spliced: neither is derived from the other.
+  - Base list: the 43 names and units of the owner's `material.xlsx`, plus the admin's additions. A contract may upload its own sheet (الصنف / الوحدة), which replaces the base list for that contract.
+  - A name that cannot be read in full (a missing spec too) is a warning, never a guess. The admin sets it once, for every contract. Warnings never block the contract's approval.
+  - All of it is append-only and evented; a change never alters a recorded material.
+- **7-B … 7-D:** rules accepted with the plan (2026-11-30): materials reviewed per line like work lines; cable length = blowing length exactly, drum |end − start| = length exactly when entered; patch cords a cumulative minimum per cabinet; the sheet takes accepted materials of the certificate's scope that are not in an earlier one; cross-connection ports are sequential, GPS of the last accepted installation update, codes and the central side empty. Details are added with each part.
+
+**Contracts (7-A):** `packages/shared/src/materials/` and events `material.choice_set`, `material.base_changed`, `contract.materials_uploaded`, `contract.materials_removed`. Migration 0038.
