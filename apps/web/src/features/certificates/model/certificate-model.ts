@@ -7,6 +7,7 @@ import {
   type InvoiceTemplateLabel,
   CERTIFICATE_CONFLICT_REASONS,
   CertificateScopeSchema,
+  addExact,
   compareExact,
   roundForDisplay,
   type Certificate,
@@ -207,8 +208,75 @@ export function cutError(text: string, open: string): MessageKey | null {
   return compareExact(value, open) > 0 ? 'certificates.picker.cutAboveOpen' : null;
 }
 
-/** Builds the request scope from the picks; picks of unticked sites are left out. */
-export function buildScope(options: CertificateOptionsResponse, draft: ScopeDraft): ScopeResult {
+/**
+ * The options of an edit or a revision: what the API offers plus what the certificate already
+ * holds, so nothing it holds is hidden (and dropped) or refused. A cabinet that a newer
+ * version of its drawing no longer has comes back, the stored parts stay pickable, and an issued certificate's own client
+ * cut counts as open again (it is in force, so the API no longer lists it).
+ */
+export function optionsWithStored(
+  options: CertificateOptionsResponse,
+  certificate: Certificate,
+): CertificateOptionsResponse {
+  const { scope } = certificate;
+  const withPart = <T extends { civilOpen: boolean; installationOpen: boolean }>(
+    open: T,
+    part: CertificatePart | undefined,
+  ): T => ({
+    ...open,
+    civilOpen: open.civilOpen || part === 'civil' || part === 'both',
+    installationOpen: open.installationOpen || part === 'installation' || part === 'both',
+  });
+  const cabinetParts = new Map(
+    scope.cabinets.map((c) => [cabinetKey(c.siteId, c.cabinetName), c.part]),
+  );
+  const elementParts = new Map(scope.mainElements.map((e) => [e.featureId, e.part]));
+  const listed = new Set(options.cabinets.map((c) => cabinetKey(c.siteId, c.cabinetName)));
+  const missing = scope.cabinets
+    .filter((c) => !listed.has(cabinetKey(c.siteId, c.cabinetName)))
+    .map(({ siteId, cabinetName }) => ({
+      siteId,
+      cabinetName,
+      civilOpen: false,
+      installationOpen: false,
+    }));
+  const own =
+    certificate.status === 'draft'
+      ? new Map<string, string>()
+      : new Map(scope.addClientCuts.map((cut) => [cut.workOrderItemId, cut.quantity]));
+  const listedCuts = new Set(options.clientCuts.map((cut) => cut.workOrderItemId));
+  const usedCuts = [...own].flatMap(([workOrderItemId, quantity]) => {
+    if (listedCuts.has(workOrderItemId)) return [];
+    const line = certificate.lines.find((l) => l.workOrderItemId === workOrderItemId);
+    const { code = '', description = '', unit = '' } = line ?? {};
+    return [{ workOrderItemId, code, description, unit, open: quantity }];
+  });
+  return {
+    ...options,
+    cabinets: [...options.cabinets, ...missing].map((c) =>
+      withPart(c, cabinetParts.get(cabinetKey(c.siteId, c.cabinetName))),
+    ),
+    mainElements: options.mainElements.map((e) => withPart(e, elementParts.get(e.featureId))),
+    clientCuts: [
+      ...options.clientCuts.map((cut) => ({
+        ...cut,
+        open: addExact(cut.open, own.get(cut.workOrderItemId) ?? '0'),
+      })),
+      ...usedCuts,
+    ],
+  };
+}
+
+/**
+ * Builds the request scope from the picks; picks of unticked sites are left out. A Main element of
+ * the `stored` scope that the options no longer list (not in the newer version of its drawing) is kept: an edit
+ * never drops it silently.
+ */
+export function buildScope(
+  options: CertificateOptionsResponse,
+  draft: ScopeDraft,
+  stored: CertificateScope | null = null,
+): ScopeResult {
   const sites = new Set(draft.siteIds);
   const siteIds = options.sites.filter((s) => sites.has(s.id)).map((s) => s.id);
   const errors: ScopeErrors = { cuts: {} };
@@ -224,6 +292,10 @@ export function buildScope(options: CertificateOptionsResponse, draft: ScopeDraf
     const part = draft.elements[element.featureId] ?? '';
     return part !== '' && sites.has(element.siteId) ? [{ featureId: element.featureId, part }] : [];
   });
+  const listedElements = new Set(options.mainElements.map((e) => e.featureId));
+  mainElements.push(
+    ...(stored?.mainElements ?? []).filter((e) => !listedElements.has(e.featureId)),
+  );
   const addClientCuts = options.clientCuts.flatMap((cut) => {
     const text = (draft.cuts[cut.workOrderItemId] ?? '').trim();
     if (text === '') return [];

@@ -13,6 +13,9 @@ import {
 import {
   buildApproval,
   buildScope,
+  optionsWithStored,
+  partAvailable,
+  scopeToDraft,
   cabinetKey,
   certificateErrorKey,
   EMPTY_SCOPE_DRAFT,
@@ -106,6 +109,67 @@ describe('buildScope', () => {
     expect(none.ok === false && none.errors.sites).toBe(true);
     const empty = buildScope(options, { ...EMPTY_SCOPE_DRAFT, siteIds: [CERT_SITE] });
     expect(empty.ok === false && empty.errors.empty).toBe(true);
+  });
+});
+
+describe('a stored scope (edit or revision) never loses picks silently', () => {
+  const GONE = 'f9000000-0000-4000-8000-00000000dead';
+  const scope = {
+    siteIds: [CERT_SITE],
+    cabinets: [
+      { siteId: CERT_SITE, cabinetName: '1-4', part: 'civil' as const },
+      { siteId: CERT_SITE, cabinetName: '9-9', part: 'both' as const },
+    ],
+    mainElements: [{ featureId: GONE, part: 'installation' as const }],
+    addClientCuts: [{ workOrderItemId: CERT_ITEM, quantity: '3.5' }],
+  };
+  const stored = certificate({
+    status: 'issued',
+    scope,
+    lines: [certificateLine({ workOrderItemId: CERT_ITEM, code: '1-1' })],
+  });
+  const noCuts = { ...certificateOptions(), clientCuts: [] };
+
+  it('keeps a cabinet and an element the newer drawing no longer has, and a used client cut', () => {
+    const options = optionsWithStored(noCuts, stored);
+    expect(buildScope(options, scopeToDraft(scope), scope)).toEqual({ ok: true, scope });
+  });
+
+  it('lists the missing cabinet so it can be removed, and its part can be picked again', () => {
+    const options = optionsWithStored(noCuts, stored);
+    const listed = options.cabinets.find((c) => c.cabinetName === '9-9');
+    expect(listed && partAvailable(listed, 'both')).toBe(true);
+    const draft = scopeToDraft(scope);
+    draft.cabinets[cabinetKey(CERT_SITE, '9-9')] = '';
+    const result = buildScope(options, draft, scope);
+    expect(result.ok && result.scope.cabinets.map((c) => c.cabinetName)).toEqual(['1-4']);
+  });
+
+  it('adds back to the open cut what the issued certificate itself holds, exactly', () => {
+    const options = optionsWithStored(noCuts, stored);
+    expect(options.clientCuts[0]).toMatchObject({ workOrderItemId: CERT_ITEM, open: '3.5' });
+    const partly = {
+      ...noCuts,
+      clientCuts: [
+        { workOrderItemId: CERT_ITEM, code: '1-1', description: 'x', unit: 'm', open: '0.1' },
+      ],
+    };
+    expect(optionsWithStored(partly, stored).clientCuts[0]?.open).toBe('3.6');
+  });
+
+  it('does not add a draft’s own cut: it is still open', () => {
+    const draft = certificate({ ...stored, status: 'draft' });
+    expect(optionsWithStored(certificateOptions(), draft).clientCuts).toEqual(
+      certificateOptions().clientCuts,
+    );
+  });
+
+  it('a removed cut and an unticked site are still left out', () => {
+    const options = optionsWithStored(noCuts, stored);
+    const draft = scopeToDraft(scope);
+    draft.cuts[CERT_ITEM] = '';
+    const result = buildScope(options, draft, scope);
+    expect(result.ok && result.scope.addClientCuts).toEqual([]);
   });
 });
 

@@ -1022,6 +1022,18 @@ describe('lifecycle', () => {
       invoiced: '9.25',
       clientCutOpen: '0.75',
     });
+
+    // A revision may keep its own added-back cut, and raise it by what is still open (2 + 0.75).
+    const revised = await as(tokens.pm)(http().post(`${base()}/${back.id}/revisions`)).send({
+      scope: { ...back.scope, addClientCuts: [{ workOrderItemId: w.items.C01, quantity: '2.75' }] },
+      reason: 'rest of the cut',
+      expectedVersion: 1,
+    });
+    expect(revised.status).toBe(200);
+    expect(lineOf(CertificateSchema.parse(revised.body), w.items.C01)).toMatchObject({
+      addedBackCut: '2.75',
+    });
+    expect(await takeoffRow(w.items.C01)).toMatchObject({ invoiced: '10', clientCutOpen: '0' });
   });
 
   it('locks the decision of a line in a certificate; the list says it cannot be reviewed', async () => {

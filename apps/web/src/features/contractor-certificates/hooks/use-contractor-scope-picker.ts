@@ -19,6 +19,7 @@ import {
   EMPTY_SCOPE_DRAFT,
   isIsoDate,
   isVersionChanged,
+  optionsWithStored,
   scopeToDraft,
   type ScopeDraft,
   type ScopeErrors,
@@ -69,6 +70,8 @@ export function useContractorScopePicker(
     setEdited(scopeToDraft(certificate.scope));
   }
   const draft = edited ?? EMPTY_SCOPE_DRAFT;
+  const offered =
+    options.data && certificate ? optionsWithStored(options.data, certificate.scope) : options.data;
   const [errors, setErrors] = useState<ScopeErrors | null>(null);
   const [contractorMissing, setContractorMissing] = useState(false);
   const [reason, setReason] = useState('');
@@ -126,8 +129,8 @@ export function useContractorScopePicker(
       setContractorMissing(true);
       return;
     }
-    if (!options.data) return;
-    const result = buildScope(options.data, draft, certificate?.scope ?? null);
+    if (!offered) return;
+    const result = buildScope(offered, draft, certificate?.scope ?? null);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -174,7 +177,7 @@ export function useContractorScopePicker(
     contractors: registered.data?.contractors ?? [],
     contractorsLoading: !certificateId && registered.isPending,
     optionsLoading: !!contractorId && options.isPending,
-    options: contractorId ? (options.data ?? null) : null,
+    options: contractorId ? (offered ?? null) : null,
     draft,
     errors,
     contractorMissing,

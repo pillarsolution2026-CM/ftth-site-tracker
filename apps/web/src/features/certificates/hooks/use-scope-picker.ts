@@ -17,6 +17,7 @@ import {
   certificateErrorKey,
   EMPTY_SCOPE_DRAFT,
   isVersionChanged,
+  optionsWithStored,
   scopeToDraft,
   type PartChoice,
   type ScopeDraft,
@@ -45,6 +46,8 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
     setEdited(scopeToDraft(certificate.scope));
   }
   const draft = edited ?? EMPTY_SCOPE_DRAFT;
+  const offered =
+    options.data && certificate ? optionsWithStored(options.data, certificate) : options.data;
   const [errors, setErrors] = useState<ScopeErrors | null>(null);
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
@@ -84,10 +87,10 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
   };
 
   const submit = () => {
-    if (!options.data) return;
+    if (!offered) return;
     setErrorKey(null);
     setVersionChanged(false);
-    const result = buildScope(options.data, draft);
+    const result = buildScope(offered, draft, certificate?.scope ?? null);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -125,7 +128,7 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
   return {
     canWrite,
     mode,
-    options: options.data ?? null,
+    options: offered ?? null,
     certificate,
     draft,
     errors,

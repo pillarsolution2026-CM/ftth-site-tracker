@@ -128,9 +128,21 @@ export type ScopeErrors = {
 export type ScopeResult =
   { ok: true; scope: ContractorCertificateScope } | { ok: false; errors: ScopeErrors };
 
+/** The options plus the stored cabinets they no longer list, so each one can be seen and removed. */
+export function optionsWithStored(
+  options: ContractorCertificateOptionsResponse,
+  stored: ContractorCertificateScope,
+): ContractorCertificateOptionsResponse {
+  const listed = new Set(options.cabinets.map((c) => cabinetKey(c.siteId, c.cabinetName)));
+  const missing = stored.cabinets
+    .filter((c) => !listed.has(cabinetKey(c.siteId, c.cabinetName)))
+    .map((c) => ({ ...c, civilOpen: false, installationOpen: false, planningOpen: false }));
+  return { ...options, cabinets: [...options.cabinets, ...missing] };
+}
+
 /**
  * Builds the request scope; picks of unticked sites are left out. A pick of the `stored` scope that
- * the options no longer list (e.g. its drawing was withdrawn) is kept: a revision never drops
+ * the options no longer list (not in the newer version of its drawing) is kept: a revision never drops
  * issued work silently.
  */
 export function buildScope(
