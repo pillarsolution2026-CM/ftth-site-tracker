@@ -75,6 +75,7 @@ export class GetOfflineBundleUseCase {
       features,
       catalog: await this.queries.catalog(input.projectId, input.scope),
       elementGroups: await this.queries.elementGroups(),
+      materials: await this.queries.materials(input.projectId),
       asBuilt: input.asBuiltScope
         ? await this.asBuilt.stateInScope(input.projectId, input.asBuiltScope)
         : [],

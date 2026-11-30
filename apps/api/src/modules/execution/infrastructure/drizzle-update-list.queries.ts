@@ -1,5 +1,6 @@
 import type {
   LineDimensions,
+  OfferedMaterial,
   UpdateFlag,
   UpdateListItem,
   UpdateListLine,
@@ -8,26 +9,21 @@ import type {
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
+import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { FROM_UPDATES, inScope, JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import type { ExecutionScope, UpdateListCaller, UpdateListQueries } from '../application/ports.js';
-import { rowsOf, uuidArray } from './drizzle-execution.repository.js';
+import { rowsOf } from '../../../db/sql.js';
+import { offeredUnder } from '../../materials/domain/installed-materials.js';
+import {
+  installedMaterials,
+  LINE_MATERIALS_JSON,
+  projectMaterials,
+  type MaterialJson,
+} from '../../materials/infrastructure/line-materials-sql.js';
+import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import { mapReviewState, REVIEW_STATE_JSON, type ReviewStateRow } from './line-review-sql.js';
 
 const iso = (value: Date | string): string => new Date(value).toISOString();
-
-/**
- * The drawing an update belongs to: the drawing of a «التخطيط» update (ADR-056), else the drawing
- * of the revision it was recorded on. Its site is the update's site (ADR-054: the same reach as
- * the sync feed, since a recorded element always lies in that revision).
- */
-export const FROM_UPDATES = sql`FROM execution_updates u
-  JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
-  JOIN site_drawings d ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)`;
-
-export function inScope(scope: ExecutionScope): SQL {
-  if (scope.kind === 'project') return sql`true`;
-  if (scope.siteIds.length === 0) return sql`false`;
-  return sql`d.site_id = ANY(${uuidArray(scope.siteIds)})`;
-}
 
 function filters(projectId: string, scope: ExecutionScope, query: UpdateListQuery): SQL {
   const parts: SQL[] = [sql`u.project_id = ${projectId}`, inScope(scope)];
@@ -39,14 +35,6 @@ function filters(projectId: string, scope: ExecutionScope, query: UpdateListQuer
       sql`EXISTS (SELECT 1 FROM execution_line_state s
                   WHERE s.project_id = u.project_id AND s.update_id = u.id
                     AND s.status = ${query.lineStatus})`,
-    );
-  }
-  if (query.materialStatus) {
-    // ADR-065: at least one material line (not taken out) is in this review state.
-    parts.push(
-      sql`EXISTS (SELECT 1 FROM update_material_state ms
-                  WHERE ms.project_id = u.project_id AND ms.update_id = u.id
-                    AND NOT ms.removed AND ms.status = ${query.materialStatus})`,
     );
   }
   return sql.join(parts, sql` AND `);
@@ -63,6 +51,8 @@ interface LineRow {
   quantity: string;
   dimensions: LineDimensions | null;
   performer: UpdateListLine['performer'];
+  contractItemId: string | null;
+  materials: MaterialJson[];
 }
 
 /** Read side of the web list of recorded updates (ADR-059). Never writes. */
@@ -107,13 +97,11 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       review_reason: string | null;
       lines: LineRow[];
       photos: { photoId: string; requirementKey: string; stored: boolean }[];
-      materials: UpdateListItem['materials'];
+      has_cabinet: boolean;
     }>(
       this.db,
       sql`SELECT u.id, u.user_id, u.status, u.work_type, u.feature_id, u.feature_type,
-                 (SELECT df.code FROM design_features df
-                  WHERE df.project_id = u.project_id AND df.revision_id = u.design_revision_id
-                    AND df.feature_id = u.feature_id) AS feature_code,
+                 df.code AS feature_code, ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet,
                  d.site_id, s.name AS site_name, d.drawing_kind, d.ordinal AS drawing_ordinal,
                  r.rev_no, usr.display_name AS supervisor_name,
                  to_char(u.work_date, 'YYYY-MM-DD') AS work_date, u.captured_at, u.received_at,
@@ -128,6 +116,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'itemCode', i.code,
                      'itemDescription', i.description,
                      'unit', i.unit,
+                     'contractItemId', i.contract_item_id,
+                     'materials', ${LINE_MATERIALS_JSON},
                      'quantity', l.quantity::text,
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,
@@ -152,21 +142,16 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'requirementKey', p.requirement_key,
                      'stored', p.stored_at IS NOT NULL) ORDER BY p.taken_at, p.id), '[]')
                   FROM execution_photos p
-                  WHERE p.project_id = u.project_id AND p.update_id = u.id) AS photos,
-                 (SELECT json_build_object(
-                     'total', count(*),
-                     'pending', count(*) FILTER (WHERE ms.status = 'pending'),
-                     'returned', count(*) FILTER (WHERE ms.status = 'returned'))
-                  FROM update_material_state ms
-                  WHERE ms.project_id = u.project_id AND ms.update_id = u.id
-                    AND NOT ms.removed) AS materials
+                  WHERE p.project_id = u.project_id AND p.update_id = u.id) AS photos
           ${FROM_UPDATES}
+          ${JOIN_ELEMENT}
           LEFT JOIN work_order_sites s ON s.project_id = d.project_id AND s.id = d.site_id
           JOIN users usr ON usr.id = u.user_id
           WHERE ${where}
           ORDER BY u.received_at DESC, u.id
           LIMIT ${query.limit} OFFSET ${query.offset}`,
     );
+    const offered = await this.offeredMaterials(projectId, rows);
     const items = rows.map((row): UpdateListItem => ({
       id: row.id,
       status: row.status,
@@ -192,17 +177,27 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       label: row.label,
       note: row.note,
       reviewReason: row.review_reason,
-      lines: row.lines.map(({ review, ...line }) => {
+      lines: row.lines.map(({ review, contractItemId, materials: recorded, ...line }) => {
         const state = mapReviewState(review);
+        const canCorrect =
+          state.status === 'returned' &&
+          row.user_id === caller.userId &&
+          (caller.correctSiteIds === 'all' ||
+            (row.site_id !== null && caller.correctSiteIds.includes(row.site_id)));
+        const { main, list } = offered(row, line.role, contractItemId);
+        const materials = installedMaterials(recorded);
         return {
           ...line,
           review: state,
           canReview: caller.canReview && !state.inCertificate,
-          canCorrect:
-            state.status === 'returned' &&
-            row.user_id === caller.userId &&
-            (caller.correctSiteIds === 'all' ||
-              (row.site_id !== null && caller.correctSiteIds.includes(row.site_id))),
+          canCorrect,
+          mainGroup: main,
+          materials,
+          materialsMissing:
+            (state.status === 'pending' || state.status === 'returned') &&
+            materials.length === 0 &&
+            list.length > 0,
+          offeredMaterials: canCorrect ? list : [],
           quantity: toDecimalText(line.quantity),
           dimensions: line.dimensions
             ? {
@@ -214,9 +209,41 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
         };
       }),
       photos: row.photos,
-      materials: row.materials,
+      hasCabinet: row.has_cabinet,
     }));
     return { items, total: count?.total ?? 0 };
+  }
+
+  /** What is offered under each line of the page; the BOQ and the list are read once. */
+  private async offeredMaterials(
+    projectId: string,
+    rows: readonly { lines: readonly LineRow[] }[],
+  ): Promise<
+    (
+      update: {
+        feature_id: string | null;
+        feature_type: UpdateListItem['featureType'];
+        work_type: UpdateListItem['workType'];
+      },
+      role: UpdateListLine['role'],
+      contractItemId: string | null,
+    ) => { main: string | null; list: OfferedMaterial[] }
+  > {
+    const itemIds = rows.flatMap((row) =>
+      row.lines.flatMap((line) => (line.contractItemId === null ? [] : [line.contractItemId])),
+    );
+    const groups = await new DrizzleContractItemGroups(this.db).groupsOf(itemIds);
+    const list = rows.length === 0 ? [] : await projectMaterials(this.db, projectId);
+    const materials = list.map(({ name, unit, state }) => ({ name, unit, state }));
+    return (update, role, contractItemId) => {
+      const main = contractItemId === null ? null : (groups.get(contractItemId)?.main ?? null);
+      if (role !== 'work') return { main, list: [] };
+      const planning = update.feature_id === null || update.work_type === 'planning';
+      return {
+        main,
+        list: offeredUnder(materials, { main, featureType: update.feature_type, planning }),
+      };
+    };
   }
 
   async sites(projectId: string, scope: ExecutionScope): Promise<{ id: string; name: string }[]> {

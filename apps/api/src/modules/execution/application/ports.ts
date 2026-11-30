@@ -10,6 +10,7 @@ import type {
   ItemGroup,
   LineDimensions,
   LinePerformer,
+  OfferedMaterial,
   OfflineFeature,
   OpResult,
   PhotoRequirement,
@@ -21,6 +22,7 @@ import type {
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
+import type { LineMaterialsStore } from '../../materials/application/line-materials.ports.js';
 
 /** Where the caller may act: the whole project, or the features of some sites (ADR-054). */
 export type ExecutionScope = { kind: 'project' } | { kind: 'sites'; siteIds: readonly string[] };
@@ -123,6 +125,8 @@ export interface NewUpdate {
 
 /** Repositories inside one transaction (ADR-024: one push operation = one transaction). */
 export interface ExecutionTx {
+  /** ADR-066: the materials of the works lines, in this transaction. */
+  readonly materials: LineMaterialsStore;
   /** Serialises writes per project so `sync_seq` order equals commit order (pull cursor safety). */
   lockProject(projectId: string): Promise<void>;
   findOperation(clientOpId: string): Promise<StoredOperation | null>;
@@ -334,6 +338,8 @@ export interface ExecutionReadQueries {
   catalog(projectId: string, scope: ExecutionScope): Promise<CatalogItem[]>;
   /** ADR-056: the system map element → main groups (every element, map order). */
   elementGroups(): Promise<ElementGroups[]>;
+  /** ADR-066: the contract's materials list, read names only. */
+  materials(projectId: string): Promise<OfferedMaterial[]>;
   changes(
     projectId: string,
     scope: ExecutionScope,

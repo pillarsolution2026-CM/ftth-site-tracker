@@ -7,7 +7,7 @@ import type {
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Allocation, CandidateLine, ItemFacts, ScopeTargets } from '../domain/certificate.js';
-import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
+import type { TakenMaterial } from '../domain/certificate-materials.js';
 
 /** The project's work order and the contract it bills (ADR-063: project = one work order). */
 export interface WorkOrderContext {
@@ -94,14 +94,13 @@ export interface CertificateTx {
   ): Promise<ScopeFacts>;
   optionsFacts(projectId: string, workOrderId: string): Promise<OptionsFacts>;
   /**
-   * Material lines of the sites (ADR-065 part 7-C, removed and rejected out): approved and in no
-   * certificate in force but `excludeCertificateId`, or pending / returned; in the stable order.
+   * ADR-066: the materials in force of the works lines, whole, unless a certificate in force other
+   * than `certificateId` already took them; by work date, received at, update, line, recording.
    */
-  candidateMaterials(
-    projectId: string,
-    siteIds: readonly string[],
-    excludeCertificateId: string | null,
-  ): Promise<CandidateMaterial[]>;
+  materialsOfLines(
+    certificateId: string,
+    lines: readonly Pick<Allocation, 'updateId' | 'lineNo'>[],
+  ): Promise<TakenMaterial[]>;
   /** The material lines a frozen version took, in its order. */
   frozenMaterials(certificateId: string, version: number): Promise<TakenMaterial[]>;
   latestVersion(certificateId: string, version: number): Promise<FrozenVersion>;

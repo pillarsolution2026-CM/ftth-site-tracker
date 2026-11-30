@@ -2,7 +2,7 @@ import type { CertificateScope, CertificateVersionEntry } from '@ftth/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Allocation, CandidateLine, ItemFacts } from '../domain/certificate.js';
-import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
+import type { TakenMaterial } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
   CertificateTx,
@@ -33,7 +33,7 @@ class FakeTx implements CertificateTx {
   counter = 0;
   locks = 0;
   lines: CandidateLine[] = [];
-  materials: CandidateMaterial[] = [];
+  materials: (TakenMaterial & { updateId: string })[] = [];
   materialReads: unknown[][] = [];
   frozen = new Map<string, readonly TakenMaterial[]>();
   items: ItemFacts[] = [
@@ -75,9 +75,13 @@ class FakeTx implements CertificateTx {
       items: this.items,
     };
   }
-  async candidateMaterials(...args: Parameters<CertificateTx['candidateMaterials']>) {
-    this.materialReads.push(args);
-    return this.materials;
+  async materialsOfLines(...args: Parameters<CertificateTx['materialsOfLines']>) {
+    const [certificateId, lines] = args;
+    this.materialReads.push([
+      certificateId,
+      lines.map((line) => `${line.updateId}:${line.lineNo}`),
+    ]);
+    return this.materials.filter((m) => lines.some((line) => line.updateId === m.updateId));
   }
   async frozenMaterials(id: string, version: number) {
     return [...(this.frozen.get(`${id}:${version}`) ?? [])];
@@ -388,8 +392,9 @@ describe('ClientCertificateUseCases', () => {
     });
   });
 
-  it('freezes the picked approved materials at issue and recomputes them at a revision', async () => {
-    const material = (materialId: string, over: Partial<CandidateMaterial> = {}) => ({
+  it('freezes the materials of the lines it took, and recomputes them at a revision', async () => {
+    const material = (materialId: string, updateId: string) => ({
+      updateId,
       materialId,
       versionNo: 2,
       nameKey: 'k',
@@ -397,19 +402,10 @@ describe('ClientCertificateUseCases', () => {
       unit: 'u',
       kind: 'box' as const,
       quantity: '1.5',
-      status: 'approved' as const,
-      workType: 'civil' as const,
-      siteId: SITE,
-      drawingKind: 'secondary' as const,
-      featureId: 'box',
-      cabinetKey: '1-4',
-      ...over,
     });
-    tx.materials = [
-      material('m1'),
-      material('m2', { status: 'pending' }),
-      material('m3', { cabinetKey: '1-5' }),
-    ];
+    const [line] = tx.lines;
+    if (!line) throw new Error('no line');
+    tx.materials = [material('m1', line.updateId), material('m2', 'later')];
     const draft = await useCases().create({
       projectId: P,
       userId: 'pm',
@@ -422,13 +418,13 @@ describe('ClientCertificateUseCases', () => {
       request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
     });
     const ids = (version: number) =>
-      tx.frozen.get(`${draft.id}:${version}`)?.map((line) => line.materialId);
+      tx.frozen.get(`${draft.id}:${version}`)?.map((m) => m.materialId);
     expect(ids(1)).toEqual(['m1']);
     const fact = { versionNo: 2, name: 'n', unit: 'u', quantity: '1.5' };
     expect(tx.events.at(-1)?.payload).toMatchObject({
       materials: [{ materialId: 'm1', ...fact }],
     });
-    tx.materials = [material('m1'), material('m2')];
+    tx.lines = [line, { ...line, updateId: 'later' }];
     await useCases().revise({
       projectId: P,
       certificateId: draft.id,
@@ -437,16 +433,11 @@ describe('ClientCertificateUseCases', () => {
     });
     expect(ids(1)).toEqual(['m1']);
     expect(ids(2)).toEqual(['m1', 'm2']);
-    expect(tx.events.at(-1)?.payload).toMatchObject({
-      materials: [
-        { materialId: 'm1', ...fact },
-        { materialId: 'm2', ...fact },
-      ],
-    });
-    // Its own rows never count as taken.
+    // Asked for the lines of its own sources, its own rows never counting as taken.
+    const keyOf = (updateId: string) => `${updateId}:${line.lineNo}`;
     expect(tx.materialReads).toEqual([
-      [P, [SITE], draft.id],
-      [P, [SITE], draft.id],
+      [draft.id, [keyOf(line.updateId)]],
+      [draft.id, [keyOf(line.updateId), keyOf('later')]],
     ]);
   });
 
