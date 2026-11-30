@@ -1,6 +1,5 @@
 import ExcelJS from 'exceljs';
 import type { SheetHeader, TakeoffSheetWorkbook } from '../application/takeoff-sheets.ports.js';
-import { exactNumberOrNull } from '../domain/invoice-formula.js';
 import type {
   RowLabel,
   SheetBook,
@@ -8,6 +7,17 @@ import type {
   SheetPage,
   SheetRow,
 } from '../domain/takeoff-sheets.js';
+import {
+  a4PageSetup,
+  BOLD,
+  BORDER,
+  CENTER,
+  HEAD_FILL,
+  mergeColumns,
+  quantityValue,
+  writeSignatures,
+  writeText,
+} from './exceljs-a4-sheet.js';
 
 /**
  * The takeoff sheets as one Excel workbook (ADR-063 part 5-B), laid out for A4 printing: each page
@@ -29,16 +39,6 @@ const TITLES = { civil: 'حصر أعمال مدنية', installation: 'حصر أ
 const DIM_LABELS = ['الطول (م)', 'العرض (م)', 'العمق (م)', 'الكمية'] as const;
 const FIRST_ITEM_COLUMN = 4;
 
-const thin = { style: 'thin' as const };
-const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
-const BOLD = { bold: true };
-const CENTER = { horizontal: 'center' as const, vertical: 'middle' as const, wrapText: true };
-const HEAD_FILL = {
-  type: 'pattern' as const,
-  pattern: 'solid' as const,
-  fgColor: { argb: 'FFE7EEF7' },
-};
-
 function labelText(label: RowLabel): [string, string] {
   switch (label.kind) {
     case 'route':
@@ -56,12 +56,6 @@ function labelText(label: RowLabel): [string, string] {
     case 'addedBack':
       return ['مخصوم سابق أُضيف لهذا المستخلص', ''];
   }
-}
-
-/** A number cell when Excel keeps it exactly, else the exact text. */
-function quantityValue(value: string | null): ExcelJS.CellValue {
-  if (value === null) return null;
-  return exactNumberOrNull(value) ?? value;
 }
 
 interface Block {
@@ -91,14 +85,11 @@ class SheetWriter {
   }
 
   private text(rowNo: number, col: number, value: string, style: Partial<ExcelJS.Style> = {}) {
-    const cell = this.sheet.getCell(rowNo, col);
-    cell.value = value;
-    Object.assign(cell, style);
-    return cell;
+    writeText(this.sheet, rowNo, col, value, style);
   }
 
   private merge(rowNo: number, from: number, to: number): void {
-    if (to > from) this.sheet.mergeCells(rowNo, from, rowNo, to);
+    mergeColumns(this.sheet, rowNo, from, to);
   }
 
   write(block: Block): void {
@@ -224,19 +215,8 @@ class SheetWriter {
 
     // Signatures.
     const mid = Math.max(3, Math.floor(right / 2));
-    this.text(this.row, 1, 'عن الشركة المنفذة', { font: BOLD, alignment: CENTER });
-    this.merge(this.row, 1, mid);
-    this.text(this.row, mid + 1, 'عن العميل', { font: BOLD, alignment: CENTER });
-    this.merge(this.row, mid + 1, right);
+    writeSignatures(this.sheet, this.row, mid, right);
     this.row += 1;
-    this.text(this.row, 1, 'الاسم : ....................   التوقيع : ....................', {
-      alignment: CENTER,
-    });
-    this.merge(this.row, 1, mid);
-    this.text(this.row, mid + 1, 'الاسم : ....................   التوقيع : ....................', {
-      alignment: CENTER,
-    });
-    this.merge(this.row, mid + 1, right);
     this.sheet.getRow(this.row).addPageBreak();
     this.row += 1;
   }
@@ -250,13 +230,7 @@ class SheetWriter {
     }
     this.sheet.pageSetup = {
       ...this.sheet.pageSetup,
-      paperSize: 9,
-      orientation: isLandscape(this.widest) ? 'landscape' : 'portrait',
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-      horizontalCentered: true,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
+      ...a4PageSetup(isLandscape(this.widest) ? 'landscape' : 'portrait'),
     };
   }
 }

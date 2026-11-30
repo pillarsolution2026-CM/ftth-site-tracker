@@ -7,6 +7,7 @@ import type {
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Allocation, CandidateLine, ItemFacts, ScopeTargets } from '../domain/certificate.js';
+import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
 
 /** The project's work order and the contract it bills (ADR-063: project = one work order). */
 export interface WorkOrderContext {
@@ -92,6 +93,17 @@ export interface CertificateTx {
     excludeCertificateId: string | null,
   ): Promise<ScopeFacts>;
   optionsFacts(projectId: string, workOrderId: string): Promise<OptionsFacts>;
+  /**
+   * Material lines of the sites (ADR-065 part 7-C, removed and rejected out): approved and in no
+   * certificate in force but `excludeCertificateId`, or pending / returned; in the stable order.
+   */
+  candidateMaterials(
+    projectId: string,
+    siteIds: readonly string[],
+    excludeCertificateId: string | null,
+  ): Promise<CandidateMaterial[]>;
+  /** The material lines a frozen version took, in its order. */
+  frozenMaterials(certificateId: string, version: number): Promise<TakenMaterial[]>;
   latestVersion(certificateId: string, version: number): Promise<FrozenVersion>;
   /** Draft entries (create and scope edits) from the events, oldest first. */
   draftHistory(certificateId: string): Promise<CertificateVersionEntry[]>;
@@ -106,6 +118,7 @@ export interface CertificateTx {
     certificate: CertificateRecord;
     version: FrozenVersion;
     sources: readonly Allocation[];
+    materials: readonly TakenMaterial[];
     userId: string;
     at: Date;
   }): Promise<void>;

@@ -51,6 +51,12 @@ export interface CandidateLine {
   open: string;
 }
 
+/** What the picks of a scope read: the update's work type and where its element lies. */
+export type PickedElement = Pick<
+  CandidateLine,
+  'workType' | 'siteId' | 'drawingKind' | 'featureId' | 'cabinetKey'
+>;
+
 /** A work-order item with what the issued certificates already hold of it. */
 export interface ItemFacts {
   workOrderItemId: string;
@@ -128,8 +134,8 @@ export function overlappingPicks(
   return { cabinets, mainElements, clientCuts };
 }
 
-/** A non-planning line taken by a picked cabinet or Main element of the scope. */
-export function pickedWork(scope: CertificateScope, line: CandidateLine): boolean {
+/** A non-planning line (work or material) taken by a picked cabinet or Main element of the scope. */
+export function pickedWork(scope: CertificateScope, line: PickedElement): boolean {
   if (line.workType === 'planning' || !scope.siteIds.includes(line.siteId)) return false;
   const byCabinet = scope.cabinets.some(
     (cabinet) =>

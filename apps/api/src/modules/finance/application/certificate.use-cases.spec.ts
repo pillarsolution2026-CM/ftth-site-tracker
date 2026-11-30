@@ -2,6 +2,7 @@ import type { CertificateScope, CertificateVersionEntry } from '@ftth/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Allocation, CandidateLine, ItemFacts } from '../domain/certificate.js';
+import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
   CertificateTx,
@@ -32,6 +33,9 @@ class FakeTx implements CertificateTx {
   counter = 0;
   locks = 0;
   lines: CandidateLine[] = [];
+  materials: CandidateMaterial[] = [];
+  materialReads: unknown[][] = [];
+  frozen = new Map<string, readonly TakenMaterial[]>();
   items: ItemFacts[] = [
     {
       workOrderItemId: ITEM,
@@ -70,6 +74,13 @@ class FakeTx implements CertificateTx {
       lines: this.lines,
       items: this.items,
     };
+  }
+  async candidateMaterials(...args: Parameters<CertificateTx['candidateMaterials']>) {
+    this.materialReads.push(args);
+    return this.materials;
+  }
+  async frozenMaterials(id: string, version: number) {
+    return [...(this.frozen.get(`${id}:${version}`) ?? [])];
   }
   async optionsFacts(): Promise<OptionsFacts> {
     return {
@@ -110,6 +121,7 @@ class FakeTx implements CertificateTx {
   async insertVersion(input: Parameters<CertificateTx['insertVersion']>[0]) {
     this.versions.set(`${input.certificate.id}:${input.version.version}`, input.version);
     this.sources.push(...input.sources);
+    this.frozen.set(`${input.certificate.id}:${input.version.version}`, input.materials);
   }
   async markVersion(input: Parameters<CertificateTx['markVersion']>[0]) {
     const record = this.records.get(input.certificateId);
@@ -374,6 +386,84 @@ describe('ClientCertificateUseCases', () => {
       allowance: null,
       grandTotal: '34.2',
     });
+  });
+
+  it('freezes the picked approved materials at issue and recomputes them at a revision', async () => {
+    const material = (materialId: string, over: Partial<CandidateMaterial> = {}) => ({
+      materialId,
+      versionNo: 2,
+      nameKey: 'k',
+      name: 'n',
+      unit: 'u',
+      kind: 'box' as const,
+      quantity: '1.5',
+      status: 'approved' as const,
+      workType: 'civil' as const,
+      siteId: SITE,
+      drawingKind: 'secondary' as const,
+      featureId: 'box',
+      cabinetKey: '1-4',
+      ...over,
+    });
+    tx.materials = [
+      material('m1'),
+      material('m2', { status: 'pending' }),
+      material('m3', { cabinetKey: '1-5' }),
+    ];
+    const draft = await useCases().create({
+      projectId: P,
+      userId: 'pm',
+      request: { scope: scope() },
+    });
+    await useCases().issue({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
+    });
+    const ids = (version: number) =>
+      tx.frozen.get(`${draft.id}:${version}`)?.map((line) => line.materialId);
+    expect(ids(1)).toEqual(['m1']);
+    const fact = { versionNo: 2, name: 'n', unit: 'u', quantity: '1.5' };
+    expect(tx.events.at(-1)?.payload).toMatchObject({
+      materials: [{ materialId: 'm1', ...fact }],
+    });
+    tx.materials = [material('m1'), material('m2')];
+    await useCases().revise({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: { scope: scope(), reason: 'r', confirmNoPlanning: true, expectedVersion: 1 },
+    });
+    expect(ids(1)).toEqual(['m1']);
+    expect(ids(2)).toEqual(['m1', 'm2']);
+    expect(tx.events.at(-1)?.payload).toMatchObject({
+      materials: [
+        { materialId: 'm1', ...fact },
+        { materialId: 'm2', ...fact },
+      ],
+    });
+    // Its own rows never count as taken.
+    expect(tx.materialReads).toEqual([
+      [P, [SITE], draft.id],
+      [P, [SITE], draft.id],
+    ]);
+  });
+
+  it('issues without any material', async () => {
+    const draft = await useCases().create({
+      projectId: P,
+      userId: 'pm',
+      request: { scope: scope() },
+    });
+    await useCases().issue({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
+    });
+    expect(tx.frozen.get(`${draft.id}:1`)).toEqual([]);
+    expect(tx.events.at(-1)?.payload).toMatchObject({ materials: [] });
   });
 
   it('edits and deletes drafts only, with the version', async () => {

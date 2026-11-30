@@ -55,6 +55,7 @@ const record = (id: string, over: Partial<MaterialLine> = {}): MaterialRecord =>
     removed: false,
     versionNo: 1,
     decisionCount: 0,
+    inCertificate: false,
     ...over,
   };
   const { name, unit, kind, specs, main, quantity, details, status } = line;
@@ -71,6 +72,7 @@ const record = (id: string, over: Partial<MaterialLine> = {}): MaterialRecord =>
       details,
       status,
       reason: null,
+      inCertificate: line.inCertificate,
       versions: [],
       decisions: [],
     },

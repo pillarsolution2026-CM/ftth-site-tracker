@@ -18,6 +18,7 @@ import type { Response } from 'express';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CertificateListResponseSchema,
+  CertificateMaterialsResponseSchema,
   CertificateOptionsResponseSchema,
   CertificateSchema,
   CreateCertificateRequestSchema,
@@ -34,6 +35,7 @@ import {
   UpdateCertificateDraftRequestSchema,
   type Certificate,
   type CertificateListResponse,
+  type CertificateMaterialsResponse,
   type CertificateOptionsResponse,
   type CreateCertificateRequest,
   type IssueCertificateRequest,
@@ -52,6 +54,10 @@ import { ZodValidationPipe } from '../../../common/zod-validation.pipe.js';
 import type { AuthenticatedRequest } from '../../identity/interface/auth-request.js';
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
+import {
+  GetCertificateMaterialsFileUseCase,
+  GetCertificateMaterialsUseCase,
+} from '../application/certificate-materials.use-cases.js';
 import { ClientCertificateUseCases } from '../application/certificate.use-cases.js';
 import { GetInvoiceFileUseCase } from '../application/invoice-template.use-cases.js';
 import { GetTakeoffSheetsUseCase } from '../application/takeoff-sheets.use-case.js';
@@ -73,6 +79,10 @@ export class CertificatesController {
     @Inject(ClientCertificateUseCases) private readonly certificates: ClientCertificateUseCases,
     @Inject(GetInvoiceFileUseCase) private readonly invoiceFile: GetInvoiceFileUseCase,
     @Inject(GetTakeoffSheetsUseCase) private readonly sheets: GetTakeoffSheetsUseCase,
+    @Inject(GetCertificateMaterialsUseCase)
+    private readonly getMaterials: GetCertificateMaterialsUseCase,
+    @Inject(GetCertificateMaterialsFileUseCase)
+    private readonly getMaterialsFile: GetCertificateMaterialsFileUseCase,
   ) {}
 
   @Get('options')
@@ -141,6 +151,44 @@ export class CertificatesController {
       projectId: canonical(projectId),
       certificateId: canonical(certificateId),
       kind,
+      version: query.version,
+    });
+    sendDownload(response, {
+      stream: Readable.from([file]),
+      contentType: XLSX_CONTENT_TYPE,
+      fileName,
+      sizeBytes: file.length,
+    });
+  }
+
+  /** ADR-065 part 7-C: the materials, live on a draft and frozen on an issued version. */
+  @Get(':certificateId/materials')
+  @RequirePermission('certificates:read')
+  @ApiOkResponse({ schema: openApiSchema(CertificateMaterialsResponseSchema) })
+  materials(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Query(new ZodValidationPipe(TakeoffSheetsQuerySchema)) query: TakeoffSheetsQuery,
+  ): Promise<CertificateMaterialsResponse> {
+    return this.getMaterials.execute({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
+      version: query.version,
+    });
+  }
+
+  /** ADR-065 part 7-C: the materials sheet of an issued version. */
+  @Get(':certificateId/materials.xlsx')
+  @RequirePermission('certificates:read')
+  async materialsFile(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Query(new ZodValidationPipe(TakeoffSheetsQuerySchema)) query: TakeoffSheetsQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { file, fileName } = await this.getMaterialsFile.execute({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
       version: query.version,
     });
     sendDownload(response, {
