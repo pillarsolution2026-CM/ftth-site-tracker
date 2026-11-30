@@ -9,10 +9,13 @@ import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import type { LineReviewController } from '../hooks/use-line-review';
-import { useLineActions } from '../hooks/use-line-actions';
+import type { LineActionsState } from '../hooks/use-line-actions';
+import { MaterialsEditor } from '@/features/installed-materials/components/materials-editor';
+import { renderMessage } from '@/features/installed-materials/model/installed-materials-model';
 import {
   availableDecisions,
   DECISION_LABEL,
+  formQuantity,
   formVolume,
   isDimensioned,
   isLocked,
@@ -22,6 +25,7 @@ import {
   lineKey,
   lineStatusOf,
   reasonNeeded,
+  takesMaterials,
 } from '../model/line-review-model';
 
 /** Review status of a line: a mark and a word, never colour alone. */
@@ -104,17 +108,22 @@ interface LineActionsProps {
   review: LineReviewController;
   update: UpdateListItem;
   line: UpdateListLine;
+  /** The line's form state (`useLineActions`), held by the row so its materials can hide while editing. */
+  actions: LineActionsState;
 }
 
-/** Approve / reject / return (QC) and «صحّح الكمية» (the supervisor of a returned line). */
-export function LineActions({ review, update, line }: LineActionsProps) {
+/**
+ * Approve / reject / return (QC) and «صحّح الكمية» (the supervisor of a returned line): the
+ * correction edits the quantity and the line's materials together (ADR-066).
+ */
+export function LineActions({ review, update, line, actions }: LineActionsProps) {
   const { t } = useI18n();
-  const actions = useLineActions(review, update, line);
   const key = lineKey(update.id, line.lineNo);
   const state = line.review;
   const { mode } = actions;
   const dimensioned = isDimensioned(line);
   const volume = formVolume(actions.form);
+  const bulkError = review.lineErrors.get(key) ?? null;
 
   return (
     <div className="flex flex-col gap-2" data-line-actions={key}>
@@ -240,6 +249,18 @@ export function LineActions({ review, update, line }: LineActionsProps) {
               }
             />
           )}
+          {takesMaterials(line) ? (
+            <MaterialsEditor
+              idBase={key}
+              drafts={actions.form.materials}
+              onChange={(materials) => actions.setForm({ ...actions.form, materials })}
+              offered={line.offeredMaterials}
+              hasCabinet={update.hasCabinet}
+              line={{ main: line.mainGroup, quantity: formQuantity(line, actions.form) }}
+              attempted={actions.attempted}
+              failure={actions.materialFailure}
+            />
+          ) : null}
           <Textarea
             id={`note-${key}`}
             label={t('updatesList.review.correct.note')}
@@ -256,7 +277,12 @@ export function LineActions({ review, update, line }: LineActionsProps) {
           </div>
         </form>
       ) : null}
-      {actions.error ? <Notice kind="error">{t(actions.error)}</Notice> : null}
+      {actions.error ? <Notice kind="error">{renderMessage(t, actions.error)}</Notice> : null}
+      {bulkError ? (
+        <Notice kind="error">
+          <span data-line-error>{renderMessage(t, bulkError)}</span>
+        </Notice>
+      ) : null}
     </div>
   );
 }

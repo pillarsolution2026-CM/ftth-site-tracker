@@ -6,13 +6,18 @@ import type { UpdateListItem, UpdateListLine } from '@ftth/shared';
 import { LocaleProvider } from '@/shared/i18n/locale-provider';
 import { ProjectAccessProvider } from '@/features/projects/hooks/project-access-context';
 import {
+  MATERIAL_A,
+  MATERIAL_B,
+  NO_DETAILS,
   PROJECT,
   SITE,
   UPDATE,
-  LINE_A,
+  VERSION_ONE,
   materialLine,
-  materialsResponse,
+  must,
+  offeredMaterial,
   updateItem,
+  workLine,
 } from '@/features/installed-materials/testing/fixtures';
 import { UpdateList } from './update-list';
 
@@ -22,48 +27,59 @@ const calls = (predicate: (path: string, method: string) => boolean) =>
 const listCalls = () =>
   calls((path, method) => method === 'GET' && path.includes('/execution-updates?'));
 const cabinetCalls = () => calls((path) => path.endsWith('/cabinet-materials'));
-const materialsGets = () =>
-  calls((path, method) => method === 'GET' && path.endsWith(`/${UPDATE}/materials`));
+const corrections = () => calls((path, method) => method === 'PUT' && path.endsWith('/correction'));
+const decisions = () => calls((path, method) => method === 'POST' && path.endsWith('/decisions'));
+const materialsCalls = () => calls((path) => /\/execution-updates\/[^/?]+\/materials/.test(path));
 
-const workLine: UpdateListLine = {
+const returnedState = {
+  updateId: UPDATE,
   lineNo: 1,
-  role: 'work',
-  workOrderNumber: 'WO-1',
-  itemCode: 'C-10',
-  itemDescription: 'Blowing',
-  unit: 'm',
+  status: 'returned' as const,
   quantity: '100',
-  dimensions: null,
-  performer: null,
-  review: {
-    updateId: UPDATE,
-    lineNo: 1,
-    status: 'pending',
-    quantity: '100',
-    recordedQuantity: '100',
-    decisionCount: 0,
-    correctionCount: 0,
-    reason: null,
-    inCertificate: false,
-    decisions: [],
-    corrections: [],
-  },
-  canReview: true,
-  canCorrect: false,
+  recordedQuantity: '100',
+  decisionCount: 1,
+  correctionCount: 0,
+  reason: 'Measure again',
+  inCertificate: false,
+  decisions: [],
+  corrections: [],
 };
 
+/** A returned blowing line of its own supervisor, with one cable material and the contract's list. */
+const returnedLine = (patch: Partial<UpdateListLine> = {}) =>
+  workLine({
+    review: returnedState,
+    canReview: false,
+    canCorrect: true,
+    materials: [materialLine()],
+    offeredMaterials: [
+      offeredMaterial('Blown cable 48', 'abf'),
+      offeredMaterial('Bundle 12', 'bundle'),
+    ],
+    ...patch,
+  });
+
 let items: UpdateListItem[];
-let total: number;
+
+const refused = (reason: string, details: Record<string, string>) =>
+  Response.json(
+    { code: 'CONFLICT', message: 'conflict', details: { reason, ...details } },
+    { status: 409 },
+  );
+
+let correctionResponse: () => Response;
+let decisionResponse: () => Response;
 
 beforeEach(() => {
   fetchMock.mockReset();
-  items = [updateItem({ lines: [workLine] })];
-  total = 1;
+  items = [updateItem({ lines: [workLine()] })];
+  correctionResponse = () => new Response(null, { status: 204 });
+  decisionResponse = () => Response.json({ lines: [] });
   fetchMock.mockImplementation((path, init) => {
     const method = init?.method ?? 'GET';
     if (path.includes('/execution-updates?')) {
       return Promise.resolve(
-        Response.json({ items, total, sites: [{ id: SITE, name: 'Site one' }] }),
+        Response.json({ items, total: items.length, sites: [{ id: SITE, name: 'Site one' }] }),
       );
     }
     if (path.endsWith('/cabinet-materials')) {
@@ -82,20 +98,11 @@ beforeEach(() => {
         }),
       );
     }
-    if (path.endsWith(`/${UPDATE}/materials`) && method === 'GET') {
-      return Promise.resolve(
-        Response.json(
-          materialsResponse({ canEdit: true, canReview: true, lines: [materialLine()] }),
-        ),
-      );
-    }
-    if (path.endsWith(`/${UPDATE}/materials`) && method === 'PUT') {
-      return Promise.resolve(Response.json(materialsResponse({ canEdit: true, version: 4 })));
-    }
-    if (path.endsWith(`/updates/${UPDATE}/materials`)) {
-      return Promise.resolve(Response.json(materialsResponse({ canReview: true, version: 4 })));
-    }
-    return Promise.resolve(Response.json({ lines: [] }));
+    if (method === 'PUT' && path.endsWith('/correction'))
+      return Promise.resolve(correctionResponse());
+    if (method === 'POST' && path.endsWith('/decisions'))
+      return Promise.resolve(decisionResponse());
+    return Promise.resolve(Response.json({}));
   });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -104,10 +111,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function page() {
+function page(locale: 'en' | 'ar' = 'en') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <LocaleProvider locale="en">
+      <LocaleProvider locale={locale}>
         <ProjectAccessProvider
           projectId={PROJECT}
           access={{
@@ -125,78 +132,353 @@ function page() {
   );
 }
 
-const lastList = () => String(listCalls().at(-1)?.[0]);
+const lineEl = (lineNo = 1) =>
+  waitFor(() => {
+    const found = document.querySelector(`[data-line="${UPDATE}:${lineNo}"]`);
+    if (!found) throw new Error('line not yet');
+    return found as HTMLElement;
+  });
 
-describe('the recorded work page with installed materials (ADR-065 part 7-B)', () => {
-  it('shows the cabinets short of patch cords on top and the materials section in the card', async () => {
+const sentBody = (index = 0) => JSON.parse(String(corrections()[index]?.[1]?.body)) as unknown;
+
+async function openCorrection(user: ReturnType<typeof userEvent.setup>) {
+  const line = within(await lineEl());
+  await user.click(line.getByRole('button', { name: 'Correct the quantity' }));
+  return line;
+}
+
+describe('the materials of a works line on the recorded work page (ADR-066)', () => {
+  it('keeps the cabinet warnings on top, and has no materials section, counts, filter or call of its own', async () => {
+    items = [updateItem({ lines: [workLine({ materials: [materialLine()] })] })];
     page();
     expect(
       await screen.findByText('Cabinet C-1 (Site one): short of 3 patch cords'),
     ).toBeInTheDocument();
     const card = (await screen.findByText('C-10')).closest('[data-update]') as HTMLElement;
-    expect(within(card).getByRole('heading', { name: 'Materials' })).toBeInTheDocument();
-    expect(within(card).getByText('Total: 3')).toBeInTheDocument();
-    expect(materialsGets()).toHaveLength(0);
+    expect(within(card).queryByRole('button', { name: /materials/i })).toBeNull();
+    expect(within(card).queryByText(/Awaiting review: /)).toBeNull();
+    expect(screen.queryByLabelText('Materials status')).toBeNull();
+    expect(card.querySelector('[data-material-status], [data-in-certificate]')).toBeNull();
+    expect(materialsCalls()).toHaveLength(0);
+    expect(listCalls().every(([path]) => !String(path).includes('materialStatus'))).toBe(true);
   });
 
-  it('filters by the materials status beside the other filters and goes back to page one', async () => {
-    total = 45;
-    const user = userEvent.setup();
+  it('shows the materials under their own line, read-only', async () => {
+    items = [
+      updateItem({
+        lines: [
+          workLine({
+            materials: [
+              materialLine({
+                details: { ...NO_DETAILS, drumStart: '0', drumEnd: '100', address: 'Street 4' },
+              }),
+            ],
+          }),
+          workLine({ lineNo: 2, itemCode: 'C-20', itemDescription: 'Pipes', materials: [] }),
+        ],
+      }),
+    ];
     page();
-    await screen.findByText('C-10');
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(lastList()).toContain('offset=20'));
-    const filter = screen.getByLabelText('Materials status');
+    const first = within(await lineEl(1));
+    expect(first.getByText('Blown cable 48')).toBeInTheDocument();
+    expect(first.getByText('Drum: from 0 to 100 (difference 100)')).toBeInTheDocument();
+    expect(first.getByText('Address: Street 4')).toBeInTheDocument();
+    expect(within(await lineEl(2)).queryByText('Blown cable 48')).toBeNull();
+  });
+
+  it('warns on a line that has no materials recorded while some are offered', async () => {
+    items = [updateItem({ lines: [workLine({ materialsMissing: true })] })];
+    page();
     expect(
-      within(filter)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Any', 'Awaiting review', 'Returned for correction']);
-    await user.selectOptions(filter, 'Returned for correction');
-    await waitFor(() => expect(lastList()).toContain('materialStatus=returned'));
-    expect(lastList()).toContain('offset=0');
-    await user.selectOptions(filter, 'Any');
-    await waitFor(() => expect(lastList()).not.toContain('materialStatus'));
+      within(await lineEl()).getByText('This line has no materials recorded'),
+    ).toBeInTheDocument();
   });
 
-  it('re-reads the cabinet warnings and the counts after saving materials', async () => {
+  it('shows the versions history of a material when there is more than one', async () => {
+    const first = VERSION_ONE;
+    items = [
+      updateItem({
+        lines: [
+          workLine({
+            materials: [
+              materialLine({
+                quantity: '90',
+                versions: [first, { ...first, versionNo: 2, quantity: '90' }],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+    page();
+    expect(within(await lineEl()).getByText('Versions (2)')).toBeInTheDocument();
+  });
+});
+
+describe('the correction of a returned line edits the quantity and the materials together', () => {
+  it('shows the materials of the line in the form and sends them all in one save, ids kept', async () => {
+    items = [updateItem({ lines: [returnedLine()] })];
     const user = userEvent.setup();
     page();
-    await screen.findByText('C-10');
-    await user.click(screen.getByRole('button', { name: 'Show materials' }));
-    await user.click(await screen.findByRole('button', { name: 'Edit the materials' }));
+    const line = await openCorrection(user);
+    // the read-only list gives way to the editor
+    expect(line.queryByText('Versions (1)')).toBeNull();
+    const quantity = line.getByLabelText('Correct quantity (m)');
+    await user.clear(quantity);
+    await user.type(quantity, '120');
+    expect(line.getByText(/is not the blowing quantity of the line \(120\)/)).toBeInTheDocument();
+    const material = line.getByLabelText('Quantity (m) (required)');
+    await user.clear(material);
+    await user.type(material, '١٢٠');
+    expect(line.queryByText(/is not the blowing quantity/)).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toEqual({
+      quantity: '120',
+      dimensions: null,
+      note: null,
+      materials: [{ id: MATERIAL_A, name: 'Blown cable 48', quantity: '120', details: NO_DETAILS }],
+      expectedDecisionCount: 1,
+    });
+  });
+
+  it('adds a material from the offered ones, the first cable taking the line quantity', async () => {
+    items = [updateItem({ lines: [returnedLine({ materials: [] })] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.selectOptions(line.getByLabelText('Add a material'), 'Blown cable 48');
+    await user.click(line.getByRole('button', { name: 'Add' }));
+    expect(line.getByLabelText('Quantity (m) (required)')).toHaveValue('100');
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({
+      materials: [{ id: null, name: 'Blown cable 48', quantity: '100' }],
+    });
+  });
+
+  it('sends an empty list when every material was removed', async () => {
+    items = [updateItem({ lines: [returnedLine({ itemCode: 'C-30' })] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.click(line.getByRole('button', { name: 'Remove the material Blown cable 48' }));
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({ materials: [] });
+  });
+
+  it('sends materials null for a line that has none and is offered none', async () => {
+    items = [updateItem({ lines: [returnedLine({ materials: [], offeredMaterials: [] })] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    expect(line.queryByLabelText('Add a material')).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({ materials: null });
+  });
+
+  it('refuses before sending while the blown cable is not the line quantity, with the numbers', async () => {
+    items = [updateItem({ lines: [returnedLine()] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    const material = line.getByLabelText('Quantity (m) (required)');
+    await user.clear(material);
+    await user.type(material, '90');
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(
+      line.getAllByText(
+        'Blown cable in the materials (90) is not the blowing quantity of the line (100). Correct the quantity.',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(corrections()).toHaveLength(0);
+  });
+
+  it('marks the empty fields only after a save was tried, and sends nothing', async () => {
+    items = [updateItem({ lines: [returnedLine({ materials: [] })] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.selectOptions(line.getByLabelText('Add a material'), 'Bundle 12');
+    await user.click(line.getByRole('button', { name: 'Add' }));
+    expect(line.queryByText('Enter the quantity')).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(line.getByText('Enter the quantity')).toBeInTheDocument();
+    expect(line.getByText(/missing or wrong entries/)).toBeInTheDocument();
+    expect(corrections()).toHaveLength(0);
+  });
+
+  it('asks for the bundle number of a bundle on an element of a cabinet', async () => {
+    items = [
+      updateItem({
+        hasCabinet: true,
+        lines: [returnedLine({ materials: [], mainGroup: 'Other group', quantity: '10' })],
+      }),
+    ];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.selectOptions(line.getByLabelText('Add a material'), 'Bundle 12');
+    await user.click(line.getByRole('button', { name: 'Add' }));
+    expect(line.getByLabelText('Bundle number (required)')).toBeInTheDocument();
+  });
+
+  it('shows a refused drum difference beside its material and keeps everything typed', async () => {
+    items = [
+      updateItem({
+        lines: [
+          returnedLine({
+            materials: [
+              materialLine(),
+              materialLine({ id: MATERIAL_B, name: 'Pipe 20', kind: 'pipe' }),
+            ],
+            mainGroup: 'Other group',
+          }),
+        ],
+      }),
+    ];
+    correctionResponse = () =>
+      refused('DRUM_MISMATCH', { index: '1', drumLength: '90', quantity: '100' });
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    const note = line.getByLabelText('Note (optional)');
+    await user.type(note, 'Typed note');
+    const draftAt = (index: number) =>
+      within(must(document.querySelectorAll<HTMLElement>('[data-material-draft]')[index]));
+    const first = draftAt(0);
+    const second = draftAt(1);
+    await user.type(second.getByLabelText('Quantity (m) (required)'), '5');
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(
+      await second.findByText(/The drum difference \(90\) is not the quantity \(100\)/),
+    ).toBeInTheDocument();
+    expect(first.queryByText(/The drum difference/)).toBeNull();
+    // nothing typed is lost
+    expect(line.getByLabelText('Note (optional)')).toHaveValue('Typed note');
+    expect(second.getByLabelText('Quantity (m) (required)')).toHaveValue('1005');
+    // typing answers the refusal
+    await user.type(second.getByLabelText('Quantity (m) (required)'), '0');
+    expect(second.queryByText(/The drum difference \(90\)/)).toBeNull();
+  });
+
+  it.each([
+    ['CABLE_MISMATCH', { materials: '99', works: '100' }, 'Blown cable in the materials (99)'],
+    ['PATCH_CORDS_BELOW_MIN', { minimum: '12', recorded: '10' }, 'recorded 10, needed 12'],
+    ['MATERIAL_NOT_OFFERED', { index: '0', name: 'Pipe 20' }, '“Pipe 20” is not offered'],
+    [
+      'MATERIAL_DETAIL_INVALID',
+      { index: '0', key: 'bundleNo', problem: 'required' },
+      'Bundle number is required',
+    ],
+  ])('shows the %s refusal of a save with its numbers', async (reason, details, text) => {
+    items = [updateItem({ lines: [returnedLine()] })];
+    correctionResponse = () => refused(reason, details);
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(await line.findByText(new RegExp(text.replace(/[()]/g, '\\$&')))).toBeInTheDocument();
+    expect(line.getByLabelText('Correct quantity (m)')).toHaveValue('100');
+  });
+
+  it('re-reads the list and the cabinet warnings after a save', async () => {
+    items = [updateItem({ lines: [returnedLine()] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
     const cabinetsBefore = cabinetCalls().length;
     const listBefore = listCalls().length;
-    await user.click(screen.getByRole('button', { name: 'Save the materials' }));
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
     await waitFor(() => expect(cabinetCalls().length).toBeGreaterThan(cabinetsBefore));
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(listBefore));
   });
+});
 
-  it('re-reads the cabinet warnings after a materials decision', async () => {
+describe('the reviewer approving a line whose materials are wrong (ADR-066)', () => {
+  it('shows a refused drum difference on the line', async () => {
+    items = [updateItem({ lines: [workLine({ materials: [materialLine()] })] })];
+    decisionResponse = () =>
+      refused('DRUM_MISMATCH', { index: '0', drumLength: '90', quantity: '100' });
     const user = userEvent.setup();
     page();
-    await screen.findByText('C-10');
-    await user.click(screen.getByRole('button', { name: 'Show materials' }));
-    const line = await waitFor(() => {
-      const found = document.querySelector(`[data-material="${LINE_A}"]`);
-      if (!found) throw new Error('not yet');
-      return found as HTMLElement;
-    });
-    const before = cabinetCalls().length;
-    await user.click(within(line).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(cabinetCalls().length).toBeGreaterThan(before));
+    const line = within(await lineEl());
+    await user.click(line.getByRole('button', { name: 'Approve' }));
+    expect(
+      await line.findByText(/The drum difference \(90\) is not the quantity \(100\)/),
+    ).toBeInTheDocument();
+    expect(decisions()).toHaveLength(1);
   });
 
-  it('re-reads the cabinet warnings and the open materials after a works-line decision', async () => {
+  it('shows a refused cable difference on the line', async () => {
+    items = [updateItem({ lines: [workLine({ materials: [materialLine()] })] })];
+    decisionResponse = () => refused('CABLE_MISMATCH', { materials: '99', works: '100' });
     const user = userEvent.setup();
     page();
-    await screen.findByText('C-10');
-    await user.click(screen.getByRole('button', { name: 'Show materials' }));
-    await waitFor(() => expect(materialsGets()).toHaveLength(1));
-    const cabinetsBefore = cabinetCalls().length;
-    const line = document.querySelector(`[data-line="${UPDATE}:1"]`) as HTMLElement;
-    await user.click(within(line).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(cabinetCalls().length).toBeGreaterThan(cabinetsBefore));
-    await waitFor(() => expect(materialsGets().length).toBeGreaterThan(1));
+    const line = within(await lineEl());
+    await user.click(line.getByRole('button', { name: 'Approve' }));
+    expect(
+      await line.findByText(
+        /Blown cable in the materials \(99\) is not the blowing quantity of the line \(100\)/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a bulk approval refusal on the line the server names', async () => {
+    items = [
+      updateItem({
+        lines: [workLine(), workLine({ lineNo: 2, itemCode: 'C-20', itemDescription: 'Other' })],
+      }),
+    ];
+    decisionResponse = () =>
+      refused('CABLE_MISMATCH', { materials: '99', works: '100', updateId: UPDATE, lineNo: '2' });
+    const user = userEvent.setup();
+    page();
+    await lineEl();
+    await user.click(screen.getByLabelText('Select all lines awaiting review'));
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    expect(
+      await within(await lineEl(2)).findByText(/Blown cable in the materials \(99\)/),
+    ).toBeInTheDocument();
+    expect(within(await lineEl(1)).queryByText(/Blown cable in the materials/)).toBeNull();
+  });
+
+  it('shows a bulk approval refusal of a single selected line on that line', async () => {
+    items = [updateItem({ lines: [workLine()] })];
+    decisionResponse = () =>
+      refused('DRUM_MISMATCH', { index: '0', drumLength: '90', quantity: '100' });
+    const user = userEvent.setup();
+    page();
+    const line = within(await lineEl());
+    await user.click(line.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    expect(await line.findByText(/The drum difference \(90\)/)).toBeInTheDocument();
+  });
+
+  it('keeps a bulk refusal that names no line on top when several lines were sent', async () => {
+    items = [
+      updateItem({
+        lines: [workLine(), workLine({ lineNo: 2, itemCode: 'C-20', itemDescription: 'Other' })],
+      }),
+    ];
+    decisionResponse = () => refused('CABLE_MISMATCH', { materials: '99', works: '100' });
+    const user = userEvent.setup();
+    page();
+    await lineEl();
+    await user.click(screen.getByLabelText('Select all lines awaiting review'));
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    const alert = await screen.findByText(/Blown cable in the materials \(99\)/);
+    expect(alert.closest('[data-line]')).toBeNull();
+  });
+});
+
+describe('the page in Arabic', () => {
+  it('shows the missing-materials warning in Egyptian Arabic', async () => {
+    items = [updateItem({ lines: [workLine({ materialsMissing: true })] })];
+    page('ar');
+    expect(await screen.findByText('البند ده مالوش مهمات مسجّلة')).toBeInTheDocument();
   });
 });
