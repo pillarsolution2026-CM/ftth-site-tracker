@@ -61,6 +61,16 @@ export const storageKeys = {
   /** ADR-063 part 5-A: the client's empty invoice template; each upload is its own object. */
   contractInvoiceTemplate: (contractId: string, templateId: string) =>
     `contracts/${contractId}/invoice-templates/${templateId}.xlsx`,
+  /** ADR-064: the Word template of a certificate document type; each upload is its own object. */
+  contractDocumentTemplate: (contractId: string, type: string, templateId: string) =>
+    `contracts/${contractId}/document-templates/${type}/${templateId}.docx`,
+  /** ADR-064: an edited Word or a frozen PDF of a certificate document; write-once, kept forever. */
+  certificateDocumentFile: (
+    projectId: string,
+    certificateId: string,
+    fileId: string,
+    ext: 'docx' | 'pdf',
+  ) => `projects/${projectId}/certificates/${certificateId}/documents/${fileId}.${ext}`,
   /** Sheet a contractor's lines were uploaded from (ADR-036); kept for the registration's life. */
   contractorImportFile: (projectId: string, registrationId: string, fileId: string) =>
     `projects/${projectId}/contractors/${registrationId}/imports/${fileId}.xlsx`,

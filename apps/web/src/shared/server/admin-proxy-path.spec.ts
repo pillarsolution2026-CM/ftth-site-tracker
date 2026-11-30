@@ -18,6 +18,17 @@ describe('adminUpstreamPath', () => {
     );
   });
 
+  it('maps the contract document templates (ADR-064)', () => {
+    for (const type of ['warranty', 'sectorLetter', 'handover']) {
+      expect(adminUpstreamPath(['contracts', 'abc', 'document-templates', type])).toBe(
+        `/admin/contracts/abc/document-templates/${type}`,
+      );
+    }
+    expect(adminUpstreamPath(['contracts', 'abc', 'document-templates'])).toBe(
+      '/admin/contracts/abc/document-templates',
+    );
+  });
+
   it('rejects other resources and path tricks', () => {
     expect(adminUpstreamPath([])).toBeNull();
     expect(adminUpstreamPath(['auth', 'login'])).toBeNull();

@@ -167,6 +167,20 @@ describe('upstreamPath (allow-list)', () => {
     );
   });
 
+  it('allows the certificate Word and PDF documents (ADR-064)', () => {
+    const CERT = 'c1000000-0000-4000-8000-000000000001';
+    for (const tail of [
+      ['documents'],
+      ['documents', 'warranty.docx'],
+      ['documents', 'sectorLetter.pdf'],
+      ['documents', 'handover', 'pdf'],
+    ]) {
+      expect(upstreamPath([PROJECT, 'certificates', CERT, ...tail])).toBe(
+        `/projects/${PROJECT}/certificates/${CERT}/${tail.join('/')}`,
+      );
+    }
+  });
+
   it('allows the read-only contract of the project', () => {
     expect(upstreamPath([PROJECT, 'contract'])).toBe(`/projects/${PROJECT}/contract`);
     expect(upstreamPath([PROJECT, 'contractors'])).toBe(`/projects/${PROJECT}/contractors`);
@@ -615,6 +629,37 @@ describe('createApiProxy', () => {
     );
     expect(response.status).toBe(200);
     expect(seen[0]?.method).toBe('PUT');
+    expect(seen[0]?.bytes).toBe(Buffer.byteLength(body));
+  });
+
+  it('passes a multipart PUT of an edited .docx through (ADR-064)', async () => {
+    const CERT = 'c1000000-0000-4000-8000-000000000001';
+    const boundary = '----ftth';
+    const body = `--${boundary}
+
+Content-Disposition: form-data; name="file"; filename="t.docx"
+
+Content-Type: application/octet-stream
+
+
+
+docx
+
+--${boundary}--
+
+`;
+    const proxy = createApiProxy({ apiUrl, session: session('access-1') });
+    const segments = [PROJECT, 'certificates', CERT, 'documents', 'warranty.docx'];
+    const response = await proxy(
+      request('PUT', segments.join('/'), {
+        headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN },
+        body,
+      }),
+      segments,
+    );
+    expect(response.status).toBe(200);
+    expect(seen[0]?.method).toBe('PUT');
+    expect(seen[0]?.url).toBe(`/projects/${PROJECT}/certificates/${CERT}/documents/warranty.docx`);
     expect(seen[0]?.bytes).toBe(Buffer.byteLength(body));
   });
 

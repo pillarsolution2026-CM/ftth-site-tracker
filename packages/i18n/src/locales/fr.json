@@ -261,6 +261,19 @@
         "tooBig": "Le fichier dépasse {max}.",
         "replaceHint": "Le nouveau modèle s'applique aux décomptes émis à partir de maintenant ; les versions antérieures gardent le leur.",
         "readOnly": "Seul l'administrateur peut téléverser."
+      },
+      "documentTemplates": {
+        "title": "Modèles de documents",
+        "note": "Téléversez un fichier Word par document (certificat de garantie, lettre au chef de secteur, certificat de remise initiale) avec son texte fixe. Le système écrit les valeurs à leur place à l'émission des certificats.",
+        "hint": "Le système cherche ces mots dans le modèle et écrit la valeur entre les parenthèses ou à la place des points qui suivent le mot : «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «مواقع (…)», «إجمالي قيمة (…)».",
+        "none": "Aucun modèle téléversé pour ce document.",
+        "missingTitle": "Mots manquants dans le modèle",
+        "missingHint": "Écrivez le mot suivi de parenthèses ou de points : la valeur va entre les parenthèses ou à la place des points. Corrigez le fichier et téléversez-le à nouveau.",
+        "usable": "Le modèle est prêt : tous les mots requis ont été trouvés.",
+        "foundTitle": "Mots trouvés",
+        "upload": "Téléverser le modèle Word",
+        "replace": "Remplacer le modèle Word",
+        "uploading": "Téléversement du modèle…"
       }
     }
   },
@@ -3998,6 +4011,44 @@
         "TEMPLATE_MISSING": "Le contrat n'a pas de modèle de facture. Téléversez le modèle du client sur la page du contrat.",
         "TEMPLATE_LABELS_MISSING": "Le modèle de facture manque de titres, la facture ne peut pas être faite. L'administrateur doit corriger le modèle.",
         "VERSION_NOT_FOUND": "Cette version n'existe pas pour le décompte."
+      }
+    },
+    "documents": {
+      "title": "Documents",
+      "note": "Téléchargez le fichier Word, modifiez-le si besoin et téléversez-le, puis créez un PDF figé.",
+      "templateReady": "Le modèle est prêt.",
+      "templateMissing": "Il manque ces mots dans le modèle :",
+      "templateNone": "Le contrat n'a pas de modèle pour ce document.",
+      "askAdmin": "L'administrateur ajoute ou corrige le modèle sur la page du contrat.",
+      "downloadWord": "Télécharger Word",
+      "uploadEdited": "Téléverser le Word modifié",
+      "makePdf": "Créer le PDF",
+      "makingPdf": "Création du PDF…",
+      "downloadPdf": "Télécharger le PDF",
+      "uploading": "Téléversement du fichier…",
+      "edited": "Dernier Word modifié :",
+      "noEdited": "Aucun Word modifié. Le fichier du système est utilisé.",
+      "pdfInfo": "PDF créé par",
+      "pdfFromEdited": "à partir du Word modifié",
+      "pdfFromSystem": "à partir du Word du système",
+      "noPdf": "Aucun PDF créé pour l'instant.",
+      "confirmEdited": "Le PDF sera figé à partir du Word modifié téléversé. Continuer ?",
+      "confirmSystem": "Le PDF sera figé à partir du Word actuel créé par le système. Continuer ?",
+      "confirmYes": "Oui, créer le PDF",
+      "onlyDocx": "Le fichier doit être un fichier Word (.docx).",
+      "tooBig": "Le fichier dépasse {max}.",
+      "converterUnavailable": "Le service de conversion PDF est indisponible. Réessayez plus tard.",
+      "reasons": {
+        "NOT_ISSUED": "Un brouillon n'a pas de documents. Émettez d'abord le certificat.",
+        "VERSION_NOT_FOUND": "Cette version n'existe pas pour le certificat.",
+        "DOCUMENT_TEMPLATE_MISSING": "Le contrat n'a pas de modèle pour ce document. L'administrateur le téléverse sur la page du contrat.",
+        "DOCUMENT_TEMPLATE_LABELS_MISSING": "Le modèle manque de mots requis, le document ne peut pas être créé. L'administrateur doit corriger le modèle.",
+        "PDF_MISSING": "Aucun PDF n'a été créé pour ce document. Créez d'abord le PDF."
+      },
+      "types": {
+        "warranty": "Certificat de garantie",
+        "sectorLetter": "Lettre au chef de secteur",
+        "handover": "Certificat de remise initiale"
       }
     }
   }

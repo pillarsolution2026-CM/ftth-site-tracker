@@ -24,6 +24,11 @@ const api = vi.hoisted(() => ({
     `/api/admin/contracts/${contractId}/attachments/${attachmentId}`,
 }));
 vi.mock('../api/contracts-api', () => api);
+vi.mock('../api/document-templates-api', () => ({
+  getDocumentTemplates: () =>
+    Promise.resolve({ templates: { warranty: null, sectorLetter: null, handover: null } }),
+  uploadDocumentTemplate: vi.fn(),
+}));
 vi.mock('../api/invoice-template-api', () => ({
   getInvoiceTemplate: () => Promise.resolve({ template: null }),
   uploadInvoiceTemplate: vi.fn(),
