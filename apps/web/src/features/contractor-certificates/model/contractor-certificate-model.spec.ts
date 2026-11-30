@@ -15,6 +15,7 @@ import {
   EMPTY_SCOPE_DRAFT,
   isVersionChanged,
   openPartKeys,
+  optionsWithStored,
   REASON_MESSAGES,
   scopeToDraft,
 } from './contractor-certificate-model';
@@ -85,7 +86,7 @@ describe('buildScope', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('keeps a pick of the stored scope that the options no longer list (withdrawn drawing)', () => {
+  it('keeps a pick of the stored scope that the options no longer list (newer drawing)', () => {
     const gone = '0199a000-0000-7000-8000-00000000dead';
     const stored = {
       siteIds: [CC_SITE],
@@ -99,6 +100,12 @@ describe('buildScope', () => {
       ok: true,
       scope: stored,
     });
+    // It is listed, so it can be removed on purpose.
+    const offered = optionsWithStored(contractorOptions(), stored);
+    const draft = scopeToDraft(stored);
+    draft.cabinets[cabinetKey(CC_SITE, '9-9')] = false;
+    const removed = buildScope(offered, draft, stored);
+    expect(removed.ok && removed.scope.cabinets.map((c) => c.cabinetName)).toEqual(['1-4']);
     // Unticking the site still drops the cabinet.
     const other = buildScope(contractorOptions(), { ...scopeToDraft(stored), siteIds: [] }, stored);
     expect(other.ok).toBe(false);
