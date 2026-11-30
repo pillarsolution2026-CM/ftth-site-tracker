@@ -1,6 +1,6 @@
-import { ELEMENT_KEYS, type ElementKey, type ManualItemGroup } from '@ftth/shared';
+import { ELEMENT_KEYS, type ElementKey } from '@ftth/shared';
 import { sql } from 'drizzle-orm';
-import { itemGroupStates } from '../../../common/item-groups.js';
+import { contractMainGroupCounts } from '../../../db/contract-main-groups.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { rowsOf } from '../../../db/sql.js';
@@ -75,57 +75,9 @@ export class DrizzleElementGroupAdmin implements ElementGroupAdmin {
   }
 
   async usedMainGroups(): Promise<UsedMainGroup[]> {
-    // Whole BOQs of every contract: the rule reads the headings above each line.
-    const lines = await rowsOf<{
-      id: string;
-      contract_id: string;
-      kind: 'item' | 'heading';
-      code: string;
-      description: string | null;
-      unit: string | null;
-    }>(
-      this.db,
-      sql`SELECT id, contract_id, kind, code, description, unit FROM contract_items
-          ORDER BY contract_id, line_no`,
-    );
-    const choices = await rowsOf<{
-      contract_item_id: string;
-      main_group: string | null;
-      sub_group: string | null;
-    }>(
-      this.db,
-      // Newest first: the first row seen for an item is in force.
-      sql`SELECT contract_item_id, main_group, sub_group FROM contract_item_group_choices
-          ORDER BY chosen_at DESC, id DESC`,
-    );
-    const manual = new Map<string, ManualItemGroup>();
-    for (const row of choices) {
-      if (manual.has(row.contract_item_id)) continue;
-      manual.set(row.contract_item_id, {
-        group: row.main_group === null ? null : { main: row.main_group, sub: row.sub_group },
-      });
-    }
-    const byContract = new Map<string, typeof lines>();
-    for (const line of lines) {
-      const list = byContract.get(line.contract_id) ?? [];
-      list.push(line);
-      byContract.set(line.contract_id, list);
-    }
     const counts = new Map<string, number>();
-    for (const contractLines of byContract.values()) {
-      const states = itemGroupStates(
-        contractLines.map((line) => ({
-          id: line.id,
-          kind: line.kind,
-          code: line.code,
-          description: line.description,
-          unit: line.unit,
-        })),
-        manual,
-      );
-      for (const state of states.values()) {
-        if (state.group) counts.set(state.group.main, (counts.get(state.group.main) ?? 0) + 1);
-      }
+    for (const perContract of (await contractMainGroupCounts(this.db)).values()) {
+      for (const [main, count] of perContract) counts.set(main, (counts.get(main) ?? 0) + count);
     }
     return [...counts].map(([main, lineCount]) => ({ main, lineCount }));
   }
