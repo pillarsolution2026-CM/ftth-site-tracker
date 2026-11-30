@@ -5,14 +5,15 @@ import type { DbHandle } from './db.module.js';
 import { rowsOf } from './sql.js';
 
 /**
- * Priced lines per works main group (ADR-048) for each contract's BOQ: the admin's latest choice
- * of a line, else the system rule. Whole BOQs are read because the rule reads the headings above
- * each line. `contractId` limits the read to one contract (it may then be absent from the map).
+ * Works main group (ADR-048) of each priced line, per contract: the admin's latest choice of a
+ * line, else the system rule; a line without a group is absent. Whole BOQs are read because the
+ * rule reads the headings above each line. `contractId` limits the read to one contract (it may
+ * then be absent from the map).
  */
-export async function contractMainGroupCounts(
+export async function contractItemMains(
   db: DbHandle,
   contractId?: string,
-): Promise<Map<string, Map<string, number>>> {
+): Promise<Map<string, Map<string, string>>> {
   const lines = await rowsOf<{
     id: string;
     contract_id: string;
@@ -54,9 +55,9 @@ export async function contractMainGroupCounts(
     list.push(line);
     byContract.set(line.contract_id, list);
   }
-  const result = new Map<string, Map<string, number>>();
+  const result = new Map<string, Map<string, string>>();
   for (const [id, contractLines] of byContract) {
-    const counts = new Map<string, number>();
+    const mains = new Map<string, string>();
     const states = itemGroupStates(
       contractLines.map((line) => ({
         id: line.id,
@@ -67,9 +68,23 @@ export async function contractMainGroupCounts(
       })),
       manual,
     );
-    for (const state of states.values()) {
-      if (state.group) counts.set(state.group.main, (counts.get(state.group.main) ?? 0) + 1);
+    for (const [itemId, state] of states) {
+      if (state.group) mains.set(itemId, state.group.main);
     }
+    result.set(id, mains);
+  }
+  return result;
+}
+
+/** Priced lines per works main group for each contract's BOQ (see `contractItemMains`). */
+export async function contractMainGroupCounts(
+  db: DbHandle,
+  contractId?: string,
+): Promise<Map<string, Map<string, number>>> {
+  const result = new Map<string, Map<string, number>>();
+  for (const [id, mains] of await contractItemMains(db, contractId)) {
+    const counts = new Map<string, number>();
+    for (const main of mains.values()) counts.set(main, (counts.get(main) ?? 0) + 1);
     result.set(id, counts);
   }
   return result;

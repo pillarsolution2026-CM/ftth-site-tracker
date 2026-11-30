@@ -20,18 +20,15 @@ import {
   UpdateListResponseSchema,
   type CorrectReturnedLineRequest,
   type LineReviewState,
-  type Permission,
   type UpdateListQuery,
   type UpdateListResponse,
 } from '@ftth/shared';
-import { AppError } from '../../../common/app-error.js';
 import { sendRangedObject } from '../../../common/http/download.js';
 import { ProjectIdParam } from '../../../common/http/params.js';
 import { UuidParamPipe } from '../../../common/http/uuid-param.pipe.js';
 import { openApiSchema } from '../../../common/openapi.js';
 import { PermissionGuard, RequirePermission } from '../../../common/permission.guard.js';
 import { ZodValidationPipe } from '../../../common/zod-validation.pipe.js';
-import { scopeForPermission } from '../../identity/domain/membership.js';
 import type { AuthenticatedRequest } from '../../identity/interface/auth-request.js';
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
@@ -39,40 +36,21 @@ import { actorIdOf } from '../../../common/http/request-actor.js';
 import { CorrectReturnedLineUseCase } from '../application/line-review.use-cases.js';
 import type { ExecutionScope, UpdateListCaller } from '../application/ports.js';
 import { GetUpdatePhotoUseCase, ListUpdatesUseCase } from '../application/update-list.use-cases.js';
+import { canonical, optionalScopeOf, scopeOf } from './request-scope.js';
 import { SyncRateLimit, SyncRateLimitGuard } from './sync-rate-limit.guard.js';
-
-/** The caller's reach for `permission` (a supervisor: his sites only, ADR-054). */
-function scopeOf(request: AuthenticatedRequest, permission: Permission): ExecutionScope {
-  const access = request.projectAccess;
-  if (!access) throw new AppError('FORBIDDEN', 'No access to this project');
-  const scope = scopeForPermission(access, permission, request.auth?.isAdmin === true);
-  if (!scope) throw new AppError('FORBIDDEN', 'Your role does not allow this action');
-  return scope.kind === 'project' ? { kind: 'project' } : { kind: 'sites', siteIds: scope.siteIds };
-}
 
 const readScope = (request: AuthenticatedRequest): ExecutionScope =>
   scopeOf(request, 'execution:read');
 
 /** ADR-063: what the caller may do on the lines of the list. Never widens his read reach. */
 function listCaller(request: AuthenticatedRequest): UpdateListCaller {
-  const optional = (permission: Permission): ExecutionScope | null => {
-    try {
-      return scopeOf(request, permission);
-    } catch (error) {
-      if (error instanceof AppError && error.code === 'FORBIDDEN') return null;
-      throw error;
-    }
-  };
-  const write = optional('execution:write');
+  const write = optionalScopeOf(request, 'execution:write');
   return {
     userId: actorIdOf(request),
-    canReview: optional('execution:review') !== null,
+    canReview: optionalScopeOf(request, 'execution:review') !== null,
     correctSiteIds: write === null ? [] : write.kind === 'project' ? 'all' : write.siteIds,
   };
 }
-
-/** UUIDs are compared as text in SQL results: one canonical case. */
-const canonical = (uuid: string): string => uuid.toLowerCase();
 
 /** ADR-059: read-only web list of the updates recorded on the phones, and their photos. */
 @ApiTags('execution-updates')
