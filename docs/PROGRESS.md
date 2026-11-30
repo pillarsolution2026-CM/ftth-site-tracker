@@ -636,4 +636,14 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 6 merged:** PR #88 (merge 7351cfa), 2026-11-30.
 - **Fix (client certificate, 2026-11-30):** an edit or revision dropped, without any message, (1) a stored cabinet / element that a newer published version of its drawing removed or renamed and (2) a client cut the issued certificate itself had added back (or refused it as above the open cut). The picker now offers what the certificate already holds; a cabinet kept this way is shown and can be removed (contractor certificates too). A Main element kept this way is not shown.
 
+- **Fix merged:** PR #89 (merge f13862a), 2026-11-30.
+- **Done (part 7-A, materials lists; ADR-065; branch `feat/phase5-materials-list`):**
+  - Rule and contracts in `packages/shared/src/materials/`: kind and specs read from the name, works main group per kind, base list of 43 names.
+  - Migration `0038_materials.sql` (append-only): admin choices, base-list changes, a contract's own sheet and its rows.
+  - API `modules/materials`: `/admin/materials` (list, choice, base), `/admin/contracts/:id/materials` (read, upload, remove the sheet); one shared read of the BOQ main groups with the element-groups page.
+  - Web: admin page «المهمات» with a badge of the unread names, the choice editor, and a materials card on the contract's admin page; ar / en / fr.
+- **Part 7-A not checked:** the screens in a browser.
+- **Found, not changed:** no Excel upload checks for macros or a zip bomb; every importer has the same limits (extension, zip signature, size). For the security review before the phase closes.
+- **Part 7-A tests:** shared, API unit and web suites; `materials.int-spec.ts` 29 passed.
+
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.
