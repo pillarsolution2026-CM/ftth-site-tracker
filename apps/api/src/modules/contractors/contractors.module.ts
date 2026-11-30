@@ -248,5 +248,7 @@ const providers: Provider[] = [
     ContractorPortalController,
   ],
   providers,
+  // ContractorAccountGuard (and what it reads) for the contractor's own pages of other modules.
+  exports: [ContractorAccountGuard, CONTRACTOR_PORTAL_REPOSITORY],
 })
 export class ContractorsModule {}

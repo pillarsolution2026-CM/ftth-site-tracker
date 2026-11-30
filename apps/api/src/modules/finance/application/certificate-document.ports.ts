@@ -11,9 +11,14 @@ export interface WordDocuments {
   fill(template: Buffer, values: DocumentValues): Promise<Buffer>;
 }
 
-/** Word to PDF on the server. Throws AppError (503, reason CONVERTER_UNAVAILABLE) when it cannot. */
+export type PdfSourceExtension = 'docx' | 'xlsx';
+
+/**
+ * Word (default) or Excel to PDF on the server. Throws AppError (503, reason CONVERTER_UNAVAILABLE)
+ * when it cannot.
+ */
 export interface DocumentPdfConverter {
-  toPdf(docx: Buffer): Promise<Buffer>;
+  toPdf(file: Buffer, extension?: PdfSourceExtension): Promise<Buffer>;
 }
 
 export interface DocumentTemplateRecord {
