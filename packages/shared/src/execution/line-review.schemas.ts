@@ -116,7 +116,7 @@ export type CorrectReturnedLineRequest = z.infer<typeof CorrectReturnedLineReque
  * - DECISION_CHANGED: the line was decided or corrected by someone else since it was read.
  * - REASON_REQUIRED: rejecting, returning or changing an earlier decision needs a reason.
  * - SAME_DECISION: the line already has this decision.
- * - LINE_IN_CERTIFICATE: the line is in a client certificate; its decision is locked.
+ * - LINE_IN_CERTIFICATE: the line is in an issued client or contractor certificate; locked.
  * - ABOVE_WORK_ORDER: approving takes accepted quantity above the work-order quantity; details
  *   carry `items: [{ workOrderItemId, code, workOrderQuantity, acceptedQuantity }]`; resend with
  *   `confirmAboveWorkOrder: true` to go on (a warning, never a block).

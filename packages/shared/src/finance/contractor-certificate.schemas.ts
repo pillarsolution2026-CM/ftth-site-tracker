@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { CurrencyCodeSchema, DecimalStringSchema } from '../common/decimal.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
-import { CERTIFICATE_SCOPE_LIMITS, CERTIFICATE_REASON_MAX_LENGTH } from './certificate.schemas.js';
+import {
+  CERTIFICATE_SCOPE_LIMITS,
+  CERTIFICATE_REASON_MAX_LENGTH,
+  CertificateOptionCabinetSchema,
+  CertificateOptionElementSchema,
+  CertificateSectionTotalSchema,
+  CertificateVersionEntrySchema,
+} from './certificate.schemas.js';
 
 /**
  * Contractor certificate (مستخلص المقاول), ADR-063, owner 2026-11-28.
@@ -17,7 +24,13 @@ import { CERTIFICATE_SCOPE_LIMITS, CERTIFICATE_REASON_MAX_LENGTH } from './certi
  *   work is (work order, site, cabinets) and the supervisors — also to the contractor (owner
  *   2026-11-28: changes P3-3 for the certificate only).
  * - Like the client certificate it is never cancelled; edits after issue are new versions under
- *   the same number (ASSUMPTION: no final step agreed for it yet).
+ *   the same number (no final step: a revision with a reason stays allowed; part 6 plan 2026-11-30).
+ * - Part 6 plan (2026-11-30): planning (التخطيط) recorded on him is never picked; it comes
+ *   automatically with its drawing — a drawing is covered when one of his lines in it is taken, or
+ *   when a picked cabinet / Main element is drawn in it (so a contractor who only did the planning
+ *   is paid too). His accepted work outside every zone of the picked sites stops the issue
+ *   (OUTSIDE_ZONE_WORK). A line in an issued contractor certificate locks its review decision
+ *   (LINE_IN_CERTIFICATE), like the client certificate. No missing-planning warning here.
  */
 
 export const CONTRACTOR_CERTIFICATE_STATUSES = ['draft', 'issued'] as const;
@@ -110,7 +123,9 @@ export type ReviseContractorCertificateRequest = z.infer<
 /**
  * `details.reason` of 409 CONFLICT: VERSION_CHANGED, NOT_DRAFT, NOT_ISSUED, NOTHING_TO_INVOICE,
  * CONTRACTOR_NOT_REGISTERED (not on this work order), SITE_NOT_IN_WORK_ORDER, CABINET_NOT_FOUND,
- * ELEMENT_NOT_FOUND, OVERLAPS_DRAFT.
+ * ELEMENT_NOT_FOUND, OUTSIDE_ZONE_WORK (his accepted work outside every zone; details: the
+ * elements; blocks issue and revisions), OVERLAPS_DRAFT (another open draft of the SAME contractor
+ * on this work order holds a pick), VERSION_NOT_FOUND (a file of a version above the latest).
  */
 export const CONTRACTOR_CERTIFICATE_CONFLICT_REASONS = [
   'VERSION_CHANGED',
@@ -121,14 +136,20 @@ export const CONTRACTOR_CERTIFICATE_CONFLICT_REASONS = [
   'SITE_NOT_IN_WORK_ORDER',
   'CABINET_NOT_FOUND',
   'ELEMENT_NOT_FOUND',
+  'OUTSIDE_ZONE_WORK',
   'OVERLAPS_DRAFT',
+  'VERSION_NOT_FOUND',
 ] as const;
 export type ContractorCertificateConflictReason =
   (typeof CONTRACTOR_CERTIFICATE_CONFLICT_REASONS)[number];
 
 // ---------- outputs ----------
 
-/** Sheet 1: one row per item and price (two rows when his price changed inside the certificate). */
+/**
+ * Sheet «مستخلص المقاول»: one row per item and price (two rows when his price changed inside the
+ * certificate, or when his scopes of the item have different prices), in the order civil,
+ * installation, planning, then work-order line, then price.
+ */
 export const ContractorCertificateLineSchema = z.object({
   workOrderItemId: z.uuid(),
   code: z.string(),
@@ -137,25 +158,63 @@ export const ContractorCertificateLineSchema = z.object({
   workType: WorkTypeSchema,
   quantity: DecimalStringSchema,
   unitPrice: DecimalStringSchema,
+  /** quantity × unitPrice, exact. */
   lineTotal: DecimalStringSchema,
 });
 export type ContractorCertificateLine = z.infer<typeof ContractorCertificateLineSchema>;
 
-/** Sheet «تفصيل حسب الكابينة»: where the work is and who recorded it. */
+/** Where a detail row belongs: a cabinet, the Main drawing («رئيسي») or planning («التخطيط»). */
+export const CONTRACTOR_CERTIFICATE_PLACES = ['cabinet', 'main', 'planning'] as const;
+export const ContractorCertificatePlaceSchema = z.enum(CONTRACTOR_CERTIFICATE_PLACES);
+export type ContractorCertificatePlace = z.infer<typeof ContractorCertificatePlaceSchema>;
+
+/**
+ * Sheet «تفصيل حسب الكابينة»: where the work is and who recorded it. One row per place, item,
+ * price and supervisor. The rows of an item and price add up to its line.
+ */
 export const ContractorCertificateDetailLineSchema = ContractorCertificateLineSchema.extend({
+  place: ContractorCertificatePlaceSchema,
+  siteId: z.uuid(),
   siteName: z.string(),
-  /** The cabinet's name; null for work on a Main route. */
+  /** The cabinet's name as picked; null unless `place` is cabinet. */
   cabinetName: z.string().nullable(),
   supervisorName: z.string(),
 });
 export type ContractorCertificateDetailLine = z.infer<typeof ContractorCertificateDetailLineSchema>;
+
+/** The header of the printed certificate; frozen with each version, live on a draft. */
+export const ContractorCertificateHeaderSchema = z.object({
+  contractNumber: z.string(),
+  contractName: z.string().nullable(),
+  contractorName: z.string(),
+  workOrderNumber: z.string(),
+  central: z.string().nullable(),
+  governorate: z.string().nullable(),
+  siteNames: z.array(z.string()),
+  cabinetNames: z.array(z.string()),
+  supervisorNames: z.array(z.string()),
+});
+export type ContractorCertificateHeader = z.infer<typeof ContractorCertificateHeaderSchema>;
+
+export const ContractorCertificateChecksSchema = z.object({
+  /** His accepted, not yet invoiced work on Secondary elements outside every zone (error). */
+  outsideZone: z.array(
+    z.object({
+      featureId: z.uuid(),
+      featureType: z.string(),
+      featureCode: z.string().nullable(),
+      siteId: z.uuid(),
+      accepted: DecimalStringSchema,
+    }),
+  ),
+});
+export type ContractorCertificateChecks = z.infer<typeof ContractorCertificateChecksSchema>;
 
 export const ContractorCertificateSchema = z.object({
   id: z.uuid(),
   contractId: z.uuid(),
   projectId: z.uuid(),
   contractorId: z.uuid(),
-  contractorName: z.string(),
   /** Next number of this contractor on this contract, given at issue; null on a draft. */
   number: z.number().int().min(1).nullable(),
   status: ContractorCertificateStatusSchema,
@@ -163,12 +222,122 @@ export const ContractorCertificateSchema = z.object({
   issueDate: z.iso.date().nullable(),
   scope: ContractorCertificateScopeSchema,
   currency: CurrencyCodeSchema,
+  header: ContractorCertificateHeaderSchema,
   lines: z.array(ContractorCertificateLineSchema),
   detail: z.array(ContractorCertificateDetailLineSchema),
-  supervisorNames: z.array(z.string()),
+  /** One per work type present, in the order civil, installation, planning. */
+  sections: z.array(CertificateSectionTotalSchema),
   /** Σ line totals, exact: the works value, no deductions. */
   total: DecimalStringSchema,
+  /** Live checks (on an issued one: of a revision of the same scope). */
+  checks: ContractorCertificateChecksSchema,
+  history: z.array(CertificateVersionEntrySchema),
   createdAt: z.iso.datetime({ offset: true }),
   issuedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type ContractorCertificate = z.infer<typeof ContractorCertificateSchema>;
+
+export const ContractorCertificateSummarySchema = ContractorCertificateSchema.pick({
+  id: true,
+  contractorId: true,
+  number: true,
+  status: true,
+  version: true,
+  issueDate: true,
+  currency: true,
+  total: true,
+  createdAt: true,
+}).extend({ contractorName: z.string(), lineCount: z.number().int().min(0) });
+export type ContractorCertificateSummary = z.infer<typeof ContractorCertificateSummarySchema>;
+
+/** GET /projects/:projectId/contractor-certificates */
+export const ContractorCertificateListResponseSchema = z.object({
+  items: z.array(ContractorCertificateSummarySchema),
+});
+export type ContractorCertificateListResponse = z.infer<
+  typeof ContractorCertificateListResponseSchema
+>;
+
+// ---------- what can be picked ----------
+
+/** GET …/contractor-certificates/options[?contractorId=] */
+export const ContractorCertificateOptionsQuerySchema = z.object({
+  contractorId: z.uuid().optional(),
+});
+export type ContractorCertificateOptionsQuery = z.infer<
+  typeof ContractorCertificateOptionsQuerySchema
+>;
+
+/**
+ * `contractors`: everyone registered on the work order. The rest describes the asked contractor's
+ * accepted work not yet in a contractor certificate (all flags false without `contractorId`).
+ */
+export const ContractorCertificateOptionsResponseSchema = z.object({
+  contractors: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  sites: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  cabinets: z.array(CertificateOptionCabinetSchema.extend({ planningOpen: z.boolean() })),
+  mainElements: z.array(CertificateOptionElementSchema.extend({ planningOpen: z.boolean() })),
+});
+export type ContractorCertificateOptionsResponse = z.infer<
+  typeof ContractorCertificateOptionsResponseSchema
+>;
+
+// ---------- files ----------
+
+/**
+ * GET …/contractor-certificates/:certificateId/certificate.{xlsx|pdf}[?version=n] (issued only; the
+ * latest version by default) and, for the contractor,
+ * GET /contractor/me/certificates/:certificateId/certificate.{xlsx|pdf} (latest version only).
+ * Made from the frozen version. The PDF is made once per version, then served as stored. No
+ * converter → 503 CONVERTER_UNAVAILABLE.
+ */
+export const CONTRACTOR_CERTIFICATE_FILE_FORMATS = ['xlsx', 'pdf'] as const;
+export const ContractorCertificateFileFormatSchema = z.enum(CONTRACTOR_CERTIFICATE_FILE_FORMATS);
+export type ContractorCertificateFileFormat = z.infer<typeof ContractorCertificateFileFormatSchema>;
+
+export const ContractorCertificateFileQuerySchema = z.object({
+  version: z.coerce.number().int().min(1).optional(),
+});
+export type ContractorCertificateFileQuery = z.infer<typeof ContractorCertificateFileQuerySchema>;
+
+export function contractorCertificateFileName(
+  certificateNumber: number,
+  version: number,
+  format: ContractorCertificateFileFormat,
+): string {
+  return `contractor-certificate-${String(certificateNumber)}-v${String(version)}.${format}`;
+}
+
+// ---------- the contractor's own view ----------
+
+/** GET /contractor/me/certificates — issued ones only, latest version, newest first. */
+export const ContractorOwnCertificateSummarySchema = z.object({
+  id: z.uuid(),
+  number: z.number().int().min(1),
+  version: z.number().int().min(1),
+  issueDate: z.iso.date(),
+  contractNumber: z.string(),
+  workOrderNumber: z.string(),
+  currency: CurrencyCodeSchema,
+  total: DecimalStringSchema,
+});
+export type ContractorOwnCertificateSummary = z.infer<typeof ContractorOwnCertificateSummarySchema>;
+
+export const ContractorOwnCertificateListResponseSchema = z.object({
+  items: z.array(ContractorOwnCertificateSummarySchema),
+});
+export type ContractorOwnCertificateListResponse = z.infer<
+  typeof ContractorOwnCertificateListResponseSchema
+>;
+
+/**
+ * GET /contractor/me/certificates/:certificateId — the frozen latest version. No scope, checks,
+ * revision history or author names; the supervisors are shown (owner 2026-11-28).
+ */
+export const ContractorOwnCertificateSchema = ContractorOwnCertificateSummarySchema.extend({
+  header: ContractorCertificateHeaderSchema,
+  lines: z.array(ContractorCertificateLineSchema),
+  detail: z.array(ContractorCertificateDetailLineSchema),
+  sections: z.array(CertificateSectionTotalSchema),
+});
+export type ContractorOwnCertificate = z.infer<typeof ContractorOwnCertificateSchema>;
