@@ -186,7 +186,7 @@ const providers: Provider[] = [
     provide: CorrectReturnedLineUseCase,
     inject: [LINE_REVIEW_UNIT_OF_WORK, EXECUTION_CLOCK],
     useFactory: (uow: LineReviewUnitOfWork, clock: Clock) =>
-      new CorrectReturnedLineUseCase(uow, clock),
+      new CorrectReturnedLineUseCase(uow, clock, uuidGenerator),
   },
   {
     provide: DiscardIdleUploadsUseCase,
@@ -206,7 +206,7 @@ const providers: Provider[] = [
     AdminElementGroupsController,
   ],
   providers,
-  // The materials routes of an update (ADR-065) count on the same per-user budget.
+  // The cabinet materials route (ADR-065) counts on the same per-user budget.
   exports: [SYNC_RATE_LIMITER, SYNC_RATE_LIMITS],
 })
 export class ExecutionModule implements OnApplicationBootstrap, OnApplicationShutdown {

@@ -6,14 +6,17 @@ import {
   type ExecutionUpdate,
   type LineDimensions,
   type LinePerformer,
+  type OfferedMaterial,
   type OfflineFeature,
   type OfflineFeatureGeometry,
   type UpdateFlag,
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
+import { projectMaterials } from '../../materials/infrastructure/line-materials-sql.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
+import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import type {
   ExecutionReadQueries,
   ExecutionScope,
@@ -125,11 +128,15 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
       layer: string;
       geojson: string;
       length_m: string | null;
+      has_cabinet: boolean;
     }>(
       this.db,
       sql`SELECT df.feature_id, df.feature_type, df.code, df.layer,
-                 ST_AsGeoJSON(df.geom, 3) AS geojson, df.length_m::text AS length_m
+                 ST_AsGeoJSON(df.geom, 3) AS geojson, df.length_m::text AS length_m,
+                 ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet
           FROM design_features df
+          JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
+          JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
             AND ${siteCondition(projectId, sql`df.revision_id`, sql`df.feature_id`, scope)}
           ORDER BY df.feature_type, df.code NULLS LAST, df.feature_id`,
@@ -147,6 +154,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         layer: row.layer,
         geometry,
         lengthM: toDecimalTextOrNull(row.length_m),
+        hasCabinet: row.has_cabinet,
       };
     });
   }
@@ -258,6 +266,13 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
     return rows
       .map((row) => ({ element: row.element, mains: row.mains }))
       .sort((a, b) => ELEMENT_KEYS.indexOf(a.element) - ELEMENT_KEYS.indexOf(b.element));
+  }
+
+  async materials(projectId: string): Promise<OfferedMaterial[]> {
+    const list = await projectMaterials(this.db, projectId);
+    return list
+      .filter(({ state }) => state.kind !== null)
+      .map(({ name, unit, state }) => ({ name, unit, state }));
   }
 
   async changes(

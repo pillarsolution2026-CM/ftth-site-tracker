@@ -1,4 +1,4 @@
-import type { RecordUpdateOp } from '@ftth/shared';
+import { BLOWING_MAIN_GROUP, MATERIAL_KIND_INFO, type RecordUpdateOp } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import type {
   ContractorLineFacts,
@@ -6,7 +6,14 @@ import type {
   ExecutionTx,
   ExecutionUnitOfWork,
   NewUpdate,
+  StoredOperation,
 } from './ports.js';
+import {
+  fakeStore,
+  NAMES,
+  NO_DETAILS,
+  type FakeStore,
+} from '../../materials/testing/fake-line-materials.js';
 import { Phase2UnavailableCapabilities } from './phase2-capabilities.js';
 import { PushSyncUseCase } from './push-sync.use-case.js';
 
@@ -24,7 +31,9 @@ const asBuiltStubs: Pick<
   | 'insertAsBuiltEdit'
   | 'proposalTarget'
   | 'insertGpsProposal'
+  | 'materials'
 > = {
+  materials: fakeStore(),
   proposalTarget: async () => null,
   insertGpsProposal: async () => undefined,
   publishedRevision: async () => null,
@@ -735,5 +744,150 @@ describe('PushSyncUseCase shared cabinet (ADR-058)', () => {
     const [result] = await push();
     expect(result?.outcome).toBe('applied');
     expect(asked).toEqual([]);
+  });
+});
+
+describe('PushSyncUseCase materials (ADR-066)', () => {
+  const BLOW = id(60);
+  const SPLIT = id(61);
+  const mains = { [BLOW]: BLOWING_MAIN_GROUP, [SPLIT]: MATERIAL_KIND_INFO.patch_cord.main ?? '' };
+
+  function setup(store: FakeStore = fakeStore(), stored: StoredOperation[] = []) {
+    const inserted: NewUpdate[] = [];
+    const events: { payload: Record<string, unknown> }[] = [];
+    let rolledBack = false;
+    const tx = {
+      ...asBuiltStubs,
+      materials: store,
+      lockProject: async () => undefined,
+      findOperation: async () => stored[0] ?? null,
+      insertOperation: async (input: StoredOperation) => void stored.push(input),
+      featureInPublishedRevision: async () => ({
+        featureType: 'cabinet' as const,
+        revisionPublishedAt: new Date(0),
+      }),
+      featureInScope: async () => true,
+      latestPublishedRevision: async () => null,
+      findItems: async (_p: string, ids: readonly string[]) =>
+        ids.map((itemId) => ({
+          id: itemId,
+          workType: 'civil' as const,
+          unit: 'u',
+          group: mains[itemId] ? { main: mains[itemId], sub: null } : null,
+        })),
+      lockContractorLines: async () => [],
+      wouldOverrun: async () => false,
+      anyPhotoExists: async () => false,
+      cabinetTakenByOtherDrawing: async () => false,
+      insertUpdate: async (update: NewUpdate) => void inserted.push(update),
+      appendEvent: async (event: { payload: Record<string, unknown> }) => void events.push(event),
+    } as unknown as ExecutionTx;
+    let next = 100;
+    const useCase = new PushSyncUseCase(
+      {
+        run: async (work) => {
+          try {
+            return await work(tx);
+          } catch (error) {
+            rolledBack = true;
+            throw error;
+          }
+        },
+      },
+      new Phase2UnavailableCapabilities(),
+      { now: () => new Date() },
+      {
+        next: () => {
+          next += 1;
+          return id(next);
+        },
+      },
+    );
+    const push = async (lines: RecordUpdateOp['payload']['lines']) =>
+      (
+        await useCase.execute({
+          projectId: id(10),
+          userId: id(11),
+          deviceId: id(12),
+          scope: { kind: 'project' },
+          ops: [{ ...op, payload: { ...op.payload, lines } }],
+        })
+      )[0];
+    return { push, inserted, events, store, rolledBack: () => rolledBack };
+  }
+  const line = (
+    workOrderItemId: string,
+    quantity: string,
+    materials?: [name: string, quantity: string][],
+  ) => ({
+    workOrderItemId,
+    quantity,
+    role: 'work' as const,
+    performer: { kind: 'self' as const },
+    dimensions: null,
+    ...(materials
+      ? { materials: materials.map(([name, q]) => ({ name, quantity: q, details: NO_DETAILS })) }
+      : {}),
+  });
+
+  it('stores the materials with the update and their ids in the event', async () => {
+    const { push, inserted, events, store } = setup();
+    const result = await push([line(id(4), '1'), line(BLOW, '5', [[NAMES.abf, '5']])]);
+    expect(result).toMatchObject({ outcome: 'applied' });
+    expect(inserted).toHaveLength(1);
+    const updateId = inserted[0]?.id;
+    expect(store.saves).toMatchObject([
+      { updateId, saveNo: 1, userId: id(11), added: [{ id: id(101), lineNo: 2, quantity: '5' }] },
+    ]);
+    expect(events[0]?.payload.lines).toMatchObject([
+      { workOrderItemId: id(4) },
+      { materials: [{ id: id(101), name: NAMES.abf, quantity: '5' }] },
+    ]);
+  });
+
+  it('touches no materials on an op without them (an older phone)', async () => {
+    for (const lines of [[line(BLOW, '5')], [line(BLOW, '5', [])]]) {
+      const { push, store, events } = setup();
+      expect(await push(lines)).toMatchObject({ outcome: 'applied' });
+      expect([store.calls, store.saves]).toEqual([[], []]);
+      expect(events[0]?.payload.lines).toEqual(lines);
+    }
+  });
+
+  it('answers the problem, its details and the line; nothing is written', async () => {
+    const { push, inserted, store, rolledBack } = setup();
+    expect(await push([line(id(4), '1'), line(BLOW, '5', [[NAMES.abf, '4.5']])])).toEqual({
+      clientOpId: op.clientOpId,
+      outcome: 'rejected',
+      code: 'CABLE_MISMATCH',
+      details: { materials: '4.5', works: '5', line: '1' },
+    });
+    expect([inserted, store.saves]).toEqual([[], []]);
+    expect(rolledBack()).toBe(true);
+  });
+
+  it('rolls everything back when the patch cords are below the minimum', async () => {
+    const store = fakeStore({ totals: { splitters: '3', boxes: 1, recorded: '2' } });
+    const { push, events, rolledBack } = setup(store);
+    expect(await push([line(SPLIT, '1', [[NAMES.cord, '2']])])).toMatchObject({
+      outcome: 'rejected',
+      code: 'PATCH_CORDS_BELOW_MIN',
+      details: { minimum: '4', recorded: '2', line: '0' },
+    });
+    expect(rolledBack()).toBe(true);
+    expect(events).toEqual([]);
+  });
+
+  it('answers a resend as a duplicate, and other materials under the same id as a reused id', async () => {
+    const stored: StoredOperation[] = [];
+    const { push, store } = setup(fakeStore(), stored);
+    const lines = [line(BLOW, '5', [[NAMES.abf, '5']])];
+    expect(await push(lines)).toMatchObject({ outcome: 'applied' });
+    expect(await push(lines)).toMatchObject({ outcome: 'duplicate' });
+    expect(await push([line(BLOW, '5', [[NAMES.abf, '5.0']])])).toMatchObject({
+      outcome: 'rejected',
+      code: 'OP_ID_REUSED',
+    });
+    expect(store.saves).toHaveLength(1);
   });
 });

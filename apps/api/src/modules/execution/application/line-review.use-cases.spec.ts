@@ -1,6 +1,12 @@
-import type { LineReviewState, ReviewLinesRequest } from '@ftth/shared';
+import { BLOWING_MAIN_GROUP, type LineReviewState, type ReviewLinesRequest } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../../common/app-error.js';
+import {
+  fakeStore,
+  lineMaterial,
+  NAMES,
+  NO_DETAILS,
+} from '../../materials/testing/fake-line-materials.js';
 import { CorrectReturnedLineUseCase, ReviewLinesUseCase } from './line-review.use-cases.js';
 import type { LineFacts, LineReviewTx, LineReviewUnitOfWork } from './line-review.ports.js';
 
@@ -27,9 +33,18 @@ function facts(over: Partial<LineFacts> = {}): LineFacts {
 }
 
 /** A tx over in-memory lines that records what was written. */
-function fake(lines: LineFacts[], opts: { above?: string; contractorOver?: boolean } = {}) {
+function fake(
+  lines: LineFacts[],
+  opts: {
+    above?: string;
+    contractorOver?: boolean;
+    materials?: Parameters<typeof fakeStore>[0];
+  } = {},
+) {
+  const store = fakeStore(opts.materials);
   const written: string[] = [];
   const tx: LineReviewTx = {
+    materials: store,
     lockProject: async () => undefined,
     lockLines: async () => lines,
     linesInCertificate: async () => new Set(),
@@ -49,7 +64,7 @@ function fake(lines: LineFacts[], opts: { above?: string; contractorOver?: boole
     appendEvent: async (event) => void written.push(`event:${event.type}`),
   };
   const uow: LineReviewUnitOfWork = { run: (work) => work(tx) };
-  return { uow, written };
+  return { uow, written, store };
 }
 
 const request = (over: Record<string, unknown> = {}): ReviewLinesRequest => ({
@@ -113,6 +128,26 @@ describe('ReviewLinesUseCase', () => {
     expect(ok.written[0]).toBe('decision:approve');
   });
 
+  it('refuses approving a line whose cable does not fit it; other decisions are free', async () => {
+    const materials = {
+      current: [lineMaterial('m', { updateId: UPDATE, quantity: '3' })],
+      mains: { item: BLOWING_MAIN_GROUP },
+    };
+    const f = fake([facts()], { materials });
+    const error = await run(f, request()).catch((e: unknown) => e);
+    expect((error as AppError).details).toEqual({
+      reason: 'CABLE_MISMATCH',
+      materials: '3',
+      works: '2',
+      updateId: UPDATE,
+      lineNo: 1,
+    });
+    expect(f.written).toEqual([]);
+    const back = fake([facts()], { materials });
+    await run(back, request({ decision: 'return', reason: 'r' }));
+    expect(back.written[0]).toBe('decision:return');
+  });
+
   it('refuses the whole request when any line is refused', async () => {
     const f = fake([facts(), facts({ lineNo: 2, status: 'approved', decisionCount: 1 })]);
     const req: ReviewLinesRequest = {
@@ -139,7 +174,7 @@ describe('CorrectReturnedLineUseCase', () => {
     f: ReturnType<typeof fake>,
     over: { userId?: string; body?: Record<string, unknown> } = {},
   ) =>
-    new CorrectReturnedLineUseCase(f.uow, clock).execute({
+    new CorrectReturnedLineUseCase(f.uow, clock, { next: () => 'new' }).execute({
       projectId: PROJECT,
       userId: over.userId ?? SUPERVISOR,
       scope: { kind: 'sites', siteIds: ['s'] },
@@ -149,6 +184,7 @@ describe('CorrectReturnedLineUseCase', () => {
         quantity: '3',
         dimensions: null,
         note: null,
+        materials: null,
         expectedDecisionCount: 1,
         ...over.body,
       },
@@ -159,6 +195,47 @@ describe('CorrectReturnedLineUseCase', () => {
     const g = fake([returned()]);
     await run(g);
     expect(g.written).toEqual(['correction:3', 'event:execution_update_line.corrected', 'refresh']);
+  });
+
+  it('writes the line and its materials together, each with its event', async () => {
+    const materials = {
+      current: [lineMaterial('m', { updateId: UPDATE })],
+      context: { main: BLOWING_MAIN_GROUP, featureType: 'route' },
+    };
+    const f = fake([returned()], { materials });
+    expect(await reasonOf(run(f))).toBe('CABLE_MISMATCH');
+    const sent = (id: string, quantity: string) => [
+      { id, name: NAMES.abf, quantity, details: NO_DETAILS },
+    ];
+    expect(await reasonOf(run(f, { body: { materials: sent('z', '3') } }))).toBe(
+      'MATERIAL_NOT_FOUND',
+    );
+    expect([f.written, f.store.saves]).toEqual([[], []]);
+    await run(f, { body: { materials: sent('m', '3') } });
+    expect(f.written).toEqual([
+      'correction:3',
+      'event:execution_update_line.corrected',
+      'event:update_materials.saved',
+      'refresh',
+    ]);
+    expect(f.store.saves).toMatchObject([{ saveNo: 4, versions: [{ quantity: '3' }] }]);
+  });
+
+  it('refuses a correction that leaves the cabinet below its patch cords', async () => {
+    const f = fake([returned()], {
+      materials: {
+        current: [lineMaterial('c', { updateId: UPDATE, kind: 'patch_cord' })],
+        totals: { splitters: '9', boxes: 0, recorded: '8' },
+      },
+    });
+    const error = await run(f, {
+      body: { materials: [{ id: 'c', name: NAMES.cord, quantity: '8', details: NO_DETAILS }] },
+    }).catch((e: unknown) => e);
+    expect((error as AppError).details).toEqual({
+      reason: 'PATCH_CORDS_BELOW_MIN',
+      minimum: '9',
+      recorded: '8',
+    });
   });
 
   it('refuses the other supervisor, a line not returned and a stale return', async () => {

@@ -15,6 +15,11 @@ import {
   CLOCK_SKEW_TOLERANCE_MS,
 } from '@ftth/shared';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
+import {
+  prepareRecording,
+  storeRecording,
+  type PreparedMaterials,
+} from '../../materials/application/line-materials.js';
 import { Decimal } from '../../work-orders/domain/decimal.js';
 import {
   foreignKeyViolation,
@@ -46,9 +51,25 @@ export interface PushInput {
 }
 
 class Rejection extends Error {
-  constructor(readonly code: OpRejectionCode) {
+  constructor(
+    readonly code: OpRejectionCode,
+    readonly details?: Record<string, string>,
+  ) {
     super(code);
   }
+}
+
+/** The event's lines: every material with the id it was stored under. */
+function linesWithMaterialIds(
+  lines: RecordUpdateOp['payload']['lines'],
+  stored: PreparedMaterials | null,
+) {
+  if (!stored) return lines;
+  return lines.map((line, index) => {
+    const ids = stored.saved.filter((m) => m.lineNo === index + 1).map((m) => m.id);
+    if (!line.materials || ids.length === 0) return line;
+    return { ...line, materials: line.materials.map((m, i) => ({ id: ids[i], ...m })) };
+  });
 }
 
 /**
@@ -77,6 +98,16 @@ export class PushSyncUseCase {
     try {
       return await this.uow.run((tx) => this.apply(tx, input, op, hash));
     } catch (error) {
+      if (error instanceof Rejection) {
+        // Rolled back and not stored: the device may fix the cause (e.g. a site is given to him)
+        // and send a new op.
+        return {
+          clientOpId: op.clientOpId,
+          outcome: 'rejected',
+          code: error.code,
+          ...(error.details ? { details: error.details } : {}),
+        };
+      }
       // The DB backstop of the contractor cap (migration 0027) disagreed with the API check:
       // reject this op instead of failing the whole batch (security review, low 4).
       const trigger = triggerViolationMessage(error);
@@ -159,27 +190,15 @@ export class PushSyncUseCase {
     const stored = await tx.findOperation(op.clientOpId);
     if (stored) return this.resendResult(input, op, hash, stored);
 
-    try {
-      if (op.kind === 'asbuilt_edit.record') {
-        return await this.recordAsBuilt(tx, input, op, hash);
-      }
-      if (op.kind === 'placement_point.propose') {
-        return await this.proposePoint(tx, input, op, hash);
-      }
-      // No assignment grants `execution:write`: nothing is in reach (fail closed).
-      if (!input.scope) {
-        throw new Rejection(
-          op.payload.featureId === null ? 'DRAWING_OUT_OF_SCOPE' : 'FEATURE_OUT_OF_SCOPE',
-        );
-      }
-      return await this.record(tx, input, input.scope, op, hash);
-    } catch (error) {
-      if (error instanceof Rejection) {
-        // Not stored: the device may fix the cause (e.g. a site is given to him) and send a new op.
-        return { clientOpId: op.clientOpId, outcome: 'rejected', code: error.code };
-      }
-      throw error;
+    if (op.kind === 'asbuilt_edit.record') return this.recordAsBuilt(tx, input, op, hash);
+    if (op.kind === 'placement_point.propose') return this.proposePoint(tx, input, op, hash);
+    // No assignment grants `execution:write`: nothing is in reach (fail closed).
+    if (!input.scope) {
+      throw new Rejection(
+        op.payload.featureId === null ? 'DRAWING_OUT_OF_SCOPE' : 'FEATURE_OUT_OF_SCOPE',
+      );
     }
+    return this.record(tx, input, input.scope, op, hash);
   }
 
   private async record(
@@ -244,6 +263,7 @@ export class PushSyncUseCase {
         throw new Rejection('FEATURE_OUT_OF_SCOPE');
       }
     }
+    const materials = await this.prepareMaterials(tx, projectId, payload, target, items);
     const gpsDistanceM =
       payload.gps && featureId !== null
         ? await tx.gpsDistanceM(projectId, payload.designRevisionId, featureId, payload.gps)
@@ -303,6 +323,15 @@ export class PushSyncUseCase {
         gps: photo.gps,
       })),
     });
+    if (materials) {
+      const refusal = await storeRecording(tx.materials, materials, {
+        projectId,
+        updateId,
+        userId: input.userId,
+        at: receivedAt,
+      });
+      if (refusal) throw new Rejection(refusal.problem, refusal.details);
+    }
     await tx.appendEvent({
       projectId,
       entity: EVENT_ENTITIES.executionUpdate,
@@ -318,12 +347,45 @@ export class PushSyncUseCase {
         workType: payload.workType,
         capturedAt: op.capturedAt,
         workDate,
-        lines: payload.lines,
+        lines: linesWithMaterialIds(payload.lines, materials),
         photoIds: payload.photos.map((photo) => photo.photoId),
         flags,
       },
     });
     return result;
+  }
+
+  /** ADR-066: the materials of the lines, checked and frozen; null when the op carries none. */
+  private async prepareMaterials(
+    tx: ExecutionTx,
+    projectId: string,
+    payload: RecordUpdateOp['payload'],
+    target: FeatureInRevision,
+    items: readonly ItemFacts[],
+  ): Promise<PreparedMaterials | null> {
+    const mains = new Map(items.map((item) => [item.id, item.group?.main ?? null]));
+    const lines = payload.lines.flatMap(({ workOrderItemId, quantity, materials = [] }, index) =>
+      materials.length === 0
+        ? []
+        : [{ index, main: mains.get(workOrderItemId) ?? null, quantity, materials }],
+    );
+    if (lines.length === 0) return null;
+    const planned = await prepareRecording(
+      tx.materials,
+      this.ids,
+      {
+        projectId,
+        revisionId: payload.designRevisionId,
+        featureId: payload.featureId,
+        featureType: target.featureType,
+        planning: payload.featureId === null || payload.workType === 'planning',
+      },
+      lines,
+    );
+    if ('refusal' in planned) {
+      throw new Rejection(planned.refusal.problem, planned.refusal.details);
+    }
+    return planned.prepared;
   }
 
   /** The tapped element: drawn in a published revision and in the caller's sites. */

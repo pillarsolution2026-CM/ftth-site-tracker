@@ -3,7 +3,8 @@ import {
   BOX_MAIN_GROUP,
   CertificateMaterialsResponseSchema,
   CertificateSchema,
-  UpdateMaterialsResponseSchema,
+  SyncPushResponseSchema,
+  UpdateListResponseSchema,
   XLSX_CONTENT_TYPE,
   type Certificate,
   type CertificatePart,
@@ -23,9 +24,9 @@ import { ensureMember, loginAs, SEED_LOGINS } from './support/helpers.js';
 import { createTestContext, type TestContext } from './support/test-app.js';
 
 /**
- * ADR-065 part 7-C: the materials of a client certificate. Real PostGIS. Drawings and updates are
- * written with SQL (as in client-certificate.int-spec.ts); materials, decisions and certificates
- * go through the API. Every test has its own work order; every name is a placeholder.
+ * ADR-065 part 7-C / ADR-066: the materials of a client certificate go with their works lines.
+ * Real PostGIS. Drawings are written with SQL; recording, decisions and certificates go through
+ * the API. Every test has its own work order; every name is a placeholder.
  */
 let ctx: TestContext;
 const tag = randomUUID().slice(0, 8);
@@ -49,7 +50,6 @@ const login = (role: Role) => ({
   password: `CertMat#${role}1`,
 });
 const tokens = { admin: '', pm: '', qc: '', supervisor: '', contractor: '' };
-let supervisorId = '';
 
 type Element = 'route' | 'cab14' | 'box14' | 'box15' | 'box21';
 interface World {
@@ -63,7 +63,7 @@ interface World {
 let w: World;
 
 /** Site A: a General route and a Secondary (cabinets 1-4, 1-5); site B: its own cabinet 1-4. */
-async function newWorld(): Promise<World> {
+async function newWorld(workOrderQuantity = '10000'): Promise<World> {
   const { pool } = ctx;
   const name = randomUUID().slice(0, 8);
   const codes = Object.keys(ITEMS) as Code[];
@@ -89,7 +89,7 @@ async function newWorld(): Promise<World> {
     pool,
     projectId,
     contract,
-    Object.fromEntries(codes.map((code) => [code, '10000'])),
+    Object.fromEntries(codes.map((code) => [code, workOrderQuantity])),
   );
   const site = async (position: number) => {
     const id = randomUUID();
@@ -197,123 +197,128 @@ async function newWorld(): Promise<World> {
   };
 }
 
-/** An update with one work line of quantity 1, approved. */
-async function work(element: Element, code: Code, workDate = '2026-11-20'): Promise<string> {
-  const op = randomUUID();
-  const target = w.elements[element];
-  await ctx.pool.query(
-    `INSERT INTO sync_operations (client_op_id, project_id, user_id, device_id, kind, payload_sha256, result)
-     VALUES ($1, $2, $3, $4, 'execution_update.record', repeat('a', 64), '{}')`,
-    [op, w.projectId, supervisorId, randomUUID()],
-  );
-  const { rows } = await ctx.pool.query<{ id: string }>(
-    `INSERT INTO execution_updates (project_id, client_op_id, feature_id, feature_type,
-                                    design_revision_id, work_type, user_id, device_id, captured_at,
-                                    work_date)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9) RETURNING id`,
-    [
-      w.projectId,
-      op,
-      target.featureId,
-      target.type,
-      target.revisionId,
-      ITEMS[code][0],
-      supervisorId,
-      randomUUID(),
-      workDate,
-    ],
-  );
-  const updateId = rows[0]?.id ?? '';
-  await ctx.pool.query(
-    `INSERT INTO execution_update_lines
-       (update_id, project_id, line_no, role, work_order_item_id, quantity, performer)
-     VALUES ($1, $2, 1, 'work', $3, 1, 'self')`,
-    [updateId, w.projectId, w.items[code]],
-  );
-  await decideWork(updateId, 'approve', 0);
-  return updateId;
+interface Material {
+  name: string;
+  quantity: string;
 }
-
-async function decideWork(
-  updateId: string,
-  decision: 'approve' | 'return',
-  expectedDecisionCount: number,
-): Promise<void> {
+/** An update pushed by the supervisor: one work line with its materials. Pending. */
+async function push(
+  element: Element,
+  code: Code,
+  materials: Material[],
+  { workDate = '2026-11-20', quantity = '1' } = {},
+): Promise<string> {
+  const target = w.elements[element];
+  const now = new Date().toISOString();
+  const res = await as(tokens.supervisor)(http().post(`/projects/${w.projectId}/sync/push`)).send({
+    deviceId: randomUUID(),
+    ops: [
+      {
+        kind: 'execution_update.record',
+        clientOpId: randomUUID(),
+        capturedAt: now,
+        payload: {
+          featureId: target.featureId,
+          drawingId: null,
+          designRevisionId: target.revisionId,
+          workType: ITEMS[code][0],
+          lines: [
+            {
+              workOrderItemId: w.items[code],
+              quantity,
+              role: 'work',
+              performer: { kind: 'self' },
+              materials: materials.map((material) => ({
+                ...material,
+                details: {
+                  bundleNo: element === 'route' ? null : 1,
+                  tubeColour: material.name === BOX24 ? 'blue' : null,
+                },
+              })),
+            },
+          ],
+          label: null,
+          note: null,
+          gps: null,
+          photos: [
+            {
+              photoId: randomUUID(),
+              requirementKey: 'general',
+              sha256: 'a'.repeat(64),
+              sizeBytes: 3000,
+              contentType: 'image/jpeg',
+              takenAt: now,
+              gps: null,
+            },
+          ],
+          acknowledgedWarnings: [],
+          workDate,
+        },
+      },
+    ],
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  const [result] = SyncPushResponseSchema.parse(res.body).results;
+  if (!result || result.outcome === 'rejected') throw new Error(JSON.stringify(result));
+  return result.updateId;
+}
+async function lineOf(updateId: string) {
   const res = await as(tokens.pm)(
-    http().post(`/projects/${w.projectId}/execution-review/decisions`),
-  ).send({
+    http().get(`/projects/${w.projectId}/execution-updates?limit=100`),
+  );
+  const item = UpdateListResponseSchema.parse(res.body).items.find((i) => i.id === updateId);
+  const [found] = item?.lines ?? [];
+  if (!found?.review) throw new Error('line not listed');
+  return { ...found, review: found.review };
+}
+const decide = async (
+  updateId: string,
+  decision: 'approve' | 'reject' | 'return',
+  reason: string | null = decision === 'approve' ? null : 'r',
+) => {
+  const { review } = await lineOf(updateId);
+  return as(tokens.qc)(http().post(`/projects/${w.projectId}/execution-review/decisions`)).send({
     decisions: [
       {
         updateId,
         lineNo: 1,
         decision,
-        reason: decision === 'approve' ? null : 'r',
-        expectedDecisionCount,
-        expectedCorrectionCount: 0,
+        reason,
+        expectedDecisionCount: review.decisionCount,
+        expectedCorrectionCount: review.correctionCount,
       },
     ],
     confirmAboveWorkOrder: true,
   });
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
-}
-
-const materialsPath = (updateId: string) =>
-  `/projects/${w.projectId}/execution-updates/${updateId}/materials`;
-const materialsOf = async (updateId: string) => {
-  const res = await as(tokens.supervisor)(http().get(materialsPath(updateId)));
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
-  return UpdateMaterialsResponseSchema.parse(res.body);
-};
-/** Records material lines on an update (its editable lines out); returns every line's id. */
-async function record(
-  updateId: string,
-  lines: { name: string; quantity: string }[],
-): Promise<string[]> {
-  const { version, hasCabinet } = await materialsOf(updateId);
-  const res = await as(tokens.supervisor)(http().put(materialsPath(updateId))).send({
-    expectedVersion: version,
-    lines: lines.map((line) => ({
-      id: null,
-      ...line,
-      details: {
-        bundleNo: hasCabinet || line.name === BOX24 ? 1 : null,
-        tubeColour: line.name === BOX24 ? 'blue' : null,
-      },
-    })),
-  });
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
-  return UpdateMaterialsResponseSchema.parse(res.body).lines.map((line) => line.id);
-}
-const review = async (
-  updateId: string,
-  materialId: string,
-  decision: 'approve' | 'reject' | 'return',
-  reason: string | null = decision === 'approve' ? null : 'r',
-) => {
-  const { version } = await materialsOf(updateId);
-  return as(tokens.qc)(
-    http().post(`/projects/${w.projectId}/execution-review/updates/${updateId}/materials`),
-  ).send({ expectedVersion: version, decisions: [{ id: materialId, decision, reason }] });
 };
 const ok = (res: request.Response) => expect(res.status, JSON.stringify(res.body)).toBe(200);
+const correct = async (updateId: string, quantity: string, materials: unknown[]) => {
+  const { review } = await lineOf(updateId);
+  return as(tokens.supervisor)(
+    http().put(`/projects/${w.projectId}/execution-updates/${updateId}/lines/1/correction`),
+  ).send({ quantity, materials, expectedDecisionCount: review.decisionCount });
+};
 
 interface Installed {
   updateId: string;
   materialId: string;
 }
-/** An approved work update with one approved material line. */
+/** An approved update with one material. */
 async function installed(
   element: Element,
   code: Code,
   quantity: string,
-  workDate?: string,
+  over: { workDate?: string; quantity?: string } = {},
 ): Promise<Installed> {
-  const updateId = await work(element, code, workDate);
-  const [materialId = ''] = await record(updateId, [
-    { name: code === 'BOX' ? BOX24 : BUNDLE, quantity },
-  ]);
-  ok(await review(updateId, materialId, 'approve'));
-  return { updateId, materialId };
+  const updateId = await push(
+    element,
+    code,
+    [{ name: code === 'BOX' ? BOX24 : BUNDLE, quantity }],
+    over,
+  );
+  ok(await decide(updateId, 'approve'));
+  const [material] = (await lineOf(updateId)).materials;
+  return { updateId, materialId: material?.id ?? '' };
 }
 
 const base = () => `/projects/${w.projectId}/certificates`;
@@ -399,8 +404,7 @@ const eventsOf = async (certificateId: string, type: string) =>
       [certificateId, type],
     )
   ).rows.map((r) => r.payload);
-const lockedOf = async ({ updateId, materialId }: Installed) =>
-  (await materialsOf(updateId)).lines.find((line) => line.id === materialId)?.inCertificate;
+const lockedOf = async ({ updateId }: Installed) => (await lineOf(updateId)).review.inCertificate;
 const row = (quantity: string, name = BUNDLE): unknown =>
   expect.objectContaining({ name, quantity });
 
@@ -412,10 +416,6 @@ beforeAll(async () => {
     tokens[role] = await loginAs(ctx, login(role).email, login(role).password);
   }
   tokens.admin = await loginAs(ctx, ...SEED_LOGINS.admin);
-  const { rows } = await ctx.pool.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [
-    login('supervisor').email,
-  ]);
-  supervisorId = rows[0]?.id ?? '';
 }, 180_000);
 
 beforeEach(async () => {
@@ -428,12 +428,12 @@ afterAll(async () => {
 
 describe('what a certificate takes', () => {
   it('shows a draft live and freezes the lines at issue, with their event', async () => {
-    const b = await installed('box14', 'INST', '10.5', '2026-11-21');
-    const a = await installed('box14', 'CIV', '2.25', '2026-11-20');
-    const box = await installed('box14', 'BOX', '1', '2026-11-19');
+    const b = await installed('box14', 'INST', '10.5', { workDate: '2026-11-21' });
+    const a = await installed('box14', 'CIV', '2.25', { workDate: '2026-11-20' });
+    const box = await installed('box14', 'BOX', '1', { workDate: '2026-11-19' });
     const d = await draft(cabinets(cabinet('1-4')));
     const live = await sheet(d.id);
-    expect(live).toMatchObject({ version: null, notAccepted: 0 });
+    expect(live).toMatchObject({ version: null });
     // Kinds in order, one row per name and unit, summed exactly.
     expect(live.rows).toEqual([row('12.75'), row('1', BOX24)]);
     refused(await getRaw(d.id, '?version=1'), 'VERSION_NOT_FOUND');
@@ -511,33 +511,76 @@ describe('what a certificate takes', () => {
     for (const other of others) expect(await lockedOf(other)).toBe(false);
   });
 
-  it('counts pending and returned lines without taking them; rejected and removed are out', async () => {
-    const updateId = await work('box14', 'INST');
-    const [approved = '', , returned = '', rejected = ''] = await record(
-      updateId,
-      ['1', '2', '4', '8'].map((quantity) => ({ name: BUNDLE, quantity })),
+  it('takes nothing of pending, returned and rejected lines, nor what was taken out', async () => {
+    const line = (quantity: string) => push('box14', 'INST', [{ name: BUNDLE, quantity }]);
+    await line('2');
+    ok(await decide(await line('4'), 'return'));
+    ok(await decide(await line('8'), 'reject'));
+    const a = await installed('box14', 'INST', '1');
+    // Its first material is left out in the correction; the other is corrected.
+    const updateId = await push('box14', 'INST', [
+      { name: BUNDLE, quantity: '16' },
+      { name: BUNDLE, quantity: '32' },
+    ]);
+    const [, kept] = (await lineOf(updateId)).materials;
+    ok(await decide(updateId, 'return'));
+    ok(
+      await correct(updateId, '1', [
+        { id: kept?.id, name: BUNDLE, quantity: '31.5', details: { bundleNo: 1 } },
+      ]),
     );
-    ok(await review(updateId, approved, 'approve'));
-    ok(await review(updateId, returned, 'return'));
-    ok(await review(updateId, rejected, 'reject'));
-    // Not accepted, but not of the scope.
-    await record(await work('box15', 'INST'), [{ name: BUNDLE, quantity: '3' }]);
-    const gone = await work('box14', 'INST');
-    await record(gone, [{ name: BUNDLE, quantity: '5' }]);
-    expect(await record(gone, [])).toEqual([]);
+    ok(await decide(updateId, 'approve'));
 
     const c = await issued(cabinets(cabinet('1-4')));
-    expect(await taken(c.id, 1)).toEqual([approved]);
-    expect(await sheet(c.id)).toMatchObject({ version: 1, rows: [row('1')], notAccepted: 2 });
-    // The count is live: the frozen rows stay.
-    ok(await review(updateId, returned, 'reject'));
-    expect(await sheet(c.id)).toMatchObject({ rows: [row('1')], notAccepted: 1 });
+    expect(await taken(c.id, 1)).toEqual([a.materialId, kept?.id]);
+    expect(await sheet(c.id)).toEqual({ version: 1, rows: [row('32.5')] });
+    expect(await eventsOf(c.id, 'certificate.issued')).toMatchObject([
+      { materials: [{ versionNo: 1 }, { materialId: kept?.id, versionNo: 2, quantity: '31.5' }] },
+    ]);
+  });
+
+  it('gives a line split over two certificates to the first one only, whole', async () => {
+    // The work order holds 3; a line of 5 is billed 3 now and 2 when the quantity is raised.
+    w = await newWorld('3');
+    const a = await installed('box14', 'INST', '5', { quantity: '5' });
+    const c1 = await issued(cabinets(cabinet('1-4')));
+    expect(c1.lines).toMatchObject([{ quantity: '3' }]);
+    expect(await sheet(c1.id)).toMatchObject({ rows: [row('5')] });
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL session_replication_role = replica');
+      await client.query('UPDATE work_order_items SET quantity = 10 WHERE id = $1', [w.items.INST]);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    const d2 = await draft(cabinets(cabinet('1-4')));
+    expect(d2.lines).toMatchObject([{ quantity: '2' }]);
+    expect((await sheet(d2.id)).rows).toEqual([]);
+    const c2 = CertificateSchema.parse((await issue(d2)).body);
+    expect(await taken(c1.id, 1)).toEqual([a.materialId]);
+    expect(await taken(c2.id, 1)).toEqual([]);
+    // Revising either changes nothing.
+    await revised(c2, cabinets(cabinet('1-4')));
+    expect(await taken(c2.id, 2)).toEqual([]);
+    await revised(c1, cabinets(cabinet('1-4')));
+    expect(await taken(c1.id, 2)).toEqual([a.materialId]);
+  });
+
+  it('leaves the materials of a line above the work-order quantity for later', async () => {
+    w = await newWorld('1');
+    const a = await installed('box14', 'INST', '5');
+    const waits = await installed('box14', 'INST', '7');
+    const c = await issued(cabinets(cabinet('1-4')));
+    expect(await taken(c.id, 1)).toEqual([a.materialId]);
+    expect(await lockedOf(waits)).toBe(false);
   });
 
   it('issues without any material', async () => {
-    await work('box14', 'INST');
+    ok(await decide(await push('box14', 'INST', []), 'approve'));
     const c = await issued(cabinets(cabinet('1-4')));
-    expect(await sheet(c.id)).toEqual({ version: 1, rows: [], notAccepted: 0 });
+    expect(await sheet(c.id)).toEqual({ version: 1, rows: [] });
     refused(await download(c.id), 'NOTHING_OF_KIND');
     expect(await eventsOf(c.id, 'certificate.issued')).toEqual([
       expect.objectContaining({ materials: [] }),
@@ -546,7 +589,7 @@ describe('what a certificate takes', () => {
 
   it('materials alone are nothing to invoice', async () => {
     const { updateId } = await installed('box15', 'INST', '2');
-    await decideWork(updateId, 'return', 1);
+    ok(await decide(updateId, 'return'));
     const res = await as(tokens.pm)(http().post(base())).send({ scope: cabinets(cabinet('1-5')) });
     refused(res, 'NOTHING_TO_INVOICE');
   });
@@ -574,8 +617,8 @@ describe('revision', () => {
     ]);
     // Freed and unlocked: QC may decide again, another certificate may take it.
     expect(await lockedOf(b)).toBe(false);
-    ok(await review(b.updateId, b.materialId, 'return'));
-    ok(await review(b.updateId, b.materialId, 'approve', 'r'));
+    ok(await decide(b.updateId, 'return'));
+    ok(await decide(b.updateId, 'approve', 'r'));
     const c2 = await issued(cabinets(cabinet('1-5')));
     expect(await taken(c2.id, 1)).toEqual([b.materialId]);
     // The first certificate cannot take it back.
@@ -601,35 +644,33 @@ describe('revision', () => {
 });
 
 describe('lock', () => {
-  it('refuses any decision on a line in a certificate in force', async () => {
+  it('locks the line, and so its materials', async () => {
     const a = await installed('box14', 'INST', '1');
+    const free = await installed('box15', 'INST', '1');
     const d = await draft(cabinets(cabinet('1-4')));
     // A draft locks nothing.
     expect(await lockedOf(a)).toBe(false);
     ok(await issue(d));
     expect(await lockedOf(a)).toBe(true);
-    for (const decision of ['approve', 'return', 'reject'] as const) {
-      refused(await review(a.updateId, a.materialId, decision), 'LINE_IN_CERTIFICATE');
+    for (const decision of ['return', 'reject'] as const) {
+      refused(await decide(a.updateId, decision), 'LINE_IN_CERTIFICATE');
     }
-    // Its neighbours of the same update are not locked.
-    const lines = await record(a.updateId, [{ name: BUNDLE, quantity: '3' }]);
-    expect(lines).toHaveLength(2);
-    ok(await review(a.updateId, lines[1] ?? '', 'approve'));
+    refused(await correct(a.updateId, '1', []), 'LINE_NOT_RETURNED');
+    ok(await decide(free.updateId, 'return'));
   });
 
   it('a decision and an issue at the same moment never both win', async () => {
     const a = await installed('box14', 'INST', '1');
+    await installed('box14', 'INST', '2');
     const d = await draft(cabinets(cabinet('1-4')));
-    const [issuing, decision] = await Promise.all([
-      issue(d),
-      review(a.updateId, a.materialId, 'reject'),
-    ]);
+    const [issuing, decision] = await Promise.all([issue(d), decide(a.updateId, 'reject')]);
     ok(issuing);
+    const ids = await taken(d.id, 1);
     if (decision.status === 200) {
-      expect(await taken(d.id, 1)).toEqual([]);
+      expect(ids).not.toContain(a.materialId);
     } else {
       refused(decision, 'LINE_IN_CERTIFICATE');
-      expect(await taken(d.id, 1)).toEqual([a.materialId]);
+      expect(ids).toContain(a.materialId);
     }
   });
 

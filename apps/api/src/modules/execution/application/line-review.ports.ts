@@ -5,6 +5,7 @@ import type {
   UpdateLineRef,
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
+import type { LineMaterialsStore } from '../../materials/application/line-materials.ports.js';
 import type { ItemAcceptance, LineSnapshot } from '../domain/line-review.js';
 import type { ExecutionScope } from './ports.js';
 
@@ -20,6 +21,8 @@ export interface LineFacts extends LineSnapshot {
 
 /** One write transaction of the line review (ADR-063). */
 export interface LineReviewTx {
+  /** ADR-066: the materials of the lines, in this transaction. */
+  readonly materials: LineMaterialsStore;
   /** Serialises with every writer that takes a `sync_seq` (the update status bumps it). */
   lockProject(projectId: string): Promise<void>;
   /**

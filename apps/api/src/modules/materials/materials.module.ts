@@ -1,9 +1,7 @@
 import { Module, type Provider } from '@nestjs/common';
-import type { ApiEnv } from '@ftth/shared';
 import { systemClock, uuidGenerator } from '../../common/clock.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../common/object-storage.port.js';
 import { PermissionGuard } from '../../common/permission.guard.js';
-import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { ExecutionModule } from '../execution/execution.module.js';
 import { SyncRateLimitGuard } from '../execution/interface/sync-rate-limit.guard.js';
@@ -18,15 +16,10 @@ import {
   SetMaterialChoiceUseCase,
   UploadContractMaterialsUseCase,
 } from './application/materials.use-cases.js';
-import type { InstalledMaterialsUnitOfWork } from './application/installed-materials.ports.js';
-import {
-  GetUpdateMaterialsUseCase,
-  ListCabinetMaterialWarningsUseCase,
-  ReviewUpdateMaterialsUseCase,
-  SaveUpdateMaterialsUseCase,
-} from './application/installed-materials.use-cases.js';
+import type { CabinetMaterialsQueries } from './application/installed-materials.ports.js';
+import { ListCabinetMaterialWarningsUseCase } from './application/installed-materials.use-cases.js';
 import type { MaterialsQueries, MaterialsUnitOfWork } from './application/ports.js';
-import { DrizzleInstalledMaterialsUnitOfWork } from './infrastructure/drizzle-installed-materials.repository.js';
+import { DrizzleCabinetMaterialsQueries } from './infrastructure/drizzle-cabinet-materials.queries.js';
 import {
   DrizzleMaterialsQueries,
   DrizzleMaterialsUnitOfWork,
@@ -34,7 +27,7 @@ import {
 import { AdminMaterialsController } from './interface/admin-materials.controller.js';
 import { InstalledMaterialsController } from './interface/installed-materials.controller.js';
 import {
-  INSTALLED_MATERIALS_UNIT_OF_WORK,
+  CABINET_MATERIALS_QUERIES,
   MATERIALS_QUERIES,
   MATERIALS_UNIT_OF_WORK,
   MATERIALS_WORKBOOK_READER,
@@ -106,36 +99,19 @@ const providers: Provider[] = [
     useFactory: (uow: MaterialsUnitOfWork, get: GetContractMaterialsUseCase) =>
       new RemoveContractMaterialsUseCase(uow, systemClock, uuidGenerator, get),
   },
-  // Part 7-B: materials installed with the recorded works.
+  // ADR-066: the execution module writes the materials with their works lines.
   PermissionGuard,
   SyncRateLimitGuard,
   {
-    provide: INSTALLED_MATERIALS_UNIT_OF_WORK,
-    inject: [DB, APP_ENV],
-    useFactory: (db: Database, env: ApiEnv) =>
-      new DrizzleInstalledMaterialsUnitOfWork(db, env.SYNC_LOCK_TIMEOUT_MS),
-  },
-  {
-    provide: GetUpdateMaterialsUseCase,
-    inject: [INSTALLED_MATERIALS_UNIT_OF_WORK],
-    useFactory: (uow: InstalledMaterialsUnitOfWork) => new GetUpdateMaterialsUseCase(uow),
-  },
-  {
-    provide: SaveUpdateMaterialsUseCase,
-    inject: [INSTALLED_MATERIALS_UNIT_OF_WORK],
-    useFactory: (uow: InstalledMaterialsUnitOfWork) =>
-      new SaveUpdateMaterialsUseCase(uow, systemClock, uuidGenerator),
-  },
-  {
-    provide: ReviewUpdateMaterialsUseCase,
-    inject: [INSTALLED_MATERIALS_UNIT_OF_WORK],
-    useFactory: (uow: InstalledMaterialsUnitOfWork) =>
-      new ReviewUpdateMaterialsUseCase(uow, systemClock),
+    provide: CABINET_MATERIALS_QUERIES,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleCabinetMaterialsQueries(db),
   },
   {
     provide: ListCabinetMaterialWarningsUseCase,
-    inject: [INSTALLED_MATERIALS_UNIT_OF_WORK],
-    useFactory: (uow: InstalledMaterialsUnitOfWork) => new ListCabinetMaterialWarningsUseCase(uow),
+    inject: [CABINET_MATERIALS_QUERIES],
+    useFactory: (queries: CabinetMaterialsQueries) =>
+      new ListCabinetMaterialWarningsUseCase(queries),
   },
 ];
 

@@ -10,7 +10,12 @@ import {
   type ReviewLinesResponse,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import type { Clock } from '../../../common/clock.js';
+import type { Clock, IdGenerator } from '../../../common/clock.js';
+import {
+  approvalProblem,
+  prepareCorrection,
+  storeCorrection,
+} from '../../materials/application/line-materials.js';
 import { itemsAboveWorkOrder, refuseDecision } from '../domain/line-review.js';
 import type { LineFacts, LineReviewUnitOfWork } from './line-review.ports.js';
 import type { ExecutionScope } from './ports.js';
@@ -24,6 +29,11 @@ const MESSAGES: Record<LineReviewConflictReason, string> = {
   LINE_NOT_RETURNED: 'Only a returned line can be corrected',
   NOT_OWN_LINE: 'Only the supervisor who recorded the line can correct it',
   QUANTITY_NOT_VOLUME: 'The quantity must equal length × width × depth',
+  MATERIAL_NOT_OFFERED: 'A material is not offered under the line',
+  MATERIAL_DETAIL_INVALID: 'A detail is missing or does not belong to the material',
+  DRUM_MISMATCH: 'The drum difference is not the quantity of the material',
+  CABLE_MISMATCH: 'The blown cable is not equal to the blowing line',
+  PATCH_CORDS_BELOW_MIN: 'The patch cords are below the minimum of the cabinet',
 };
 
 function conflict(
@@ -72,6 +82,16 @@ export class ReviewLinesUseCase {
         if (refusal) {
           throw conflict(refusal, { updateId: line.updateId, lineNo: line.lineNo });
         }
+      }
+
+      const mismatch = await approvalProblem(
+        tx.materials,
+        projectId,
+        pairs.filter((p) => p.decision.decision === 'approve').map((p) => p.line),
+      );
+      if (mismatch) {
+        const { updateId, lineNo, refusal } = mismatch;
+        throw conflict(refusal.problem, { ...refusal.details, updateId, lineNo });
       }
 
       // The reviewer's confirmation of the ABOVE_WORK_ORDER warning (never a block).
@@ -129,12 +149,13 @@ export class ReviewLinesUseCase {
 
 /**
  * ADR-063: the supervisor who recorded a returned line answers it with the right quantity from
- * the web. Own line, his sites only; the line goes back to pending.
+ * the web, with its materials (ADR-066). Own line, his sites only; the line goes back to pending.
  */
 export class CorrectReturnedLineUseCase {
   constructor(
     private readonly uow: LineReviewUnitOfWork,
     private readonly clock: Clock,
+    private readonly ids: IdGenerator,
   ) {}
 
   execute(input: {
@@ -178,6 +199,23 @@ export class CorrectReturnedLineUseCase {
         });
       }
 
+      const materials = await prepareCorrection(
+        tx.materials,
+        projectId,
+        ref,
+        request.quantity,
+        request.materials,
+      );
+      if ('unknownId' in materials) {
+        throw new AppError('VALIDATION_FAILED', 'Not a material of this line', {
+          reason: 'MATERIAL_NOT_FOUND',
+          id: materials.unknownId,
+        });
+      }
+      if ('refusal' in materials) {
+        throw conflict(materials.refusal.problem, materials.refusal.details);
+      }
+
       const at = this.clock.now();
       await tx.insertCorrection({
         projectId,
@@ -204,6 +242,14 @@ export class CorrectReturnedLineUseCase {
           note: request.note,
         },
       });
+      const refusal = await storeCorrection(
+        tx.materials,
+        this.ids,
+        (event) => tx.appendEvent(event),
+        materials.prepared,
+        { ...ref, projectId, userId: input.userId, at },
+      );
+      if (refusal) throw conflict(refusal.problem, refusal.details);
       await tx.refreshUpdateStatus(projectId, line.updateId, at);
       const [state] = await tx.readStates(projectId, [refOf(line)]);
       if (!state) throw new Error('line disappeared inside the transaction');
