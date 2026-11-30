@@ -1,6 +1,7 @@
 import {
   CertificateScopeSchema,
   CertificateTotalsSchema,
+  MaterialKindSchema,
   subtractExact,
   type CertificateLine,
   type CertificateScope,
@@ -25,6 +26,7 @@ import type {
   WorkOrderContext,
 } from '../application/certificate.ports.js';
 import type { CandidateLine, DrawingKind, ItemFacts } from '../domain/certificate.js';
+import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
 
 /** Accepted, not-invoiced quantity per item, summed over the in-force lines (alias `inv`). */
 function invoicedSql(projectId: string, excludeCertificateId: string | null): SQL {
@@ -54,6 +56,26 @@ interface LineRow {
   cabinet_key: string | null;
   open: string;
 }
+
+interface MaterialRow {
+  material_id: string;
+  version_no: number;
+  name_key: string;
+  name: string;
+  unit: string;
+  kind: string;
+  quantity: string;
+}
+
+const toTaken = (row: MaterialRow): TakenMaterial => ({
+  materialId: row.material_id,
+  versionNo: row.version_no,
+  nameKey: row.name_key,
+  name: row.name,
+  unit: row.unit,
+  kind: MaterialKindSchema.parse(row.kind),
+  quantity: toDecimalText(row.quantity),
+});
 
 interface ItemRow {
   id: string;
@@ -213,6 +235,66 @@ export class DrizzleCertificateTx implements CertificateTx {
       cabinetKey: row.cabinet_key,
       open: toDecimalText(row.open),
     }));
+  }
+
+  async candidateMaterials(
+    projectId: string,
+    siteIds: readonly string[],
+    excludeCertificateId: string | null,
+  ): Promise<CandidateMaterial[]> {
+    if (siteIds.length === 0) return [];
+    const rows = await rowsOf<
+      MaterialRow & {
+        status: CandidateMaterial['status'];
+        work_type: WorkType;
+        site_id: string;
+        drawing_kind: DrawingKind;
+        feature_id: string | null;
+        cabinet_key: string | null;
+      }
+    >(
+      this.db,
+      sql`SELECT ms.id AS material_id, ms.version_no, ms.name_key, ms.name, ms.unit, ms.kind,
+                 ms.quantity::text AS quantity, ms.status, u.work_type, d.site_id, d.drawing_kind,
+                 u.feature_id, ${ELEMENT_CABINET} AS cabinet_key
+          FROM update_material_state ms
+          JOIN execution_updates u ON u.project_id = ms.project_id AND u.id = ms.update_id
+          JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
+          JOIN site_drawings d
+            ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
+          LEFT JOIN design_features df
+            ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+          WHERE ms.project_id = ${projectId} AND NOT ms.removed
+            AND d.site_id = ANY(${uuidArray(siteIds)})
+            AND (ms.status IN ('pending', 'returned')
+                 OR (ms.status = 'approved' AND NOT EXISTS (
+                   SELECT 1 FROM client_certificate_materials_in_force f
+                   WHERE f.material_id = ms.id
+                     AND (${excludeCertificateId}::uuid IS NULL
+                          OR f.certificate_id <> ${excludeCertificateId}::uuid))))
+          ORDER BY u.work_date, u.received_at, u.id, ms.seq`,
+    );
+    return rows.map((row) => ({
+      ...toTaken(row),
+      status: row.status,
+      workType: row.work_type,
+      siteId: row.site_id,
+      drawingKind: row.drawing_kind,
+      featureId: row.feature_id,
+      cabinetKey: row.cabinet_key,
+    }));
+  }
+
+  async frozenMaterials(certificateId: string, version: number): Promise<TakenMaterial[]> {
+    const rows = await rowsOf<MaterialRow>(
+      this.db,
+      sql`SELECT material_id, material_version_no AS version_no, name_key, name, unit, kind,
+                 quantity::text AS quantity
+          FROM client_certificate_materials
+          WHERE certificate_id = ${certificateId} AND version = ${version}
+          ORDER BY position`,
+    );
+    return rows.map(toTaken);
   }
 
   private async items(
@@ -561,6 +643,17 @@ export class DrizzleCertificateTx implements CertificateTx {
             VALUES (${certificate.id}, ${certificate.projectId}, ${version.version},
                     ${source.updateId}, ${source.lineNo}, ${source.workOrderItemId},
                     ${source.quantity}::numeric)`,
+      );
+    }
+    for (const [index, material] of input.materials.entries()) {
+      await this.db.execute(
+        sql`INSERT INTO client_certificate_materials
+              (certificate_id, project_id, version, position, material_id, material_version_no,
+               name_key, name, unit, kind, quantity)
+            VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${index + 1},
+                    ${material.materialId}, ${material.versionNo}, ${material.nameKey},
+                    ${material.name}, ${material.unit}, ${material.kind},
+                    ${material.quantity}::numeric)`,
       );
     }
   }

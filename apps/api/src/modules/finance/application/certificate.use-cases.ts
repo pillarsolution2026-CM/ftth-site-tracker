@@ -28,6 +28,7 @@ import {
   statusRefusal,
   type ComputedCertificate,
 } from '../domain/certificate.js';
+import { pickMaterials, type TakenMaterial } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
   CertificateTx,
@@ -286,6 +287,7 @@ export class ClientCertificateUseCases {
         null,
         request.confirmNoPlanning,
       );
+      const materials = await materialsOf(tx, record, record.scope);
       const number = await tx.takeNextNumber(context.contractId);
       const frozen = freeze(record.scope, computed, {
         version: 1,
@@ -301,6 +303,7 @@ export class ClientCertificateUseCases {
         certificate: record,
         version: frozen,
         sources: computed.sources,
+        materials,
         userId: input.userId,
         at,
       });
@@ -322,7 +325,7 @@ export class ClientCertificateUseCases {
           version: 1,
           issueDate: request.issueDate,
           confirmedNoPlanning: computed.checks.planningMissing.length > 0,
-          ...snapshotOf(frozen, computed),
+          ...snapshotOf(frozen, computed, materials),
         },
       });
       const issued: CertificateRecord = {
@@ -360,6 +363,7 @@ export class ClientCertificateUseCases {
         request.confirmNoPlanning,
       );
       await assertNoOverlap(tx, input.projectId, scope, record.id);
+      const materials = await materialsOf(tx, record, scope);
       const number = record.number ?? previous.number;
       const version = record.version + 1;
       const frozen = freeze(scope, computed, {
@@ -375,6 +379,7 @@ export class ClientCertificateUseCases {
         certificate: record,
         version: frozen,
         sources: computed.sources,
+        materials,
         userId: input.userId,
         at: this.clock.now(),
       });
@@ -397,7 +402,7 @@ export class ClientCertificateUseCases {
           reason: request.reason,
           issueDate: frozen.issueDate,
           previousScope: record.scope,
-          ...snapshotOf(frozen, computed),
+          ...snapshotOf(frozen, computed, materials),
         },
       });
       return view(tx, { ...record, version, scope }, context);
@@ -600,7 +605,21 @@ function freeze(
   };
 }
 
-function snapshotOf(frozen: FrozenVersion, computed: ComputedCertificate) {
+/** The material lines the scope takes now; the certificate's own rows do not count as taken. */
+async function materialsOf(
+  tx: CertificateTx,
+  record: CertificateRecord,
+  scope: CertificateScope,
+): Promise<TakenMaterial[]> {
+  const candidates = await tx.candidateMaterials(record.projectId, scope.siteIds, record.id);
+  return pickMaterials(scope, candidates).taken;
+}
+
+function snapshotOf(
+  frozen: FrozenVersion,
+  computed: ComputedCertificate,
+  materials: readonly TakenMaterial[],
+) {
   return {
     scope: frozen.scope,
     vatPercent: frozen.vatPercent,
@@ -608,6 +627,13 @@ function snapshotOf(frozen: FrozenVersion, computed: ComputedCertificate) {
     totals: frozen.totals,
     lines: frozen.lines,
     sources: computed.sources,
+    materials: materials.map(({ materialId, versionNo, name, unit, quantity }) => ({
+      materialId,
+      versionNo,
+      name,
+      unit,
+      quantity,
+    })),
   };
 }
 

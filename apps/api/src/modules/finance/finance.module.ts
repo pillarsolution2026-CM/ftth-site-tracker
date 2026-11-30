@@ -67,6 +67,11 @@ import { DrizzleTakeoffQueries } from './infrastructure/drizzle-takeoff.queries.
 import { ExcelJsInvoiceWorkbook } from './infrastructure/exceljs-invoice-workbook.js';
 import { DrizzleTakeoffSheetQueries } from './infrastructure/drizzle-takeoff-sheet.queries.js';
 import { a4RowsPerPage, ExcelJsTakeoffSheets } from './infrastructure/exceljs-takeoff-sheets.js';
+import {
+  GetCertificateMaterialsFileUseCase,
+  GetCertificateMaterialsUseCase,
+} from './application/certificate-materials.use-cases.js';
+import { ExcelJsCertificateMaterials } from './infrastructure/exceljs-certificate-materials.js';
 import { GetTakeoffSheetsUseCase } from './application/takeoff-sheets.use-case.js';
 import { AdminDocumentTemplateController } from './interface/admin-document-template.controller.js';
 import { CertificateDocumentsController } from './interface/certificate-documents.controller.js';
@@ -154,6 +159,22 @@ const providers: Provider[] = [
         new DrizzleTakeoffSheetQueries(db),
         new ExcelJsTakeoffSheets(),
         a4RowsPerPage,
+      ),
+  },
+  // ADR-065 part 7-C: the certificate's materials and their sheet.
+  {
+    provide: GetCertificateMaterialsUseCase,
+    inject: [CERTIFICATE_UNIT_OF_WORK],
+    useFactory: (uow: CertificateUnitOfWork) => new GetCertificateMaterialsUseCase(uow),
+  },
+  {
+    provide: GetCertificateMaterialsFileUseCase,
+    inject: [CERTIFICATE_UNIT_OF_WORK, DB],
+    useFactory: (uow: CertificateUnitOfWork, db: Database) =>
+      new GetCertificateMaterialsFileUseCase(
+        uow,
+        new DrizzleTakeoffSheetQueries(db),
+        new ExcelJsCertificateMaterials(),
       ),
   },
   // ADR-064 part 5-C: Word documents of a certificate and their frozen PDFs.
