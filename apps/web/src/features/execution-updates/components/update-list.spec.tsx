@@ -387,7 +387,7 @@ describe('line review actions (ADR-063)', () => {
     };
     view([qcUpdate([locked])]);
     const line = within(lineOf(UPDATE, 2));
-    expect(line.getByText(/in a client certificate/)).toBeInTheDocument();
+    expect(line.getByText(/in a certificate/)).toBeInTheDocument();
     expect(line.queryByRole('button')).toBeNull();
     expect(line.queryByRole('checkbox')).toBeNull();
   });

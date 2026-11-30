@@ -5,6 +5,7 @@ import { OBJECT_STORAGE, type ObjectStorage } from '../../common/object-storage.
 import { PermissionGuard } from '../../common/permission.guard.js';
 import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
+import { ContractorsModule } from '../contractors/contractors.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import type {
   CertificateDocumentRepository,
@@ -19,6 +20,12 @@ import {
 } from './application/certificate-document.use-cases.js';
 import type { CertificateUnitOfWork } from './application/certificate.ports.js';
 import { ClientCertificateUseCases } from './application/certificate.use-cases.js';
+import { ContractorCertificateFileUseCase } from './application/contractor-certificate-file.use-case.js';
+import type { ContractorCertificateUnitOfWork } from './application/contractor-certificate.ports.js';
+import {
+  ContractorCertificateUseCases,
+  ContractorOwnCertificateUseCases,
+} from './application/contractor-certificate.use-cases.js';
 import { GetTakeoffUseCase } from './application/get-takeoff.use-case.js';
 import type {
   InvoiceTemplateRepository,
@@ -33,6 +40,7 @@ import type { InvoicedQuantitiesPort, TakeoffQueries } from './application/ports
 import {
   CERTIFICATE_DOCUMENT_REPOSITORY,
   CERTIFICATE_UNIT_OF_WORK,
+  CONTRACTOR_CERTIFICATE_UNIT_OF_WORK,
   DOCUMENT_PDF_CONVERTER,
   DOCUMENT_TEMPLATE_REPOSITORY,
   INVOICED_QUANTITIES,
@@ -45,6 +53,11 @@ import {
   DrizzleCertificateDocumentRepository,
   DrizzleDocumentTemplateRepository,
 } from './infrastructure/drizzle-certificate-document.repository.js';
+import {
+  DrizzleContractorCertificateUnitOfWork,
+  DrizzleContractorPdfRepository,
+} from './infrastructure/drizzle-contractor-certificate.repository.js';
+import { ExcelJsContractorCertificate } from './infrastructure/exceljs-contractor-certificate.js';
 import { JsZipWordDocuments } from './infrastructure/jszip-word-documents.js';
 import { SofficePdfConverter } from './infrastructure/soffice-pdf-converter.js';
 import { DrizzleCertificateUnitOfWork } from './infrastructure/drizzle-certificate.repository.js';
@@ -59,6 +72,8 @@ import { AdminDocumentTemplateController } from './interface/admin-document-temp
 import { CertificateDocumentsController } from './interface/certificate-documents.controller.js';
 import { AdminInvoiceTemplateController } from './interface/admin-invoice-template.controller.js';
 import { CertificatesController } from './interface/certificates.controller.js';
+import { ContractorCertificatesController } from './interface/contractor-certificates.controller.js';
+import { ContractorOwnCertificatesController } from './interface/contractor-own-certificates.controller.js';
 import { TakeoffController } from './interface/takeoff.controller.js';
 
 const providers: Provider[] = [
@@ -205,15 +220,54 @@ const providers: Provider[] = [
         uuidGenerator,
       ),
   },
+  // ADR-063 part 6: contractor certificates (same per-project lock), their Excel and stored PDF.
+  {
+    provide: CONTRACTOR_CERTIFICATE_UNIT_OF_WORK,
+    inject: [DB, APP_ENV],
+    useFactory: (db: Database, env: ApiEnv) =>
+      new DrizzleContractorCertificateUnitOfWork(db, env.SYNC_LOCK_TIMEOUT_MS),
+  },
+  {
+    provide: ContractorCertificateUseCases,
+    inject: [CONTRACTOR_CERTIFICATE_UNIT_OF_WORK],
+    useFactory: (uow: ContractorCertificateUnitOfWork) =>
+      new ContractorCertificateUseCases(uow, systemClock, uuidGenerator),
+  },
+  {
+    provide: ContractorOwnCertificateUseCases,
+    inject: [CONTRACTOR_CERTIFICATE_UNIT_OF_WORK],
+    useFactory: (uow: ContractorCertificateUnitOfWork) => new ContractorOwnCertificateUseCases(uow),
+  },
+  {
+    provide: ContractorCertificateFileUseCase,
+    inject: [CONTRACTOR_CERTIFICATE_UNIT_OF_WORK, DOCUMENT_PDF_CONVERTER, DB, OBJECT_STORAGE],
+    useFactory: (
+      uow: ContractorCertificateUnitOfWork,
+      converter: DocumentPdfConverter,
+      db: Database,
+      storage: ObjectStorage,
+    ) =>
+      new ContractorCertificateFileUseCase(
+        uow,
+        new ExcelJsContractorCertificate(),
+        converter,
+        new DrizzleContractorPdfRepository(db),
+        storage,
+        systemClock,
+        uuidGenerator,
+      ),
+  },
 ];
 
-/** Phase 5: takeoff, client certificates and invoices (ADR-063). */
+/** Phase 5: takeoff, client and contractor certificates, and invoices (ADR-063). */
 @Module({
-  imports: [IdentityModule],
+  imports: [IdentityModule, ContractorsModule],
   controllers: [
     TakeoffController,
     CertificatesController,
     CertificateDocumentsController,
+    ContractorCertificatesController,
+    ContractorOwnCertificatesController,
     AdminInvoiceTemplateController,
     AdminDocumentTemplateController,
   ],

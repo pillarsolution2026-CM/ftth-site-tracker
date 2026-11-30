@@ -9,6 +9,12 @@ import { ContractorPortal } from './contractor-portal';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 const api = vi.hoisted(() => ({ getContractorPortal: vi.fn() }));
 vi.mock('../api/portal-api', () => api);
+const own = vi.hoisted(() => ({
+  listOwnCertificates: vi.fn(),
+  getOwnCertificate: vi.fn(),
+  downloadOwnCertificate: vi.fn(),
+}));
+vi.mock('../api/own-certificates-api', () => own);
 vi.mock('@/features/auth/api/session-client', () => ({
   fetchMe: vi.fn().mockResolvedValue({ displayName: 'Ali' }),
   logout: vi.fn(),
@@ -118,6 +124,7 @@ describe('ContractorPortal', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.getContractorPortal.mockResolvedValue(portal());
+    own.listOwnCertificates.mockResolvedValue({ items: [] });
   });
 
   it('shows the contractor, the review note and the three totals per currency', async () => {

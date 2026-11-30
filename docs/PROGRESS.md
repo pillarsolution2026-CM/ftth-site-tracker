@@ -14,7 +14,7 @@ Updated at the end of every phase (see `docs/ROADMAP.md`). Each phase waits for 
 | 2 Contract, BOQ & rules | In progress — step 1 (contract + BOQ, ADR-027) merged (PR #20) and on staging; step 2 (work-order lines from the contract, ADR-028) merged (PR #21) and on staging; subcontractors part 1 (ADR-036) merged (PR #44), not tried on staging; subcontractors part 2 (ADR-052) merged (PR #68) and on staging; part 3 (ADR-053) merged (PR #69) and on staging; supervisors by site (ADR-054) merged (PR #70) and on staging; supervisor BOQ picking by element → group (ADR-056) merged (PR #72) and on staging (`/health` b37805d); contractor-login assumptions answered and work date added (ADR-057) merged (PR #74) and on staging (`/health` 068c6dc); next: phase trial on staging and the owner's approval | — |
 | 3 Supervisor app (offline) | Done — merged (PR #17), awaiting approval. Started 2026-10-30 at the owner's request **before Phase 2** (ADR-023); Phase 1b approved since (2026-11-05). Not run on a device; the airplane-mode acceptance was simulated | — |
 | 4 As-Built editing | Done — merged (PR #5, PR #22), awaiting approval. The rest started 2026-11-01 at the owner's request (ADR-029, ADR-030). Phase 3 merged but **not approved** (1b approved 2026-11-05), Phase 2 in progress. Not run on a device; DXF not opened in AutoCAD; takeoff half of the acceptance waits for Phase 5 | — |
-| 5 QC, quantities, changes & invoicing | Not started | — |
+| 5 QC, quantities, changes & invoicing | In progress — parts 1–5 merged (PR #81–#87), part 6 (contractor certificate) built; left: part 7 (materials, cross-connection) and the security review | — |
 | 6 Full testing | Not started | — |
 | 7 Cloud launch & pilot | Not started | — |
 
@@ -624,5 +624,15 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 5-C not checked:**
   - a real client / company template (only fixtures built like the 3 samples of certificate 71);
   - the look of the PDF against Word, beyond a LibreOffice run in Docker on the fixtures.
+
+- **Part 5-C merged:** PR #87 (merge 21097ea), 2026-11-30.
+- **Done (part 6, contractor certificate; ADR-063 part 6; branch `feat/phase5-contractor-certificate`):**
+  - Contract `finance/contractor-certificate.schemas.ts`: header, sections, detail by place, checks, options, files, the contractor's own view; `OUTSIDE_ZONE_WORK` and `VERSION_NOT_FOUND`.
+  - Migration `0037_contractor_certificates.sql`: gap-free counter per contractor per contract, frozen versions / lines / detail / sources / PDFs (append-only, sealed once in force), DB checks that a version adds up and takes only the contractor's accepted work.
+  - API: `/projects/:p/contractor-certificates` (list, options, draft, issue, revisions, `certificate.xlsx` / `.pdf`), `/contractor/me/certificates` (issued only, latest version); review decisions locked by contractor certificates too.
+  - Web: «مستخلصات المقاولين» from the work-order page (list, picker, certificate page, downloads), «مستخلصاتي» in the contractor's home; a revision keeps stored picks the options no longer list; ar / en / fr.
+- **Part 6 not checked:** the Excel in real Excel; the screens in a browser against the real API; the PDF by eye on staging (one sample was converted in a container with the same packages).
+- **Part 6 tests:** full local run typecheck + lint + test 29 / 29 tasks: shared 628, API unit 934, web 1476 passed (1476); `contractor-certificate.int-spec.ts` 24 passed, 1 skipped (no LibreOffice locally). Ten related int specs together: 150 passed, 2 skipped, 1 failed (`contractors.int-spec`, Windows storage path); `sync.int-spec` photo upload fails locally (path / ECONNRESET, base commit not compared). CI is the judge.
+- **Found, not changed:** the client certificate's picker drops, on a revision, a stored pick whose drawing is no longer listed.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

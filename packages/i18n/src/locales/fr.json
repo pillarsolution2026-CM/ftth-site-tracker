@@ -3804,7 +3804,7 @@
       "reasonIs": "Motif : {reason}",
       "returnReason": "Motif du renvoi :",
       "rejectReason": "Motif du rejet :",
-      "locked": "Cette ligne est dans un certificat client : sa décision est verrouillée",
+      "locked": "Cette ligne est dans un décompte (client ou sous-traitant) : sa décision est verrouillée",
       "quantityInForce": "Quantité retenue :",
       "history": "Décisions et corrections ({count})",
       "correction": "Correction de quantité",
@@ -3830,7 +3830,7 @@
         "DECISION_CHANGED": "Quelqu'un a changé la décision de cette ligne ou sa quantité a été corrigée. La liste a été rechargée : vérifiez le nouvel état et réessayez.",
         "REASON_REQUIRED": "Rejeter, renvoyer ou changer une décision antérieure exige un motif.",
         "SAME_DECISION": "La ligne a déjà cette décision.",
-        "LINE_IN_CERTIFICATE": "La ligne est dans un certificat client : sa décision est verrouillée.",
+        "LINE_IN_CERTIFICATE": "La ligne est dans un décompte (client ou sous-traitant) : sa décision est verrouillée.",
         "ABOVE_WORK_ORDER": "La quantité acceptée dépasserait celle de l'ordre de travail.",
         "LINE_NOT_RETURNED": "Cette ligne n'est pas renvoyée pour correction de quantité.",
         "NOT_OWN_LINE": "Seul le superviseur qui a enregistré la ligne peut la corriger.",
@@ -4050,6 +4050,143 @@
         "sectorLetter": "Lettre au chef de secteur",
         "handover": "Certificat de remise initiale"
       }
+    }
+  },
+  "contractorCertificates": {
+    "title": "Décomptes des sous-traitants",
+    "open": "Décomptes des sous-traitants",
+    "one": "Décompte sous-traitant",
+    "new": "Nouveau décompte sous-traitant",
+    "empty": "Aucun décompte sous-traitant pour le moment.",
+    "number": "Numéro",
+    "draftNumber": "Brouillon",
+    "statusLabel": "Statut",
+    "status": {
+      "draft": "Brouillon",
+      "issued": "Émis"
+    },
+    "version": "Version",
+    "issueDate": "Date d’émission",
+    "currency": "Devise",
+    "contractor": "Sous-traitant",
+    "lineCount": "Lignes",
+    "backToWorkOrder": "Retour à l’ordre de travail",
+    "backToList": "Retour aux décomptes des sous-traitants",
+    "reload": "Recharger",
+    "actions": "Actions du décompte",
+    "issue": "Émettre",
+    "editScope": "Modifier le contenu",
+    "delete": "Supprimer le brouillon",
+    "deleteConfirm": "Le brouillon sera supprimé définitivement. Confirmer ?",
+    "deleteYes": "Oui, supprimer",
+    "header": {
+      "title": "Informations du décompte",
+      "contract": "Contrat",
+      "contractor": "Sous-traitant",
+      "number": "Numéro du décompte",
+      "workOrder": "Ordre de travail",
+      "central": "Central",
+      "governorate": "Gouvernorat",
+      "sites": "Sites",
+      "cabinets": "Armoires",
+      "supervisors": "Superviseurs"
+    },
+    "sectionsTitle": "Lignes par section",
+    "sectionTotal": "Total {section}",
+    "noLines": "Ce décompte n’a aucune ligne.",
+    "lines": "Lignes du décompte",
+    "col": {
+      "code": "Code",
+      "description": "Description",
+      "unit": "Unité",
+      "quantity": "Quantité",
+      "unitPrice": "Prix du sous-traitant",
+      "lineTotal": "Total de la ligne"
+    },
+    "detail": {
+      "title": "Détail par armoire",
+      "place": "Lieu",
+      "site": "Site",
+      "supervisor": "Superviseur",
+      "main": "Principal",
+      "planning": "Planification"
+    },
+    "total": "Total sans aucune déduction",
+    "totalNote": "La valeur des travaux seule, au prix du sous-traitant le jour des travaux.",
+    "checks": {
+      "outsideZone": "Le sous-traitant a des travaux acceptés hors de toute zone : à corriger avant l’émission",
+      "outsideZoneList": "Éléments hors de toute zone",
+      "accepted": "Accepté"
+    },
+    "picker": {
+      "createTitle": "Nouveau décompte sous-traitant",
+      "editTitle": "Modifier le brouillon du décompte sous-traitant",
+      "reviseTitle": "Réviser un décompte sous-traitant émis",
+      "planningNote": "La planification est ajoutée automatiquement avec son plan : quand vous choisissez une armoire ou un élément Principal, ou quand le sous-traitant y a une ligne. Elle ne se choisit pas à la main.",
+      "contractor": "Sous-traitant",
+      "contractorPick": "Choisir le sous-traitant",
+      "contractorFixed": "Le sous-traitant est fixé à la création et ne peut plus changer.",
+      "contractorFirst": "Choisissez d’abord le sous-traitant pour voir les sites et les armoires.",
+      "loadingOptions": "Chargement des travaux du sous-traitant…",
+      "noContractors": "Aucun sous-traitant n’est inscrit sur cet ordre de travail.",
+      "noContractor": "Choisissez le sous-traitant.",
+      "sites": "Sites",
+      "cabinets": "Armoires (plan secondaire)",
+      "noCabinets": "Aucune armoire dans ce site.",
+      "elements": "Éléments du plan principal",
+      "noElements": "Aucun élément dans ce site.",
+      "openCivil": "Génie civil",
+      "openInstallation": "Installation",
+      "openPlanning": "Planification",
+      "openWork": "Travaux ouverts : {parts}",
+      "noOpenWork": "Aucun travail ouvert",
+      "noSites": "Choisissez au moins un site.",
+      "nothingPicked": "Choisissez une armoire ou un élément Principal avant d’enregistrer."
+    },
+    "revise": {
+      "open": "Réviser",
+      "reason": "Motif de la révision",
+      "issueDate": "Date d’émission (facultatif)"
+    },
+    "history": {
+      "title": "Historique des versions",
+      "reason": "Motif",
+      "by": "Par",
+      "at": "Le"
+    },
+    "files": {
+      "excel": "Télécharger Excel",
+      "pdf": "Télécharger PDF",
+      "excelVersion": "Excel version {version}",
+      "pdfVersion": "PDF version {version}",
+      "downloading": "Téléchargement…",
+      "title": "Fichiers du décompte"
+    },
+    "reasons": {
+      "VERSION_CHANGED": "Quelqu’un d’autre a modifié ce décompte. Rechargez la page et réessayez.",
+      "NOT_DRAFT": "Ce décompte n’est pas un brouillon : il ne peut être ni modifié, ni supprimé, ni émis.",
+      "NOT_ISSUED": "Ce décompte n’est pas encore émis : il ne peut être ni révisé ni téléchargé.",
+      "NOTHING_TO_INVOICE": "Votre sélection ne contient aucun travail accepté du sous-traitant qui ne soit pas déjà dans un décompte.",
+      "CONTRACTOR_NOT_REGISTERED": "Le sous-traitant n’est pas inscrit sur cet ordre de travail.",
+      "SITE_NOT_IN_WORK_ORDER": "Un site choisi n’appartient pas à cet ordre de travail.",
+      "CABINET_NOT_FOUND": "Une armoire choisie n’est pas dans le plan.",
+      "ELEMENT_NOT_FOUND": "Un élément choisi n’est pas dans le plan principal.",
+      "OUTSIDE_ZONE_WORK": "Le sous-traitant a des travaux acceptés hors de toute zone. Corrigez avant l’émission.",
+      "OVERLAPS_DRAFT": "Un choix est retenu par un autre brouillon du même sous-traitant sur cet ordre de travail. Fermez-le ou supprimez-le d’abord.",
+      "VERSION_NOT_FOUND": "Cette version n’existe pas pour ce décompte.",
+      "CONVERTER_UNAVAILABLE": "Le service de conversion PDF n’est pas disponible pour le moment. Réessayez plus tard."
+    },
+    "portal": {
+      "title": "Mes décomptes",
+      "empty": "Aucun décompte ne vous a encore été émis.",
+      "number": "Numéro",
+      "date": "Date",
+      "contract": "Contrat",
+      "workOrder": "Ordre de travail",
+      "total": "Total",
+      "open": "Ouvrir",
+      "back": "Retour à mes décomptes",
+      "version": "Version"
     }
   }
 }

@@ -13,6 +13,7 @@ import type {
   ContractorPortalRepository,
   PortalValueTotal,
 } from '../domain/contractor-account.js';
+import { priceInForceSql } from './price-in-force-sql.js';
 
 /**
  * Raw SQL on purpose: values are `quantity × price` in PostgreSQL numeric (exact, never a float),
@@ -46,17 +47,7 @@ function workLines(contractorId: string) {
     JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
     JOIN work_orders o ON o.project_id = r.project_id AND o.id = r.work_order_id
     LEFT JOIN design_features df ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
-    CROSS JOIN LATERAL (SELECT u.work_date AS day) wd
-    CROSS JOIN LATERAL (
-      -- His price in force that day: the latest one starting on or before it. ADR-057: no work
-      -- predates his registration (his first price), so the first-price fallback is only a guard.
-      SELECT p.unit_price FROM contractor_line_prices p
-      WHERE p.contractor_line_id = cl.id
-      ORDER BY (p.effective_from > wd.day),
-               CASE WHEN p.effective_from <= wd.day THEN p.effective_from END DESC,
-               p.effective_from ASC
-      LIMIT 1
-    ) price
+    CROSS JOIN LATERAL ${priceInForceSql(sql`cl.id`, sql`u.work_date`)} price
     WHERE r.contractor_id = ${contractorId}`;
 }
 

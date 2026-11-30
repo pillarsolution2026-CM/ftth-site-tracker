@@ -3804,7 +3804,7 @@
       "reasonIs": "Reason: {reason}",
       "returnReason": "Reason for the return:",
       "rejectReason": "Reason for the rejection:",
-      "locked": "This line is in a client certificate, so its decision is locked",
+      "locked": "This line is in a certificate (client or contractor), so its decision is locked",
       "quantityInForce": "Quantity in force:",
       "history": "Decisions and corrections ({count})",
       "correction": "Quantity correction",
@@ -3830,7 +3830,7 @@
         "DECISION_CHANGED": "Someone changed this line's decision or its quantity was corrected. The list was reloaded: check the new state and try again.",
         "REASON_REQUIRED": "Rejecting, returning or changing an earlier decision needs a reason.",
         "SAME_DECISION": "The line already has this decision.",
-        "LINE_IN_CERTIFICATE": "The line is in a client certificate: its decision is locked.",
+        "LINE_IN_CERTIFICATE": "The line is in a certificate (client or contractor): its decision is locked.",
         "ABOVE_WORK_ORDER": "The accepted quantity would go above the work-order quantity.",
         "LINE_NOT_RETURNED": "This line is not returned for a quantity correction.",
         "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it.",
@@ -4050,6 +4050,143 @@
         "sectorLetter": "Letter to the sector head",
         "handover": "Initial handover certificate"
       }
+    }
+  },
+  "contractorCertificates": {
+    "title": "Contractor certificates",
+    "open": "Contractor certificates",
+    "one": "Contractor certificate",
+    "new": "New contractor certificate",
+    "empty": "No contractor certificates yet.",
+    "number": "Number",
+    "draftNumber": "Draft",
+    "statusLabel": "Status",
+    "status": {
+      "draft": "Draft",
+      "issued": "Issued"
+    },
+    "version": "Version",
+    "issueDate": "Issue date",
+    "currency": "Currency",
+    "contractor": "Contractor",
+    "lineCount": "Lines",
+    "backToWorkOrder": "Back to the work order",
+    "backToList": "Back to contractor certificates",
+    "reload": "Reload",
+    "actions": "Certificate actions",
+    "issue": "Issue",
+    "editScope": "Edit contents",
+    "delete": "Delete draft",
+    "deleteConfirm": "This deletes the draft for good. Are you sure?",
+    "deleteYes": "Yes, delete",
+    "header": {
+      "title": "Certificate details",
+      "contract": "Contract",
+      "contractor": "Contractor",
+      "number": "Certificate number",
+      "workOrder": "Work order",
+      "central": "Central",
+      "governorate": "Governorate",
+      "sites": "Sites",
+      "cabinets": "Cabinets",
+      "supervisors": "Supervisors"
+    },
+    "sectionsTitle": "Lines by section",
+    "sectionTotal": "Total {section}",
+    "noLines": "This certificate has no lines.",
+    "lines": "Certificate lines",
+    "col": {
+      "code": "Code",
+      "description": "Description",
+      "unit": "Unit",
+      "quantity": "Quantity",
+      "unitPrice": "Contractor price",
+      "lineTotal": "Line total"
+    },
+    "detail": {
+      "title": "Detail per cabinet",
+      "place": "Place",
+      "site": "Site",
+      "supervisor": "Supervisor",
+      "main": "Main",
+      "planning": "Planning"
+    },
+    "total": "Total without any deductions",
+    "totalNote": "The works value only, at the contractor’s price on the day of the work.",
+    "checks": {
+      "outsideZone": "The contractor has accepted work outside every zone: fix it before issuing",
+      "outsideZoneList": "Elements outside every zone",
+      "accepted": "Accepted"
+    },
+    "picker": {
+      "createTitle": "New contractor certificate",
+      "editTitle": "Edit contractor certificate draft",
+      "reviseTitle": "Revise issued contractor certificate",
+      "planningNote": "Planning comes automatically with its drawing: when you pick a cabinet or a Main element, or when the contractor has a line in it. It is never picked by hand.",
+      "contractor": "Contractor",
+      "contractorPick": "Pick the contractor",
+      "contractorFixed": "The contractor is fixed after creation and cannot be changed.",
+      "contractorFirst": "Pick the contractor first to see the sites and cabinets.",
+      "loadingOptions": "Loading the contractor’s work…",
+      "noContractors": "No contractor is registered on this work order.",
+      "noContractor": "Pick the contractor.",
+      "sites": "Sites",
+      "cabinets": "Cabinets (Secondary drawing)",
+      "noCabinets": "No cabinets in this site.",
+      "elements": "Main drawing elements",
+      "noElements": "No elements in this site.",
+      "openCivil": "Civil",
+      "openInstallation": "Installation",
+      "openPlanning": "Planning",
+      "openWork": "Open work: {parts}",
+      "noOpenWork": "No open work",
+      "noSites": "Pick at least one site.",
+      "nothingPicked": "Pick a cabinet or a Main element before saving."
+    },
+    "revise": {
+      "open": "Revise",
+      "reason": "Reason for the revision",
+      "issueDate": "Issue date (optional)"
+    },
+    "history": {
+      "title": "Version history",
+      "reason": "Reason",
+      "by": "By",
+      "at": "At"
+    },
+    "files": {
+      "excel": "Download Excel",
+      "pdf": "Download PDF",
+      "excelVersion": "Excel version {version}",
+      "pdfVersion": "PDF version {version}",
+      "downloading": "Downloading…",
+      "title": "Certificate files"
+    },
+    "reasons": {
+      "VERSION_CHANGED": "Someone else changed this certificate. Reload the page and try again.",
+      "NOT_DRAFT": "This certificate is not a draft, so it cannot be edited, deleted or issued.",
+      "NOT_ISSUED": "This certificate is not issued yet, so it cannot be revised or downloaded.",
+      "NOTHING_TO_INVOICE": "There is no accepted work of the contractor, not yet in a certificate, in what you picked.",
+      "CONTRACTOR_NOT_REGISTERED": "The contractor is not registered on this work order.",
+      "SITE_NOT_IN_WORK_ORDER": "A picked site does not belong to this work order.",
+      "CABINET_NOT_FOUND": "A picked cabinet is not in the drawing.",
+      "ELEMENT_NOT_FOUND": "A picked element is not in the Main drawing.",
+      "OUTSIDE_ZONE_WORK": "The contractor has accepted work outside every zone. Fix it before issuing.",
+      "OVERLAPS_DRAFT": "A pick is held by another draft of the same contractor on this work order. Close or delete it first.",
+      "VERSION_NOT_FOUND": "This version does not exist for the certificate.",
+      "CONVERTER_UNAVAILABLE": "The PDF conversion service is not available now. Try again later."
+    },
+    "portal": {
+      "title": "My certificates",
+      "empty": "No certificate has been issued to you yet.",
+      "number": "Number",
+      "date": "Date",
+      "contract": "Contract",
+      "workOrder": "Work order",
+      "total": "Total",
+      "open": "Open",
+      "back": "Back to my certificates",
+      "version": "Version"
     }
   }
 }

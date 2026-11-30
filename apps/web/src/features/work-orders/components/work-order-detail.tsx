@@ -334,6 +334,14 @@ export function WorkOrderDetail({
             {t('certificates.open')}
           </Link>
         ) : null}
+        {state.canTakeoff ? (
+          <Link
+            href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/contractor-certificates`}
+            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+          >
+            {t('contractorCertificates.open')}
+          </Link>
+        ) : null}
       </PageHeader>
       {state.editingHeader ? (
         <Card>

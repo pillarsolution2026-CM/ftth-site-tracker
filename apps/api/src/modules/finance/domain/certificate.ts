@@ -128,7 +128,8 @@ export function overlappingPicks(
   return { cabinets, mainElements, clientCuts };
 }
 
-function pickedWork(scope: CertificateScope, line: CandidateLine): boolean {
+/** A non-planning line taken by a picked cabinet or Main element of the scope. */
+export function pickedWork(scope: CertificateScope, line: CandidateLine): boolean {
   if (line.workType === 'planning' || !scope.siteIds.includes(line.siteId)) return false;
   const byCabinet = scope.cabinets.some(
     (cabinet) =>

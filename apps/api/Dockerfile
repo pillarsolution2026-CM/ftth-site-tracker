@@ -32,12 +32,13 @@ RUN pnpm --filter @ftth/api deploy --legacy --prod /out \
 # ---- runtime ----
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
-# ADR-064: LibreOffice makes the PDF of the certificate Word documents (soffice --convert-to pdf),
+# ADR-064: LibreOffice makes the PDF of the certificate Word documents (soffice --convert-to pdf)
+# and, ADR-063 part 6, of the contractor certificate workbook (calc),
 # with fonts that cover Arabic. Adds roughly 300-400 MB to the image.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      libreoffice-writer-nogui fonts-noto-core fonts-liberation fonts-dejavu-core \
-      fonts-hosny-amiri \
+      libreoffice-writer-nogui libreoffice-calc-nogui \
+      fonts-noto-core fonts-liberation fonts-dejavu-core fonts-hosny-amiri \
  && rm -rf /var/lib/apt/lists/*
 # The unprivileged user writes LibreOffice's profile and caches under its home (each conversion
 # also gets its own fresh profile directory in /tmp).

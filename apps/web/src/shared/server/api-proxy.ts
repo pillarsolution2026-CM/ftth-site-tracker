@@ -45,6 +45,8 @@ const ALLOWED_RESOURCES = new Set([
 ]);
 // ADR-063: the line review decisions have their own resource (POST only, see `reviewMethodOk`).
 const REVIEW_RESOURCE = 'execution-review';
+// ADR-063 part 6: contractor certificates are a strict allow-list of routes (see below).
+const CONTRACTOR_CERTIFICATES = 'contractor-certificates';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 // `range` lets PMTiles clients read byte ranges of `…/tiles.pmtiles` (the API answers 206).
@@ -125,6 +127,33 @@ function reviewMethodOk(segments: readonly string[], method: string): boolean {
   );
 }
 
+/**
+ * ADR-063 part 6: the exact routes of the contractor certificates and their methods; anything
+ * else under the resource is not exposed. Files are GET only.
+ */
+function contractorCertificateMethods(segments: readonly string[]): readonly string[] | null {
+  const [, , id, tail] = segments;
+  if (segments.length === 2) return ['GET', 'POST'];
+  if (id === 'options' && segments.length === 3) return ['GET'];
+  if (id === undefined || !UUID.test(id)) return null;
+  if (segments.length === 3) return ['GET', 'DELETE'];
+  if (segments.length !== 4) return null;
+  if (tail === 'scope') return ['PUT'];
+  if (tail === 'issue' || tail === 'revisions') return ['POST'];
+  if (tail === 'certificate.xlsx' || tail === 'certificate.pdf') return ['GET'];
+  return null;
+}
+
+function contractorCertificatePath(segments: readonly string[]): string | null {
+  if (!contractorCertificateMethods(segments)) return null;
+  return `/projects/${segments.map(encodeURIComponent).join('/')}`;
+}
+
+function contractorCertificateMethodOk(segments: readonly string[], method: string): boolean {
+  if (segments[1] !== CONTRACTOR_CERTIFICATES) return true;
+  return contractorCertificateMethods(segments)?.includes(method) ?? false;
+}
+
 /** `[projectId, resource, ...rest]` → upstream path, or null when it is not allowed. */
 export function upstreamPath(segments: readonly string[]): string | null {
   const [projectId, resource, ...rest] = segments;
@@ -133,6 +162,7 @@ export function upstreamPath(segments: readonly string[]): string | null {
     return supervisorSitesPath(segments);
   }
   if (resource === REVIEW_RESOURCE) return reviewPath(segments);
+  if (resource === CONTRACTOR_CERTIFICATES) return contractorCertificatePath(segments);
   if (!resource || !ALLOWED_RESOURCES.has(resource)) return null;
   const all = [projectId, resource, ...rest];
   // "." and ".." match the safe pattern but would climb out of the prefix.
@@ -248,7 +278,8 @@ export function createApiProxy(deps: ProxyDeps) {
       !deps.resolvePath &&
       !(
         supervisorSitesMethodOk(segments, request.method) &&
-        reviewMethodOk(segments, request.method)
+        reviewMethodOk(segments, request.method) &&
+        contractorCertificateMethodOk(segments, request.method)
       )
     ) {
       return errorResponse(405, 'FORBIDDEN', 'Method not allowed');

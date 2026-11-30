@@ -823,6 +823,15 @@ Implementation of the answers: one LABEL_MISSING place per feature (it names the
 - **علاوة and VAT:** the علاوة differs by place (some places have one, others not), so «نسبة العلاوة %» is on the **work order** (next to central / governorate, PM / admin; empty = no allowance line). VAT is fixed (14 today) and stays the contract field. Totals: works → علاوة → VAT on both → grand total. The invoice writes the work order's allowance % and the contract VAT % into the client's formulas (no allowance → that row is 0), so the Excel total equals the frozen total.
 - Contract `finance/invoice-template.schemas.ts`: labels, upload / read of the template per contract, the invoice file per issued certificate version (each version keeps the template it was issued with).
 
+**Part 6 decisions (plan accepted by the owner, «نفذ», 2026-11-30):**
+- **Planning** recorded on the contractor is never picked. It comes automatically with its drawing: a drawing is covered when one of his lines in it is taken, or when a picked cabinet (Secondary) / Main element is drawn in it, so a contractor who only did the planning is paid too. Own section «ثالثاً: أعمال التخطيط».
+- **Outside every zone:** his accepted work on such elements of the picked sites stops the issue (`OUTSIDE_ZONE_WORK`).
+- **Lock:** a line in an issued contractor certificate locks its review decision (`LINE_IN_CERTIFICATE`), like the client certificate.
+- **No final step:** an issued contractor certificate may be revised at any time, with a reason, as a new version under the same number.
+- **Price:** one shared SQL for the price in force on the work day, used by the contractor portal and the certificate. A revision is priced from the price table as it stands then; frozen versions never change.
+- **Files:** fixed Excel layout (sheets «مستخلص المقاول» and «تفصيل حسب الكابينة») and its PDF, converted once per version by LibreOffice (`libreoffice-calc-nogui` added to the API image, ADR-064 converter) and stored.
+- **Detail place** follows the drawing: work on a cabinet symbol of the General is taken by the cabinet pick and printed under «رئيسي», as in the takeoff sheets.
+
 **Consequences:**
 - No migration and no API behaviour change in this part (next migration 0032).
 - The new output fields `WorkOrderSummary.governorate` and `ContractSummary.vatPercent` default to null until the API sends them; the web test fixtures gained them.
