@@ -128,10 +128,15 @@ export type ScopeErrors = {
 export type ScopeResult =
   { ok: true; scope: ContractorCertificateScope } | { ok: false; errors: ScopeErrors };
 
-/** Builds the request scope; picks of unticked sites (or of options no longer listed) are left out. */
+/**
+ * Builds the request scope; picks of unticked sites are left out. A pick of the `stored` scope that
+ * the options no longer list (e.g. its drawing was withdrawn) is kept: a revision never drops
+ * issued work silently.
+ */
 export function buildScope(
   options: ContractorCertificateOptionsResponse,
   draft: ScopeDraft,
+  stored: ContractorCertificateScope | null = null,
 ): ScopeResult {
   const sites = new Set(draft.siteIds);
   const siteIds = options.sites.filter((s) => sites.has(s.id)).map((s) => s.id);
@@ -141,9 +146,18 @@ export function buildScope(
       (c) => sites.has(c.siteId) && draft.cabinets[cabinetKey(c.siteId, c.cabinetName)] === true,
     )
     .map((c) => ({ siteId: c.siteId, cabinetName: c.cabinetName }));
+  const listed = new Set(options.cabinets.map((c) => cabinetKey(c.siteId, c.cabinetName)));
+  const unlistedCabinets = (stored?.cabinets ?? []).filter(
+    (c) => sites.has(c.siteId) && !listed.has(cabinetKey(c.siteId, c.cabinetName)),
+  );
+  cabinets.push(...unlistedCabinets);
   const mainElementFeatureIds = options.mainElements
     .filter((e) => sites.has(e.siteId) && draft.elements[e.featureId] === true)
     .map((e) => e.featureId);
+  const listedElements = new Set(options.mainElements.map((e) => e.featureId));
+  mainElementFeatureIds.push(
+    ...(stored?.mainElementFeatureIds ?? []).filter((id) => !listedElements.has(id)),
+  );
   if (cabinets.length + mainElementFeatureIds.length === 0) {
     return { ok: false, errors: { empty: true } };
   }

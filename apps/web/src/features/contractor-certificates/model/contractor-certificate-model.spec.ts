@@ -85,6 +85,25 @@ describe('buildScope', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('keeps a pick of the stored scope that the options no longer list (withdrawn drawing)', () => {
+    const gone = '0199a000-0000-7000-8000-00000000dead';
+    const stored = {
+      siteIds: [CC_SITE],
+      cabinets: [
+        { siteId: CC_SITE, cabinetName: '1-4' },
+        { siteId: CC_SITE, cabinetName: '9-9' },
+      ],
+      mainElementFeatureIds: [gone],
+    };
+    expect(buildScope(contractorOptions(), scopeToDraft(stored), stored)).toEqual({
+      ok: true,
+      scope: stored,
+    });
+    // Unticking the site still drops the cabinet.
+    const other = buildScope(contractorOptions(), { ...scopeToDraft(stored), siteIds: [] }, stored);
+    expect(other.ok).toBe(false);
+  });
+
   it('round-trips a scope through the draft', () => {
     const scope = {
       siteIds: [CC_SITE],

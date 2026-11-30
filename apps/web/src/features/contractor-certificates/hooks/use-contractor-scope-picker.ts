@@ -127,7 +127,7 @@ export function useContractorScopePicker(
       return;
     }
     if (!options.data) return;
-    const result = buildScope(options.data, draft);
+    const result = buildScope(options.data, draft, certificate?.scope ?? null);
     if (!result.ok) {
       setErrors(result.errors);
       return;
