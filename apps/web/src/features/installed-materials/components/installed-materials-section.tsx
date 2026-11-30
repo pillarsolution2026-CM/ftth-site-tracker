@@ -202,7 +202,9 @@ function ReadPanel({
   data: UpdateMaterialsResponse;
 }) {
   const { t } = useI18n();
-  const pending = data.lines.filter((line) => line.status === 'pending').length;
+  const pending = data.lines.filter(
+    (line) => line.status === 'pending' && !line.inCertificate,
+  ).length;
   return (
     <div className="flex flex-col gap-3">
       <ReadWarnings data={data} />

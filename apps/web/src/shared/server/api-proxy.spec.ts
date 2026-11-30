@@ -168,6 +168,40 @@ describe('upstreamPath (allow-list)', () => {
     );
   });
 
+  it('allows the certificate materials rows and sheet, with the version query (ADR-065 part 7-C)', () => {
+    const CERT = 'c1000000-0000-4000-8000-000000000001';
+    for (const tail of ['materials', 'materials.xlsx']) {
+      expect(upstreamPath([PROJECT, 'certificates', CERT, tail])).toBe(
+        `/projects/${PROJECT}/certificates/${CERT}/${tail}`,
+      );
+    }
+    expect(upstreamPath([PROJECT, 'certificates', CERT, 'materials', '..'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'certificates', '..', 'materials.xlsx'])).toBeNull();
+  });
+
+  it('passes the materials sheet xlsx through like the takeoff sheets (binary, version query)', async () => {
+    const CERT = 'c1000000-0000-4000-8000-000000000001';
+    const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0xfe, 0x80]);
+    upstream = (_req, res) => {
+      res.writeHead(200, {
+        'content-type': XLSX,
+        'content-disposition': 'attachment; filename="certificate-3-v2-materials.xlsx"',
+      });
+      res.end(bytes);
+    };
+    const proxy = createApiProxy({ apiUrl, session: session('access-1') });
+    const segments = [PROJECT, 'certificates', CERT, 'materials.xlsx'];
+    const response = await proxy(request('GET', `${segments.join('/')}?version=2`), segments);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe(XLSX);
+    expect(response.headers.get('content-disposition')).toContain('materials.xlsx');
+    expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
+    expect(seen.at(-1)?.url).toBe(
+      `/projects/${PROJECT}/certificates/${CERT}/materials.xlsx?version=2`,
+    );
+  });
+
   it('allows the certificate Word and PDF documents (ADR-064)', () => {
     const CERT = 'c1000000-0000-4000-8000-000000000001';
     for (const tail of [

@@ -20,6 +20,7 @@ import {
   reviseCertificate,
   updateCertificateScope,
 } from './certificates-api';
+import { downloadMaterialsSheet } from './certificate-materials-api';
 
 export const certificatesKey = (projectId: string) => ['certificates', projectId] as const;
 
@@ -118,5 +119,12 @@ export function useDownloadSheet(projectId: string, id: string) {
   return useMutation({
     mutationFn: (input: { kind: TakeoffSheetKind; version: number; fileName: string }) =>
       downloadSheet(projectId, id, input.kind, input.version, input.fileName),
+  });
+}
+
+export function useDownloadMaterialsSheet(projectId: string, id: string) {
+  return useMutation({
+    mutationFn: (input: { version: number; fileName: string }) =>
+      downloadMaterialsSheet(projectId, id, input.version, input.fileName),
   });
 }

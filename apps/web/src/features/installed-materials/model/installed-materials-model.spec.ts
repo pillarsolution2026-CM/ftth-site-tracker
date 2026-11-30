@@ -50,6 +50,7 @@ function line(patch: Partial<InstalledMaterial> = {}): InstalledMaterial {
     details: NO_DETAILS,
     status: 'pending',
     reason: null,
+    inCertificate: false,
     versions: [],
     decisions: [],
     ...patch,
@@ -126,6 +127,12 @@ describe('review decisions', () => {
       ],
     });
     expect(approveAllRequest({ version: 7, lines: lines.slice(1, 2) })).toBeNull();
+  });
+
+  it('leaves out a line that is in a certificate', () => {
+    const lines = [line({ id: ID_1, inCertificate: true }), line({ id: ID_3 })];
+    expect(approveAllRequest({ version: 7, lines })?.decisions.map((d) => d.id)).toEqual([ID_3]);
+    expect(approveAllRequest({ version: 7, lines: lines.slice(0, 1) })).toBeNull();
   });
 });
 

@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { takeoffSheetsFileName, type TakeoffSheetKind } from '@ftth/shared';
+import {
+  certificateMaterialsFileName,
+  takeoffSheetsFileName,
+  type TakeoffSheetKind,
+} from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { errorCodeOf } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
@@ -10,6 +14,7 @@ import {
   useCertificateQuery,
   useDeleteCertificate,
   useDownloadInvoice,
+  useDownloadMaterialsSheet,
   useDownloadSheet,
   useIssueCertificate,
   useRecordClientApproval,
@@ -22,6 +27,7 @@ import {
   type InvoiceError,
   isIsoDate,
   isVersionChanged,
+  materialsErrorKey,
   todayInCairo,
   type ApprovalForm,
 } from '../model/certificate-model';
@@ -38,6 +44,7 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   const approve = useRecordClientApproval(projectId, certificateId);
   const download = useDownloadInvoice(projectId, certificateId);
   const sheet = useDownloadSheet(projectId, certificateId);
+  const materialsSheet = useDownloadMaterialsSheet(projectId, certificateId);
   const certificate = query.data ?? null;
 
   const [issueDate, setIssueDate] = useState(todayInCairo);
@@ -100,6 +107,24 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     );
   };
 
+  const [materialsErrorKeyState, setMaterialsErrorKey] = useState<MessageKey | null>(null);
+  const [downloadingMaterials, setDownloadingMaterials] = useState(false);
+  const downloadMaterialsFile = () => {
+    if (!certificate) return;
+    setMaterialsErrorKey(null);
+    setDownloadingMaterials(true);
+    materialsSheet.mutate(
+      {
+        version: certificate.version,
+        fileName: certificateMaterialsFileName(certificate.number ?? 0, certificate.version),
+      },
+      {
+        onError: (error) => setMaterialsErrorKey(materialsErrorKey(error)),
+        onSettled: () => setDownloadingMaterials(false),
+      },
+    );
+  };
+
   const submitIssue = () => {
     if (!certificate) return;
     clearError();
@@ -157,6 +182,9 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     sheetErrorKey: sheetErrorKeyState,
     downloadingSheet,
     downloadSheetFile,
+    materialsErrorKey: materialsErrorKeyState,
+    downloadingMaterials,
+    downloadMaterialsFile,
     issueDate,
     setIssueDate,
     issueDateError,
