@@ -6,7 +6,10 @@ import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import { UpdateFlagSchema, UpdateLineRoleSchema, UpdateStatusSchema } from './execution.schemas.js';
 import { LineReviewStateSchema, LineReviewStatusSchema } from './line-review.schemas.js';
-import { UpdateMaterialCountsSchema } from '../materials/installed-materials.js';
+import {
+  InstalledMaterialSchema,
+  OfferedMaterialSchema,
+} from '../materials/installed-materials.js';
 
 /**
  * Read-only web list of the execution updates recorded on the phones (ADR-059). Every name the
@@ -24,8 +27,6 @@ export const UpdateListQuerySchema = z.object({
    * a supervisor looks for `returned`).
    */
   lineStatus: LineReviewStatusSchema.optional(),
-  /** ADR-065: updates with at least one material line in this state. */
-  materialStatus: LineReviewStatusSchema.optional(),
   siteId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(UPDATE_LIST_MAX_PAGE).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
@@ -65,6 +66,14 @@ export const UpdateListLineSchema = z.object({
    */
   canReview: z.boolean().default(false),
   canCorrect: z.boolean().default(false),
+  /** Works main group of the line (ADR-048); null when ungrouped. */
+  mainGroup: z.string().nullable().default(null),
+  /** ADR-066: the materials of a works line, removed ones out, in recording order. */
+  materials: z.array(InstalledMaterialSchema).default([]),
+  /** Materials are offered under this line and none is recorded: a warning to the reviewer. */
+  materialsMissing: z.boolean().default(false),
+  /** What a correction may add; empty unless `canCorrect`. */
+  offeredMaterials: z.array(OfferedMaterialSchema).default([]),
 });
 export type UpdateListLine = z.infer<typeof UpdateListLineSchema>;
 
@@ -111,8 +120,8 @@ export const UpdateListItemSchema = z.object({
   reviewReason: z.string().nullable(),
   lines: z.array(UpdateListLineSchema),
   photos: z.array(UpdateListPhotoSchema),
-  /** ADR-065: material lines recorded on the web. */
-  materials: UpdateMaterialCountsSchema.default({ total: 0, pending: 0, returned: 0 }),
+  /** ADR-066: the element belongs to a cabinet (`materialDetailRule`). */
+  hasCabinet: z.boolean().default(false),
 });
 export type UpdateListItem = z.infer<typeof UpdateListItemSchema>;
 

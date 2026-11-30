@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js';
+import {
+  CorrectedMaterialsSchema,
+  LINE_MATERIAL_PROBLEMS,
+} from '../materials/installed-materials.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import type { UpdateStatus } from './execution.schemas.js';
 
@@ -106,6 +110,8 @@ export const CorrectReturnedLineRequestSchema = z.strictObject({
   quantity: Decimal4StringSchema.refine((value) => !/^0(\.0+)?$/.test(value), 'Must be > 0'),
   dimensions: LineDimensionsSchema.nullable().default(null),
   note: z.string().trim().min(1).max(REVIEW_REASON_MAX_LENGTH).nullable().default(null),
+  /** ADR-066: the line's materials as they should be; null keeps them (they are checked again). */
+  materials: CorrectedMaterialsSchema.nullable().default(null),
   /** The decision count when the line was returned; DECISION_CHANGED if it moved on since. */
   expectedDecisionCount: z.number().int().min(1),
 });
@@ -122,6 +128,8 @@ export type CorrectReturnedLineRequest = z.infer<typeof CorrectReturnedLineReque
  *   `confirmAboveWorkOrder: true` to go on (a warning, never a block).
  * - LINE_NOT_RETURNED: a correction was sent for a line that is not returned.
  * - NOT_OWN_LINE: only the supervisor who recorded the line corrects it.
+ * - LINE_MATERIAL_PROBLEMS (ADR-066): the line's materials, on a correction; DRUM / CABLE also on
+ *   approving (details as strings).
  * - QUANTITY_NOT_VOLUME: the quantity of a dimensioned line is not L × W × D.
  */
 export const LINE_REVIEW_CONFLICT_REASONS = [
@@ -133,6 +141,7 @@ export const LINE_REVIEW_CONFLICT_REASONS = [
   'LINE_NOT_RETURNED',
   'NOT_OWN_LINE',
   'QUANTITY_NOT_VOLUME',
+  ...LINE_MATERIAL_PROBLEMS,
 ] as const;
 export type LineReviewConflictReason = (typeof LINE_REVIEW_CONFLICT_REASONS)[number];
 

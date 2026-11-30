@@ -1,31 +1,30 @@
 import { z } from 'zod';
 import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js';
 import {
-  LineReviewDecisionSchema,
-  LineReviewStatusSchema,
-  REVIEW_REASON_MAX_LENGTH,
-} from '../execution/line-review.schemas.js';
-import {
   MaterialKindSchema,
   MaterialSpecsSchema,
   MaterialStateSchema,
   type MaterialKind,
+  type MaterialState,
 } from './material-rules.js';
 import { MaterialNameSchema } from './materials.schemas.js';
 
 /**
- * Installed materials (ADR-065, Phase 5 part 7-B). On the web, on an update already recorded:
+ * Installed materials (ADR-065, ADR-066). A works line and its materials are ONE recording, made
+ * the same way on the phone and on the web (owner 2026-11-30: one system, two screens):
  *
- * - The supervisor records materials on his own updates, his sites only. What he may pick: the
- *   contract's list (its own sheet, else the base list) limited to the works main groups of the
- *   update's lines that are not rejected; a splitter / patch cord also needs its place (cabinet or
- *   box element).
- * - QC / PM / admin decides per material line, like the work lines (`execution:review`).
- * - A recorded line keeps the name, unit, kind, specs and main group it was recorded with.
- * - Everything is append-only: a save is a new version, a decision is a new row.
+ * - The materials of a line go with it in the recording operation (`UpdateLineInput.materials`).
+ * - Offered under a line: the contract's list (its own sheet, else the base list) of the line's
+ *   works main group; a splitter / patch cord also needs its place (cabinet or box element).
+ * - A material has no review of its own: it is accepted, rejected, returned and taken by a
+ *   certificate with its line. It is changed only while the line is RETURNED, together with the
+ *   line's quantity (`CorrectReturnedLineRequest.materials`).
+ * - It keeps the name, unit, kind, specs and main group it was recorded with; a change is a new
+ *   version. A line with no material is accepted (the reviewer sees a warning).
  */
 
-export const INSTALLED_MATERIALS_MAX = 200;
+/** Material lines of one works line. */
+export const INSTALLED_MATERIALS_MAX = 50;
 export const BUNDLE_NO_MAX = 999;
 
 /** Works main group of cable blowing (ADR-048 name exactly). */
@@ -153,19 +152,19 @@ export function drumMismatch(line: CheckedMaterial): string | null {
 }
 
 /**
- * Blown cable (kind `abf`, all capacities together) against the blowing works lines of the SAME
- * update (quantity in force, rejected lines out). Lines must be the not-rejected ones. Null when
- * they match or no blown cable is recorded.
+ * Blown cable (kind `abf`, all capacities together) against the quantity of ITS blowing works
+ * line. Null when they match, when the line is not a blowing line, or no blown cable is recorded.
  */
 export function cableMismatch(
+  line: { main: string | null; quantity: string },
   materials: readonly CheckedMaterial[],
-  blowingQuantities: readonly string[],
 ): { materials: string; works: string } | null {
-  const cables = materials.filter((line) => line.kind === 'abf');
-  if (cables.length === 0) return null;
-  const cable = sumQuantities(cables.map((line) => line.quantity));
-  const works = sumQuantities(blowingQuantities);
-  return scaled(cable) === scaled(works) ? null : { materials: cable, works };
+  const cables = materials.filter((material) => material.kind === 'abf');
+  if (line.main !== BLOWING_MAIN_GROUP || cables.length === 0) return null;
+  const cable = sumQuantities(cables.map((material) => material.quantity));
+  return scaled(cable) === scaled(line.quantity)
+    ? null
+    : { materials: cable, works: text4(scaled(line.quantity)) };
 }
 
 /**
@@ -190,24 +189,17 @@ export function missingPatchCords(totals: PatchCordTotals): { minimum: string; m
 
 const IsoSchema = z.iso.datetime({ offset: true });
 
-export const InstalledMaterialDecisionSchema = z.object({
-  decisionNo: z.number().int().min(1),
-  decision: LineReviewDecisionSchema,
-  reason: z.string().nullable(),
-  decidedByName: z.string(),
-  decidedAt: IsoSchema,
-});
-
 export const InstalledMaterialVersionSchema = z.object({
   versionNo: z.number().int().min(1),
   quantity: DecimalStringSchema,
   details: MaterialDetailsSchema,
-  /** True = the supervisor took the line out (it no longer counts). */
+  /** True = the supervisor took the material out (it no longer counts). */
   removed: z.boolean(),
   savedByName: z.string(),
   savedAt: IsoSchema,
 });
 
+/** A material of a works line. Its review state is the line's. */
 export const InstalledMaterialSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -218,13 +210,7 @@ export const InstalledMaterialSchema = z.object({
   /** In force: the last version. */
   quantity: DecimalStringSchema,
   details: MaterialDetailsSchema,
-  /** `returned` = the supervisor must save it again; saving it makes it pending. */
-  status: LineReviewStatusSchema,
-  reason: z.string().nullable(),
-  /** In a client certificate in force (7-C): decisions and edits are locked. */
-  inCertificate: z.boolean(),
   versions: z.array(InstalledMaterialVersionSchema),
-  decisions: z.array(InstalledMaterialDecisionSchema),
 });
 export type InstalledMaterial = z.infer<typeof InstalledMaterialSchema>;
 
@@ -235,131 +221,112 @@ export const OfferedMaterialSchema = z.object({
 });
 export type OfferedMaterial = z.infer<typeof OfferedMaterialSchema>;
 
-export const PatchCordStateSchema = z.object({
-  minimum: DecimalStringSchema,
-  recorded: DecimalStringSchema,
-  missing: DecimalStringSchema,
-});
+/** What is offered under a works line, in list order (the contract's list in, read ones only). */
+export function offeredForLine<T extends { state: MaterialState }>(
+  list: readonly T[],
+  main: string | null,
+  featureType: string | null,
+): T[] {
+  return list.filter(
+    ({ state }) =>
+      state.kind !== null &&
+      main !== null &&
+      state.main === main &&
+      (state.place === null || state.place === featureType),
+  );
+}
 
-/** GET /projects/:projectId/execution-updates/:updateId/materials (`execution:read`, his sites). */
-export const UpdateMaterialsResponseSchema = z.object({
-  updateId: z.uuid(),
-  /** Saves + decisions so far on this update: the optimistic lock of every write below. */
-  version: z.number().int().min(0),
-  canEdit: z.boolean(),
-  canReview: z.boolean(),
-  /** The update's element belongs to a cabinet (`materialDetailRule`). */
-  hasCabinet: z.boolean(),
-  /** What may be added, in list order. Empty when he cannot edit. */
-  offered: z.array(OfferedMaterialSchema),
-  /** Removed lines are left out. In recording order. */
-  lines: z.array(InstalledMaterialSchema),
-  /** Total of the update's blowing works lines (for the prefill and the check). */
-  blowingQuantity: DecimalStringSchema,
-  cableMismatch: z
-    .object({ materials: DecimalStringSchema, works: DecimalStringSchema })
-    .nullable(),
-  /** Of the element's cabinet; null when it has none. */
-  patchCords: PatchCordStateSchema.nullable(),
-});
-export type UpdateMaterialsResponse = z.infer<typeof UpdateMaterialsResponseSchema>;
-
-/**
- * PUT …/execution-updates/:updateId/materials (`execution:write`, own update, his sites) →
- * UpdateMaterialsResponse. `lines` = every line he may edit (pending or returned) as it should
- * be: an editable line left out is removed; `id: null` adds a line. Approved and rejected lines
- * are not sent and stay. An unchanged pending line gets no new version; a returned line sent back
- * always gets one. All or nothing.
- */
-export const SaveInstalledMaterialSchema = z.strictObject({
-  id: z.uuid().nullable(),
-  /** Of the list; ignored checks aside, an existing line keeps its recorded name. */
+/** A material as recorded with its line (phone and web). */
+export const RecordedMaterialSchema = z.strictObject({
+  /** A name of the list offered under the line (compared by `materialNameKey`). */
   name: MaterialNameSchema,
   quantity: PositiveDecimal4,
-  details: MaterialDetailsSchema,
+  details: MaterialDetailsSchema.default({
+    drumStart: null,
+    drumEnd: null,
+    bundleNo: null,
+    tubeColour: null,
+    address: null,
+  }),
 });
-export const SaveUpdateMaterialsRequestSchema = z
-  .strictObject({
-    expectedVersion: z.number().int().min(0),
-    lines: z.array(SaveInstalledMaterialSchema).max(INSTALLED_MATERIALS_MAX),
-  })
-  .superRefine((body, ctx) => {
-    const ids = body.lines.flatMap((line) => (line.id === null ? [] : [line.id.toLowerCase()]));
-    if (new Set(ids).size !== ids.length) {
-      ctx.addIssue({ code: 'custom', path: ['lines'], message: 'A line appears twice' });
-    }
-  });
-export type SaveUpdateMaterialsRequest = z.infer<typeof SaveUpdateMaterialsRequestSchema>;
+export type RecordedMaterial = z.infer<typeof RecordedMaterialSchema>;
+export const RecordedMaterialsSchema = z.array(RecordedMaterialSchema).max(INSTALLED_MATERIALS_MAX);
 
 /**
- * POST /projects/:projectId/execution-review/updates/:updateId/materials (`execution:review`) →
- * UpdateMaterialsResponse. One or many lines of one update, all or nothing.
+ * The materials of a returned line as they should be: `id: null` adds one, a recorded one left out
+ * is removed; a recorded one keeps its name, unit and kind whatever `name` says.
  */
-export const ReviewUpdateMaterialsRequestSchema = z
-  .strictObject({
-    expectedVersion: z.number().int().min(0),
-    decisions: z
-      .array(
-        z
-          .strictObject({
-            id: z.uuid(),
-            decision: LineReviewDecisionSchema,
-            reason: z.string().trim().min(1).max(REVIEW_REASON_MAX_LENGTH).nullable().default(null),
-          })
-          .refine((d) => d.decision === 'approve' || d.reason !== null, {
-            message: 'A rejection or return needs a reason',
-            path: ['reason'],
-          }),
-      )
-      .min(1)
-      .max(INSTALLED_MATERIALS_MAX),
-  })
+export const CorrectedMaterialsSchema = z
+  .array(RecordedMaterialSchema.extend({ id: z.uuid().nullable() }))
+  .max(INSTALLED_MATERIALS_MAX)
   .refine(
-    (body) => new Set(body.decisions.map((d) => d.id.toLowerCase())).size === body.decisions.length,
-    {
-      message: 'A line appears twice',
-      path: ['decisions'],
+    (lines) => {
+      const ids = lines.flatMap((line) => (line.id === null ? [] : [line.id.toLowerCase()]));
+      return new Set(ids).size === ids.length;
     },
+    { message: 'A material appears twice' },
   );
-export type ReviewUpdateMaterialsRequest = z.infer<typeof ReviewUpdateMaterialsRequestSchema>;
+export type CorrectedMaterials = z.infer<typeof CorrectedMaterialsSchema>;
 
 /**
- * `details.reason` of 409 CONFLICT of both writes (404 for an update out of reach):
- * - MATERIALS_CHANGED: `expectedVersion` is old.
- * - NOT_OWN_UPDATE: only the supervisor who recorded the update saves its materials.
- * - LINE_LOCKED: the id is not an editable line of this update (save) / not a line (review).
- * - MATERIAL_NOT_OFFERED: a new line's name is not offered for this update. details.name.
- * - DETAIL_INVALID: details.index, key, problem (`detailProblem`).
- * - DRUM_MISMATCH: details.index, drumLength, quantity.
- * - CABLE_MISMATCH: details.materials, works. On a save that leaves blown cable not equal to the
- *   blowing works (unless it adds none and the recorded ones are no longer editable), and on approving a blown cable while it is so (a blowing line corrected later).
- * - PATCH_CORDS_BELOW_MIN: details.minimum, recorded. Only on a save that adds or changes a patch
- *   cord line; everything else is accepted and the cabinet shows the warning.
- * - LINE_IN_CERTIFICATE: the line is in an issued client certificate (review).
- * - REASON_REQUIRED / SAME_DECISION: as for work lines (changing an earlier decision).
+ * Why the materials of a line are refused, on recording (`OP_REJECTION_CODES`), on a correction
+ * and, for DRUM / CABLE, on approving the line (`LINE_REVIEW_CONFLICT_REASONS`). Details, as
+ * strings: `index` (0-based among the line's materials), and
+ * - MATERIAL_NOT_OFFERED: name.
+ * - MATERIAL_DETAIL_INVALID: key, problem (`detailProblem`).
+ * - DRUM_MISMATCH: drumLength, quantity.
+ * - CABLE_MISMATCH: materials, works (no index).
+ * - PATCH_CORDS_BELOW_MIN: minimum, recorded (no index): an update that records, or a correction
+ *   that adds, changes or removes, a patch cord, and leaves the cabinet below its minimum with at
+ *   least one patch cord recorded. Anything else is accepted and the cabinet shows the warning.
  */
-export const MATERIAL_CONFLICT_REASONS = [
-  'MATERIALS_CHANGED',
-  'NOT_OWN_UPDATE',
-  'LINE_LOCKED',
+export const LINE_MATERIAL_PROBLEMS = [
   'MATERIAL_NOT_OFFERED',
-  'DETAIL_INVALID',
+  'MATERIAL_DETAIL_INVALID',
   'DRUM_MISMATCH',
   'CABLE_MISMATCH',
   'PATCH_CORDS_BELOW_MIN',
-  'REASON_REQUIRED',
-  'SAME_DECISION',
-  'LINE_IN_CERTIFICATE',
 ] as const;
-export type MaterialConflictReason = (typeof MATERIAL_CONFLICT_REASONS)[number];
+export type LineMaterialProblem = (typeof LINE_MATERIAL_PROBLEMS)[number];
+export interface LineMaterialRefusal {
+  problem: LineMaterialProblem;
+  details: Record<string, string>;
+}
 
-/** Part of every row of the updates list: material lines of the update (removed ones out). */
-export const UpdateMaterialCountsSchema = z.object({
-  total: z.number().int().min(0),
-  pending: z.number().int().min(0),
-  returned: z.number().int().min(0),
-});
-export type UpdateMaterialCounts = z.infer<typeof UpdateMaterialCountsSchema>;
+/**
+ * The first problem of the materials of one works line, or null. `kindOf` gives the kind of a
+ * material (its recorded kind, else of the offered list); null = not offered. The patch cord
+ * minimum is the server's (it reads the whole cabinet).
+ */
+export function lineMaterialsProblem<T extends RecordedMaterial>(
+  line: { main: string | null; quantity: string; hasCabinet: boolean },
+  materials: readonly T[],
+  kindOf: (material: T) => MaterialKind | null,
+): LineMaterialRefusal | null {
+  const checked: CheckedMaterial[] = [];
+  for (const [i, material] of materials.entries()) {
+    const index = String(i);
+    const kind = kindOf(material);
+    if (kind === null) {
+      return { problem: 'MATERIAL_NOT_OFFERED', details: { index, name: material.name } };
+    }
+    const detail = detailProblem(materialDetailRule(kind, line.hasCabinet), material.details);
+    if (detail !== null) {
+      return { problem: 'MATERIAL_DETAIL_INVALID', details: { index, ...detail } };
+    }
+    const entry: CheckedMaterial = { kind, quantity: material.quantity, details: material.details };
+    const drum = drumMismatch(entry);
+    if (drum !== null) {
+      return {
+        problem: 'DRUM_MISMATCH',
+        details: { index, drumLength: drum, quantity: material.quantity },
+      };
+    }
+    checked.push(entry);
+  }
+  const cable = cableMismatch(line, checked);
+  return cable === null ? null : { problem: 'CABLE_MISMATCH', details: { ...cable } };
+}
 
 /** GET /projects/:projectId/cabinet-materials (`execution:read`, his sites): cabinets short of patch cords. */
 export const CabinetMaterialWarningsResponseSchema = z.object({

@@ -10,13 +10,11 @@ import {
 /**
  * «كشف المهمات المستخدمة بالمستخلص» (ADR-065 part 7-C): the materials of a client certificate.
  *
- * - It takes the APPROVED material lines of the updates its scope picks (same picks as the works:
- *   cabinet or Main element, and its civil / installation part by the update's work type) that are
- *   in no other issued certificate (latest version). Whole lines: materials have no work-order cap
- *   and no price.
+ * - A material goes with its works line (ADR-066): the sheet takes the materials of every work line
+ *   the version took (its sources), whole, unless another certificate in force already took them
+ *   (a line above the work-order quantity may be split between certificates).
  * - Issuing or revising freezes them with that version; a draft shows them live.
- * - A material line in a certificate in force is locked (`LINE_IN_CERTIFICATE` on its review).
- * - A scope with no approved material still issues: materials never block a certificate.
+ * - The line's lock is the material's lock; materials never block a certificate.
  */
 export const CertificateMaterialRowSchema = z.object({
   name: z.string(),
@@ -34,8 +32,6 @@ export const CertificateMaterialsResponseSchema = z.object({
   /** Null = the draft's live rows. */
   version: z.number().int().min(1).nullable(),
   rows: z.array(CertificateMaterialRowSchema),
-  /** Material lines of the scope still pending or returned now: not in the sheet (a warning). */
-  notAccepted: z.number().int().min(0),
 });
 export type CertificateMaterialsResponse = z.infer<typeof CertificateMaterialsResponseSchema>;
 

@@ -177,7 +177,7 @@ export const EVENT_TYPES = {
   contractMaterialsRemoved: 'contract.materials_removed',
   /** ADR-065 7-B. Payload: updateId, saveNo, added, changed, removed (id, name, quantity, details). */
   updateMaterialsSaved: 'update_materials.saved',
-  /** ADR-065 7-B. Payload: updateId, materialId, decisionNo, versionNo, decision, reason, previousStatus, quantity. */
+  /** No longer written since ADR-066 (a material follows its line). */
   updateMaterialDecided: 'update_material.decided',
 } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];

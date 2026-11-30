@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { effectiveMaterial, type MaterialKind } from './material-rules.js';
 import {
+  BLOWING_MAIN_GROUP,
   cableMismatch,
+  CorrectedMaterialsSchema,
   detailProblem,
   drumLength,
   drumMismatch,
+  lineMaterialsProblem,
   materialDetailRule,
   MaterialDetailsSchema,
   missingPatchCords,
-  SaveUpdateMaterialsRequestSchema,
+  offeredForLine,
   sumQuantities,
 } from './installed-materials.js';
 
@@ -33,14 +37,18 @@ describe('checks', () => {
     expect(drumMismatch(cable('312.0', '4000', '3688'))).toBeNull();
     expect(drumMismatch(cable('312.0001', '4000', '3688'))).toBe('312');
   });
-  it('compares all blown cable with all blowing, no tolerance', () => {
-    expect(cableMismatch([cable('100'), cable('50.5')], ['150.50'])).toBeNull();
-    expect(cableMismatch([cable('100')], ['100.0001'])).toEqual({
+  it('compares the blown cable of a blowing line with its quantity, no tolerance', () => {
+    const line = (quantity: string, main: string | null = BLOWING_MAIN_GROUP) => ({
+      main,
+      quantity,
+    });
+    expect(cableMismatch(line('150.50'), [cable('100'), cable('50.5')])).toBeNull();
+    expect(cableMismatch(line('100.0001'), [cable('100')])).toEqual({
       materials: '100',
       works: '100.0001',
     });
-    expect(cableMismatch([cable('1')], [])).toEqual({ materials: '1', works: '0' });
-    expect(cableMismatch([], ['100'])).toBeNull();
+    expect(cableMismatch(line('100'), [])).toBeNull();
+    expect(cableMismatch(line('100', 'بنادل'), [cable('1')])).toBeNull();
   });
   it('asks for one patch cord per LGX and per box; more is fine', () => {
     expect(missingPatchCords({ splitters: '5', boxes: 31, recorded: '36' }).missing).toBe('0');
@@ -70,18 +78,51 @@ describe('details', () => {
       problem: 'not_allowed',
     });
   });
-  it('refuses half a drum reading, a zero quantity and a repeated line', () => {
+  it('refuses half a drum reading, a zero quantity and a repeated material', () => {
     expect(MaterialDetailsSchema.safeParse({ drumStart: '1' }).success).toBe(false);
-    const line = {
-      id: '7f1c2c3e-5b1a-4a57-9d0e-0d6f4d1f0a01',
-      name: 'ABF 4',
-      quantity: '1',
-      details: {},
-    };
-    const fits = (lines: unknown[]) =>
-      SaveUpdateMaterialsRequestSchema.safeParse({ expectedVersion: 0, lines }).success;
+    const line = { id: '7f1c2c3e-5b1a-4a57-9d0e-0d6f4d1f0a01', name: 'ABF 4', quantity: '1' };
+    const fits = (lines: unknown[]) => CorrectedMaterialsSchema.safeParse(lines).success;
     expect(fits([line])).toBe(true);
     expect(fits([line, line])).toBe(false);
     expect(fits([{ ...line, quantity: '0.0' }])).toBe(false);
+  });
+});
+
+describe('a works line', () => {
+  const blowing = { main: BLOWING_MAIN_GROUP, quantity: '312', hasCabinet: true };
+  const abf = { name: 'ABF 4', quantity: '312', details: none };
+  const problem = (
+    material: typeof abf,
+    line: typeof blowing = blowing,
+    kind: MaterialKind | null = 'abf',
+  ) => lineMaterialsProblem(line, [material], () => kind);
+
+  it('offers the materials of its main group and place', () => {
+    const list = ['ABF 4', 'PLC splitter 1:4', 'مقسم اشارة 1:8 فرعه', 'شريط'].map((name) => ({
+      name,
+      state: effectiveMaterial(name, null),
+    }));
+    const names = (main: string | null, feature: string | null) =>
+      offeredForLine(list, main, feature).map((row) => row.name);
+    expect(names(BLOWING_MAIN_GROUP, 'route')).toEqual(['ABF 4']);
+    expect(names('مقسم اشارة', 'box')).toEqual(['PLC splitter 1:4']);
+    expect(names('مقسم اشارة', 'cabinet')).toEqual(['مقسم اشارة 1:8 فرعه']);
+    expect(names(null, 'box')).toEqual([]);
+  });
+
+  it('gives the first problem of its materials', () => {
+    expect(problem(abf)).toBeNull();
+    expect(problem(abf, blowing, null)?.problem).toBe('MATERIAL_NOT_OFFERED');
+    expect(problem({ ...abf, details: { ...none, address: 'x' } })).toEqual({
+      problem: 'MATERIAL_DETAIL_INVALID',
+      details: { index: '0', key: 'address', problem: 'not_allowed' },
+    });
+    expect(problem({ ...abf, details: { ...none, drumStart: '1', drumEnd: '2' } })?.problem).toBe(
+      'DRUM_MISMATCH',
+    );
+    expect(problem({ ...abf, quantity: '311' })).toEqual({
+      problem: 'CABLE_MISMATCH',
+      details: { materials: '311', works: '312' },
+    });
   });
 });

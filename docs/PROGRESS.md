@@ -661,5 +661,6 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-C not checked:** the screens in a browser and the sheet in real Excel.
 - **Part 7-C limit:** a material accepted after its certificate became final, with no works left on that cabinet and part, enters no sheet (owner to decide).
 - **Part 7-C tests:** shared, API unit and web suites; `certificate-materials.int-spec.ts` 16 passed.
+- **Part 7-C merged:** PR #92 (merge 78b1464), on staging, 2026-11-30. Its limit is gone with ADR-066.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

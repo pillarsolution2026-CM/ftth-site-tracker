@@ -9,6 +9,7 @@ import { DecimalStringSchema } from '../common/decimal.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { ItemGroupSchema } from '../contracts/item-groups.js';
+import { LINE_MATERIAL_PROBLEMS, OfferedMaterialSchema } from '../materials/installed-materials.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
 import { ElementGroupsSchema } from './element-groups.js';
 import { ExecutionUpdateSchema, RecordUpdatePayloadSchema } from './execution.schemas.js';
@@ -118,6 +119,8 @@ export const OP_REJECTION_CODES = [
    * already recorded on it in the other drawing (first drawing with non-rejected work wins).
    */
   'CABINET_RECORDED_IN_OTHER_DRAWING',
+  // ---- Materials of a works line (ADR-066) ----
+  ...LINE_MATERIAL_PROBLEMS,
 ] as const;
 export const OpRejectionCodeSchema = z.enum(OP_REJECTION_CODES);
 export type OpRejectionCode = z.infer<typeof OpRejectionCodeSchema>;
@@ -143,6 +146,8 @@ export const OpResultSchema = z.discriminatedUnion('outcome', [
     clientOpId: z.uuid(),
     outcome: z.literal('rejected'),
     code: OpRejectionCodeSchema,
+    /** ADR-066: numbers of a materials problem, plus `line` (0-based in the op). */
+    details: z.record(z.string(), z.string()).optional(),
   }),
 ]);
 export type OpResult = z.infer<typeof OpResultSchema>;
@@ -198,6 +203,8 @@ export const OfflineFeatureSchema = z.object({
   geometry: OfflineFeatureGeometrySchema,
   /** Design length of a route in metres; null for point features. */
   lengthM: DecimalStringSchema.nullable(),
+  /** ADR-066: the element belongs to a cabinet (`materialDetailRule`). */
+  hasCabinet: z.boolean().optional(),
 });
 export type OfflineFeature = z.infer<typeof OfflineFeatureSchema>;
 
@@ -320,6 +327,8 @@ export const OfflineBundleSchema = z.object({
    * of this list that have catalog lines. Empty from an older server → the flat list as before.
    */
   elementGroups: z.array(ElementGroupsSchema).default([]),
+  /** ADR-066: the contract's materials list (read names only); see `offeredForLine`. */
+  materials: z.array(OfferedMaterialSchema).optional(),
   /**
    * Approved As-Built state of features in scope that differ from the design or were added
    * (ADR-030). The device draws these over the design and uses their versions as `baseVersion`.
