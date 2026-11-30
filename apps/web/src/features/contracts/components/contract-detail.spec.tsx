@@ -33,6 +33,15 @@ vi.mock('../api/invoice-template-api', () => ({
   getInvoiceTemplate: () => Promise.resolve({ template: null }),
   uploadInvoiceTemplate: vi.fn(),
 }));
+vi.mock('@/features/materials/api/materials-api', () => ({
+  getContractMaterials: () =>
+    Promise.resolve({ contractId: CONTRACT_ID, sheet: null, rows: [], knownMains: [] }),
+  uploadMaterialsSheet: vi.fn(),
+  deleteMaterialsSheet: vi.fn(),
+  getMaterialsAdmin: vi.fn(),
+  setMaterialChoice: vi.fn(),
+  setBaseMaterial: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const conflict = (reason: string) => new ApiClientError('CONFLICT', 409, { reason });

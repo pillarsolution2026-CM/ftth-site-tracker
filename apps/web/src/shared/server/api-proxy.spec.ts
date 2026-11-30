@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net';
 import type { TokenPair } from '@ftth/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiProxy, upstreamPath, type SessionStore } from './api-proxy';
+import { adminUpstreamPath } from './admin-proxy-path';
 
 const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const ORIGIN = 'http://web.test';
@@ -666,6 +667,41 @@ describe('createApiProxy', () => {
     expect(response.status).toBe(200);
     expect(seen[0]?.method).toBe('PUT');
     expect(seen[0]?.bytes).toBe(Buffer.byteLength(body));
+  });
+
+  it('passes the materials sheet PUT (multipart) and DELETE through the admin paths (ADR-065)', async () => {
+    const boundary = '----ftth';
+    const body = `--${boundary}
+Content-Disposition: form-data; name="file"; filename="m.xlsx"
+Content-Type: application/octet-stream
+
+xlsx
+--${boundary}--
+`;
+    const proxy = createApiProxy({
+      apiUrl,
+      session: session('access-1'),
+      resolvePath: adminUpstreamPath,
+    });
+    const segments = ['contracts', 'c1', 'materials', 'sheet'];
+    const put = await proxy(
+      request('PUT', segments.join('/'), {
+        headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN },
+        body,
+      }),
+      segments,
+    );
+    expect(put.status).toBe(200);
+    expect(seen[0]?.method).toBe('PUT');
+    expect(seen[0]?.url).toBe('/admin/contracts/c1/materials/sheet');
+    expect(seen[0]?.bytes).toBe(Buffer.byteLength(body));
+    const del = await proxy(
+      request('DELETE', segments.join('/'), { headers: jsonHeaders }),
+      segments,
+    );
+    expect(del.status).toBe(200);
+    expect(seen[1]?.method).toBe('DELETE');
+    expect(seen[1]?.url).toBe('/admin/contracts/c1/materials/sheet');
   });
 
   it('passes a multipart PUT of an edited .docx through (ADR-064)', async () => {
