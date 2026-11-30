@@ -654,5 +654,12 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-B limit:** a cabinet or box added by As-Built is not in the design, so it has no cabinet key (same as the certificates): no bundle number asked and no patch cord total.
 - **Part 7-B tests:** shared, API unit and web suites; `installed-materials.int-spec.ts` 21 passed.
 - **Part 7-B merged:** PR #91 (merge dc5d312), on staging, 2026-11-30.
+- **Done (part 7-C, the certificate's materials sheet; ADR-065; branch `feat/phase5-certificate-materials`):**
+  - Contracts in `finance/certificate-materials.ts`; migration `0040_certificate_materials.sql` (frozen rows per version).
+  - API: live rows of a draft, frozen rows of a version, the Excel sheet, and the lock of a taken material line.
+  - Web: «المهمات المستخدمة» on the certificate page, the sheet's download, the «في مستخلص» badge; ar / en / fr.
+- **Part 7-C not checked:** the screens in a browser and the sheet in real Excel.
+- **Part 7-C limit:** a material accepted after its certificate became final, with no works left on that cabinet and part, enters no sheet (owner to decide).
+- **Part 7-C tests:** shared, API unit and web suites; `certificate-materials.int-spec.ts` 16 passed.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.
