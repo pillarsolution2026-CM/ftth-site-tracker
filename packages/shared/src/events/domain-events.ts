@@ -31,6 +31,7 @@ export const EVENT_ENTITIES = {
   contractorLine: 'contractor_line',
   /** ADR-063: one line of an execution update (review decisions and corrections). */
   executionUpdateLine: 'execution_update_line',
+  updateMaterial: 'update_material',
   certificate: 'certificate',
   contractorCertificate: 'contractor_certificate',
 } as const;
@@ -174,5 +175,9 @@ export const EVENT_TYPES = {
   contractMaterialsUploaded: 'contract.materials_uploaded',
   /** ADR-065. The contract goes back to the base list. Payload: fileName, sha256 of the sheet left. */
   contractMaterialsRemoved: 'contract.materials_removed',
+  /** ADR-065 7-B. Payload: updateId, saveNo, added, changed, removed (id, name, quantity, details). */
+  updateMaterialsSaved: 'update_materials.saved',
+  /** ADR-065 7-B. Payload: updateId, materialId, decisionNo, versionNo, decision, reason, previousStatus, quantity. */
+  updateMaterialDecided: 'update_material.decided',
 } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];

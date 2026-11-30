@@ -65,7 +65,7 @@ const toEntry = (row: EntryRow): ListedMaterial => ({
 });
 
 export class DrizzleMaterialsQueries implements MaterialsQueries {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: DbHandle) {}
 
   async contractExists(contractId: string): Promise<boolean> {
     const rows = await rowsOf(this.db, sql`SELECT 1 FROM contracts WHERE id = ${contractId}`);

@@ -13,6 +13,8 @@ import { PageHeader } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
+import { CabinetWarnings } from '@/features/installed-materials/components/cabinet-warnings';
+import { InstalledMaterialsSection } from '@/features/installed-materials/components/installed-materials-section';
 import { updatePhotoUrl } from '../api/updates-api';
 import { useLineReview, type LineReviewController } from '../hooks/use-line-review';
 import { useUpdateList } from '../hooks/use-update-list';
@@ -22,10 +24,14 @@ import {
   FILTER_LABEL,
   FLAG_LABEL,
   gpsText,
+  isMaterialFilter,
   isStatusFilter,
+  MATERIAL_FILTER_LABEL,
+  MATERIAL_FILTERS,
   STATUS_FILTERS,
   STATUS_ICON,
   STATUS_LABEL,
+  type MaterialFilter,
   type StatusFilter,
 } from '../model/update-list-model';
 import { LineDimensionsText } from './line-dimensions';
@@ -199,6 +205,7 @@ export function UpdateCard({
           ))}
         </ul>
       </section>
+      <InstalledMaterialsSection projectId={projectId} update={update} />
       {update.label || update.note || update.reviewReason ? (
         <dl className="m-0 flex flex-col gap-2">
           {update.label ? <Field label={t('updatesList.field.label')}>{update.label}</Field> : null}
@@ -316,11 +323,15 @@ interface UpdateListViewProps {
   page: number;
   pageSize: number;
   status: StatusFilter;
+  materialStatus: MaterialFilter;
   siteId: string;
   errorCode: ClientErrorCode | null;
   onStatusChange: (status: StatusFilter) => void;
+  onMaterialStatusChange: (status: MaterialFilter) => void;
   onSiteChange: (siteId: string) => void;
   onPageChange: (page: number) => void;
+  /** Page-level warnings shown under the title (cabinets short of patch cords). */
+  warnings?: React.ReactNode;
 }
 
 export function UpdateListView({
@@ -332,11 +343,14 @@ export function UpdateListView({
   page,
   pageSize,
   status,
+  materialStatus,
   siteId,
   errorCode,
   onStatusChange,
+  onMaterialStatusChange,
   onSiteChange,
   onPageChange,
+  warnings,
 }: UpdateListViewProps) {
   const { t } = useI18n();
   return (
@@ -362,6 +376,22 @@ export function UpdateListView({
             ))}
           </Select>
           <Select
+            id="updates-material-filter"
+            label={t('updatesList.filter.materialStatus')}
+            value={materialStatus}
+            onChange={(event) => {
+              if (isMaterialFilter(event.target.value)) {
+                onMaterialStatusChange(event.target.value);
+              }
+            }}
+          >
+            {MATERIAL_FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {t(MATERIAL_FILTER_LABEL[value])}
+              </option>
+            ))}
+          </Select>
+          <Select
             id="updates-site-filter"
             label={t('updatesList.filter.site')}
             value={siteId}
@@ -376,6 +406,7 @@ export function UpdateListView({
           </Select>
         </div>
       </PageHeader>
+      {warnings}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
       {!errorCode && items === null ? <p role="status">{t('common.loading')}</p> : null}
       {items && items.length === 0 ? <p>{t('updatesList.empty')}</p> : null}
@@ -405,17 +436,23 @@ export function UpdateList({ projectId }: { projectId: string }) {
     <UpdateListView
       projectId={projectId}
       review={review}
+      warnings={<CabinetWarnings projectId={projectId} enabled={state.canRead} />}
       items={state.canRead ? state.items : []}
       total={state.total}
       sites={state.sites}
       page={state.page}
       pageSize={state.pageSize}
       status={state.status}
+      materialStatus={state.materialStatus}
       siteId={state.siteId}
       errorCode={!state.canRead ? 'FORBIDDEN' : state.errorCode}
       onStatusChange={(next) => {
         clearSelection();
         state.changeStatus(next);
+      }}
+      onMaterialStatusChange={(next) => {
+        clearSelection();
+        state.changeMaterialStatus(next);
       }}
       onSiteChange={(next) => {
         clearSelection();

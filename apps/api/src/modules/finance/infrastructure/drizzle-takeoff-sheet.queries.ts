@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Database } from '../../../db/db.module.js';
+import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type {
   SheetHeaderFacts,
@@ -8,7 +9,6 @@ import type {
   TakeoffSheetQueries,
 } from '../application/takeoff-sheets.ports.js';
 import { pointName, type DrawingNetwork } from '../domain/takeoff-sheets.js';
-import { cabinetKey, ELEMENT_CABINET } from './drizzle-certificate.repository.js';
 
 /** A symbol at a route end counts within 1 m (ROUTE_NODE_ITEM_M of the CAD checks). */
 const END_ELEMENT_M = 1.0;

@@ -39,10 +39,18 @@ export function refuseDecision(
     return 'DECISION_CHANGED';
   }
   if (inCertificate) return 'LINE_IN_CERTIFICATE';
-  if (line.status === statusAfterDecision(input.decision)) return 'SAME_DECISION';
+  return refuseChange(line.status, input);
+}
+
+/** The content of a decision against the status it changes (work lines; materials, ADR-065). */
+export function refuseChange(
+  status: LineReviewStatus,
+  input: Pick<LineDecisionInput, 'decision' | 'reason'>,
+): 'SAME_DECISION' | 'REASON_REQUIRED' | null {
+  if (status === statusAfterDecision(input.decision)) return 'SAME_DECISION';
   // Changing a decision already taken (approved, rejected, or a return not yet answered) needs a
   // reason; so does every rejection and return (the contract schema also checks the latter).
-  const changesEarlier = line.status !== 'pending';
+  const changesEarlier = status !== 'pending';
   if ((input.decision !== 'approve' || changesEarlier) && !input.reason?.trim()) {
     return 'REASON_REQUIRED';
   }

@@ -206,6 +206,8 @@ const providers: Provider[] = [
     AdminElementGroupsController,
   ],
   providers,
+  // The materials routes of an update (ADR-065) count on the same per-user budget.
+  exports: [SYNC_RATE_LIMITER, SYNC_RATE_LIMITS],
 })
 export class ExecutionModule implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(ExecutionModule.name);

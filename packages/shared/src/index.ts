@@ -17,6 +17,7 @@ export * from './contracts/item-groups.js';
 export * from './materials/material-rules.js';
 export * from './materials/base-materials.js';
 export * from './materials/materials.schemas.js';
+export * from './materials/installed-materials.js';
 export * from './contractors/contractor.schemas.js';
 export * from './contractors/contractor-portal.schemas.js';
 export * from './cad/cad-file.schemas.js';

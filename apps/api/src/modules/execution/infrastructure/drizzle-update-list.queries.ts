@@ -19,11 +19,11 @@ const iso = (value: Date | string): string => new Date(value).toISOString();
  * of the revision it was recorded on. Its site is the update's site (ADR-054: the same reach as
  * the sync feed, since a recorded element always lies in that revision).
  */
-const FROM_UPDATES = sql`FROM execution_updates u
+export const FROM_UPDATES = sql`FROM execution_updates u
   JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
   JOIN site_drawings d ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)`;
 
-function inScope(scope: ExecutionScope): SQL {
+export function inScope(scope: ExecutionScope): SQL {
   if (scope.kind === 'project') return sql`true`;
   if (scope.siteIds.length === 0) return sql`false`;
   return sql`d.site_id = ANY(${uuidArray(scope.siteIds)})`;
@@ -39,6 +39,14 @@ function filters(projectId: string, scope: ExecutionScope, query: UpdateListQuer
       sql`EXISTS (SELECT 1 FROM execution_line_state s
                   WHERE s.project_id = u.project_id AND s.update_id = u.id
                     AND s.status = ${query.lineStatus})`,
+    );
+  }
+  if (query.materialStatus) {
+    // ADR-065: at least one material line (not taken out) is in this review state.
+    parts.push(
+      sql`EXISTS (SELECT 1 FROM update_material_state ms
+                  WHERE ms.project_id = u.project_id AND ms.update_id = u.id
+                    AND NOT ms.removed AND ms.status = ${query.materialStatus})`,
     );
   }
   return sql.join(parts, sql` AND `);
@@ -99,6 +107,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       review_reason: string | null;
       lines: LineRow[];
       photos: { photoId: string; requirementKey: string; stored: boolean }[];
+      materials: UpdateListItem['materials'];
     }>(
       this.db,
       sql`SELECT u.id, u.user_id, u.status, u.work_type, u.feature_id, u.feature_type,
@@ -143,7 +152,14 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'requirementKey', p.requirement_key,
                      'stored', p.stored_at IS NOT NULL) ORDER BY p.taken_at, p.id), '[]')
                   FROM execution_photos p
-                  WHERE p.project_id = u.project_id AND p.update_id = u.id) AS photos
+                  WHERE p.project_id = u.project_id AND p.update_id = u.id) AS photos,
+                 (SELECT json_build_object(
+                     'total', count(*),
+                     'pending', count(*) FILTER (WHERE ms.status = 'pending'),
+                     'returned', count(*) FILTER (WHERE ms.status = 'returned'))
+                  FROM update_material_state ms
+                  WHERE ms.project_id = u.project_id AND ms.update_id = u.id
+                    AND NOT ms.removed) AS materials
           ${FROM_UPDATES}
           LEFT JOIN work_order_sites s ON s.project_id = d.project_id AND s.id = d.site_id
           JOIN users usr ON usr.id = u.user_id
@@ -198,6 +214,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
         };
       }),
       photos: row.photos,
+      materials: row.materials,
     }));
     return { items, total: count?.total ?? 0 };
   }

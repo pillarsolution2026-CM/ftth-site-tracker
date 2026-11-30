@@ -12,6 +12,7 @@ import type { DomainEventInput } from '../../../common/event-log.port.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
+import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import { priceInForceSql } from '../../contractors/infrastructure/price-in-force-sql.js';
 import type {
@@ -31,7 +32,6 @@ import type {
   ContractorItemFacts,
   DrawnIn,
 } from '../domain/contractor-certificate.js';
-import { cabinetKey, ELEMENT_CABINET } from './drizzle-certificate.repository.js';
 
 interface HeaderRow {
   id: string;

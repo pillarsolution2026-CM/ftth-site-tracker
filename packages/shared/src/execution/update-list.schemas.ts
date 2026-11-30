@@ -6,6 +6,7 @@ import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import { UpdateFlagSchema, UpdateLineRoleSchema, UpdateStatusSchema } from './execution.schemas.js';
 import { LineReviewStateSchema, LineReviewStatusSchema } from './line-review.schemas.js';
+import { UpdateMaterialCountsSchema } from '../materials/installed-materials.js';
 
 /**
  * Read-only web list of the execution updates recorded on the phones (ADR-059). Every name the
@@ -23,6 +24,8 @@ export const UpdateListQuerySchema = z.object({
    * a supervisor looks for `returned`).
    */
   lineStatus: LineReviewStatusSchema.optional(),
+  /** ADR-065: updates with at least one material line in this state. */
+  materialStatus: LineReviewStatusSchema.optional(),
   siteId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(UPDATE_LIST_MAX_PAGE).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
@@ -108,6 +111,8 @@ export const UpdateListItemSchema = z.object({
   reviewReason: z.string().nullable(),
   lines: z.array(UpdateListLineSchema),
   photos: z.array(UpdateListPhotoSchema),
+  /** ADR-065: material lines recorded on the web. */
+  materials: UpdateMaterialCountsSchema.default({ total: 0, pending: 0, returned: 0 }),
 });
 export type UpdateListItem = z.infer<typeof UpdateListItemSchema>;
 

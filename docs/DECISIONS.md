@@ -892,6 +892,15 @@ Today they are typed by hand in Word.
   - Base list: the 43 names and units of the owner's `material.xlsx`, plus the admin's additions. A contract may upload its own sheet (الصنف / الوحدة), which replaces the base list for that contract.
   - A name that cannot be read in full (a missing spec too) is a warning, never a guess. The admin sets it once, for every contract. Warnings never block the contract's approval.
   - All of it is append-only and evented; a change never alters a recorded material.
+- **7-B (installed materials):**
+  - The supervisor records them on the web, on an update he recorded himself, his sites only. Offered: the contract's list limited to the works main groups of the update's not-rejected lines; a splitter or patch cord also needs its place (cabinet / box).
+  - A line keeps the name, unit, kind, specs and group it was recorded with. Append-only versions and decisions; QC / PM / admin decides per line. An approved or rejected line cannot be edited.
+  - Blown cable (ABF, all capacities together) = the update's blowing lines, exactly; otherwise the save is refused, and so is approving the cable when a blowing line changed later. A save that touches no blown cable is not blocked by a cable already approved (it cannot be edited; the warning stays until QC returns it). The traditional cable (كابل فيبر) is not blown, so it has no works comparison; its drum check stays.
+  - Drum start / end (cable, bundle) optional; when entered |end − start| = the line's length exactly.
+  - Bundle number among the cabinet's bundles: required on a bundle whose element belongs to a cabinet, and on a box with its tube colour. Address (box, cabinet) optional.
+  - Patch cords, cumulative per cabinet, rejected out: minimum = LGX count + boxes with a BOX work line. A save that adds or changes patch cords below it is refused; anything else is accepted and the cabinet shows how many are missing.
 - **7-B … 7-D:** rules accepted with the plan (2026-11-30): materials reviewed per line like work lines; cable length = blowing length exactly, drum |end − start| = length exactly when entered; patch cords a cumulative minimum per cabinet; the sheet takes accepted materials of the certificate's scope that are not in an earlier one; cross-connection ports are sequential, GPS of the last accepted installation update, codes and the central side empty. Details are added with each part.
 
 **Contracts (7-A):** `packages/shared/src/materials/` and events `material.choice_set`, `material.base_changed`, `contract.materials_uploaded`, `contract.materials_removed`. Migration 0038.
+
+**Contracts (7-B):** `materials/installed-materials.ts` and events `update_materials.saved`, `update_material.decided`. Migration 0039.
