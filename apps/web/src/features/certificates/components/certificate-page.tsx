@@ -17,6 +17,7 @@ import { hasPlanningMissing, issueBlocked, textOrDash } from '../model/certifica
 import { CertificateChecks } from './certificate-checks';
 import { CertificateStatusLabel } from './certificate-list';
 import { CertificateLinesTable, CertificateTotalsBlock } from './certificate-tables';
+import { CertificateMaterials } from './certificate-materials';
 import { CertificateDocuments } from './certificate-documents';
 import { ClientApprovalForm } from './client-approval-form';
 
@@ -189,6 +190,12 @@ export function CertificatePage({
         </Notice>
       ) : null}
 
+      {state.materialsErrorKey ? (
+        <Notice kind="warning">
+          <p className="m-0">{t(state.materialsErrorKey)}</p>
+        </Notice>
+      ) : null}
+
       {download ? (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -214,6 +221,15 @@ export function CertificatePage({
                 : t(`certificates.sheets.${kind}`)}
             </Button>
           ))}
+          <Button
+            variant="outline"
+            disabled={state.downloadingMaterials}
+            onClick={state.downloadMaterialsFile}
+          >
+            {state.downloadingMaterials
+              ? t('certificates.invoice.downloading')
+              : t('certificates.materials.download')}
+          </Button>
         </div>
       ) : null}
 
@@ -233,6 +249,12 @@ export function CertificatePage({
           ) : null}
           <CertificateLinesTable lines={certificate.lines} />
           <CertificateTotalsBlock totals={certificate.totals} currency={certificate.currency} />
+          <CertificateMaterials
+            projectId={projectId}
+            certificateId={certificate.id}
+            version={certificate.version}
+            draft={draft}
+          />
         </>
       ) : null}
 

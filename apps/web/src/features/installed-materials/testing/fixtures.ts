@@ -35,6 +35,7 @@ export function materialLine(patch: Partial<InstalledMaterial> = {}): InstalledM
     details: NO_DETAILS,
     status: 'pending',
     reason: null,
+    inCertificate: false,
     versions: [
       {
         versionNo: 1,

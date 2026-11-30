@@ -1,6 +1,8 @@
 import {
   INVOICE_FILE_CONFLICT_REASONS,
   TAKEOFF_SHEETS_CONFLICT_REASONS,
+  CERTIFICATE_MATERIALS_CONFLICT_REASONS,
+  type CertificateMaterialsConflictReason,
   type TakeoffSheetsConflictReason,
   INVOICE_TEMPLATE_LABELS,
   type InvoiceFileConflictReason,
@@ -123,6 +125,22 @@ export function sheetErrorKey(error: unknown): MessageKey {
   const reason = errorReasonOf(error);
   return (TAKEOFF_SHEETS_CONFLICT_REASONS as readonly string[]).includes(reason ?? '')
     ? SHEET_REASON_MESSAGES[reason as TakeoffSheetsConflictReason]
+    : `errors.${errorCodeOf(error)}`;
+}
+
+export const MATERIALS_REASON_MESSAGES: Readonly<
+  Record<CertificateMaterialsConflictReason, MessageKey>
+> = {
+  NOT_ISSUED: 'certificates.materials.reasons.NOT_ISSUED',
+  VERSION_NOT_FOUND: 'certificates.materials.reasons.VERSION_NOT_FOUND',
+  NOTHING_OF_KIND: 'certificates.materials.reasons.NOTHING_OF_KIND',
+};
+
+/** Message of a failed materials-sheet download: the 409 reason, else the error code. */
+export function materialsErrorKey(error: unknown): MessageKey {
+  const reason = errorReasonOf(error);
+  return (CERTIFICATE_MATERIALS_CONFLICT_REASONS as readonly string[]).includes(reason ?? '')
+    ? MATERIALS_REASON_MESSAGES[reason as CertificateMaterialsConflictReason]
     : `errors.${errorCodeOf(error)}`;
 }
 

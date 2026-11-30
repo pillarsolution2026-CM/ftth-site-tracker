@@ -454,6 +454,7 @@ describe('a refused save', () => {
       text: /Below the minimum of patch cords: recorded 9, needed 12\. Correct the count\./,
     },
     REASON_REQUIRED: { text: /needs a reason/ },
+    LINE_IN_CERTIFICATE: { text: /is in a client certificate: its decision is locked/ },
     SAME_DECISION: { text: /already has this decision/ },
   };
 
@@ -631,6 +632,29 @@ describe('review (canReview)', () => {
     await user.click(within(lineEl(LINE_A)).getByRole('button', { name: 'Approve' }));
     expect(
       await within(lineEl(LINE_A)).findByText('The material already has this decision.'),
+    ).toBeInTheDocument();
+  });
+
+  it('marks a line in a certificate with a badge and gives it no decision buttons', async () => {
+    current = materialsResponse({
+      canReview: true,
+      lines: [cableLine, { ...boxLine, status: 'approved', inCertificate: true }],
+    });
+    await open();
+    expect(within(lineEl(LINE_B)).getByText('In a certificate')).toBeInTheDocument();
+    expect(within(lineEl(LINE_B)).queryByRole('button')).toBeNull();
+    expect(within(lineEl(LINE_A)).queryByText('In a certificate')).toBeNull();
+    expect(within(lineEl(LINE_A)).getAllByRole('button').length).toBeGreaterThan(0);
+  });
+
+  it('shows the refusal of a decision on a line that entered a certificate meanwhile', async () => {
+    onPost = () => conflict('LINE_IN_CERTIFICATE');
+    const user = await open();
+    await user.click(within(lineEl(LINE_A)).getByRole('button', { name: 'Approve' }));
+    expect(
+      await within(lineEl(LINE_A)).findByText(
+        'The material is in a client certificate: its decision is locked.',
+      ),
     ).toBeInTheDocument();
   });
 

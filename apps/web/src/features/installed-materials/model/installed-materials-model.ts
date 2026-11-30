@@ -63,7 +63,7 @@ export function reasonNeeded(decision: LineReviewDecision, status: LineReviewSta
 export function approveAllRequest(
   data: Pick<UpdateMaterialsResponse, 'version' | 'lines'>,
 ): ReviewUpdateMaterialsRequest | null {
-  const pending = data.lines.filter((line) => line.status === 'pending');
+  const pending = data.lines.filter((line) => line.status === 'pending' && !line.inCertificate);
   if (pending.length === 0) return null;
   return {
     expectedVersion: data.version,
