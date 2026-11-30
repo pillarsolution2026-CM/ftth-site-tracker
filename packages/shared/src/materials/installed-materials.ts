@@ -312,10 +312,13 @@ export const ReviewUpdateMaterialsRequestSchema = z
       .min(1)
       .max(INSTALLED_MATERIALS_MAX),
   })
-  .refine((body) => new Set(body.decisions.map((d) => d.id)).size === body.decisions.length, {
-    message: 'A line appears twice',
-    path: ['decisions'],
-  });
+  .refine(
+    (body) => new Set(body.decisions.map((d) => d.id.toLowerCase())).size === body.decisions.length,
+    {
+      message: 'A line appears twice',
+      path: ['decisions'],
+    },
+  );
 export type ReviewUpdateMaterialsRequest = z.infer<typeof ReviewUpdateMaterialsRequestSchema>;
 
 /**
@@ -327,7 +330,7 @@ export type ReviewUpdateMaterialsRequest = z.infer<typeof ReviewUpdateMaterialsR
  * - DETAIL_INVALID: details.index, key, problem (`detailProblem`).
  * - DRUM_MISMATCH: details.index, drumLength, quantity.
  * - CABLE_MISMATCH: details.materials, works. On a save that leaves blown cable not equal to the
- *   blowing works, and on approving a blown cable while it is so (a blowing line corrected later).
+ *   blowing works (unless it adds none and the recorded ones are no longer editable), and on approving a blown cable while it is so (a blowing line corrected later).
  * - PATCH_CORDS_BELOW_MIN: details.minimum, recorded. Only on a save that adds or changes a patch
  *   cord line; everything else is accepted and the cabinet shows the warning.
  * - REASON_REQUIRED / SAME_DECISION: as for work lines (changing an earlier decision).

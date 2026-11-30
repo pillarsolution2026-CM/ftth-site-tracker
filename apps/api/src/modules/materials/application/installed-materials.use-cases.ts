@@ -25,6 +25,7 @@ import {
   patchCordProblem,
   planReview,
   planSave,
+  saveOwesCableCheck,
   type OfferedRow,
   type Refusal,
   type SavePlan,
@@ -181,7 +182,7 @@ export class SaveUpdateMaterialsUseCase {
       if ('refusal' in planned) throw conflict(planned.refusal);
       const { plan } = planned;
       const counted = countedAfterSave(lines, plan);
-      const cable = cableProblem(counted, workLines);
+      const cable = saveOwesCableCheck(lines, plan) ? cableProblem(counted, workLines) : null;
       if (cable !== null) throw conflict(cable);
       const cabinet = cabinetOf(update);
       if (cabinet !== null) {

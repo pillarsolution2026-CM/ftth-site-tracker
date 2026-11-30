@@ -17,6 +17,7 @@ import {
   patchCordProblem,
   planReview,
   planSave,
+  saveOwesCableCheck,
   type MaterialLine,
   type OfferedRow,
   type SavePlan,
@@ -381,5 +382,32 @@ describe('planReview', () => {
     expect(
       reasonOf([abf, { ...second, removed: true }], [decide('abf', 'approve')], works),
     ).toBeNull();
+  });
+});
+
+describe('saveOwesCableCheck', () => {
+  const plan: SavePlan = { added: [], changed: [], removed: [] };
+  const cable = (status: MaterialLine['status']): MaterialLine => ({
+    id: 'a',
+    name: 'ABF 4',
+    nameKey: 'abf 4',
+    unit: 'متر',
+    kind: 'abf',
+    specs: { cores: '4' },
+    main: 'أعمال الدفع الهوائي',
+    quantity: '10',
+    details: { drumStart: null, drumEnd: null, bundleNo: null, tubeColour: null, address: null },
+    status,
+    removed: false,
+    versionNo: 1,
+    decisionCount: 0,
+  });
+  it('is owed while a blown cable can still be corrected, or when one is added', () => {
+    expect(saveOwesCableCheck([cable('pending')], plan)).toBe(true);
+    expect(saveOwesCableCheck([cable('returned')], plan)).toBe(true);
+    expect(saveOwesCableCheck([cable('approved')], plan)).toBe(false);
+    const { name, nameKey, unit, kind, specs, main, quantity, details } = cable('pending');
+    const added = [{ name, nameKey, unit, kind, specs, main, quantity, details }];
+    expect(saveOwesCableCheck([cable('approved')], { ...plan, added })).toBe(true);
   });
 });

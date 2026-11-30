@@ -222,6 +222,18 @@ export function cableProblem(
   return mismatch === null ? null : refuse('CABLE_MISMATCH', { ...mismatch });
 }
 
+/**
+ * The save must leave the blown cable right when it can: it touches a blown cable, or one is still
+ * editable. A cable QC approved cannot be edited, so a blowing line corrected after that never
+ * blocks recording other materials (the warning stays, and QC returns the cable).
+ */
+export function saveOwesCableCheck(lines: readonly MaterialLine[], plan: SavePlan): boolean {
+  return (
+    plan.added.some((line) => line.kind === 'abf') ||
+    lines.some((line) => line.kind === 'abf' && isEditable(line))
+  );
+}
+
 /** The cabinet's totals over its other updates plus the given lines of this one. */
 export function addToTotals(
   others: PatchCordTotals,

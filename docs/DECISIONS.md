@@ -895,7 +895,7 @@ Today they are typed by hand in Word.
 - **7-B (installed materials):**
   - The supervisor records them on the web, on an update he recorded himself, his sites only. Offered: the contract's list limited to the works main groups of the update's not-rejected lines; a splitter or patch cord also needs its place (cabinet / box).
   - A line keeps the name, unit, kind, specs and group it was recorded with. Append-only versions and decisions; QC / PM / admin decides per line. An approved or rejected line cannot be edited.
-  - Blown cable (ABF, all capacities together) = the update's blowing lines, exactly; otherwise the save is refused, and so is approving the cable when a blowing line changed later. The traditional cable (كابل فيبر) is not blown, so it has no works comparison; its drum check stays.
+  - Blown cable (ABF, all capacities together) = the update's blowing lines, exactly; otherwise the save is refused, and so is approving the cable when a blowing line changed later. A save that touches no blown cable is not blocked by a cable already approved (it cannot be edited; the warning stays until QC returns it). The traditional cable (كابل فيبر) is not blown, so it has no works comparison; its drum check stays.
   - Drum start / end (cable, bundle) optional; when entered |end − start| = the line's length exactly.
   - Bundle number among the cabinet's bundles: required on a bundle whose element belongs to a cabinet, and on a box with its tube colour. Address (box, cabinet) optional.
   - Patch cords, cumulative per cabinet, rejected out: minimum = LGX count + boxes with a BOX work line. A save that adds or changes patch cords below it is refused; anything else is accepted and the cabinet shows how many are missing.
