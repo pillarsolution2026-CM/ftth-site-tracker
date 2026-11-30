@@ -3872,7 +3872,9 @@
       "status": "Statut",
       "all": "Tous",
       "site": "Site",
-      "allSites": "Tous les sites"
+      "allSites": "Tous les sites",
+      "materialStatus": "Statut du matériel",
+      "materialAll": "Tous"
     },
     "status": {
       "pending": "En attente de revue",
@@ -4332,6 +4334,110 @@
       "open": "Ouvrir",
       "back": "Retour à mes décomptes",
       "version": "Version"
+    }
+  },
+  "installedMaterials": {
+    "title": "Matériel",
+    "toggle": {
+      "show": "Afficher le matériel",
+      "hide": "Masquer le matériel"
+    },
+    "counts": {
+      "total": "Total : {count}",
+      "pending": "En attente : {count}",
+      "returned": "Renvoyé : {count}",
+      "none": "Aucun matériel saisi"
+    },
+    "loading": "Chargement du matériel…",
+    "empty": "Aucun matériel saisi sur ce travail",
+    "versionLine": "Version {n} : {quantity} {unit}",
+    "group": "Groupe : {main}",
+    "field": {
+      "quantity": "Quantité ({unit})",
+      "drumStart": "Début du touret (m)",
+      "drumEnd": "Fin du touret (m)",
+      "bundleNo": "Numéro du faisceau",
+      "tubeColour": "Couleur du tube",
+      "address": "Adresse",
+      "required": "{label} (obligatoire)"
+    },
+    "view": {
+      "drum": "Touret : de {start} à {end} (écart {length})",
+      "bundleNo": "Numéro du faisceau : {value}",
+      "tubeColour": "Couleur du tube : {value}",
+      "address": "Adresse : {value}",
+      "returnReason": "Motif du renvoi :",
+      "rejectReason": "Motif du rejet :"
+    },
+    "history": {
+      "title": "Versions et décisions ({count})",
+      "version": "Version {n}",
+      "removed": "La ligne a été retirée",
+      "savedBy": "Enregistré par {name}",
+      "decisionBy": "Décision de {name}"
+    },
+    "warning": {
+      "cable": "Le câble soufflé du matériel ({materials}) diffère du soufflage ({works}).",
+      "patchCords": "Il manque {missing} cordons de brassage à l’armoire (minimum {minimum}, saisi {recorded})."
+    },
+    "edit": {
+      "open": "Modifier le matériel",
+      "save": "Enregistrer le matériel",
+      "cancel": "Annuler la modification",
+      "add": "Ajouter du matériel",
+      "pick": "Choisir le matériel",
+      "addButton": "Ajouter",
+      "remove": "Retirer",
+      "removeLine": "Retirer le matériel {name}",
+      "hint": "Les champs « obligatoire » doivent être remplis. Les chiffres arabes sont convertis en chiffres latins.",
+      "fixFirst": "Corrigez d’abord les erreurs signalées ci-dessous.",
+      "nothingOffered": "Aucun matériel ne peut être ajouté à ce travail",
+      "notEditable": "Le matériel déjà décidé (approuvé ou rejeté) n’est pas modifiable"
+    },
+    "live": {
+      "drumDifference": "Écart du touret : {length} {unit}",
+      "drumMismatch": "L’écart du touret ({length}) n’est pas la quantité ({quantity}). Corrigez la quantité ou les repères du touret.",
+      "cable": "Le câble soufflé du matériel ({materials}) n’est pas la quantité de soufflage ({works}). Corrigez la quantité.",
+      "patchCords": "Sous le minimum : saisi {recorded}, requis {minimum}, il manque {missing}. Corrigez le nombre.",
+      "blowing": "Quantité de soufflage : {quantity}"
+    },
+    "problem": {
+      "quantityRequired": "Saisissez la quantité",
+      "quantityInvalid": "Saisissez une quantité supérieure à zéro (4 décimales au plus)",
+      "drumBoth": "Saisissez le début et la fin du touret ensemble, ou laissez les deux vides",
+      "drumInvalid": "Saisissez un nombre valide (4 décimales au plus)",
+      "bundleNoInvalid": "Saisissez un numéro de faisceau de 1 à 999",
+      "required": "Ce champ est obligatoire pour ce type de matériel",
+      "notAllowed": "Ce champ n’est pas saisi pour ce type de matériel : laissez-le vide",
+      "stale": "Cette ligne n’est plus modifiable (une décision a été prise). Retirez-la de la liste."
+    },
+    "reload": {
+      "button": "Charger la dernière version et garder ma saisie",
+      "done": "La dernière version est chargée. Votre saisie est conservée : vérifiez et enregistrez à nouveau."
+    },
+    "review": {
+      "approveAll": "Approuver tout le matériel en attente ({count})",
+      "select": "Décision sur le matériel {name}"
+    },
+    "conflict": {
+      "MATERIALS_CHANGED": "Le matériel de ce travail a été modifié par quelqu’un d’autre après votre ouverture. Chargez la dernière version et vérifiez votre saisie.",
+      "NOT_OWN_UPDATE": "Seul le superviseur qui a saisi ce travail peut en saisir le matériel.",
+      "LINE_LOCKED": "Ce matériel n’est plus modifiable (approuvé, rejeté ou étranger à ce travail).",
+      "MATERIAL_NOT_OFFERED": "Le matériel « {name} » n’est pas proposé pour ce travail. Retirez-le et choisissez dans la liste.",
+      "DETAIL_INVALID": "Un détail du matériel est incorrect : {detail}.",
+      "DRUM_MISMATCH": "L’écart du touret ({drumLength}) n’est pas la quantité ({quantity}). Corrigez la quantité ou les repères du touret.",
+      "CABLE_MISMATCH": "Le câble soufflé du matériel ({materials}) n’est pas la quantité de soufflage ({works}). Corrigez la quantité.",
+      "PATCH_CORDS_BELOW_MIN": "Sous le minimum de cordons de brassage : saisi {recorded}, requis {minimum}. Corrigez le nombre.",
+      "REASON_REQUIRED": "Rejeter, renvoyer ou changer une décision antérieure demande un motif.",
+      "SAME_DECISION": "Ce matériel a déjà cette décision."
+    },
+    "detail": {
+      "required": "{field} est obligatoire",
+      "not_allowed": "{field} n’est pas saisi pour ce type de matériel"
+    },
+    "cabinets": {
+      "title": "Armoires à qui il manque des cordons de brassage",
+      "item": "Armoire {cabinet} ({site}) : il manque {missing} cordons de brassage"
     }
   }
 }

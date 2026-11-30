@@ -84,6 +84,7 @@ const update: UpdateListItem = {
   note: 'note text',
   reviewReason: null,
   lines: [digging, pipe],
+  materials: { total: 0, pending: 0, returned: 0 },
   photos: [
     { photoId: '0f8fad5b-d9cb-469f-a165-70867728950e', requirementKey: 'general', stored: true },
     { photoId: '0f8fad5b-d9cb-469f-a165-70867728950f', requirementKey: 'general', stored: false },
@@ -139,9 +140,11 @@ function Harness({ items }: { items: UpdateListItem[] | null }) {
       page={1}
       pageSize={20}
       status="all"
+      materialStatus="all"
       siteId=""
       errorCode={null}
       onStatusChange={vi.fn()}
+      onMaterialStatusChange={vi.fn()}
       onSiteChange={vi.fn()}
       onPageChange={vi.fn()}
     />
@@ -210,6 +213,17 @@ describe('UpdateListView (ADR-059)', () => {
       offset: 40,
     });
     expect(listQuery('returned', '', 1)).toEqual({ lineStatus: 'returned', limit: 20, offset: 0 });
+    // ADR-065: the materials status is a filter of its own
+    expect(listQuery('all', '', 2, 'pending')).toEqual({
+      materialStatus: 'pending',
+      limit: 20,
+      offset: 20,
+    });
+    expect(listQuery('pending', '', 1, 'all')).toEqual({
+      lineStatus: 'pending',
+      limit: 20,
+      offset: 0,
+    });
   });
 
   it('offers the line statuses as a filter', () => {

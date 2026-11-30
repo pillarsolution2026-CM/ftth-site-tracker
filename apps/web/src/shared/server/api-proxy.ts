@@ -45,6 +45,7 @@ const ALLOWED_RESOURCES = new Set([
 ]);
 // ADR-063: the line review decisions have their own resource (POST only, see `reviewMethodOk`).
 const REVIEW_RESOURCE = 'execution-review';
+const CABINET_MATERIALS = 'cabinet-materials';
 // ADR-063 part 6: contractor certificates are a strict allow-list of routes (see below).
 const CONTRACTOR_CERTIFICATES = 'contractor-certificates';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -98,23 +99,47 @@ function supervisorSitesMethodOk(segments: readonly string[], method: string): b
   return true;
 }
 
-/** ADR-063: `[p, 'execution-review', 'decisions']` (POST) is the only review route. */
+/**
+ * ADR-063: `[p, 'execution-review', 'decisions']` (POST) and, ADR-065 7-B, the materials
+ * decisions `[p, 'execution-review', 'updates', <uuid>, 'materials']` (POST) are the only
+ * review routes.
+ */
 function reviewPath(segments: readonly string[]): string | null {
-  const [projectId, , tail] = segments;
-  return segments.length === 3 && tail === 'decisions'
-    ? `/projects/${projectId}/execution-review/decisions`
-    : null;
+  const [projectId, , tail, updateId, materials] = segments;
+  if (segments.length === 3 && tail === 'decisions') {
+    return `/projects/${projectId}/execution-review/decisions`;
+  }
+  if (
+    segments.length === 5 &&
+    tail === 'updates' &&
+    updateId !== undefined &&
+    UUID.test(updateId) &&
+    materials === 'materials'
+  ) {
+    return `/projects/${projectId}/execution-review/updates/${updateId}/materials`;
+  }
+  return null;
+}
+
+/** ADR-065 7-B: `[p, 'cabinet-materials']` (GET) is the only route of this resource. */
+function cabinetMaterialsPath(segments: readonly string[]): string | null {
+  return segments.length === 2 ? `/projects/${segments[0]}/cabinet-materials` : null;
 }
 
 /**
  * ADR-063: recorded updates are read-only (GET: list and photos) except the supervisor's
- * correction `[p, 'execution-updates', <uuid>, 'lines', <n>, 'correction']` (PUT); decisions are
- * POST only.
+ * correction `[p, 'execution-updates', <uuid>, 'lines', <n>, 'correction']` (PUT) and, ADR-065
+ * 7-B, the supervisor's `[p, 'execution-updates', <uuid>, 'materials']` (PUT); decisions are
+ * POST only; cabinet warnings GET only.
  */
 function reviewMethodOk(segments: readonly string[], method: string): boolean {
   if (segments[1] === REVIEW_RESOURCE) return method === 'POST';
+  if (segments[1] === CABINET_MATERIALS) return method === 'GET';
   if (segments[1] !== 'execution-updates' || method === 'GET') return true;
   const [, , updateId, lines, lineNo, correction] = segments;
+  if (segments.length === 4 && lines === 'materials') {
+    return method === 'PUT' && updateId !== undefined && UUID.test(updateId);
+  }
   return (
     method === 'PUT' &&
     segments.length === 6 &&
@@ -162,6 +187,7 @@ export function upstreamPath(segments: readonly string[]): string | null {
     return supervisorSitesPath(segments);
   }
   if (resource === REVIEW_RESOURCE) return reviewPath(segments);
+  if (resource === CABINET_MATERIALS) return cabinetMaterialsPath(segments);
   if (resource === CONTRACTOR_CERTIFICATES) return contractorCertificatePath(segments);
   if (!resource || !ALLOWED_RESOURCES.has(resource)) return null;
   const all = [projectId, resource, ...rest];

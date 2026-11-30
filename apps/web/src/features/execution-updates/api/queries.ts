@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CorrectReturnedLineRequest, ReviewLinesRequest } from '@ftth/shared';
+import { materialsRootKey } from '@/features/installed-materials/api/keys';
 import { listUpdates } from './updates-api';
 import { correctReturnedLine, reviewLines } from './review-api';
 import type { listQuery } from '../model/update-list-model';
@@ -23,7 +24,12 @@ export function useUpdates(
 /** After any attempt (also a refused one) the list is re-read, so a stale decision shows fresh. */
 function useRefreshUpdates(projectId: string) {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: updatesKey(projectId) });
+  // A works-line decision also changes the materials checks (cable vs blowing, patch cords).
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: updatesKey(projectId) }),
+      client.invalidateQueries({ queryKey: materialsRootKey(projectId) }),
+    ]);
 }
 
 export function useReviewLines(projectId: string) {

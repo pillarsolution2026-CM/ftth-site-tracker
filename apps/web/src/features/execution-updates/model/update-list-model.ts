@@ -19,6 +19,20 @@ export const STATUS_FILTERS: readonly StatusFilter[] = [
   'rejected',
 ];
 
+/** ADR-065: the list is also filtered by the review state of the materials. */
+export type MaterialFilter = 'all' | 'pending' | 'returned';
+export const MATERIAL_FILTERS: readonly MaterialFilter[] = ['all', 'pending', 'returned'];
+
+export function isMaterialFilter(value: string): value is MaterialFilter {
+  return (MATERIAL_FILTERS as readonly string[]).includes(value);
+}
+
+export const MATERIAL_FILTER_LABEL: Record<MaterialFilter, MessageKey> = {
+  all: 'updatesList.filter.materialAll',
+  pending: 'updatesList.review.status.pending',
+  returned: 'updatesList.review.status.returned',
+};
+
 export function isStatusFilter(value: string): value is StatusFilter {
   return (STATUS_FILTERS as readonly string[]).includes(value);
 }
@@ -54,14 +68,16 @@ export const FLAG_LABEL: Record<UpdateFlag, MessageKey> = {
   FEATURE_REMOVED: 'updatesList.flags.FEATURE_REMOVED',
 };
 
-/** Query of the list endpoint: `all` leaves the status out, an empty site leaves the site out. */
+/** Query of the list endpoint: `all` leaves the status out (also the materials status), an empty site leaves the site out. */
 export function listQuery(
   status: StatusFilter,
   siteId: string,
   page: number,
+  materialStatus: MaterialFilter = 'all',
 ): Partial<UpdateListQuery> & { limit: number; offset: number } {
   return {
     ...(status === 'all' ? {} : { lineStatus: status }),
+    ...(materialStatus === 'all' ? {} : { materialStatus }),
     ...(siteId ? { siteId } : {}),
     limit: UPDATES_PAGE_SIZE,
     offset: (Math.max(page, 1) - 1) * UPDATES_PAGE_SIZE,

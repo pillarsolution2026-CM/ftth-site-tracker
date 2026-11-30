@@ -3872,7 +3872,9 @@
       "status": "Status",
       "all": "All",
       "site": "Site",
-      "allSites": "All sites"
+      "allSites": "All sites",
+      "materialStatus": "Materials status",
+      "materialAll": "Any"
     },
     "status": {
       "pending": "Awaiting review",
@@ -4332,6 +4334,110 @@
       "open": "Open",
       "back": "Back to my certificates",
       "version": "Version"
+    }
+  },
+  "installedMaterials": {
+    "title": "Materials",
+    "toggle": {
+      "show": "Show materials",
+      "hide": "Hide materials"
+    },
+    "counts": {
+      "total": "Total: {count}",
+      "pending": "Awaiting review: {count}",
+      "returned": "Returned: {count}",
+      "none": "No materials recorded"
+    },
+    "loading": "Loading the materials…",
+    "empty": "No materials recorded on this work yet",
+    "versionLine": "Version {n}: {quantity} {unit}",
+    "group": "Group: {main}",
+    "field": {
+      "quantity": "Quantity ({unit})",
+      "drumStart": "Drum start (m)",
+      "drumEnd": "Drum end (m)",
+      "bundleNo": "Bundle number",
+      "tubeColour": "Tube colour",
+      "address": "Address",
+      "required": "{label} (required)"
+    },
+    "view": {
+      "drum": "Drum: from {start} to {end} (difference {length})",
+      "bundleNo": "Bundle number: {value}",
+      "tubeColour": "Tube colour: {value}",
+      "address": "Address: {value}",
+      "returnReason": "Reason for the return:",
+      "rejectReason": "Reason for the rejection:"
+    },
+    "history": {
+      "title": "Versions and decisions ({count})",
+      "version": "Version {n}",
+      "removed": "The line was removed",
+      "savedBy": "Saved by {name}",
+      "decisionBy": "Decision by {name}"
+    },
+    "warning": {
+      "cable": "Blown cable in the materials ({materials}) differs from the blowing work ({works}).",
+      "patchCords": "The cabinet is short of {missing} patch cords (minimum {minimum}, recorded {recorded})."
+    },
+    "edit": {
+      "open": "Edit the materials",
+      "save": "Save the materials",
+      "cancel": "Cancel editing",
+      "add": "Add a material",
+      "pick": "Choose the material",
+      "addButton": "Add",
+      "remove": "Remove",
+      "removeLine": "Remove the material {name}",
+      "hint": "Fields marked «required» must be filled. Arabic digits are turned into Latin digits.",
+      "fixFirst": "Fix the errors marked below first.",
+      "nothingOffered": "No materials can be added to this work",
+      "notEditable": "Decided materials (approved or rejected) cannot be edited"
+    },
+    "live": {
+      "drumDifference": "Drum difference: {length} {unit}",
+      "drumMismatch": "The drum difference ({length}) is not the quantity ({quantity}). Correct the quantity or the drum numbers.",
+      "cable": "Blown cable in the materials ({materials}) is not the blowing work quantity ({works}). Correct the quantity.",
+      "patchCords": "Below the minimum: recorded {recorded}, needed {minimum}, short by {missing}. Correct the count.",
+      "blowing": "Blowing work quantity: {quantity}"
+    },
+    "problem": {
+      "quantityRequired": "Enter the quantity",
+      "quantityInvalid": "Enter a quantity above zero (up to 4 decimals)",
+      "drumBoth": "Enter the drum start and end together, or leave both empty",
+      "drumInvalid": "Enter a valid number (up to 4 decimals)",
+      "bundleNoInvalid": "Enter a bundle number from 1 to 999",
+      "required": "This field is required for this kind of material",
+      "notAllowed": "This field is not recorded for this kind of material: leave it empty",
+      "stale": "This line can no longer be edited (someone decided on it). Remove it from the list."
+    },
+    "reload": {
+      "button": "Load the latest and keep what I typed",
+      "done": "The latest version is loaded. What you typed is still here: check it and save again."
+    },
+    "review": {
+      "approveAll": "Approve all materials awaiting review ({count})",
+      "select": "Decision on the material {name}"
+    },
+    "conflict": {
+      "MATERIALS_CHANGED": "The materials of this work were changed by someone else after you opened them. Load the latest version and check what you typed.",
+      "NOT_OWN_UPDATE": "Only the supervisor who recorded this work can record its materials.",
+      "LINE_LOCKED": "This material can no longer be edited (approved, rejected, or not part of this work).",
+      "MATERIAL_NOT_OFFERED": "The material «{name}» is not offered for this work. Remove it and pick from the list.",
+      "DETAIL_INVALID": "A material detail is not right: {detail}.",
+      "DRUM_MISMATCH": "The drum difference ({drumLength}) is not the quantity ({quantity}). Correct the quantity or the drum numbers.",
+      "CABLE_MISMATCH": "Blown cable in the materials ({materials}) is not the blowing work quantity ({works}). Correct the quantity.",
+      "PATCH_CORDS_BELOW_MIN": "Below the minimum of patch cords: recorded {recorded}, needed {minimum}. Correct the count.",
+      "REASON_REQUIRED": "Rejecting, returning or changing an earlier decision needs a reason.",
+      "SAME_DECISION": "The material already has this decision."
+    },
+    "detail": {
+      "required": "{field} is required",
+      "not_allowed": "{field} is not recorded for this kind of material"
+    },
+    "cabinets": {
+      "title": "Cabinets short of patch cords",
+      "item": "Cabinet {cabinet} ({site}): short of {missing} patch cords"
     }
   }
 }
