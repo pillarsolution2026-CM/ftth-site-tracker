@@ -47,6 +47,7 @@ const line = (id: string, kind: MaterialKind, over: Partial<MaterialLine> = {}):
   removed: false,
   versionNo: 1,
   decisionCount: 0,
+  inCertificate: false,
   ...over,
 });
 
@@ -360,6 +361,16 @@ describe('planReview', () => {
     expect(reasonOf([box], [decide('box', 'approve')])).toBeNull();
   });
 
+  it('locks a line in a client certificate before the content of the decision (part 7-C)', () => {
+    const locked = { ...box, status: 'approved' as const, inCertificate: true };
+    for (const decision of [decide('box', 'approve'), decide('box', 'return', 'r')]) {
+      expect(reasonOf([locked], [decision])).toBe('LINE_IN_CERTIFICATE');
+    }
+    expect(reasonOf([{ ...locked, removed: true }], [decide('box', 'return', 'r')])).toBe(
+      'LINE_LOCKED',
+    );
+  });
+
   it('refuses approving a drum that does not match', () => {
     const bad = { ...abf, details: { ...NONE, drumStart: '0', drumEnd: '9' } };
     expect(reasonOf([bad], [decide('abf', 'approve')])).toBe('DRUM_MISMATCH');
@@ -401,6 +412,7 @@ describe('saveOwesCableCheck', () => {
     removed: false,
     versionNo: 1,
     decisionCount: 0,
+    inCertificate: false,
   });
   it('is owed while a blown cable can still be corrected, or when one is added', () => {
     expect(saveOwesCableCheck([cable('pending')], plan)).toBe(true);

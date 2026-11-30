@@ -51,6 +51,7 @@ const MESSAGES: Record<MaterialConflictReason, string> = {
   PATCH_CORDS_BELOW_MIN: 'The patch cords are below the minimum of the cabinet',
   REASON_REQUIRED: 'A reason is required',
   SAME_DECISION: 'The line already has this decision',
+  LINE_IN_CERTIFICATE: 'The line is in a client certificate; its decision is locked',
 };
 
 const conflict = ({ reason, details }: Refusal): AppError =>

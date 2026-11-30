@@ -190,6 +190,20 @@ function MaterialDecisions({
   );
 }
 
+/** The line is in a client certificate in force: locked. A mark and a word, never colour alone. */
+function InCertificateBadge() {
+  const { t } = useI18n();
+  return (
+    <span
+      data-in-certificate
+      className="inline-flex items-center gap-1 rounded-md border border-(--color-border) px-2 py-0.5 text-sm font-semibold"
+    >
+      <span aria-hidden="true">■</span>
+      {t('installedMaterials.badge.inCertificate')}
+    </span>
+  );
+}
+
 export function MaterialLineView({
   controller,
   line,
@@ -208,6 +222,7 @@ export function MaterialLineView({
       <span className="flex flex-wrap items-center gap-2">
         <MaterialStatusBadge status={line.status} />
         <span className="font-semibold">{line.name}</span>
+        {line.inCertificate ? <InCertificateBadge /> : null}
       </span>
       <span className="text-sm">
         <Ltr>{line.quantity}</Ltr> {line.unit}
@@ -228,7 +243,9 @@ export function MaterialLineView({
         </p>
       ) : null}
       <MaterialHistory line={line} />
-      {canReview ? <MaterialDecisions controller={controller} line={line} /> : null}
+      {canReview && !line.inCertificate ? (
+        <MaterialDecisions controller={controller} line={line} />
+      ) : null}
     </li>
   );
 }

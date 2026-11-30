@@ -85,6 +85,7 @@ interface MaterialDbRow {
   removed: boolean;
   version_no: number;
   decision_count: number;
+  in_certificate: boolean;
   versions: VersionJson[];
   decisions: DecisionJson[];
 }
@@ -111,6 +112,7 @@ function toRecord(row: MaterialDbRow): MaterialRecord {
       row.status === 'rejected' || row.status === 'returned'
         ? (row.decisions.at(-1)?.reason ?? null)
         : null,
+    inCertificate: row.in_certificate,
     versions: row.versions.map((version) => ({
       versionNo: version.versionNo,
       quantity: toDecimalText(version.quantity),
@@ -133,6 +135,7 @@ function toRecord(row: MaterialDbRow): MaterialRecord {
       removed: row.removed,
       versionNo: row.version_no,
       decisionCount: row.decision_count,
+      inCertificate: row.in_certificate,
     },
   };
 }
@@ -256,6 +259,8 @@ export class DrizzleInstalledMaterialsTx implements InstalledMaterialsTx {
       this.db,
       sql`SELECT ms.id, ms.name, ms.name_key, ms.unit, ms.kind, ms.specs, ms.main_group, ms.status,
                  ms.removed, ms.version_no, ms.decision_count,
+                 EXISTS (SELECT 1 FROM client_certificate_materials_in_force f
+                         WHERE f.material_id = ms.id) AS in_certificate,
                  (SELECT json_agg(json_build_object(
                      'versionNo', v.version_no, 'removed', v.removed,
                      'quantity', v.quantity::text, 'drumStart', v.drum_start::text,

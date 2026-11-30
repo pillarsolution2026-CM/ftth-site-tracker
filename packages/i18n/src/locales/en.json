@@ -4197,6 +4197,23 @@
         "sectorLetter": "Letter to the sector head",
         "handover": "Initial handover certificate"
       }
+    },
+    "materials": {
+      "title": "Materials used",
+      "name": "Material",
+      "unit": "Unit",
+      "quantity": "Quantity",
+      "live": "These rows are live and follow the draft; they freeze with the version when the certificate is issued.",
+      "frozen": "Materials frozen with version {version}.",
+      "empty": "No accepted materials in this selection.",
+      "loading": "Loading the materials…",
+      "notAccepted": "{count} materials are not accepted yet and are not in the sheet.",
+      "download": "Materials used in the certificate (Excel)",
+      "reasons": {
+        "NOT_ISSUED": "A draft has no materials sheet. Issue the certificate first.",
+        "VERSION_NOT_FOUND": "This version does not exist for the certificate.",
+        "NOTHING_OF_KIND": "This version has no materials."
+      }
     }
   },
   "contractorCertificates": {
@@ -4429,7 +4446,8 @@
       "CABLE_MISMATCH": "Blown cable in the materials ({materials}) is not the blowing work quantity ({works}). Correct the quantity.",
       "PATCH_CORDS_BELOW_MIN": "Below the minimum of patch cords: recorded {recorded}, needed {minimum}. Correct the count.",
       "REASON_REQUIRED": "Rejecting, returning or changing an earlier decision needs a reason.",
-      "SAME_DECISION": "The material already has this decision."
+      "SAME_DECISION": "The material already has this decision.",
+      "LINE_IN_CERTIFICATE": "The material is in a client certificate: its decision is locked."
     },
     "detail": {
       "required": "{field} is required",
@@ -4438,6 +4456,9 @@
     "cabinets": {
       "title": "Cabinets short of patch cords",
       "item": "Cabinet {cabinet} ({site}): short of {missing} patch cords"
+    },
+    "badge": {
+      "inCertificate": "In a certificate"
     }
   }
 }

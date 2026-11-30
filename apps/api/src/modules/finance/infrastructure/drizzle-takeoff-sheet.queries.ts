@@ -165,11 +165,18 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
     const [order] = await rowsOf<{
       id: string;
       number: string;
+      contract_number: string;
+      contract_name: string;
       central: string | null;
       governorate: string | null;
     }>(
       this.db,
-      sql`SELECT id, number, central, governorate FROM work_orders WHERE project_id = ${projectId}`,
+      sql`SELECT o.id, o.number, o.central, o.governorate, c.number AS contract_number,
+                 c.name AS contract_name
+          FROM work_orders o
+          JOIN projects p ON p.id = o.project_id
+          JOIN contracts c ON c.id = p.contract_id
+          WHERE o.project_id = ${projectId}`,
     );
     if (!order) return null;
     const sites = await rowsOf<{ id: string; name: string }>(
@@ -179,6 +186,8 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
           ORDER BY position, id`,
     );
     return {
+      contractNumber: order.contract_number,
+      contractTitle: order.contract_name,
       workOrderNumber: order.number,
       central: order.central,
       governorate: order.governorate,

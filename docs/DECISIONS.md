@@ -900,7 +900,13 @@ Today they are typed by hand in Word.
   - Bundle number among the cabinet's bundles: required on a bundle whose element belongs to a cabinet, and on a box with its tube colour. Address (box, cabinet) optional.
   - Patch cords, cumulative per cabinet, rejected out: minimum = LGX count + boxes with a BOX work line. A save that adds or changes patch cords below it is refused; anything else is accepted and the cabinet shows how many are missing.
 - **7-B … 7-D:** rules accepted with the plan (2026-11-30): materials reviewed per line like work lines; cable length = blowing length exactly, drum |end − start| = length exactly when entered; patch cords a cumulative minimum per cabinet; the sheet takes accepted materials of the certificate's scope that are not in an earlier one; cross-connection ports are sequential, GPS of the last accepted installation update, codes and the central side empty. Details are added with each part.
+- **7-C (the certificate's materials sheet):**
+  - It takes the approved material lines of the updates the scope picks (civil / installation part by the update's work type) that are in no other issued certificate; whole lines, frozen with the version at issue and revision. A draft shows them live.
+  - Rows: one per name and unit, summed; الصنف / الوحدة / الكمية / ملاحظات (empty), no prices, no codes; header and two signatures as the owner's sample.
+  - A taken line is locked. Materials never block a certificate: lines not accepted yet are only counted as a warning.
 
 **Contracts (7-A):** `packages/shared/src/materials/` and events `material.choice_set`, `material.base_changed`, `contract.materials_uploaded`, `contract.materials_removed`. Migration 0038.
 
 **Contracts (7-B):** `materials/installed-materials.ts` and events `update_materials.saved`, `update_material.decided`. Migration 0039.
+
+**Contracts (7-C):** `finance/certificate-materials.ts`; the issue / revision events also hold the materials. Migration 0040.

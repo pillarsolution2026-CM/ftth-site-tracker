@@ -40,6 +40,8 @@ export interface MaterialLine extends FrozenMaterial {
   removed: boolean;
   versionNo: number;
   decisionCount: number;
+  /** In a client certificate in force (part 7-C): its decision is locked. */
+  inCertificate: boolean;
 }
 
 /** A work line (role `work`) of the update; `quantity` is the one in force. */
@@ -281,6 +283,7 @@ export function planReview(
   for (const [index, { id, decision, reason }] of decisions.entries()) {
     const line = present.get(id);
     if (line === undefined) return { refusal: refuse('LINE_LOCKED', { index, id }) };
+    if (line.inCertificate) return { refusal: refuse('LINE_IN_CERTIFICATE', { index, id }) };
     const problem = refuseChange(line.status, { decision, reason });
     if (problem !== null) return { refusal: refuse(problem, { index, id }) };
     const drum = decision === 'approve' ? drumMismatch(line) : null;

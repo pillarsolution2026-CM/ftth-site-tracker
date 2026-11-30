@@ -48,7 +48,14 @@ function useCase(status: 'draft' | 'issued') {
   const queries: TakeoffSheetQueries = {
     sources: async () => [],
     networks: async () => [],
-    header: async () => ({ workOrderNumber: '13', central: null, governorate: null, sites: [] }),
+    header: async () => ({
+      contractNumber: 'c',
+      contractTitle: 'C',
+      workOrderNumber: '13',
+      central: null,
+      governorate: null,
+      sites: [],
+    }),
   };
   let written = 0;
   const workbook: TakeoffSheetWorkbook = {

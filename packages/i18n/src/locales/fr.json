@@ -4197,6 +4197,23 @@
         "sectorLetter": "Lettre au chef de secteur",
         "handover": "Certificat de remise initiale"
       }
+    },
+    "materials": {
+      "title": "Matériels utilisés",
+      "name": "Matériel",
+      "unit": "Unité",
+      "quantity": "Quantité",
+      "live": "Ces lignes sont en direct et suivent le brouillon ; elles sont figées avec la version à l'émission du décompte.",
+      "frozen": "Matériels figés avec la version {version}.",
+      "empty": "Aucun matériel accepté dans cette sélection.",
+      "loading": "Chargement des matériels…",
+      "notAccepted": "{count} matériels ne sont pas encore acceptés et ne figurent pas dans l'état.",
+      "download": "Matériels utilisés dans le décompte (Excel)",
+      "reasons": {
+        "NOT_ISSUED": "Un brouillon n'a pas d'état des matériels. Émettez d'abord le décompte.",
+        "VERSION_NOT_FOUND": "Cette version n'existe pas pour le décompte.",
+        "NOTHING_OF_KIND": "Cette version n'a aucun matériel."
+      }
     }
   },
   "contractorCertificates": {
@@ -4429,7 +4446,8 @@
       "CABLE_MISMATCH": "Le câble soufflé du matériel ({materials}) n’est pas la quantité de soufflage ({works}). Corrigez la quantité.",
       "PATCH_CORDS_BELOW_MIN": "Sous le minimum de cordons de brassage : saisi {recorded}, requis {minimum}. Corrigez le nombre.",
       "REASON_REQUIRED": "Rejeter, renvoyer ou changer une décision antérieure demande un motif.",
-      "SAME_DECISION": "Ce matériel a déjà cette décision."
+      "SAME_DECISION": "Ce matériel a déjà cette décision.",
+      "LINE_IN_CERTIFICATE": "Le matériel est dans un décompte client : sa décision est verrouillée."
     },
     "detail": {
       "required": "{field} est obligatoire",
@@ -4438,6 +4456,9 @@
     "cabinets": {
       "title": "Armoires à qui il manque des cordons de brassage",
       "item": "Armoire {cabinet} ({site}) : il manque {missing} cordons de brassage"
+    },
+    "badge": {
+      "inCertificate": "Dans un décompte"
     }
   }
 }

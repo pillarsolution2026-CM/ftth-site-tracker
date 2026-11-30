@@ -7,6 +7,8 @@ export interface SheetSourceRow extends SheetSource {
 }
 
 export interface SheetHeaderFacts {
+  contractNumber: string;
+  contractTitle: string;
   workOrderNumber: string;
   central: string | null;
   governorate: string | null;
