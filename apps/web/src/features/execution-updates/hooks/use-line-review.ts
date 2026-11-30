@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import type { MessageKey } from '@ftth/i18n';
 import type {
+  LineDecisionInput,
   LineReviewDecision,
   ReviewLinesRequest,
   UpdateListItem,
@@ -11,14 +11,21 @@ import type {
 import { ApiClientError, errorCodeOf, errorReasonOf } from '@/shared/api/bff-client';
 import { useCorrectLine, useReviewLines } from '../api/queries';
 import {
+  isLineMaterialProblem,
+  materialFailureOf,
+  type MaterialFailure,
+  type Message,
+} from '@/features/installed-materials/model/installed-materials-model';
+import {
   aboveWorkOrderItems,
   approvalsOf,
   buildCorrection,
   decisionInput,
   isConflictReason,
   lineKey,
+  materialTargetOf,
   reasonNeeded,
-  reviewErrorKey,
+  reviewMessage,
   type AboveWorkOrderItem,
   type CorrectionForm,
   type ReviewError,
@@ -30,12 +37,20 @@ export interface AboveWorkOrderWarning {
   request: ReviewLinesRequest;
 }
 
+/** A refused correction: its message and, when it names the line's materials, where it belongs. */
+export interface CorrectionFailure {
+  message: Message;
+  material: MaterialFailure | null;
+}
+
 /** What the list screen needs to review and correct lines (ADR-063). */
 export interface LineReviewController {
   selected: ReadonlySet<string>;
   busy: boolean;
   /** Error of a bulk approval or of the confirm; single-line errors are returned to the line. */
-  error: MessageKey | null;
+  error: Message | null;
+  /** A refused bulk approval that names a line's materials (ADR-066): shown on that line. */
+  lineErrors: ReadonlyMap<string, Message>;
   warning: AboveWorkOrderWarning | null;
   toggle: (updateId: string, lineNo: number) => void;
   setMany: (keys: readonly string[], on: boolean) => void;
@@ -43,24 +58,24 @@ export interface LineReviewController {
   approveSelected: () => Promise<void>;
   confirmAbove: () => Promise<void>;
   dismissWarning: () => void;
-  /** Resolves with an error message key, or null when done (or handed to the warning). */
+  /** Resolves with an error message, or null when done (or handed to the warning). */
   decide: (
     update: UpdateListItem,
     line: UpdateListLine,
     decision: LineReviewDecision,
     reason: string,
-  ) => Promise<MessageKey | null>;
+  ) => Promise<Message | null>;
   correct: (
     update: UpdateListItem,
     line: UpdateListLine,
     form: CorrectionForm,
-  ) => Promise<MessageKey | null>;
+  ) => Promise<CorrectionFailure | null>;
 }
 
 function toReviewError(error: unknown): ReviewError {
   const reason = errorReasonOf(error);
   if (error instanceof ApiClientError && error.code === 'CONFLICT' && isConflictReason(reason)) {
-    return { kind: 'reason', reason };
+    return { kind: 'reason', reason, details: error.details };
   }
   return { kind: 'code', code: errorCodeOf(error) };
 }
@@ -73,6 +88,7 @@ export function useLineReview(
   const correction = useCorrectLine(projectId);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<ReviewError | null>(null);
+  const [lineErrors, setLineErrors] = useState<ReadonlyMap<string, Message>>(new Map());
   const [warning, setWarning] = useState<AboveWorkOrderWarning | null>(null);
 
   /** Sends a request; resolves null on success or when the above-WO warning took over. */
@@ -92,10 +108,29 @@ export function useLineReview(
     }
   }
 
+  /**
+   * A materials refusal of an approval belongs to its line: the one the server names, else the
+   * only one sent; with several lines and no name it stays on top.
+   */
+  function showBulkFailure(failure: ReviewError, sent: readonly LineDecisionInput[]) {
+    if (failure.kind === 'reason' && isLineMaterialProblem(failure.reason)) {
+      const only = sent.length === 1 ? sent[0] : undefined;
+      const target =
+        materialTargetOf(failure) ??
+        (only ? { updateId: only.updateId, lineNo: only.lineNo } : null);
+      if (target) {
+        setLineErrors(new Map([[lineKey(target.updateId, target.lineNo), reviewMessage(failure)]]));
+        return;
+      }
+    }
+    setError(failure);
+  }
+
   return {
     selected,
     busy: review.isPending || correction.isPending,
-    error: error ? reviewErrorKey(error) : null,
+    error: error ? reviewMessage(error) : null,
+    lineErrors,
     warning,
     toggle: (updateId, lineNo) => {
       const key = lineKey(updateId, lineNo);
@@ -119,34 +154,37 @@ export function useLineReview(
       const decisions = approvalsOf(items ?? [], selected);
       if (decisions.length === 0) return;
       setError(null);
+      setLineErrors(new Map());
       const failure = await send({ decisions, confirmAboveWorkOrder: false });
-      if (failure) setError(failure);
-      else setSelected(new Set());
+      if (!failure) setSelected(new Set());
+      else showBulkFailure(failure, decisions);
     },
     confirmAbove: async () => {
       if (!warning) return;
       setError(null);
+      setLineErrors(new Map());
       const failure = await send({ ...warning.request, confirmAboveWorkOrder: true });
       if (failure) {
         setWarning(null);
-        setError(failure);
+        showBulkFailure(failure, warning.request.decisions);
       } else setSelected(new Set());
     },
     dismissWarning: () => setWarning(null),
     decide: async (update, line, decision, reason) => {
       if (reasonNeeded(decision, line.review) && reason.trim() === '') {
-        return reviewErrorKey({ kind: 'reasonMissing' });
+        return reviewMessage({ kind: 'reasonMissing' });
       }
       setError(null);
+      setLineErrors(new Map());
       const failure = await send({
         decisions: [decisionInput(update.id, line, decision, reason)],
         confirmAboveWorkOrder: false,
       });
-      return failure ? reviewErrorKey(failure) : null;
+      return failure ? reviewMessage(failure) : null;
     },
     correct: async (update, line, form) => {
-      const built = buildCorrection(line, form, line.review?.decisionCount ?? 0);
-      if (!built.ok) return built.error;
+      const built = buildCorrection(line, form, update.hasCabinet, line.review?.decisionCount ?? 0);
+      if (!built.ok) return { message: built.error, material: built.material };
       try {
         await correction.mutateAsync({
           updateId: update.id,
@@ -155,7 +193,8 @@ export function useLineReview(
         });
         return null;
       } catch (caught) {
-        return reviewErrorKey(toReviewError(caught));
+        const refused = toReviewError(caught);
+        return { message: reviewMessage(refused), material: materialFailureOf(caught) };
       }
     },
   };

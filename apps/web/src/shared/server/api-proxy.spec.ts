@@ -540,27 +540,20 @@ describe('createApiProxy', () => {
     ]);
   });
 
-  it('allows exactly the installed-materials routes (ADR-065 part 7-B)', () => {
+  it('allows only the cabinet warnings and the decisions as review routes (ADR-066)', () => {
     const U = '7a000000-0000-4000-8000-000000000001';
-    expect(upstreamPath([PROJECT, 'execution-updates', U, 'materials'])).toBe(
-      `/projects/${PROJECT}/execution-updates/${U}/materials`,
-    );
-    expect(upstreamPath([PROJECT, 'execution-review', 'updates', U, 'materials'])).toBe(
-      `/projects/${PROJECT}/execution-review/updates/${U}/materials`,
-    );
     expect(upstreamPath([PROJECT, 'cabinet-materials'])).toBe(
       `/projects/${PROJECT}/cabinet-materials`,
     );
-    expect(upstreamPath([PROJECT, 'execution-review', 'updates', 'x', 'materials'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'execution-review', 'decisions'])).toBe(
+      `/projects/${PROJECT}/execution-review/decisions`,
+    );
+    expect(upstreamPath([PROJECT, 'execution-review', 'updates', U, 'materials'])).toBeNull();
     expect(upstreamPath([PROJECT, 'execution-review', 'updates', U])).toBeNull();
-    expect(upstreamPath([PROJECT, 'execution-review', 'updates', U, 'lines'])).toBeNull();
-    expect(
-      upstreamPath([PROJECT, 'execution-review', 'updates', U, 'materials', 'more']),
-    ).toBeNull();
     expect(upstreamPath([PROJECT, 'cabinet-materials', 'x'])).toBeNull();
   });
 
-  it('takes the right methods on the installed-materials routes (ADR-065 part 7-B)', async () => {
+  it('takes the right methods on the materials routes (ADR-066: no material write of its own)', async () => {
     const proxy = createApiProxy({ apiUrl, session: session('access-1') });
     const U = '7a000000-0000-4000-8000-000000000001';
     const attempt = async (method: string, segments: string[]) =>
@@ -577,23 +570,17 @@ describe('createApiProxy', () => {
     const update = [PROJECT, 'execution-updates', U, 'materials'];
     const review = [PROJECT, 'execution-review', 'updates', U, 'materials'];
     const cabinets = [PROJECT, 'cabinet-materials'];
+    expect(await attempt('PUT', update)).toBe(405);
     expect(await attempt('POST', update)).toBe(405);
     expect(await attempt('DELETE', update)).toBe(405);
-    expect(await attempt('PUT', review)).toBe(405);
-    expect(await attempt('GET', review)).toBe(405);
+    expect(await attempt('POST', review)).toBe(404);
+    expect(await attempt('PUT', review)).toBe(404);
     expect(await attempt('POST', cabinets)).toBe(405);
     expect(await attempt('PUT', cabinets)).toBe(405);
-    expect(await attempt('PUT', [PROJECT, 'execution-updates', U, 'materials', 'x'])).toBe(405);
     expect(await attempt('PUT', [PROJECT, 'execution-updates', U, 'other'])).toBe(405);
     expect(seen).toHaveLength(0);
-    expect(await attempt('GET', update)).toBe(200);
-    expect(await attempt('PUT', update)).toBe(200);
-    expect(await attempt('POST', review)).toBe(200);
     expect(await attempt('GET', cabinets)).toBe(200);
     expect(seen.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
-      `GET /projects/${PROJECT}/execution-updates/${U}/materials`,
-      `PUT /projects/${PROJECT}/execution-updates/${U}/materials`,
-      `POST /projects/${PROJECT}/execution-review/updates/${U}/materials`,
       `GET /projects/${PROJECT}/cabinet-materials`,
     ]);
   });
