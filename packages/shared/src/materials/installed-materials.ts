@@ -221,6 +221,8 @@ export const InstalledMaterialSchema = z.object({
   /** `returned` = the supervisor must save it again; saving it makes it pending. */
   status: LineReviewStatusSchema,
   reason: z.string().nullable(),
+  /** In a client certificate in force (7-C): decisions and edits are locked. */
+  inCertificate: z.boolean(),
   versions: z.array(InstalledMaterialVersionSchema),
   decisions: z.array(InstalledMaterialDecisionSchema),
 });
@@ -333,6 +335,7 @@ export type ReviewUpdateMaterialsRequest = z.infer<typeof ReviewUpdateMaterialsR
  *   blowing works (unless it adds none and the recorded ones are no longer editable), and on approving a blown cable while it is so (a blowing line corrected later).
  * - PATCH_CORDS_BELOW_MIN: details.minimum, recorded. Only on a save that adds or changes a patch
  *   cord line; everything else is accepted and the cabinet shows the warning.
+ * - LINE_IN_CERTIFICATE: the line is in an issued client certificate (review).
  * - REASON_REQUIRED / SAME_DECISION: as for work lines (changing an earlier decision).
  */
 export const MATERIAL_CONFLICT_REASONS = [
@@ -346,6 +349,7 @@ export const MATERIAL_CONFLICT_REASONS = [
   'PATCH_CORDS_BELOW_MIN',
   'REASON_REQUIRED',
   'SAME_DECISION',
+  'LINE_IN_CERTIFICATE',
 ] as const;
 export type MaterialConflictReason = (typeof MATERIAL_CONFLICT_REASONS)[number];
 

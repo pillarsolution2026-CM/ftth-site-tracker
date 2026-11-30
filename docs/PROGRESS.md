@@ -653,5 +653,6 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-B not checked:** the screens in a browser.
 - **Part 7-B limit:** a cabinet or box added by As-Built is not in the design, so it has no cabinet key (same as the certificates): no bundle number asked and no patch cord total.
 - **Part 7-B tests:** shared, API unit and web suites; `installed-materials.int-spec.ts` 21 passed.
+- **Part 7-B merged:** PR #91 (merge dc5d312), on staging, 2026-11-30.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.
