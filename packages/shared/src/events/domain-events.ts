@@ -166,5 +166,13 @@ export const EVENT_TYPES = {
   contractorCertificateDraftDeleted: 'contractor_certificate.draft_deleted',
   contractorCertificateIssued: 'contractor_certificate.issued',
   contractorCertificateRevised: 'contractor_certificate.revised',
+  /** ADR-065. Payload: key, name, before / after {kind, specs, main} | null (null = back to the rule). */
+  materialChoiceSet: 'material.choice_set',
+  /** ADR-065. Payload: key, name, unit, active. */
+  materialBaseChanged: 'material.base_changed',
+  /** ADR-065. Payload: fileName, sha256, rowCount. */
+  contractMaterialsUploaded: 'contract.materials_uploaded',
+  /** ADR-065. The contract goes back to the base list. Payload: fileName, sha256 of the sheet left. */
+  contractMaterialsRemoved: 'contract.materials_removed',
 } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];
