@@ -55,6 +55,8 @@ const CABINET_MATERIALS = 'cabinet-materials';
 const CONTRACTOR_CERTIFICATES = 'contractor-certificates';
 // ADR-067: the recording screen of the web uses the same sync contract as the phone.
 const SYNC_RESOURCE = 'sync';
+// ADR-068: the cross-connection sheets are two exact GET routes.
+const CROSS_CONNECTION = 'cross-connection';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 // `range` lets PMTiles clients read byte ranges of `…/tiles.pmtiles` (the API answers 206).
@@ -191,6 +193,20 @@ function syncMethodOk(segments: readonly string[], method: string): boolean {
   return segments[1] !== SYNC_RESOURCE || syncMethod(segments) === method;
 }
 
+/** ADR-068: `[p, 'cross-connection']` (the list) and `[p, 'cross-connection', <site uuid>, 'sheet.xlsx']`, GET only. */
+function crossConnectionPath(segments: readonly string[]): string | null {
+  const [projectId, , siteId, file] = segments;
+  if (segments.length === 2) return `/projects/${projectId}/cross-connection`;
+  if (segments.length === 4 && siteId !== undefined && UUID.test(siteId) && file === 'sheet.xlsx') {
+    return `/projects/${projectId}/cross-connection/${siteId}/sheet.xlsx`;
+  }
+  return null;
+}
+
+function crossConnectionMethodOk(segments: readonly string[], method: string): boolean {
+  return segments[1] !== CROSS_CONNECTION || method === 'GET';
+}
+
 /** A photo chunk is raw bytes: the only mutation that is neither JSON nor multipart. */
 function mutationMediaTypes(segments: readonly string[]): readonly string[] {
   return segments[1] === SYNC_RESOURCE && syncMethod(segments) === 'PUT'
@@ -209,6 +225,7 @@ export function upstreamPath(segments: readonly string[]): string | null {
   if (resource === CABINET_MATERIALS) return cabinetMaterialsPath(segments);
   if (resource === CONTRACTOR_CERTIFICATES) return contractorCertificatePath(segments);
   if (resource === SYNC_RESOURCE) return syncPath(segments);
+  if (resource === CROSS_CONNECTION) return crossConnectionPath(segments);
   if (!resource || !ALLOWED_RESOURCES.has(resource)) return null;
   const all = [projectId, resource, ...rest];
   // "." and ".." match the safe pattern but would climb out of the prefix.
@@ -326,7 +343,8 @@ export function createApiProxy(deps: ProxyDeps) {
         supervisorSitesMethodOk(segments, request.method) &&
         reviewMethodOk(segments, request.method) &&
         contractorCertificateMethodOk(segments, request.method) &&
-        syncMethodOk(segments, request.method)
+        syncMethodOk(segments, request.method) &&
+        crossConnectionMethodOk(segments, request.method)
       )
     ) {
       return errorResponse(405, 'FORBIDDEN', 'Method not allowed');

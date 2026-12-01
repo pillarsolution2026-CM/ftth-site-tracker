@@ -294,7 +294,8 @@
     "contractors": "Sous-traitants",
     "supervisorSites": "Sites des superviseurs",
     "updates": "Travaux enregistrés",
-    "record": "Enregistrer des travaux"
+    "record": "Enregistrer des travaux",
+    "crossConnection": "Cross-connexion"
   },
   "supervisorSites": {
     "title": "Sites des superviseurs",
@@ -4582,5 +4583,60 @@
       "openEdit": "Ouvrir pour modifier",
       "openEditHint": "Enregistrez ou videz d’abord le formulaire : un enregistrement refusé s’ouvre seulement dans un formulaire vide."
     }
+  },
+  "crossConnection": {
+    "title": "Cross-connexion",
+    "hint": "La feuille de chaque armoire sur le modèle du système, lue en direct à partir du travail accepté. Ce qui manque reste vide et figure dans la liste des manques.",
+    "empty": "Aucun dessin secondaire n'est encore publié : pas d'armoire à afficher.",
+    "noMatch": "Aucun manque ne correspond à la recherche.",
+    "search": "Recherche (armoire, boîte, commentaire)",
+    "reasonFilter": "Motif",
+    "allReasons": "Tous les motifs",
+    "list": "Armoires",
+    "boxes": "{count} boîtes",
+    "complete": "Complet",
+    "missingCount": "{count} manquant(s)",
+    "download": "Télécharger Excel",
+    "show": "Afficher les manques",
+    "hide": "Masquer les manques",
+    "missingList": "Manques de l'armoire {name}",
+    "cabinetItself": "L'armoire",
+    "box": "Boîte",
+    "field": {
+      "cabinet_gps": "GPS de l'armoire",
+      "feeder_cable": "Câble d'alimentation",
+      "feeder_bundle": "Faisceau d'alimentation",
+      "odf1": "ODF1",
+      "odf2": "ODF2",
+      "lgx": "LGX",
+      "box_number": "Numéro de boîte",
+      "box": "Boîte",
+      "box_gps": "GPS de la boîte",
+      "box_cable": "Câble de la boîte",
+      "box_bundle": "Faisceau de la boîte"
+    },
+    "reason": {
+      "not_recorded": "Pas encore enregistré",
+      "pending_review": "En attente de relecture QC",
+      "returned": "Renvoyé au superviseur",
+      "rejected": "Rejeté",
+      "no_gps": "Enregistré sans position GPS",
+      "unclear": "Plusieurs valeurs différentes enregistrées",
+      "no_route": "Aucun tracé général ne se termine à l'armoire",
+      "several_routes": "Plusieurs tracés généraux se terminent à l'armoire",
+      "bad_number": "Le numéro de boîte du dessin est invalide",
+      "duplicate_number": "Le numéro de boîte est en double dans le dessin",
+      "mixed": "Les boîtes ont des valeurs différentes",
+      "short": "Moins de sorties LGX enregistrées que de boîtes",
+      "too_many_cores": "Le câble a plus de fibres qu'une cassette n'a de ports",
+      "no_tube_colour": "La couleur du tube n'est pas enregistrée",
+      "no_bundle_number": "Le numéro du faisceau n'est pas enregistré",
+      "bundle_not_recorded": "Le faisceau n'est pas encore enregistré"
+    },
+    "comment": "Commentaire du relecteur",
+    "workDate": "Date des travaux",
+    "openUpdates": "Ouvrir le travail enregistré",
+    "fieldColumn": "Champ",
+    "reasonColumn": "Motif"
   }
 }

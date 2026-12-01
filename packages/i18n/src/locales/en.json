@@ -294,7 +294,8 @@
     "contractors": "Subcontractors",
     "supervisorSites": "Supervisor sites",
     "updates": "Recorded work",
-    "record": "Record work"
+    "record": "Record work",
+    "crossConnection": "Cross-connection"
   },
   "supervisorSites": {
     "title": "Sites of the supervisors",
@@ -4582,5 +4583,60 @@
       "openEdit": "Open for editing",
       "openEditHint": "Save or clear the form first: a refused save opens only into an empty form."
     }
+  },
+  "crossConnection": {
+    "title": "Cross-connection",
+    "hint": "The sheet of each cabinet on the system template, read live from the accepted work. What is not there stays empty and appears in the missing list.",
+    "empty": "No secondary drawing is published yet, so there are no cabinets to show.",
+    "noMatch": "No missing item matches the search.",
+    "search": "Search (cabinet, box, comment)",
+    "reasonFilter": "Reason",
+    "allReasons": "All reasons",
+    "list": "Cabinets",
+    "boxes": "{count} boxes",
+    "complete": "Complete",
+    "missingCount": "{count} missing",
+    "download": "Download Excel",
+    "show": "Show missing",
+    "hide": "Hide missing",
+    "missingList": "Missing in cabinet {name}",
+    "cabinetItself": "The cabinet",
+    "box": "Box",
+    "field": {
+      "cabinet_gps": "Cabinet GPS",
+      "feeder_cable": "Feeder cable",
+      "feeder_bundle": "Feeder bundle",
+      "odf1": "ODF1",
+      "odf2": "ODF2",
+      "lgx": "LGX",
+      "box_number": "Box number",
+      "box": "Box",
+      "box_gps": "Box GPS",
+      "box_cable": "Box cable",
+      "box_bundle": "Box bundle"
+    },
+    "reason": {
+      "not_recorded": "Not recorded yet",
+      "pending_review": "Waiting for QC review",
+      "returned": "Returned to the supervisor",
+      "rejected": "Rejected",
+      "no_gps": "Recorded without a GPS fix",
+      "unclear": "Several different values are recorded",
+      "no_route": "No General route ends at the cabinet",
+      "several_routes": "Several General routes end at the cabinet",
+      "bad_number": "The box number in the drawing is not valid",
+      "duplicate_number": "The box number is duplicated in the drawing",
+      "mixed": "The boxes have different values",
+      "short": "Fewer LGX outputs recorded than boxes",
+      "too_many_cores": "The cable has more cores than a cassette has ports",
+      "no_tube_colour": "The tube colour is not recorded",
+      "no_bundle_number": "The bundle number is not recorded",
+      "bundle_not_recorded": "The bundle is not recorded yet"
+    },
+    "comment": "Reviewer comment",
+    "workDate": "Work date",
+    "openUpdates": "Open the recorded work",
+    "fieldColumn": "Field",
+    "reasonColumn": "Reason"
   }
 }
