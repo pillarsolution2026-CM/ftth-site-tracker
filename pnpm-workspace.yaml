@@ -1,3 +1,11 @@
 packages:
   - apps/*
   - packages/*
+
+# WatermelonDB's Android JSI build (CMake) finds React Native next to itself in node_modules
+# (flat layout). It does not declare it as a peer, so pnpm would not link it there and the
+# native build fails ("Cannot find source file .../react-native/ReactCommon/jsi/jsi/jsi.cpp").
+packageExtensions:
+  '@nozbe/watermelondb':
+    peerDependencies:
+      react-native: '*'

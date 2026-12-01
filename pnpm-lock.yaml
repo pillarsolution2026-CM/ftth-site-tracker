@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-PKil+UK8rq01Hs2jlLLiYaXQhePxPBtf9A+c3K6Gkwc=
+
 importers:
 
   .:
@@ -161,7 +163,7 @@ importers:
         version: 2.4.0
       '@nozbe/watermelondb':
         specifier: 0.28.0
-        version: 0.28.0
+        version: 0.28.0(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))
       '@react-native-community/netinfo':
         specifier: 12.0.1
         version: 12.0.1(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1993,6 +1995,8 @@ packages:
   '@nozbe/watermelondb@0.28.0':
     resolution: {integrity: sha512-40ttcqPOLCTGnbfCQAXSEo8J4KlH/QQhwTfTb9E21CyX/driMEZueiJSI2rSkHICZrI2vnu52aRubNbI3UAzQQ==}
     engines: {node: '>=18'}
+    peerDependencies:
+      react-native: '*'
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
@@ -9549,13 +9553,14 @@ snapshots:
 
   '@nozbe/sqlite@3.46.0': {}
 
-  '@nozbe/watermelondb@0.28.0':
+  '@nozbe/watermelondb@0.28.0(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))':
     dependencies:
       '@babel/runtime': 7.26.0
       '@nozbe/simdjson': 3.9.4
       '@nozbe/sqlite': 3.46.0
       hoist-non-react-statics: 3.3.2
       lokijs: '@nozbe/lokijs@1.5.12-wmelon6'
+      react-native: 0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
       rxjs: 7.8.2
       sql-escape-string: 1.1.0
 
