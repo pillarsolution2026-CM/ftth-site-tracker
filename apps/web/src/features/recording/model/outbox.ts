@@ -42,6 +42,8 @@ export interface OutboxEntry {
 
 export interface OutboxStore {
   list(userId: string, projectId: string): Promise<OutboxEntry[]>;
+  /** Every entry of one user, in any project (the sign-out asks whether work is unsent). */
+  listForUser(userId: string): Promise<OutboxEntry[]>;
   put(entry: OutboxEntry): Promise<void>;
   remove(userId: string, projectId: string, id: string): Promise<void>;
 }
@@ -55,6 +57,11 @@ export function createMemoryOutbox(): OutboxStore {
     list: async (userId, projectId) =>
       [...entries.values()]
         .filter((entry) => entry.userId === userId && entry.projectId === projectId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((entry) => structuredClone(entry)),
+    listForUser: async (userId) =>
+      [...entries.values()]
+        .filter((entry) => entry.userId === userId)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .map((entry) => structuredClone(entry)),
     put: async (entry) => {
@@ -95,6 +102,13 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/**
+ * The keys are `user|project|id`, so the entries of one user (or one user and project) are one
+ * contiguous key range: a read never loads the photos of anybody else. (`|` and U+FFFF never
+ * occur inside a UUID, so a user whose id starts like another one is not in the range.)
+ */
+const prefixRange = (prefix: string): IDBKeyRange => IDBKeyRange.bound(prefix, `${prefix}￿`);
+
 /** The outbox over IndexedDB; `factory` is injectable for tests. */
 export function createIndexedDbOutbox(factory: IDBFactory): OutboxStore {
   let opened: Promise<IDBDatabase> | null = null;
@@ -112,16 +126,18 @@ export function createIndexedDbOutbox(factory: IDBFactory): OutboxStore {
     });
     return opened;
   };
+  const readRange = async (db: IDBDatabase, prefix: string): Promise<OutboxEntry[]> => {
+    const all = await request<StoredEntry[]>(
+      db.transaction(STORE, 'readonly').objectStore(STORE).getAll(prefixRange(prefix)),
+    );
+    return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(withoutKey);
+  };
   return {
     async list(userId, projectId) {
-      const db = await open();
-      const all = await request<StoredEntry[]>(
-        db.transaction(STORE, 'readonly').objectStore(STORE).getAll(),
-      );
-      return all
-        .filter((entry) => entry.userId === userId && entry.projectId === projectId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        .map(withoutKey);
+      return readRange(await open(), `${userId}|${projectId}|`);
+    },
+    async listForUser(userId) {
+      return readRange(await open(), `${userId}|`);
     },
     async put(entry) {
       const db = await open();

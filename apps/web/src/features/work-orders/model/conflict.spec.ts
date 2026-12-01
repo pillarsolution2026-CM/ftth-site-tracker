@@ -23,6 +23,22 @@ describe('workOrderConflictOf', () => {
     }
   });
 
+  it('recognises QUANTITY_BELOW_INVOICED with its figures (ADR-069)', () => {
+    expect(
+      workOrderConflictOf(
+        new ApiClientError('CONFLICT', 409, {
+          reason: 'QUANTITY_BELOW_INVOICED',
+          code: 'C-001',
+          invoicedQuantity: '30',
+          requestedQuantity: '20',
+        }),
+      ),
+    ).toEqual({
+      reason: 'QUANTITY_BELOW_INVOICED',
+      params: { code: 'C-001', invoicedQuantity: '30', requestedQuantity: '20' },
+    });
+  });
+
   it('still ignores unknown reasons and other errors', () => {
     expect(workOrderConflictOf(new ApiClientError('CONFLICT', 409, { reason: 'X' }))).toBeNull();
     expect(workOrderConflictOf(new ApiClientError('NOT_FOUND', 404))).toBeNull();

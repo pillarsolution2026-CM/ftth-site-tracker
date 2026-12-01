@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPrintableLine } from '../common/safe-input.js';
 import { ItemGroupSchema } from '../contracts/item-groups.js';
 import {
   CurrencyCodeSchema,
@@ -30,20 +31,24 @@ export type WorkOrderSource = z.infer<typeof WorkOrderSourceSchema>;
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 
+/** A one-line fact printed on documents: no control characters (ADR-069). */
+const line = (max: number) =>
+  z.string().trim().max(max).refine(isPrintableLine, 'Invalid character');
+
 /** Header fields of a work order (أمر التكليف). Only `number` is required (ADR-011 assumption). */
 export const WorkOrderHeaderInputSchema = z.object({
-  number: z.string().trim().min(1).max(64),
+  number: line(64).min(1),
   title: optionalText(200),
   /** Calendar date `YYYY-MM-DD` printed on the work order. */
   issuedOn: z.iso.date().nullable().optional(),
   notes: optionalText(4000),
   /** The work order's central (سنترال), one per work order (ADR-049). */
-  central: optionalText(200),
+  central: line(200).nullable().optional(),
   /**
    * The work order's governorate (المحافظة), typed once next to the central by the PM / admin
    * (ADR-063, owner 2026-11-28); printed on the takeoff sheets and certificate documents.
    */
-  governorate: optionalText(200),
+  governorate: line(200).nullable().optional(),
   /**
    * علاوة % of this work order's place (owner 2026-11-29: some places have one, others not);
    * null = no allowance line. PM / admin. Certificates freeze it at issue.

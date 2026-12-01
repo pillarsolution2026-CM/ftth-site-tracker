@@ -7,6 +7,8 @@ import { Select } from '@/shared/ui/form-controls';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { ProjectAccessProvider } from '../hooks/project-access-context';
+import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
+import type { SignOutConfirmState } from '@/features/auth/hooks/use-sign-out';
 import { useProjectShell } from '../hooks/use-project-shell';
 import type { ProjectAccess } from '../model/project-access';
 
@@ -19,6 +21,8 @@ export interface ProjectShellViewProps {
   loggingOut: boolean;
   onSwitchProject: (projectId: string) => void;
   onLogout: () => void;
+  /** Asked before signing out with unsent recordings (ADR-069). */
+  signOutConfirm?: SignOutConfirmState;
   children: ReactNode;
 }
 
@@ -32,6 +36,7 @@ export function ProjectShellView({
   loggingOut,
   onSwitchProject,
   onLogout,
+  signOutConfirm = null,
   children,
 }: ProjectShellViewProps) {
   const { t } = useI18n();
@@ -43,6 +48,7 @@ export function ProjectShellView({
   const hasCurrent = projects.some((project) => project.id === projectId);
   return (
     <div className="flex w-full flex-col gap-4 md:flex-row md:items-start">
+      {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
       <aside className="flex shrink-0 flex-col gap-3 rounded-lg border border-(--color-border) p-3 md:sticky md:top-4 md:w-60">
         {projects.length > 0 ? (
           <Select
@@ -108,6 +114,7 @@ export function ProjectShell({ projectId, children }: { projectId: string; child
         loggingOut={shell.loggingOut}
         onSwitchProject={shell.switchProject}
         onLogout={shell.onLogout}
+        signOutConfirm={shell.signOutConfirm}
       >
         {children}
       </ProjectShellView>

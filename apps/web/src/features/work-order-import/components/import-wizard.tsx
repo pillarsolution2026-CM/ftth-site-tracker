@@ -1,7 +1,7 @@
 'use client';
 
 import type { Dispatch, ReactNode } from 'react';
-import { WORK_ORDER_REQUIRED_IMPORT_FIELDS } from '@ftth/shared';
+import { WORK_ORDER_REQUIRED_IMPORT_FIELDS, XLSX_IMPORT_MAX_BYTES } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { ErrorNotice } from '@/shared/ui/error-notice';
@@ -9,6 +9,7 @@ import { Input } from '@/shared/ui/input';
 import { Checkbox, Textarea } from '@/shared/ui/form-controls';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
+import { formatBytes } from '@/shared/lib/format';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
 import { contractErrorKey } from '@/features/contracts/model/contract-forms';
@@ -39,8 +40,10 @@ function UploadStep({
   progress,
   fileName,
   errorCode,
+  tooBig,
   onFileChange,
 }: Pick<Wizard, 'reading' | 'progress' | 'onFileChange'> & {
+  tooBig: boolean;
   fileName: string | null;
   errorCode: ClientErrorCode | null;
 }) {
@@ -49,6 +52,11 @@ function UploadStep({
     <Card className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t('import.upload.title')}</h2>
       <p>{t('import.upload.explain')}</p>
+      {tooBig ? (
+        <Notice kind="error">
+          {t('import.upload.tooBig', { max: formatBytes(XLSX_IMPORT_MAX_BYTES) })}
+        </Notice>
+      ) : null}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
       <label htmlFor="import-file" className="text-sm font-medium">
         {t('import.upload.choose')}
@@ -194,6 +202,7 @@ export function ImportWizardView({
         progress={wizard.progress}
         fileName={wizard.file?.name ?? null}
         errorCode={wizard.previewErrorCode}
+        tooBig={wizard.fileTooBig}
         onFileChange={wizard.onFileChange}
       />
       {preview && draft ? (

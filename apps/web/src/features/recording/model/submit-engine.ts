@@ -2,6 +2,7 @@ import {
   EXECUTION_LIMITS,
   OpRejectionCodeSchema,
   PhotoUploadStatusSchema,
+  SESSION_CHANGED,
   type OpRejectionCode,
   type PhotoUploadStatus,
   type SyncPushRequest,
@@ -10,19 +11,29 @@ import {
 import { ApiClientError } from '@/shared/api/bff-client';
 import type { OutboxEntry, OutboxStore } from './outbox';
 
-/** The four calls of the sync contract the web uses (the same as the phone, ADR-067). */
+/**
+ * The three calls of the sync contract the web sends from the outbox (the same as the phone,
+ * ADR-067). `expectedUser` is the user who recorded the entry (ADR-069): the server answers 409
+ * SESSION_CHANGED when somebody else is signed in now.
+ */
 export interface RecordingTransport {
-  push(projectId: string, request: SyncPushRequest): Promise<SyncPushResponse>;
-  photoStatus(projectId: string, photoId: string): Promise<PhotoUploadStatus>;
+  push(
+    projectId: string,
+    request: SyncPushRequest,
+    expectedUser: string,
+  ): Promise<SyncPushResponse>;
+  photoStatus(projectId: string, photoId: string, expectedUser: string): Promise<PhotoUploadStatus>;
   putChunk(
     projectId: string,
     photoId: string,
     offset: number,
     bytes: Uint8Array,
+    expectedUser: string,
   ): Promise<PhotoUploadStatus>;
 }
 
-export type WaitReason = 'network' | 'server' | 'session';
+/** `otherUser`: another person signed in on this browser; the entry waits for its own user. */
+export type WaitReason = 'network' | 'server' | 'session' | 'otherUser';
 
 /**
  * What one run of an entry came to.
@@ -55,8 +66,21 @@ export interface EngineDeps {
 
 class PhotoGivenUp extends Error {}
 
+/** A 409 that says another user is signed in: not a refusal, not a moved offset. */
+export function isSessionChanged(error: unknown): boolean {
+  if (!(error instanceof ApiClientError) || error.status !== 409) return false;
+  const details = error.details;
+  return (
+    typeof details === 'object' &&
+    details !== null &&
+    'reason' in details &&
+    details.reason === SESSION_CHANGED
+  );
+}
+
 function classify(error: unknown, phase: 'push' | 'photo'): EntryOutcome {
   if (!(error instanceof ApiClientError)) return { kind: 'waiting', reason: 'server' };
+  if (isSessionChanged(error)) return { kind: 'waiting', reason: 'otherUser' };
   if (error.code === 'NETWORK') return { kind: 'waiting', reason: 'network' };
   if (error.status === 401) return { kind: 'waiting', reason: 'session' };
   if (error.status === 429 || error.status >= 500) return { kind: 'waiting', reason: 'server' };
@@ -72,7 +96,10 @@ export function discardKind(
   if (entry.applied) return entry.lastError === 'PHOTO_FAILED' ? 'photoGivenUp' : null;
   if (entry.refused) return 'plain';
   const waiting =
-    entry.lastError === 'network' || entry.lastError === 'server' || entry.lastError === 'session';
+    entry.lastError === 'network' ||
+    entry.lastError === 'server' ||
+    entry.lastError === 'session' ||
+    entry.lastError === 'otherUser';
   // The push ended without an answer: the server may already hold the recording.
   return waiting ? 'maybeReceived' : 'plain';
 }
@@ -98,23 +125,32 @@ async function uploadPhoto(entry: OutboxEntry, index: number, deps: EngineDeps):
   const maxFailures = deps.maxChecksumFailures ?? 3;
   const bytes = new Uint8Array(photo.bytes);
   let failures = 0;
-  let status = await transport.photoStatus(entry.projectId, photo.photoId);
+  let status = await transport.photoStatus(entry.projectId, photo.photoId, entry.userId);
   while (status.state !== 'stored') {
     const offset = status.receivedBytes;
     if (offset >= bytes.length) throw new PhotoGivenUp('The server holds all bytes but not stored');
     const chunk = bytes.subarray(offset, Math.min(offset + chunkBytes, bytes.length));
     try {
-      status = await transport.putChunk(entry.projectId, photo.photoId, offset, chunk);
+      status = await transport.putChunk(
+        entry.projectId,
+        photo.photoId,
+        offset,
+        chunk,
+        entry.userId,
+      );
     } catch (error) {
       // 422: the complete file failed the sha256 / JPEG check and the server discarded it.
       // 409: the offset moved (e.g. a lost response); both resume from the server's own status.
+      if (isSessionChanged(error)) throw error;
       if (isHttp(error, 422)) {
         failures += 1;
         if (failures >= maxFailures) throw new PhotoGivenUp('Checksum refused');
       } else if (!isHttp(error, 409)) {
         throw error;
       }
-      status = statusIn(error) ?? (await transport.photoStatus(entry.projectId, photo.photoId));
+      status =
+        statusIn(error) ??
+        (await transport.photoStatus(entry.projectId, photo.photoId, entry.userId));
     }
   }
 }
@@ -169,10 +205,11 @@ export async function runEntry(initial: OutboxEntry, deps: EngineDeps): Promise<
   if (!entry.applied) {
     let response: SyncPushResponse;
     try {
-      response = await transport.push(entry.projectId, {
-        deviceId: entry.deviceId,
-        ops: [entry.op],
-      });
+      response = await transport.push(
+        entry.projectId,
+        { deviceId: entry.deviceId, ops: [entry.op] },
+        entry.userId,
+      );
     } catch (error) {
       const outcome = classify(error, 'push');
       if (outcome.kind === 'failed')

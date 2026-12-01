@@ -246,6 +246,8 @@ export function RecordingPage({ projectId }: { projectId: string }) {
   if (!me.data || !services) return <p role="status">{t('common.loading')}</p>;
   return (
     <RecordingScreen
+      // ADR-069: another user (or project) starts a clean screen: draft, photos and GPS reset.
+      key={`${projectId}:${me.data.id}`}
       projectId={projectId}
       services={services}
       identity={{ userId: me.data.id, displayName: me.data.displayName }}

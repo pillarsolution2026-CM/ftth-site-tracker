@@ -140,6 +140,10 @@ export const CONFLICT_MESSAGE: Record<LineReviewConflictReason, MessageKey> = {
   LINE_NOT_RETURNED: 'updatesList.review.conflict.LINE_NOT_RETURNED',
   NOT_OWN_LINE: 'updatesList.review.conflict.NOT_OWN_LINE',
   QUANTITY_NOT_VOLUME: 'updatesList.review.conflict.QUANTITY_NOT_VOLUME',
+  // ADR-069: a rejected line that counts again is checked again.
+  CONTRACTOR_QUANTITY_EXCEEDED: 'updatesList.review.conflict.CONTRACTOR_QUANTITY_EXCEEDED',
+  CABINET_RECORDED_IN_OTHER_DRAWING:
+    'updatesList.review.conflict.CABINET_RECORDED_IN_OTHER_DRAWING',
   // ADR-066: the materials of the line; the text takes the numbers of the details.
   MATERIAL_NOT_OFFERED: 'installedMaterials.conflict.MATERIAL_NOT_OFFERED',
   MATERIAL_DETAIL_INVALID: 'installedMaterials.conflict.MATERIAL_DETAIL_INVALID',

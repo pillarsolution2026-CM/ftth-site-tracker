@@ -176,7 +176,7 @@ describe('runEntry', () => {
     const first = entry();
     await store.put(first);
     const { transport } = server();
-    await transport.push('p1', { deviceId: first.deviceId, ops: [first.op] });
+    await transport.push('p1', { deviceId: first.deviceId, ops: [first.op] }, 'u1');
     const out = await runEntry(first, { transport, store });
     expect(out.kind).toBe('done');
   });
@@ -365,5 +365,88 @@ describe('the device id and the stores', () => {
 
   it('fake services keep their own outbox', () => {
     expect(fakeServices().outbox).toBeDefined();
+  });
+});
+
+describe('who the operation belongs to (ADR-069)', () => {
+  const changed = () => new ApiClientError('CONFLICT', 409, { reason: 'SESSION_CHANGED' });
+
+  it('sends the recording user on the push, the status and every chunk', async () => {
+    const seen: Array<[string, string | undefined]> = [];
+    const base = server().transport;
+    const transport: RecordingTransport = {
+      push: async (p, request, expectedUser) => {
+        seen.push(['push', expectedUser]);
+        return base.push(p, request, expectedUser);
+      },
+      photoStatus: async (p, photoId, expectedUser) => {
+        seen.push(['status', expectedUser]);
+        return base.photoStatus(p, photoId, expectedUser);
+      },
+      putChunk: async (p, photoId, offset, bytes, expectedUser) => {
+        seen.push(['chunk', expectedUser]);
+        return base.putChunk(p, photoId, offset, bytes, expectedUser);
+      },
+    };
+    const store = createMemoryOutbox();
+    const first = entry();
+    await store.put(first);
+    expect((await runEntry(first, { transport, store })).kind).toBe('done');
+    expect(seen.map(([name]) => name)).toEqual(['push', 'status', 'chunk']);
+    expect(seen.every(([, user]) => user === 'u1')).toBe(true);
+  });
+
+  it('waits (never refused) when another user signed in during the push, and keeps the entry', async () => {
+    const store = createMemoryOutbox();
+    const first = entry();
+    await store.put(first);
+    const transport: RecordingTransport = {
+      ...server().transport,
+      push: async () => Promise.reject(changed()),
+    };
+    expect(await runEntry(first, { transport, store })).toEqual({
+      kind: 'waiting',
+      reason: 'otherUser',
+    });
+    const [kept] = await store.list('u1', 'p1');
+    expect(kept?.refused).toBeNull();
+    expect(kept?.lastError).toBe('otherUser');
+    expect(discardKind(must(kept))).toBe('maybeReceived');
+    expect(lastErrorMessage('otherUser')).toEqual({ key: 'recording.wait.otherUser' });
+  });
+
+  it('keeps the first-save entry too, since the work is not refused', async () => {
+    const store = createMemoryOutbox();
+    const first = entry();
+    await store.put(first);
+    const transport: RecordingTransport = {
+      ...server().transport,
+      push: async () => Promise.reject(changed()),
+    };
+    await runEntry(first, { transport, store, firstSave: true });
+    expect(await store.list('u1', 'p1')).toHaveLength(1);
+  });
+
+  it('does not read a session change on a chunk as a moved offset', async () => {
+    const store = createMemoryOutbox();
+    const first = entry();
+    await store.put(first);
+    let statusCalls = 0;
+    const transport: RecordingTransport = {
+      ...server().transport,
+      photoStatus: async (_p, photoId) => {
+        statusCalls += 1;
+        return { photoId, sizeBytes: 10, receivedBytes: 0, state: 'receiving' };
+      },
+      putChunk: async () => Promise.reject(changed()),
+    };
+    expect(await runEntry(first, { transport, store })).toEqual({
+      kind: 'waiting',
+      reason: 'otherUser',
+    });
+    expect(statusCalls).toBe(1);
+    const [kept] = await store.list('u1', 'p1');
+    expect(kept?.applied).toBe(true);
+    expect(kept?.lastError).toBe('otherUser');
   });
 });

@@ -15,6 +15,7 @@ import {
   useContractorPortalPage,
   type ContractorPortalModel,
 } from '../hooks/use-contractor-portal';
+import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
 import { STATUS_OPTIONS } from '../model/portal-model';
 import { OwnCertificates } from './own-certificates';
 
@@ -295,6 +296,7 @@ export function ContractorPortalView({
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-6">
+      {model.signOutConfirm ? <SignOutConfirm {...model.signOutConfirm} /> : null}
       <PageHeader>
         <div>
           <h1 className="text-xl font-semibold">{data.contractor.name}</h1>
