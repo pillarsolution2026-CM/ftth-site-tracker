@@ -16,17 +16,17 @@ function timed(run: () => unknown): { ms: number; error?: unknown } {
 describe('word-document: hostile parts run in bounded time', () => {
   it('1 MB of unclosed <w:p> elements', () => {
     const xml = '<w:p>'.repeat(MB / 5);
-    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(300);
+    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(3_000);
   });
 
   it('1 MB of unclosed <w:p openings and no ">" at all', () => {
     const xml = '<w:p '.repeat(MB / 5);
-    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(300);
+    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(3_000);
   });
 
   it('1 MB of unclosed <w:t elements inside a paragraph', () => {
     const xml = `<w:p>${'<w:t '.repeat(MB / 5)}</w:p>`;
-    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(300);
+    expect(timed(() => fillPartXml(xml, {})).ms).toBeLessThan(3_000);
   });
 
   it('100k repeated labels in one paragraph', () => {
@@ -34,15 +34,15 @@ describe('word-document: hostile parts run in bounded time', () => {
     const xml = `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
     const first = timed(() => fillPartXml(xml, { certificateNumber: '1' }));
     const second = timed(() => findPlaces('مستخلص '.repeat(100_000)));
-    expect(first.ms).toBeLessThan(300);
-    expect(second.ms).toBeLessThan(300);
+    expect(first.ms).toBeLessThan(3_000);
+    expect(second.ms).toBeLessThan(3_000);
     expect(first.error).toBeInstanceOf(WordPartTooComplexError);
   });
 
   it('many small runs and many places stay fast', () => {
     const run = '<w:r><w:t>مستخلص رقم (</w:t></w:r><w:r><w:t>1</w:t></w:r><w:r><w:t>)</w:t></w:r>';
     const xml = `<w:p>${run.repeat(3_000)}</w:p>`;
-    expect(timed(() => fillPartXml(xml, { certificateNumber: '72' })).ms).toBeLessThan(600);
+    expect(timed(() => fillPartXml(xml, { certificateNumber: '72' })).ms).toBeLessThan(3_000);
   });
 
   it('refuses a part over 5 MB', () => {

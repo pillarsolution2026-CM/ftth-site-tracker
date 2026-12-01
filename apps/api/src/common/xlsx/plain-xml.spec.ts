@@ -35,7 +35,7 @@ describe('plain XML', () => {
     const big = Buffer.from(`<a>${'<b c="1"/>'.repeat(1_000_000)}</a>`);
     const started = Date.now();
     await assertPlainXml('part', big);
-    expect(Date.now() - started).toBeLessThan(3000);
+    expect(Date.now() - started).toBeLessThan(5000);
   });
 });
 

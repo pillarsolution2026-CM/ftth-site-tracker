@@ -31,7 +31,10 @@ describe('RecordingPage (ADR-069)', () => {
   it('starts the screen again when another user is signed in: no draft carries over', async () => {
     const user = userEvent.setup();
     renderScreen(<RecordingPage projectId="0f8fad5b-d9cb-469f-a165-70867728950e" />, {
-      access: { ...PM_ACCESS, roles: ['supervisor'] },
+      access: {
+        ...(PM_ACCESS as Extract<typeof PM_ACCESS, { status: 'member' }>),
+        roles: ['supervisor'],
+      },
     });
     await user.click(await screen.findByRole('button', { name: /R-100/ }));
     expect(await screen.findByRole('radio', { name: 'Civil' })).toBeInTheDocument();

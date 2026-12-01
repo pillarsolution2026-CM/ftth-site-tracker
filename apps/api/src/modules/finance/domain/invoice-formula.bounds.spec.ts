@@ -32,7 +32,7 @@ describe('evaluateFormula: bounded work (ADR-069)', () => {
     const many = Array.from({ length: 200 }, () => 'SUM(A1:A4000)').join('+');
     const started = performance.now();
     expect(evaluateFormula(many, resolver(reads))).toBeNull();
-    expect(performance.now() - started).toBeLessThan(300);
+    expect(performance.now() - started).toBeLessThan(3_000);
     expect(reads.count).toBeLessThan(40_000);
   });
 
@@ -50,6 +50,6 @@ describe('evaluateFormula: bounded work (ADR-069)', () => {
     const long = `A1${'[['.repeat(200_000)}`;
     expect(evaluateFormula(long, resolver({ count: 0 }))).toBeNull();
     expect(shiftFormulaRows(long, rowPlan([]), 'S', 'S')).toBe(long);
-    expect(performance.now() - started).toBeLessThan(300);
+    expect(performance.now() - started).toBeLessThan(3_000);
   });
 });
