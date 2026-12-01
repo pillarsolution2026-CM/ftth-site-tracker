@@ -659,7 +659,7 @@ describe.skipIf(!hasSoffice)('real LibreOffice converter', () => {
 describe('converter without a binary', () => {
   it('is 503 CONVERTER_UNAVAILABLE', async () => {
     const converter = new SofficePdfConverter('definitely-not-a-soffice-binary');
-    await expect(converter.toPdf(Buffer.from('x'))).rejects.toMatchObject({
+    await expect(converter.toPdf(await buildDocx(FIXTURES.warranty))).rejects.toMatchObject({
       code: 'INTERNAL',
       details: { reason: 'CONVERTER_UNAVAILABLE' },
     });

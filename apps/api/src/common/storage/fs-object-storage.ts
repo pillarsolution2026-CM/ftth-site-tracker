@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { chmod, link, mkdir, rm, stat } from 'node:fs/promises';
+import { chmod, link, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -28,6 +28,27 @@ export class FsObjectStorage implements ObjectStorage {
 
   constructor(root: string) {
     this.root = resolve(root);
+  }
+
+  /** Leftovers of a crash or a cut upload: removed at startup when older than 24 hours. */
+  async sweepStaleTemp(maxAgeMs = 24 * 3600 * 1000): Promise<void> {
+    const directory = join(this.root, TEMP_DIR);
+    let names: string[];
+    try {
+      names = await readdir(directory);
+    } catch {
+      return;
+    }
+    const limit = Date.now() - maxAgeMs;
+    for (const name of names) {
+      try {
+        if ((await stat(join(directory, name))).mtimeMs < limit) {
+          await rm(join(directory, name), { force: true });
+        }
+      } catch {
+        // gone already, or not ours to remove: the next start tries again
+      }
+    }
   }
 
   async put(key: string, body: Readable, options: PutOptions): Promise<StoredObject> {

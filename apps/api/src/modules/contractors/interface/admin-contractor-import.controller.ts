@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,6 +15,7 @@ import {
   type ApiEnv,
   type ContractorImportPreviewResponse,
   type ProjectContractorsResponse,
+  XLSX_IMPORT_MAX_BYTES,
 } from '@ftth/shared';
 import { receiveBufferedFile } from '../../../common/http/multipart.js';
 import { maxUploadBytes, parsePayloadField } from '../../../common/http/multipart-payload.js';
@@ -48,24 +50,32 @@ export class AdminContractorImportController {
   ) {}
 
   @Post('preview')
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @ApiOkResponse({ schema: openApiSchema(ContractorImportPreviewResponseSchema) })
   async previewImport(
     @Param('projectId', UuidParamPipe) projectId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<ContractorImportPreviewResponse> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const options = parsePayloadField(upload.fields, ContractorImportPreviewOptionsSchema);
     return this.preview.execute({ projectId, file: upload.file, options });
   }
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @ApiCreatedResponse({ schema: openApiSchema(ProjectContractorsResponseSchema) })
   async commitImport(
     @Param('projectId', UuidParamPipe) projectId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<ProjectContractorsResponse> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const payload = parsePayloadField(upload.fields, ContractorImportCommitPayloadSchema);
     return toProjectContractorsDto(
       await this.commit.execute({

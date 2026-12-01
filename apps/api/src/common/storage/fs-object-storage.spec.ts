@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -24,6 +24,17 @@ const body = (text: string) => Readable.from([Buffer.from(text)]);
 const leftovers = async () => readdir(join(root, 'store', '.tmp')).catch(() => []);
 
 describe('FsObjectStorage', () => {
+  it('sweeps temp files older than 24 hours and keeps recent ones', async () => {
+    const dir = join(root, 'store', '.tmp');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'old'), 'x');
+    await writeFile(join(dir, 'fresh'), 'x');
+    const old = new Date(Date.now() - 25 * 3600 * 1000);
+    await utimes(join(dir, 'old'), old, old);
+    await storage.sweepStaleTemp();
+    expect(await leftovers()).toEqual(['fresh']);
+  });
+
   it('writes a file and reports its size and sha256 (computed while streaming)', async () => {
     const stored = await storage.put(KEY, body('hello world'), options);
     expect(stored).toEqual({

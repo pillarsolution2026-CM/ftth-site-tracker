@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -114,6 +115,7 @@ export class CertificatesController {
    * quantity / price cells written as exact text (more digits than an Excel number keeps).
    */
   @Get(':certificateId/invoice.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async invoice(
     @ProjectIdParam() projectId: string,
@@ -139,6 +141,7 @@ export class CertificatesController {
 
   /** ADR-063 part 5-B: the civil / installations takeoff sheets of an issued version. */
   @Get(':certificateId/sheets/:kind.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async takeoffSheets(
     @ProjectIdParam() projectId: string,
@@ -179,6 +182,7 @@ export class CertificatesController {
 
   /** ADR-065 part 7-C: the materials sheet of an issued version. */
   @Get(':certificateId/materials.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async materialsFile(
     @ProjectIdParam() projectId: string,

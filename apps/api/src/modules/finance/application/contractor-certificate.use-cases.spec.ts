@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import {
   ContractorCertificateSchema,
@@ -424,7 +425,8 @@ describe('files', () => {
       const chunks: Buffer[] = [];
       for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
       this.objects.set(key, Buffer.concat(chunks));
-      return { sizeBytes: Buffer.concat(chunks).length, sha256: 'a'.repeat(64) };
+      const bytes = Buffer.concat(chunks);
+      return { sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
     }
     async get(key: string) {
       const object = this.objects.get(key);
@@ -513,7 +515,7 @@ describe('files', () => {
         version: 1,
         storageKey: 'winner',
         sizeBytes: 6,
-        sha256: 'b'.repeat(64),
+        sha256: createHash('sha256').update('winner').digest('hex'),
         createdById: null,
         createdAt: clock.now(),
       });
