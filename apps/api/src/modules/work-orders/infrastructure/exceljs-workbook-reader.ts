@@ -1,5 +1,7 @@
 import ExcelJS from 'exceljs';
 import { AppError } from '../../../common/app-error.js';
+import { prepareXlsx, unsafeFileAppError } from '../../../common/xlsx/safe-xlsx.js';
+import { UnsafeFileError } from '../../../common/xlsx/safe-zip.js';
 import type { WorkbookReader } from '../application/ports.js';
 import type { RawCell, RawSheet, RawWorkbook } from '../domain/import/raw-workbook.js';
 
@@ -51,8 +53,9 @@ export class ExcelJsWorkbookReader implements WorkbookReader {
   async read(file: Buffer): Promise<RawWorkbook> {
     const workbook = new ExcelJS.Workbook();
     try {
-      await workbook.xlsx.load(file as unknown as ArrayBuffer);
-    } catch {
+      await workbook.xlsx.load((await prepareXlsx(file)) as unknown as ArrayBuffer);
+    } catch (error) {
+      if (error instanceof UnsafeFileError) throw unsafeFileAppError(error);
       throw new AppError('UNSUPPORTED_FILE', 'The file is not a readable .xlsx workbook');
     }
     return { sheets: workbook.worksheets.map(toRawSheet) };

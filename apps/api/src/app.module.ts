@@ -15,6 +15,7 @@ import { ExecutionModule } from './modules/execution/execution.module.js';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module.js';
 import { FinanceModule } from './modules/finance/finance.module.js';
 import { MaterialsModule } from './modules/materials/materials.module.js';
+import { FileRateLimitModule } from './modules/identity/file-rate-limit.module.js';
 import { StorageModule } from './common/storage/storage.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { StorageModule } from './common/storage/storage.module.js';
     ConfigModule,
     DbModule,
     StorageModule,
+    FileRateLimitModule,
     AdminModule,
     IdentityModule,
     ProjectsModule,

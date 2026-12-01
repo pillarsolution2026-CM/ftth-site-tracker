@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Controller,
   Get,
@@ -70,6 +71,7 @@ export class CadFilesController {
   ) {}
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('cad_files:write')
   @ApiConsumes('multipart/form-data')
   @ApiCreatedResponse({ schema: openApiSchema(CadFileSummarySchema) })

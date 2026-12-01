@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, Get, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -58,6 +59,7 @@ export class ContractorOwnCertificatesController {
   }
 
   @Get(':certificateId/certificate.xlsx')
+  @UseGuards(FileRateLimitGuard)
   async xlsx(
     @Param('certificateId', UuidParamPipe) certificateId: string,
     @Req() request: ContractorPortalRequest,
@@ -72,6 +74,7 @@ export class ContractorOwnCertificatesController {
   }
 
   @Get(':certificateId/certificate.pdf')
+  @UseGuards(FileRateLimitGuard)
   async pdf(
     @Param('certificateId', UuidParamPipe) certificateId: string,
     @Req() request: ContractorPortalRequest,

@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Controller,
   Delete,
@@ -70,6 +71,7 @@ export class WorkOrderAttachmentsController {
   }
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('work_orders:write')
   @ApiConsumes('multipart/form-data')
   @ApiCreatedResponse({ schema: openApiSchema(WorkOrderAttachmentSchema) })

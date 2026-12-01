@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -19,6 +20,7 @@ import {
   type ReplaceWorkOrderSitesRequest,
   type WorkOrderSiteListResponse,
   type WorkOrderSitesPreviewResponse,
+  XLSX_IMPORT_MAX_BYTES,
 } from '@ftth/shared';
 import { receiveBufferedFile } from '../../../common/http/multipart.js';
 import { maxUploadBytes } from '../../../common/http/multipart-payload.js';
@@ -75,6 +77,7 @@ export class WorkOrderSitesController {
   }
 
   @Put()
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('work_orders:write')
   @ApiOkResponse({ schema: openApiSchema(WorkOrderSiteListResponseSchema) })
   async replaceAll(
@@ -95,6 +98,7 @@ export class WorkOrderSitesController {
   }
 
   @Post('preview')
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @RequirePermission('work_orders:write')
   @ApiConsumes('multipart/form-data')
@@ -104,7 +108,10 @@ export class WorkOrderSitesController {
     @Param('workOrderId', UuidParamPipe) workOrderId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<WorkOrderSitesPreviewResponse> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     return this.preview.execute({ projectId, workOrderId, file: upload.file });
   }
 }

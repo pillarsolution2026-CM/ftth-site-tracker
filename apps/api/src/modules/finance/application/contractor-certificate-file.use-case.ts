@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { verifiedStream } from '../../../common/storage/read-verified.js';
 import {
   contractorCertificateFileName,
   XLSX_CONTENT_TYPE,
@@ -105,7 +106,7 @@ export class ContractorCertificateFileUseCase {
     const pdf =
       (await this.pdfs.find(issued.record.id, frozen.version)) ?? (await this.makeOnce(issued));
     return {
-      stream: await this.storage.get(pdf.storageKey),
+      stream: await verifiedStream(this.storage, pdf),
       contentType: PDF_CONTENT_TYPE,
       fileName,
       sizeBytes: pdf.sizeBytes,

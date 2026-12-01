@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -99,6 +100,7 @@ export class ContractorCertificatesController {
   }
 
   @Get(':certificateId/certificate.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async xlsx(
     @ProjectIdParam() projectId: string,
@@ -117,6 +119,7 @@ export class ContractorCertificatesController {
 
   /** Made once per version, then served as stored. */
   @Get(':certificateId/certificate.pdf')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async pdf(
     @ProjectIdParam() projectId: string,

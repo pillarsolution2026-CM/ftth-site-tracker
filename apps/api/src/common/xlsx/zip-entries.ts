@@ -3,6 +3,9 @@ import { inflateRawSync } from 'node:zlib';
 const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
 const CENTRAL_FILE_HEADER = 0x02014b50;
 const LOCAL_FILE_HEADER = 0x04034b50;
+/** One unpacked entry may not pass this (ADR-069); callers hold archives that were already checked. */
+const MAX_ENTRY_BYTES = 30 * 1024 * 1024;
+const MAX_ENTRIES = 2_000;
 
 /**
  * The entries of a zip archive (an .xlsx package) whose names pass `wanted`, decompressed. Reads
@@ -22,6 +25,7 @@ export function readZipEntries(
   }
   if (end < 0) throw new Error('not a zip archive');
   const count = archive.readUInt16LE(end + 10);
+  if (count > MAX_ENTRIES) throw new Error('too many zip entries');
   let at = archive.readUInt32LE(end + 16);
   const entries = new Map<string, Buffer>();
   for (let index = 0; index < count; index += 1) {
@@ -44,7 +48,8 @@ export function readZipEntries(
       archive.readUInt16LE(localOffset + 28);
     const data = archive.subarray(dataStart, dataStart + compressedSize);
     if (method === 0) entries.set(name, Buffer.from(data));
-    else if (method === 8) entries.set(name, inflateRawSync(data));
+    else if (method === 8)
+      entries.set(name, inflateRawSync(data, { maxOutputLength: MAX_ENTRY_BYTES }));
     else throw new Error(`unsupported zip compression ${method}`);
   }
   return entries;

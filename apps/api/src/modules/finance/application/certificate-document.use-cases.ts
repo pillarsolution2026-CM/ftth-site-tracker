@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { readVerified, verifiedStream } from '../../../common/storage/read-verified.js';
 import {
   CERTIFICATE_DOCUMENT_MAX_BYTES,
   CertificateDocumentTypeSchema,
@@ -50,12 +51,6 @@ const notDocx = () =>
   new AppError('VALIDATION_FAILED', 'The file must be a Word document (.docx)', {
     reason: 'NOT_DOCX',
   });
-
-async function readAll(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
-  return Buffer.concat(chunks);
-}
 
 export function toDocumentTemplateDto(record: DocumentTemplateRecord): CertificateDocumentTemplate {
   return {
@@ -259,7 +254,7 @@ export class CertificateDocumentUseCases {
     );
     if (edited) {
       return {
-        file: await readAll(await this.storage.get(edited.storageKey)),
+        file: await readVerified(this.storage, edited),
         fromEdited: true,
         templateId: null,
       };
@@ -272,7 +267,7 @@ export class CertificateDocumentUseCases {
     const facts = await this.facts.headerFacts(issued.projectId, issued.frozen.scope.siteIds);
     if (!facts) throw new AppError('NOT_FOUND', 'The project has no work order');
     const file = await this.words.fill(
-      await readAll(await this.storage.get(template.storageKey)),
+      await readVerified(this.storage, template),
       documentValues({
         certificateNumber: issued.frozen.number,
         workOrderNumber: facts.workOrderNumber,
@@ -400,7 +395,7 @@ export class CertificateDocumentUseCases {
     );
     if (!latest) throw conflict('PDF_MISSING');
     return {
-      stream: await this.storage.get(latest.storageKey),
+      stream: await verifiedStream(this.storage, latest),
       fileName: documentFileName(input.type, issued.frozen.number, 'pdf'),
       sizeBytes: latest.sizeBytes,
     };

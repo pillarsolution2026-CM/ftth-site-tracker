@@ -21,6 +21,20 @@ import {
 /** At most this many normalised characters between the label and its brackets / dots. */
 export const MAX_GAP = 20;
 
+/** Bounds of ADR-069: a part larger than this, or a paragraph repeating labels more, is refused. */
+export const MAX_PART_CHARS = 5_000_000;
+const MAX_PARAGRAPH_CHARS = 100_000;
+const MAX_MATCHES_PER_PARAGRAPH = 20_000;
+const MAX_PLACES_PER_PART = 20_000;
+
+/** A part of the document is too big or too repetitive to scan (the adapter maps it to a 400). */
+export class WordPartTooComplexError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WordPartTooComplexError';
+  }
+}
+
 export type DocumentValues = Partial<Record<CertificateDocumentLabel, string>>;
 
 /** One place found in the text of a paragraph: the replaced range is [start, end) of the text. */
@@ -43,13 +57,22 @@ interface NormalisedText {
 
 /** Normalises character by character, so every normalised character maps back to its original. */
 function normalise(original: string): NormalisedText {
-  let text = '';
+  const pieces: string[] = [];
+  let length = 0;
   const startOf: number[] = [];
+  const cache = new Map<string, string>(); // a paragraph uses few distinct characters
   for (const char of original) {
     // `for … of` walks code points; give every UTF-16 unit of the point the same start.
-    for (let unit = 0; unit < char.length; unit++) startOf.push(text.length);
-    text += normaliseDocumentLabel(char);
+    for (let unit = 0; unit < char.length; unit++) startOf.push(length);
+    let normalised = cache.get(char);
+    if (normalised === undefined) {
+      normalised = normaliseDocumentLabel(char);
+      cache.set(char, normalised);
+    }
+    pieces.push(normalised);
+    length += normalised.length;
   }
+  const text = pieces.join('');
   startOf.push(text.length);
   return { text, startOf };
 }
@@ -67,10 +90,16 @@ interface LabelMatch {
 function labelMatches(norm: NormalisedText): LabelMatch[] {
   const matches: LabelMatch[] = [];
   const originalIndexOf = (position: number): number => {
-    // First original index whose normalised start is > position, minus one.
-    let index = norm.startOf.findIndex((start) => start > position);
-    if (index < 0) index = norm.startOf.length;
-    return index - 1;
+    // First original index whose normalised start is > position, minus one (binary search:
+    // `startOf` never decreases).
+    let low = 0;
+    let high = norm.startOf.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((norm.startOf[middle] ?? 0) > position) high = middle;
+      else low = middle + 1;
+    }
+    return low - 1;
   };
   for (const label of CERTIFICATE_DOCUMENT_LABEL_KEYS) {
     const needle = normaliseDocumentLabel(CERTIFICATE_DOCUMENT_LABELS[label]);
@@ -78,6 +107,11 @@ function labelMatches(norm: NormalisedText): LabelMatch[] {
     let from = norm.text.indexOf(needle);
     while (from >= 0) {
       const to = from + needle.length;
+      if (matches.length >= MAX_MATCHES_PER_PARAGRAPH) {
+        throw new WordPartTooComplexError(
+          'A paragraph of the document repeats the labels too often',
+        );
+      }
       matches.push({
         label,
         from,
@@ -96,17 +130,29 @@ function labelMatches(norm: NormalisedText): LabelMatch[] {
  * overlaps another: the scan for a label ends where the next label of the text begins.
  */
 export function findPlaces(original: string): TextPlace[] {
+  if (original.length > MAX_PARAGRAPH_CHARS) {
+    throw new WordPartTooComplexError('A paragraph of the document is too long to read');
+  }
   const norm = normalise(original);
   const matches = labelMatches(norm);
   const places: TextPlace[] = [];
   let lastEnd = 0;
+  let lastClose = -1;
+  for (let at = original.length - 1; at >= 0 && lastClose < 0; at--) {
+    if (CLOSE.has(original.charAt(at))) lastClose = at;
+  }
   for (const match of matches) {
     if (match.originalStart < lastEnd) continue; // inside a place already taken
-    const limit = Math.min(
-      norm.text.length + 1,
-      ...matches.filter((other) => other.from >= match.to).map((other) => other.from),
-    );
-    const place = scanFrom(original, norm, match, limit);
+    // Matches are sorted by `from`: the next label that starts at or after this one's end.
+    let low = 0;
+    let high = matches.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((matches[middle]?.from ?? 0) >= match.to) high = middle;
+      else low = middle + 1;
+    }
+    const limit = Math.min(norm.text.length + 1, matches[low]?.from ?? Infinity);
+    const place = scanFrom(original, norm, match, limit, lastClose);
     if (place && place.start >= lastEnd) {
       places.push(place);
       lastEnd = place.end;
@@ -120,10 +166,12 @@ function scanFrom(
   norm: NormalisedText,
   match: LabelMatch,
   limit: number,
+  lastClose: number,
 ): TextPlace | null {
   for (let i = match.originalEnd; i < original.length; i++) {
     const char = original.charAt(i);
     if (OPEN.has(char)) {
+      if (lastClose <= i) return null; // no closing bracket anywhere after this one
       let close = i + 1;
       while (close < original.length && !CLOSE.has(original.charAt(close))) close++;
       return close < original.length ? { label: match.label, start: i + 1, end: close } : null;
@@ -147,8 +195,47 @@ function scanFrom(
 
 // ---------- XML paragraphs ----------
 
-const PARAGRAPH = /<w:p(?=[\s>])[^>]*?(?<!\/)>[\s\S]*?<\/w:p>/g;
-const TEXT_NODE = /<w:t(\s[^>]*?)?(?<!\/)>([^<]*)<\/w:t>/g;
+const isSpace = (code: number): boolean =>
+  code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d;
+
+/**
+ * Calls `change` on every `<w:p …>…</w:p>` (up to the first closing tag after the opening one;
+ * a self-closing `<w:p/>` is not one). One forward pass: the position of the next `>` and of the
+ * next `</w:p>` are reused, so a hostile run of openings costs linear time.
+ */
+function mapParagraphs(xml: string, change: (paragraph: string) => string): string {
+  let out = '';
+  let cursor = 0;
+  let from = 0;
+  let tagEnd = -1;
+  let close = -1;
+  for (;;) {
+    const start = xml.indexOf('<w:p', from);
+    if (start < 0) break;
+    const next = xml.charCodeAt(start + 4);
+    if (next !== 0x3e && !isSpace(next)) {
+      from = start + 4;
+      continue;
+    }
+    if (tagEnd < start + 4) {
+      tagEnd = xml.indexOf('>', start + 4);
+      if (tagEnd < 0) break;
+    }
+    if (xml.charCodeAt(tagEnd - 1) === 0x2f) {
+      from = start + 4; // self-closing
+      continue;
+    }
+    if (close < tagEnd + 1) {
+      close = xml.indexOf('</w:p>', tagEnd + 1);
+      if (close < 0) break; // no paragraph can close any more
+    }
+    const end = close + 6;
+    out += xml.slice(cursor, start) + change(xml.slice(start, end));
+    cursor = end;
+    from = end;
+  }
+  return out + xml.slice(cursor);
+}
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',
@@ -171,8 +258,17 @@ function decodeXml(text: string): string {
   });
 }
 
+/** Characters XML 1.0 cannot hold (controls, U+FFFE / U+FFFF, lone surrogates) are dropped. */
+const XML_ILLEGAL =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
 export function escapeXml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text
+    .replace(XML_ILLEGAL, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 interface TextNode {
@@ -186,14 +282,34 @@ interface TextNode {
 
 function textNodesOf(paragraph: string): TextNode[] {
   const nodes: TextNode[] = [];
-  for (const m of paragraph.matchAll(TEXT_NODE)) {
+  let from = 0;
+  let tagEnd = -1;
+  for (;;) {
+    const start = paragraph.indexOf('<w:t', from);
+    if (start < 0) break;
+    const next = paragraph.charCodeAt(start + 4);
+    if (next !== 0x3e && !isSpace(next)) {
+      from = start + 4; // <w:tab/>, <w:tbl> …
+      continue;
+    }
+    if (tagEnd < start + 4) {
+      tagEnd = paragraph.indexOf('>', start + 4);
+      if (tagEnd < 0) break;
+    }
+    const contentEnd = paragraph.indexOf('<', tagEnd + 1);
+    if (contentEnd < 0) break;
+    if (paragraph.charCodeAt(tagEnd - 1) === 0x2f || !paragraph.startsWith('</w:t>', contentEnd)) {
+      from = start + 4; // self-closing, or not a plain text element
+      continue;
+    }
     nodes.push({
-      from: m.index,
-      to: m.index + m[0].length,
-      attrs: m[1] ?? '',
-      text: decodeXml(m[2] ?? ''),
+      from: start,
+      to: contentEnd + 6,
+      attrs: paragraph.slice(start + 4, tagEnd),
+      text: decodeXml(paragraph.slice(tagEnd + 1, contentEnd)),
       changed: false,
     });
+    from = contentEnd + 6;
   }
   return nodes;
 }
@@ -201,13 +317,29 @@ function textNodesOf(paragraph: string): TextNode[] {
 const joined = (nodes: readonly TextNode[]): string => nodes.map((node) => node.text).join('');
 
 /** Replaces [start, end) of the paragraph text (spread over `nodes`) by `value`, in place. */
-function replaceRange(nodes: TextNode[], start: number, end: number, value: string): void {
-  let offset = 0;
+function replaceRange(
+  nodes: TextNode[],
+  starts: readonly number[],
+  start: number,
+  end: number,
+  value: string,
+): void {
+  // `starts[i]` is where node i began before any edit; the places are applied last first, so
+  // the nodes up to the end of this place still begin there. Binary search for the first node
+  // that can reach `start`, then walk until the nodes begin at or after `end`.
+  let low = 0;
+  let high = nodes.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((starts[middle + 1] ?? 0) >= start) high = middle;
+    else low = middle + 1;
+  }
   let written = false;
-  for (const node of nodes) {
-    const nodeStart = offset;
-    const nodeEnd = offset + node.text.length;
-    offset = nodeEnd;
+  for (let index = low; index < nodes.length; index++) {
+    const node = nodes[index] as TextNode;
+    const nodeStart = starts[index] ?? 0;
+    if (nodeStart >= end) break;
+    const nodeEnd = nodeStart + node.text.length;
     // The value goes where the replaced text starts; for an empty range, after the character
     // before it (inside the opening bracket's node).
     const holdsStart =
@@ -239,16 +371,23 @@ function fillParagraph(
   paragraph: string,
   values: DocumentValues,
   found: Set<CertificateDocumentLabel>,
+  counter: { places: number },
 ): string {
   const nodes = textNodesOf(paragraph);
   if (nodes.length === 0) return paragraph;
   const places = findPlaces(joined(nodes));
   if (places.length === 0) return paragraph;
+  counter.places += places.length;
+  if (counter.places > MAX_PLACES_PER_PART) {
+    throw new WordPartTooComplexError('The document has too many places to fill');
+  }
+  const starts = [0];
+  for (const node of nodes) starts.push((starts[starts.length - 1] ?? 0) + node.text.length);
   // Last place first: the offsets of the earlier ones stay valid.
   for (const place of [...places].reverse()) {
     found.add(place.label);
     const value = values[place.label];
-    if (value !== undefined) replaceRange(nodes, place.start, place.end, value);
+    if (value !== undefined) replaceRange(nodes, starts, place.start, place.end, value);
   }
   let out = '';
   let cursor = 0;
@@ -268,8 +407,12 @@ export function fillPartXml(
   xml: string,
   values: DocumentValues,
 ): { xml: string; found: CertificateDocumentLabel[] } {
+  if (xml.length > MAX_PART_CHARS) {
+    throw new WordPartTooComplexError('A part of the document is too large to read');
+  }
   const found = new Set<CertificateDocumentLabel>();
-  const out = xml.replace(PARAGRAPH, (paragraph) => fillParagraph(paragraph, values, found));
+  const counter = { places: 0 };
+  const out = mapParagraphs(xml, (paragraph) => fillParagraph(paragraph, values, found, counter));
   return { xml: out, found: CERTIFICATE_DOCUMENT_LABEL_KEYS.filter((label) => found.has(label)) };
 }
 

@@ -4,7 +4,7 @@ import { EVENT_ENTITIES, EVENT_TYPES, type PhotoUploadStatus } from '@ftth/share
 import { AppError } from '../../../common/app-error.js';
 import type { Clock } from '../../../common/clock.js';
 import type { ObjectStorage } from '../../../common/object-storage.port.js';
-import { decideChunk, looksLikeJpeg } from '../domain/photo-upload.js';
+import { decideChunk, jpegWithinLimits, looksLikeJpeg } from '../domain/photo-upload.js';
 import type { PhotoUploadRow, PhotoUploadUnitOfWork } from './ports.js';
 
 export const photoStorageKey = (projectId: string, photoId: string): string =>
@@ -111,7 +111,12 @@ export class PutPhotoChunkUseCase {
 
       const bytes = await tx.readChunks(input.photoId);
       const sha256 = createHash('sha256').update(bytes).digest('hex');
-      if (sha256 !== row.sha256 || bytes.length !== row.sizeBytes || !looksLikeJpeg(bytes)) {
+      if (
+        sha256 !== row.sha256 ||
+        bytes.length !== row.sizeBytes ||
+        !looksLikeJpeg(bytes) ||
+        !jpegWithinLimits(bytes)
+      ) {
         await tx.resetUpload(input.photoId);
         return { kind: 'checksum_failed', status: statusOf({ ...row, receivedBytes: 0 }) };
       }

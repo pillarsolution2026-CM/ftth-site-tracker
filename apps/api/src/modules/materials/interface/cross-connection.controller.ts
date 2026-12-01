@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, Get, Inject, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -56,6 +57,7 @@ export class CrossConnectionController {
 
   /** The Excel sheet of one cabinet (`?cabinet=` its key): 404 when it is not found or not his. */
   @Get(':siteId/sheet.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @SyncRateLimit('sync')
   @RequirePermission('execution:read')
   @ApiProduces(XLSX_CONTENT_TYPE)

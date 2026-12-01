@@ -139,7 +139,11 @@ function unquoteSheet(prefix: string): string {
   return name.startsWith("'") ? name.slice(1, -1).replaceAll("''", "'") : name;
 }
 
+/** Excel's own limit for a formula; a longer text is not scanned (ADR-069), only kept as it is. */
+export const MAX_FORMULA_CHARS = 8_192;
+
 function tokenize(formula: string): Token[] {
+  if (formula.length > MAX_FORMULA_CHARS) return [{ kind: 'text', text: formula }];
   const tokens: Token[] = [];
   let last = 0;
   for (const match of formula.matchAll(TOKEN)) {
@@ -363,6 +367,19 @@ export interface CellResolver {
 
 class Unsupported extends Error {}
 
+/** Bounds of ADR-069: a hostile template cannot make the evaluation long or deep. */
+const MAX_NUMBER_CHARS = 40;
+const MAX_ROUND_PLACES = 10;
+const MAX_RANGE_CELLS = 5_000;
+const MAX_TOKENS = 4_096;
+const MAX_DEPTH = 64;
+/** Steps (tokens read, cells read) one chain of evaluations may spend. */
+export const FORMULA_STEP_BUDGET = 30_000;
+
+export interface FormulaBudget {
+  steps: number;
+}
+
 const ERROR: FormulaValue = { kind: 'error' };
 const NUMERIC_TEXT = /^\s*-?(0|[1-9]\d*)(\.\d+)?\s*$/;
 
@@ -417,6 +434,13 @@ export function divideExact(a: string, b: string): string | null {
 interface Parser {
   tokens: string[];
   at: number;
+  depth: number;
+  budget: FormulaBudget;
+}
+
+function spend(parser: Parser, steps: number): void {
+  parser.budget.steps -= steps;
+  if (parser.budget.steps < 0) throw new Unsupported('step budget');
 }
 
 const LEXEME = new RegExp(
@@ -425,15 +449,17 @@ const LEXEME = new RegExp(
 );
 
 function lex(formula: string): string[] {
+  if (formula.length > MAX_FORMULA_CHARS) throw new Unsupported('formula too long');
   const tokens: string[] = [];
   LEXEME.lastIndex = 0;
   let at = 0;
   while (at < formula.length) {
     LEXEME.lastIndex = at;
     const match = LEXEME.exec(formula);
-    if (!match) throw new Unsupported(formula.slice(at));
+    if (!match) throw new Unsupported(formula.slice(at, at + 20));
     const [whole] = match;
     if (whole.trim() !== '') tokens.push(whole);
+    if (tokens.length > MAX_TOKENS) throw new Unsupported('too many tokens');
     at += whole.length;
   }
   return tokens;
@@ -445,14 +471,19 @@ function lex(formula: string): string[] {
  * value. Only used for the cached results a viewer without recalculation shows; Excel recalculates
  * on open.
  */
-export function evaluateFormula(formula: string, resolver: CellResolver): string | null {
+export function evaluateFormula(
+  formula: string,
+  resolver: CellResolver,
+  budget: FormulaBudget = { steps: FORMULA_STEP_BUDGET },
+): string | null {
   try {
-    const parser: Parser = { tokens: lex(formula.replace(/^=/, '')), at: 0 };
+    const parser: Parser = { tokens: lex(formula.replace(/^=/, '')), at: 0, depth: 0, budget };
     const value = expression(parser, resolver);
     if (parser.at !== parser.tokens.length) return null;
     return value.kind === 'number' ? value.value : null;
   } catch (error) {
-    if (error instanceof Unsupported) return null;
+    // A stack overflow of a chain of formulas that refer to each other is "unknown" as well.
+    if (error instanceof Unsupported || error instanceof RangeError) return null;
     throw error;
   }
 }
@@ -464,6 +495,7 @@ function take(parser: Parser, expected?: string): string {
     throw new Unsupported(token ?? 'end');
   }
   parser.at += 1;
+  spend(parser, 1);
   return token;
 }
 
@@ -471,6 +503,9 @@ function arithmetic(left: FormulaValue, right: FormulaValue, operator: string): 
   const a = asNumber(left);
   const b = asNumber(right);
   if (a === null || b === null) return ERROR;
+  if (a.length > MAX_NUMBER_CHARS || b.length > MAX_NUMBER_CHARS) {
+    throw new Unsupported('number with too many digits');
+  }
   if (operator === '+') return { kind: 'number', value: addExact(a, b) };
   if (operator === '-') return { kind: 'number', value: subtractExact(a, b) };
   if (operator === '*') return { kind: 'number', value: multiplyExact(a, b) };
@@ -483,6 +518,16 @@ function arithmetic(left: FormulaValue, right: FormulaValue, operator: string): 
 }
 
 function expression(parser: Parser, resolver: CellResolver): FormulaValue {
+  parser.depth += 1;
+  if (parser.depth > MAX_DEPTH) throw new Unsupported('nesting too deep');
+  try {
+    return additive(parser, resolver);
+  } finally {
+    parser.depth -= 1;
+  }
+}
+
+function additive(parser: Parser, resolver: CellResolver): FormulaValue {
   let value = term(parser, resolver);
   for (let token = peek(parser); token === '+' || token === '-'; token = peek(parser)) {
     take(parser);
@@ -506,7 +551,10 @@ function unary(parser: Parser, resolver: CellResolver): FormulaValue {
   const token = peek(parser);
   if (token === '-' || token === '+') {
     take(parser);
+    parser.depth += 1;
+    if (parser.depth > MAX_DEPTH) throw new Unsupported('nesting too deep');
     const value = unary(parser, resolver);
+    parser.depth -= 1;
     return token === '-' ? arithmetic({ kind: 'number', value: '0' }, value, '-') : value;
   }
   let value = primary(parser, resolver);
@@ -525,12 +573,15 @@ function parseCell(cell: string): { column: number; row: number } {
   return { column: columnNumber(parts[2] ?? ''), row: Number(parts[4]) };
 }
 
-function rangeValues(reference: string, resolver: CellResolver): FormulaValue[] {
+function rangeValues(reference: string, resolver: CellResolver, parser: Parser): FormulaValue[] {
   const match = new RegExp(String.raw`^(${SHEET})?(${CELL})(?::(${CELL}))?$`).exec(reference);
   if (!match) throw new Unsupported(reference);
   const sheet = match[1] ? unquoteSheet(match[1]) : null;
   const from = parseCell(match[2] ?? '');
   const to = match[3] ? parseCell(match[3]) : from;
+  const area = (Math.abs(to.row - from.row) + 1) * (Math.abs(to.column - from.column) + 1);
+  if (area > MAX_RANGE_CELLS) throw new Unsupported('range too large');
+  spend(parser, area);
   const values: FormulaValue[] = [];
   for (let row = Math.min(from.row, to.row); row <= Math.max(from.row, to.row); row += 1) {
     for (
@@ -557,13 +608,13 @@ function primary(parser: Parser, resolver: CellResolver): FormulaValue {
     return value;
   }
   if (/^\d/.test(token)) {
-    if (/e/i.test(token)) throw new Unsupported(token);
+    if (/e/i.test(token) || token.length > MAX_NUMBER_CHARS) throw new Unsupported('number');
     return { kind: 'number', value: addExact(token) };
   }
   if (token.startsWith('"'))
     return { kind: 'text', value: token.slice(1, -1).replaceAll('""', '"') };
   if (isReference(token)) {
-    const values = rangeValues(token, resolver);
+    const values = rangeValues(token, resolver, parser);
     if (values.length !== 1) throw new Unsupported(token);
     return values[0] ?? ERROR;
   }
@@ -587,7 +638,7 @@ function call(name: string, parser: Parser, resolver: CellResolver): FormulaValu
       ) {
         take(parser);
         // In a range, SUM skips text and empty cells; an error cell makes the sum an error.
-        for (const value of rangeValues(token, resolver)) {
+        for (const value of rangeValues(token, resolver, parser)) {
           if (value.kind === 'error') failed = true;
           if (value.kind === 'number') sum = addExact(sum, value.value);
         }
@@ -615,7 +666,10 @@ function call(name: string, parser: Parser, resolver: CellResolver): FormulaValu
     take(parser, ')');
     if (value === null || places === null) return ERROR;
     const digits = Number(places);
-    if (!Number.isInteger(digits) || digits < 0) throw new Unsupported('ROUND places');
+    if (!Number.isInteger(digits) || digits < 0 || digits > MAX_ROUND_PLACES) {
+      throw new Unsupported('ROUND places');
+    }
+    if (value.length > MAX_NUMBER_CHARS) throw new Unsupported('number with too many digits');
     return { kind: 'number', value: addExact(roundForDisplay(value, digits)) };
   }
   throw new Unsupported(name);
