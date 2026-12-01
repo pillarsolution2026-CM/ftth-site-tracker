@@ -6,16 +6,6 @@ export interface SheetSourceRow extends SheetSource {
   revNo: number;
 }
 
-export interface SheetHeaderFacts {
-  contractNumber: string;
-  contractTitle: string;
-  workOrderNumber: string;
-  central: string | null;
-  governorate: string | null;
-  /** Every site of the work order (the sheets print the ones they use). */
-  sites: { id: string; name: string }[];
-}
-
 /** Read side of the takeoff sheets (ADR-063 part 5-B). */
 export interface TakeoffSheetQueries {
   /** The sources of one frozen version, with their element, drawing and cabinet. */
@@ -25,7 +15,6 @@ export interface TakeoffSheetQueries {
     projectId: string,
     revisions: readonly { drawingId: string; revisionId: string }[],
   ): Promise<DrawingNetwork[]>;
-  header(projectId: string): Promise<SheetHeaderFacts | null>;
 }
 
 /** What every page header prints besides its cabinet and page number. */

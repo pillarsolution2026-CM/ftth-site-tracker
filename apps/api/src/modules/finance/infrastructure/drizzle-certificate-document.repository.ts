@@ -113,6 +113,24 @@ export class DrizzleDocumentTemplateRepository implements DocumentTemplateReposi
     return row ? toTemplate(row) : null;
   }
 
+  async ofVersion(
+    certificateId: string,
+    version: number,
+    type: CertificateDocumentType,
+  ): Promise<DocumentTemplateRecord | null> {
+    const [row] = await rowsOf<TemplateRow>(
+      this.db,
+      sql`SELECT ${TEMPLATE_COLUMNS} FROM client_certificate_versions v
+          JOIN contract_document_templates t ON t.type = ${type} AND t.id =
+            CASE t.type WHEN 'warranty' THEN v.warranty_template_id
+                        WHEN 'sectorLetter' THEN v.sector_letter_template_id
+                        ELSE v.handover_template_id END
+          LEFT JOIN users u ON u.id = t.uploaded_by
+          WHERE v.certificate_id = ${certificateId} AND v.version = ${version}`,
+    );
+    return row ? toTemplate(row) : null;
+  }
+
   async byId(templateId: string): Promise<DocumentTemplateRecord | null> {
     const [row] = await rowsOf<TemplateRow>(
       this.db,

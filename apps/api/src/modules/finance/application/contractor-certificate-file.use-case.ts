@@ -61,6 +61,7 @@ export class ContractorCertificateFileUseCase {
     certificateId: string;
     version: number | undefined;
     format: ContractorCertificateFileFormat;
+    actorId: string;
   }): Promise<ContractorCertificateFile> {
     const issued = await this.uow.run(async (tx) => {
       const record = await tx.find(input.projectId, input.certificateId, false);
@@ -70,7 +71,7 @@ export class ContractorCertificateFileUseCase {
       if (version > record.version) throw contractorConflict('VERSION_NOT_FOUND', { version });
       return { record, frozen: await tx.frozenVersion(record.id, version) };
     });
-    return this.file(issued, input.format);
+    return this.file(issued, input.format, input.actorId);
   }
 
   /** The contractor's own file: his issued certificates, the latest version only. */
@@ -78,18 +79,20 @@ export class ContractorCertificateFileUseCase {
     contractorId: string;
     certificateId: string;
     format: ContractorCertificateFileFormat;
+    actorId: string;
   }): Promise<ContractorCertificateFile> {
     const issued = await this.uow.run(async (tx) => {
       const record = await tx.findIssuedOf(input.contractorId, input.certificateId);
       if (!record) throw contractorCertificateNotFound();
       return { record, frozen: await tx.frozenVersion(record.id, record.version) };
     });
-    return this.file(issued, input.format);
+    return this.file(issued, input.format, input.actorId);
   }
 
   private async file(
     issued: IssuedVersion,
     format: ContractorCertificateFileFormat,
+    actorId: string,
   ): Promise<ContractorCertificateFile> {
     const { frozen } = issued;
     const fileName = contractorCertificateFileName(frozen.number, frozen.version, format);
@@ -103,7 +106,8 @@ export class ContractorCertificateFileUseCase {
       };
     }
     const pdf =
-      (await this.pdfs.find(issued.record.id, frozen.version)) ?? (await this.makeOnce(issued));
+      (await this.pdfs.find(issued.record.id, frozen.version)) ??
+      (await this.makeOnce(issued, actorId));
     return {
       stream: await this.storage.get(pdf.storageKey),
       contentType: PDF_CONTENT_TYPE,
@@ -112,16 +116,19 @@ export class ContractorCertificateFileUseCase {
     };
   }
 
-  private makeOnce(issued: IssuedVersion): Promise<ContractorPdfRecord> {
+  private makeOnce(issued: IssuedVersion, actorId: string): Promise<ContractorPdfRecord> {
     const key = `${issued.record.id}:${issued.frozen.version}`;
     const running = this.making.get(key);
     if (running) return running;
-    const made = this.make(issued).finally(() => this.making.delete(key));
+    const made = this.make(issued, actorId).finally(() => this.making.delete(key));
     this.making.set(key, made);
     return made;
   }
 
-  private async make({ record, frozen }: IssuedVersion): Promise<ContractorPdfRecord> {
+  private async make(
+    { record, frozen }: IssuedVersion,
+    actorId: string,
+  ): Promise<ContractorPdfRecord> {
     const pdf = await this.converter.toPdf(await this.workbook.write(frozen), 'xlsx');
     const storageKey = storageKeys.contractorCertificatePdf(
       record.projectId,
@@ -139,11 +146,15 @@ export class ContractorCertificateFileUseCase {
       storageKey,
       sizeBytes: stored.sizeBytes,
       sha256: stored.sha256,
+      createdById: actorId,
       createdAt: this.clock.now(),
     };
     let inserted = false;
     try {
-      inserted = await this.pdfs.insert(made);
+      inserted = await this.pdfs.insert(made, {
+        projectId: record.projectId,
+        number: frozen.number,
+      });
     } finally {
       if (!inserted) await discardObject(this.storage, storageKey);
     }

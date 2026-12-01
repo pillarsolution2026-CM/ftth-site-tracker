@@ -292,6 +292,7 @@ export class ClientCertificateUseCases {
       const frozen = freeze(record.scope, computed, {
         version: 1,
         number,
+        header: await tx.versionHeader(input.projectId, record.scope.siteIds),
         issueDate: request.issueDate,
         reason: null,
         vatPercent,
@@ -369,6 +370,7 @@ export class ClientCertificateUseCases {
       const frozen = freeze(scope, computed, {
         version,
         number,
+        header: await tx.versionHeader(input.projectId, scope.siteIds),
         issueDate: request.issueDate ?? previous.issueDate,
         reason: request.reason,
         vatPercent,
@@ -611,6 +613,7 @@ function snapshotOf(
   materials: readonly TakenMaterial[],
 ) {
   return {
+    header: frozen.header,
     scope: frozen.scope,
     vatPercent: frozen.vatPercent,
     allowancePercent: frozen.allowancePercent,

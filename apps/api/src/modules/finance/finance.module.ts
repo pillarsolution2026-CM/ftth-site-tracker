@@ -169,13 +169,9 @@ const providers: Provider[] = [
   },
   {
     provide: GetCertificateMaterialsFileUseCase,
-    inject: [CERTIFICATE_UNIT_OF_WORK, DB],
-    useFactory: (uow: CertificateUnitOfWork, db: Database) =>
-      new GetCertificateMaterialsFileUseCase(
-        uow,
-        new DrizzleTakeoffSheetQueries(db),
-        new ExcelJsCertificateMaterials(),
-      ),
+    inject: [CERTIFICATE_UNIT_OF_WORK],
+    useFactory: (uow: CertificateUnitOfWork) =>
+      new GetCertificateMaterialsFileUseCase(uow, new ExcelJsCertificateMaterials()),
   },
   // ADR-064 part 5-C: Word documents of a certificate and their frozen PDFs.
   {
@@ -215,7 +211,6 @@ const providers: Provider[] = [
       CERTIFICATE_UNIT_OF_WORK,
       DOCUMENT_TEMPLATE_REPOSITORY,
       CERTIFICATE_DOCUMENT_REPOSITORY,
-      INVOICE_TEMPLATE_REPOSITORY,
       WORD_DOCUMENTS,
       DOCUMENT_PDF_CONVERTER,
       OBJECT_STORAGE,
@@ -224,7 +219,6 @@ const providers: Provider[] = [
       uow: CertificateUnitOfWork,
       templates: DocumentTemplateRepository,
       files: CertificateDocumentRepository,
-      facts: InvoiceTemplateRepository,
       words: WordDocuments,
       converter: DocumentPdfConverter,
       storage: ObjectStorage,
@@ -233,7 +227,6 @@ const providers: Provider[] = [
         uow,
         templates,
         files,
-        facts,
         words,
         converter,
         storage,

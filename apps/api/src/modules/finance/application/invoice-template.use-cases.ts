@@ -159,18 +159,17 @@ export class GetInvoiceFileUseCase {
     if (template.missing.length > 0) {
       throw conflict('TEMPLATE_LABELS_MISSING', { missing: template.missing });
     }
-    const facts = await this.templates.headerFacts(record.projectId, frozen.scope.siteIds);
-    if (!facts) throw new AppError('NOT_FOUND', 'The project has no work order');
-    const central = [facts.central ?? '', facts.governorate ? `محافظة ${facts.governorate}` : '']
+    const { header } = frozen;
+    const central = [header.central ?? '', header.governorate ? `محافظة ${header.governorate}` : '']
       .filter((part) => part !== '')
       .join(' - ');
     const { file, textCells } = await this.workbook.fill(
       await readAll(await this.storage.get(template.storageKey)),
       {
         invoiceNumber: String(frozen.number),
-        workOrderNumber: facts.workOrderNumber,
+        workOrderNumber: header.workOrderNumber,
         issueDate: invoiceDate(frozen.issueDate),
-        site: facts.siteNames.join('، '),
+        site: header.sites.map((site) => site.name).join('، '),
         central,
         lines: frozen.lines,
         totals: frozen.totals,

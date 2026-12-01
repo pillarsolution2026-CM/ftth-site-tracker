@@ -28,7 +28,6 @@ function world(
   status: 'draft' | 'issued' | 'client_approved' | null,
   over: {
     frozen?: TakenMaterial[];
-    header?: boolean;
     central?: string | null;
     context?: boolean;
   } = {},
@@ -43,6 +42,14 @@ function world(
       number: 4,
       scope,
       issueDate: '2026-11-29',
+      header: {
+        contractNumber: 'C-1',
+        contractName: 'Contract',
+        workOrderNumber: '13',
+        central: over.central ?? null,
+        governorate: null,
+        sites: ['s1', 's2'].map((id) => ({ id, name: `Site ${id}` })),
+      },
     }),
     workOrderContext: async () =>
       over.context === false ? null : { workOrderId: 'w', contractId: 'k' },
@@ -93,28 +100,12 @@ function world(
   const uow: CertificateUnitOfWork = { run: (work) => work(tx) };
   const written: { rows: readonly CertificateMaterialRow[]; header: MaterialsSheetHeader }[] = [];
   const json = new GetCertificateMaterialsUseCase(uow);
-  const file = new GetCertificateMaterialsFileUseCase(
-    uow,
-    {
-      header: async () =>
-        over.header === false
-          ? null
-          : {
-              contractNumber: 'C-1',
-              contractTitle: 'Contract',
-              workOrderNumber: '13',
-              central: over.central ?? null,
-              governorate: null,
-              sites: ['s1', 's2', 's3'].map((id) => ({ id, name: `Site ${id}` })),
-            },
+  const file = new GetCertificateMaterialsFileUseCase(uow, {
+    write: async (rows, header) => {
+      written.push({ rows, header });
+      return Buffer.from('x');
     },
-    {
-      write: async (rows, header) => {
-        written.push({ rows, header });
-        return Buffer.from('x');
-      },
-    },
-  );
+  });
   const input = (version?: number) => ({ projectId: 'p', certificateId: 'c', version });
   return {
     json: (version?: number) => json.execute(input(version)),
@@ -189,8 +180,5 @@ describe('GetCertificateMaterialsFileUseCase', () => {
       refusal('NOTHING_OF_KIND'),
     );
     await expect(world(null).file()).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(world('issued', { header: false }).file()).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
   });
 });

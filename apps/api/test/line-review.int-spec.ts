@@ -717,6 +717,117 @@ describe('quantities that count use the line status and the quantity in force', 
   });
 });
 
+describe('a rejected line that counts again (ADR-069)', () => {
+  /** A fresh contractor holding `quantity` metres. */
+  async function contractorLine(quantity: string): Promise<string> {
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const contractor = await client.query<{ id: string }>(
+        `INSERT INTO contractors (name, contact_name, contact_phone)
+         VALUES ($1, 'Contact', '01012345678') RETURNING id`,
+        [`LR contractor ${randomUUID()}`],
+      );
+      const registration = await client.query<{ id: string }>(
+        `INSERT INTO contractor_registrations (project_id, work_order_id, contractor_id, registered_on)
+         VALUES ($1, $2, $3, '2026-10-01') RETURNING id`,
+        [fx.projectId, fx.workOrderId, contractor.rows[0]?.id],
+      );
+      const line = await client.query<{ id: string }>(
+        `INSERT INTO contractor_lines (project_id, registration_id, work_order_item_id, quantity)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [fx.projectId, registration.rows[0]?.id, fx.items.civilMetres, quantity],
+      );
+      await client.query(
+        `INSERT INTO contractor_line_prices (contractor_line_id, effective_from, unit_price)
+         VALUES ($1, '2026-10-01', 0)`,
+        [line.rows[0]?.id],
+      );
+      await client.query('COMMIT');
+      return line.rows[0]?.id ?? '';
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  const work = (line: string, quantity: string) =>
+    makeUpdate([{ item: fx.items.civilMetres, quantity, contractorLineId: line }]);
+  const on = (updateId: string, decision: Decision['decision'], expectedDecisionCount: number) => ({
+    updateId,
+    lineNo: 1,
+    decision,
+    reason: 'again',
+    expectedDecisionCount,
+  });
+  const send = async (...decisions: Decision[]) => {
+    const res = await decide(fx.tokens.qc, decisions, true);
+    return res.status === 200 ? 'ok' : (res.body.details?.reason as string);
+  };
+
+  it('is refused above the contractor quantity, with the request’s other decisions counted', async () => {
+    const line = await contractorLine('10');
+    const first = await work(line, '6');
+    expect(await send(on(first, 'reject', 0))).toBe('ok');
+    const second = await work(line, '6');
+    for (const decision of ['approve', 'return'] as const) {
+      expect(await send(on(first, decision, 1))).toBe('CONTRACTOR_QUANTITY_EXCEEDED');
+    }
+    expect(await count('execution_line_decisions', first)).toBe(1);
+    // The rejection of the other line frees the room, whichever comes first in the request.
+    expect(await send(on(first, 'approve', 1), on(second, 'reject', 0))).toBe('ok');
+    expect(await send(on(first, 'reject', 2), on(second, 'return', 1))).toBe('ok');
+    // Two rejected lines that do not fit together.
+    expect(await send(on(second, 'reject', 2))).toBe('ok');
+    expect(await send(on(first, 'approve', 3), on(second, 'approve', 3))).toBe(
+      'CONTRACTOR_QUANTITY_EXCEEDED',
+    );
+    expect(await send(on(second, 'approve', 3))).toBe('ok');
+  });
+
+  it('two reviewers at once never take the contractor above his quantity', async () => {
+    const line = await contractorLine('10');
+    const one = await work(line, '6');
+    expect(await send(on(one, 'reject', 0))).toBe('ok');
+    const two = await work(line, '6');
+    expect(await send(on(two, 'reject', 0))).toBe('ok');
+    const results = await Promise.all([send(on(one, 'approve', 1)), send(on(two, 'approve', 1))]);
+    expect(results.sort()).toEqual(['CONTRACTOR_QUANTITY_EXCEEDED', 'ok']);
+  });
+
+  it('the database refuses it at commit, in any order of the batch', async () => {
+    const line = await contractorLine('10');
+    const one = await work(line, '6');
+    expect(await send(on(one, 'reject', 0))).toBe('ok');
+    const two = await work(line, '6');
+    const insert = `INSERT INTO execution_line_decisions
+      (project_id, update_id, line_no, decision_no, decision, reason, decided_by)
+      VALUES ($1, $2, 1, $3, $4, 'r', $5)`;
+    const row = (id: string, no: number, decision: string) => [
+      fx.projectId,
+      id,
+      no,
+      decision,
+      fx.userIds.supervisorA,
+    ];
+    await expect(ctx.pool.query(insert, row(one, 2, 'approve'))).rejects.toThrow(
+      /contractor quantity exceeded/,
+    );
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(insert, row(one, 2, 'return'));
+      await client.query(insert, row(two, 1, 'reject'));
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    expect(await count('execution_line_decisions', one)).toBe(2);
+  });
+});
+
 describe('trial data approved or rejected as a whole before this change', () => {
   it('becomes that decision on every line (the 0032 backfill statement)', async () => {
     const approved = await makeUpdate([

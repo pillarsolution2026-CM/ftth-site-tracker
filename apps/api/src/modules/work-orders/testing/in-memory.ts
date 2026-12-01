@@ -10,6 +10,7 @@ import {
 import type {
   ContractCatalog,
   ContractorHoldings,
+  InvoicedHoldings,
   WorkOrderAttachment,
   WorkOrderAttachmentRepository,
   WorkOrderRepository,
@@ -34,6 +35,8 @@ export class InMemoryEvents implements EventLog {
 }
 
 export class InMemoryWorkOrders implements WorkOrderRepository {
+  /** Row and project locks, in the order they were taken. */
+  readonly trace: string[] = [];
   readonly orders = new Map<string, WorkOrder>();
 
   async listSummaries(projectId: string): Promise<WorkOrderSummary[]> {
@@ -76,7 +79,12 @@ export class InMemoryWorkOrders implements WorkOrderRepository {
     }
     return ids;
   }
-  async findById(projectId: string, workOrderId: string): Promise<WorkOrder | null> {
+  async findById(
+    projectId: string,
+    workOrderId: string,
+    options?: { lock?: boolean },
+  ): Promise<WorkOrder | null> {
+    if (options?.lock) this.trace.push(`order:${workOrderId}`);
     const order = this.orders.get(workOrderId);
     return order?.header.projectId === projectId ? order : null;
   }
@@ -184,6 +192,15 @@ export class InMemoryContractorHoldings implements ContractorHoldings {
   }
 }
 
+/** What the client certificates hold of each line, set by the test. */
+export class InMemoryInvoicedHoldings implements InvoicedHoldings {
+  readonly quantities = new Map<string, Decimal>();
+
+  async invoicedOf(): Promise<Map<string, Decimal>> {
+    return this.quantities;
+  }
+}
+
 export class InMemoryAttachments implements WorkOrderAttachmentRepository {
   readonly rows: WorkOrderAttachment[] = [];
   async listByWorkOrder(projectId: string, workOrderId: string): Promise<WorkOrderAttachment[]> {
@@ -227,7 +244,10 @@ export class InMemoryWorkOrderUnitOfWork implements WorkOrderUnitOfWork {
   readonly attachments = new InMemoryAttachments();
   readonly contracts: InMemoryContractCatalog;
   readonly contractors = new InMemoryContractorHoldings();
+  readonly invoiced = new InMemoryInvoicedHoldings();
   readonly events = new InMemoryEvents();
+  /** The locks taken, in order. */
+  readonly trace = this.orders.trace;
   failOnCommit: Error | null = null;
 
   constructor(contract: ApprovedContract) {
@@ -241,6 +261,8 @@ export class InMemoryWorkOrderUnitOfWork implements WorkOrderUnitOfWork {
       attachments: this.attachments,
       contracts: this.contracts,
       contractors: this.contractors,
+      invoiced: this.invoiced,
+      lockProject: async (projectId) => void this.trace.push(`project:${projectId}`),
       events: this.events,
     });
     if (this.failOnCommit) throw this.failOnCommit;

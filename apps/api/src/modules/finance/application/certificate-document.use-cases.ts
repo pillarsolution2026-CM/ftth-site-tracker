@@ -25,7 +25,6 @@ import type {
   WordDocuments,
 } from './certificate-document.ports.js';
 import type { CertificateUnitOfWork, FrozenVersion } from './certificate.ports.js';
-import type { InvoiceTemplateRepository } from './invoice-template.ports.js';
 
 export const DOCX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -174,7 +173,6 @@ export class CertificateDocumentUseCases {
     private readonly certificates: CertificateUnitOfWork,
     private readonly templates: DocumentTemplateRepository,
     private readonly files: CertificateDocumentRepository,
-    private readonly facts: Pick<InvoiceTemplateRepository, 'headerFacts'>,
     private readonly words: WordDocuments,
     private readonly converter: DocumentPdfConverter,
     private readonly storage: ObjectStorage,
@@ -196,6 +194,17 @@ export class CertificateDocumentUseCases {
         frozen: await tx.latestVersion(found.id, version),
       };
     });
+  }
+
+  /** The version's own template, else (none pinned) the contract's current one. */
+  private async templateOf(
+    issued: IssuedVersion,
+    type: CertificateDocumentType,
+  ): Promise<DocumentTemplateRecord | null> {
+    return (
+      (await this.templates.ofVersion(issued.certificateId, issued.frozen.version, type)) ??
+      (await this.templates.current(issued.contractId, type))
+    );
   }
 
   private statusOf(
@@ -232,7 +241,7 @@ export class CertificateDocumentUseCases {
     type: CertificateDocumentType,
   ): Promise<CertificateDocumentStatus> {
     const files = await this.files.latestFiles(issued.certificateId, issued.frozen.version);
-    return this.statusOf(type, await this.templates.current(issued.contractId, type), files);
+    return this.statusOf(type, await this.templateOf(issued, type), files);
   }
 
   async list(input: VersionRef): Promise<CertificateDocumentsResponse> {
@@ -240,7 +249,7 @@ export class CertificateDocumentUseCases {
     const files = await this.files.latestFiles(issued.certificateId, issued.frozen.version);
     const documents = await Promise.all(
       CertificateDocumentTypeSchema.options.map(async (type) =>
-        this.statusOf(type, await this.templates.current(issued.contractId, type), files),
+        this.statusOf(type, await this.templateOf(issued, type), files),
       ),
     );
     return { version: issued.frozen.version, documents };
@@ -264,21 +273,20 @@ export class CertificateDocumentUseCases {
         templateId: null,
       };
     }
-    const template = await this.templates.current(issued.contractId, type);
+    const template = await this.templateOf(issued, type);
     if (!template) throw conflict('DOCUMENT_TEMPLATE_MISSING');
     if (template.missing.length > 0) {
       throw conflict('DOCUMENT_TEMPLATE_LABELS_MISSING', { missing: template.missing });
     }
-    const facts = await this.facts.headerFacts(issued.projectId, issued.frozen.scope.siteIds);
-    if (!facts) throw new AppError('NOT_FOUND', 'The project has no work order');
+    const { header } = issued.frozen;
     const file = await this.words.fill(
       await readAll(await this.storage.get(template.storageKey)),
       documentValues({
         certificateNumber: issued.frozen.number,
-        workOrderNumber: facts.workOrderNumber,
-        central: facts.central,
-        governorate: facts.governorate,
-        siteNames: facts.siteNames,
+        workOrderNumber: header.workOrderNumber,
+        central: header.central,
+        governorate: header.governorate,
+        siteNames: header.sites.map((site) => site.name),
         totalBeforeVat: issued.frozen.totals.totalBeforeVat,
         formatTotal: formatDocumentTotal,
       }),

@@ -56,8 +56,6 @@ export class GetTakeoffSheetsUseCase {
       input.projectId,
       [...newest].map(([drawingId, r]) => ({ drawingId, revisionId: r.revisionId })),
     );
-    const header = await this.queries.header(input.projectId);
-    if (!header) throw new AppError('NOT_FOUND', 'The project has no work order');
 
     const positions = new Map(frozen.lines.map((line, i) => [line.workOrderItemId, i + 1]));
     const book = buildTakeoffSheets({
@@ -79,6 +77,7 @@ export class GetTakeoffSheetsUseCase {
       })),
       rowsPerPage: this.rowsPerPage,
     });
+    const { header } = frozen;
     const siteNames = new Map(header.sites.map((s) => [s.id, s.name]));
     const file = await this.workbook.write(book, {
       certificateNumber: frozen.number,
