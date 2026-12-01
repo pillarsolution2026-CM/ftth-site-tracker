@@ -3,7 +3,11 @@ import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js'
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
-import { RecordedMaterialsSchema } from '../materials/installed-materials.js';
+import {
+  InstalledMaterialSchema,
+  RecordedMaterialsSchema,
+} from '../materials/installed-materials.js';
+import { LineReviewStatusSchema } from './line-review.schemas.js';
 import { LineDimensionsSchema, sameQuantity, volumeOf } from './element-groups.js';
 
 /**
@@ -220,6 +224,41 @@ export const UPDATE_FLAGS = [
 export const UpdateFlagSchema = z.enum(UPDATE_FLAGS);
 export type UpdateFlag = z.infer<typeof UpdateFlagSchema>;
 
+/**
+ * ADR-070 (mobile M2): a material of a works line as the phone reads it in the pull, to correct a
+ * returned line (`id` keeps it, a material left out is removed).
+ */
+export const SyncLineMaterialSchema = InstalledMaterialSchema.pick({
+  id: true,
+  name: true,
+  unit: true,
+  kind: true,
+  main: true,
+  quantity: true,
+  details: true,
+});
+export type SyncLineMaterial = z.infer<typeof SyncLineMaterialSchema>;
+
+/**
+ * ADR-070 (mobile M2): the review of one line as the phone reads it in the pull. Every decision
+ * and correction bumps the update's `sync_seq`, so the phone pulls it again.
+ */
+export const UpdateLineReviewSchema = z.object({
+  /** The line's number in its update (1..n), for a correction. */
+  lineNo: z.number().int().min(1),
+  status: LineReviewStatusSchema,
+  /** The quantity in force: the recorded one, or the last correction. */
+  quantity: DecimalStringSchema,
+  /** Decisions on the line so far; a correction sends it back (`expectedDecisionCount`). */
+  decisionCount: z.number().int().min(0),
+  correctionCount: z.number().int().min(0),
+  /** The reason of the decision in force (reject / return), else null. */
+  reason: z.string().nullable(),
+  /** ADR-066: the materials in force of a works line (none on a material line). */
+  materials: z.array(SyncLineMaterialSchema),
+});
+export type UpdateLineReview = z.infer<typeof UpdateLineReviewSchema>;
+
 export const UpdateLineSchema = z.object({
   workOrderItemId: z.uuid(),
   quantity: DecimalStringSchema,
@@ -228,6 +267,8 @@ export const UpdateLineSchema = z.object({
   performer: LinePerformerSchema.nullable().default(null),
   /** ADR-056: the typed dimensions of a digging m3 line; null elsewhere. */
   dimensions: LineDimensionsSchema.nullable().default(null),
+  /** ADR-070: the line's review; absent from older servers and in a phone's older copies. */
+  review: UpdateLineReviewSchema.optional(),
 });
 
 export const UpdatePhotoStateSchema = z.object({

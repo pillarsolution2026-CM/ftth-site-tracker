@@ -83,7 +83,13 @@ export interface MaterialDraft {
 
 let newCounter = 0;
 
-export function draftOfMaterial(material: InstalledMaterial): MaterialDraft {
+/** A recorded material as the web reads it, or as the phone pulls it (ADR-070). */
+export type RecordedMaterialFacts = Pick<
+  InstalledMaterial,
+  'id' | 'name' | 'unit' | 'kind' | 'main' | 'quantity' | 'details'
+>;
+
+export function draftOfMaterial(material: RecordedMaterialFacts): MaterialDraft {
   return {
     key: material.id,
     id: material.id,
@@ -118,7 +124,7 @@ export function draftOfOffered(offered: OfferedMaterial, quantity: string): Mate
   };
 }
 
-export const draftsOfMaterials = (materials: readonly InstalledMaterial[]): MaterialDraft[] =>
+export const draftsOfMaterials = (materials: readonly RecordedMaterialFacts[]): MaterialDraft[] =>
   materials.map(draftOfMaterial);
 
 /** The works line the materials belong to: its main group and its (typed) quantity, when valid. */

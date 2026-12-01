@@ -1,9 +1,16 @@
-import type { ExecutionUpdate, ProposePlacementPointOp, RecordUpdateOp } from '@ftth/shared';
+import type {
+  CorrectLineOp,
+  ExecutionUpdate,
+  ProposePlacementPointOp,
+  RecordUpdateOp,
+} from '@ftth/shared';
 import type { OutboxEntry } from '@ftth/sync';
 
 export type PendingRow =
   | { type: 'update'; entry: OutboxEntry; op: RecordUpdateOp }
-  | { type: 'gps_point'; entry: OutboxEntry; op: ProposePlacementPointOp };
+  | { type: 'gps_point'; entry: OutboxEntry; op: ProposePlacementPointOp }
+  /** ADR-070: a correction of a returned line, saved on this phone. */
+  | { type: 'correction'; entry: OutboxEntry; op: CorrectLineOp };
 
 /**
  * Operations the «في الانتظار» list shows: execution updates and GPS point proposals. As-Built
@@ -17,6 +24,8 @@ export function pendingRows(entries: readonly OutboxEntry[]): PendingRow[] {
         return [{ type: 'update', entry, op }];
       case 'placement_point.propose':
         return [{ type: 'gps_point', entry, op }];
+      case 'execution_line.correct':
+        return [{ type: 'correction', entry, op }];
       case 'asbuilt_edit.record':
         return [];
       default: {

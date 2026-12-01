@@ -4,6 +4,8 @@ import {
   GPS_PROPOSAL_MAX_ACCURACY_M,
   isGpsProposalFeatureType,
   lineNeedsDimensions,
+  OP_REJECTION_CODES,
+  type CorrectLineOp,
   type OpRejectionCode,
   type OpResult,
   type AsBuiltEdit,
@@ -14,6 +16,7 @@ import {
   workDayOf,
   CLOCK_SKEW_TOLERANCE_MS,
 } from '@ftth/shared';
+import { AppError } from '../../../common/app-error.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
 import {
   prepareRecording,
@@ -29,6 +32,7 @@ import {
 import { operationHash } from '../domain/op-hash.js';
 import { computeAsBuiltFlags, OUTSIDE_DRAWING_TOLERANCE_M } from '../domain/asbuilt-flags.js';
 import { computeUpdateFlags } from '../domain/update-flags.js';
+import { correctReturnedLine } from './line-review.use-cases.js';
 import type {
   ExecutionCapabilities,
   ExecutionScope,
@@ -57,6 +61,34 @@ class Rejection extends Error {
   ) {
     super(code);
   }
+}
+
+const REJECTION_CODES = new Set<string>(OP_REJECTION_CODES);
+
+/**
+ * ADR-070: a refused correction (an `AppError` of the web's rules) as the op's refusal. Anything
+ * else (a busy project, a bug) is not the op's fault and is thrown on, so the device retries.
+ */
+function rejectionOfCorrection(error: unknown): unknown {
+  if (!(error instanceof AppError)) return error;
+  if (error.code === 'NOT_FOUND') return new Rejection('LINE_NOT_FOUND');
+  const details =
+    error.details !== null && typeof error.details === 'object'
+      ? (error.details as Record<string, unknown>)
+      : {};
+  const reason = details.reason;
+  if (typeof reason !== 'string' || !REJECTION_CODES.has(reason)) return error;
+  const numbers = Object.fromEntries(
+    Object.entries(details).flatMap(([name, value]) =>
+      name !== 'reason' && (typeof value === 'string' || typeof value === 'number')
+        ? [[name, String(value)]]
+        : [],
+    ),
+  );
+  return new Rejection(
+    reason as OpRejectionCode,
+    Object.keys(numbers).length > 0 ? numbers : undefined,
+  );
 }
 
 /** The event's lines: every material with the id it was stored under. */
@@ -192,6 +224,7 @@ export class PushSyncUseCase {
 
     if (op.kind === 'asbuilt_edit.record') return this.recordAsBuilt(tx, input, op, hash);
     if (op.kind === 'placement_point.propose') return this.proposePoint(tx, input, op, hash);
+    if (op.kind === 'execution_line.correct') return this.correctLine(tx, input, op, hash);
     // No assignment grants `execution:write`: nothing is in reach (fail closed).
     if (!input.scope) {
       throw new Rejection(
@@ -508,6 +541,62 @@ export class PushSyncUseCase {
    * feature of one of his sites (the owner replaced "an item in any zone"); the caller needs
    * `execution:write` (a null scope refuses). The PM decides later; nothing else changes.
    */
+  /**
+   * ADR-070: the phone answers a returned line offline. The same rules as the web endpoint
+   * (`correctReturnedLine`), in this op's transaction so the op record and the correction commit
+   * together; a refusal is final for this `clientOpId` like any other.
+   */
+  private async correctLine(
+    tx: ExecutionTx,
+    input: PushInput,
+    op: CorrectLineOp,
+    hash: string,
+  ): Promise<OpResult> {
+    // No assignment grants `execution:write`: no line is in reach (fail closed).
+    if (!input.scope) throw new Rejection('LINE_NOT_FOUND');
+    const { updateId, lineNo, ...request } = op.payload;
+    const canonicalUpdateId = updateId.toLowerCase();
+    try {
+      await correctReturnedLine(
+        tx.lineReview,
+        { clock: this.clock, ids: this.ids },
+        {
+          projectId: input.projectId,
+          userId: input.userId,
+          scope: input.scope,
+          updateId: canonicalUpdateId,
+          lineNo,
+          request: {
+            ...request,
+            materials:
+              request.materials?.map((material) => ({
+                ...material,
+                id: material.id === null ? null : material.id.toLowerCase(),
+              })) ?? null,
+          },
+        },
+      );
+    } catch (error) {
+      throw rejectionOfCorrection(error);
+    }
+    const result: OpResult = {
+      clientOpId: op.clientOpId,
+      outcome: 'applied',
+      updateId: canonicalUpdateId,
+    };
+    await tx.insertOperation({
+      clientOpId: op.clientOpId,
+      projectId: input.projectId,
+      userId: input.userId,
+      deviceId: input.deviceId,
+      kind: op.kind,
+      payloadSha256: hash,
+      result,
+      receivedAt: this.clock.now(),
+    });
+    return result;
+  }
+
   private async proposePoint(
     tx: ExecutionTx,
     input: PushInput,

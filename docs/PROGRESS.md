@@ -313,6 +313,19 @@ The phone catches up with the server (ADR-066): mobile plan M1 of 3 (M2 returned
   - A returned line cannot be corrected on the phone yet (M2).
 - **Test report (local, Linux):** `turbo run typecheck lint test` for shared, i18n, mobile, web and API: shared 686, i18n 4, mobile 188, web 1711, API unit 1020, all passed; lint and Prettier clean. API integration tests not run (no API change).
 
+#### Mobile M2 — a returned line corrected on the phone, offline (ADR-070; owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01)
+- **Done:**
+  - Shared: each pulled line carries its review (status, quantity in force, counts, reason, materials); new sync op `execution_line.correct` and its refusal codes.
+  - API: the correction rules extracted to `correctReturnedLine` (web endpoint unchanged) and run inside the push transaction; every decision and correction bumps the update's `sync_seq`; the pull reads each line's review and materials. Migration `0042_line_correction_sync.sql` (op kind; one bump of updates that already hold a returned line).
+  - Phone: «في الانتظار» lists each line's state and reason; «صحّح البند» opens the correction (quantity or L × W × D, note, materials with the same checks as recording); saved in the outbox, sent on the next sync, not offered twice for the same return.
+  - i18n ar / en / fr: the correction screen, line states, 6 refusal codes (phone and web).
+- **Not done / limits:**
+  - Not run on a phone or emulator (M3).
+  - Only returned lines of updates saved on this phone are listed; others are corrected on the web.
+- **Test report (local, Linux, PostgreSQL 16 + PostGIS 3 + Redis 7 installed in the build container):**
+  - `turbo run typecheck lint test` for shared, i18n, sync, mobile, web and API: shared 692, i18n 4, sync 20, mobile 196, web 1711, API unit 1030, all passed; lint and Prettier clean.
+  - API integration, full suite on real PostGIS: 45 files, 710 tests passed (new `line-correction-sync.int-spec.ts` 3; migration 0042 applied).
+
 ### Phase 2 — Contract, BOQ & rules (started 2026-10-31, owner)
 - **Plan:** step 1 contract + BOQ (this step); step 2 work-order items from the contract (price from the contract, quantity reserved across the contract's work orders, items outside or above the contract blocked, one work order per project); step 3 `type_rules` + the real `SuggestedQuantityPort`; step 4 zones (draw/import boundaries, assignment); step 5 design-item ↔ BOQ matching; step 6 web CAD viewer. Acceptance: PM prepares the Qalyub project from the UI (needs the Qalyub drawings).
 - **Owner decisions (2026-10-31):** names were swapped — the old «project» is really the contract, the work order is the real project; contract → project (= exactly one work order); drawing CRS on the work order/project; contracts written by platform admins only, PM reads; staging test data («test» / work order 123) to be deleted when Phase 2 lands. Sample BOQ rules (applied to both imports): `مسلسل` = code, row without unit and price = heading, zero quantity/price imported, work type per row, priced item may have priced children, heading without title shown by code, unit typed differently → warning only, prices EGP excl. tax (tax → Phase 5), discount table for incomplete items → Phase 5.

@@ -5,6 +5,7 @@ import type {
   OpResult,
   PhotoUploadStatus,
   SyncChangesResponse,
+  RecordUpdateOp,
   SyncOp,
   SyncPushRequest,
   SyncPushResponse,
@@ -24,7 +25,7 @@ function jpeg(size: number, seed = 1): Uint8Array {
   return bytes;
 }
 
-function makeOp(photo: Uint8Array, photoId = randomUUID()): SyncOp {
+function makeOp(photo: Uint8Array, photoId = randomUUID()): RecordUpdateOp {
   const at = '2026-10-30T10:00:00Z';
   return {
     kind: 'execution_update.record',
@@ -150,11 +151,15 @@ class FakeServer implements SyncTransport {
           ? { clientOpId: op.clientOpId, outcome: 'duplicate', updateId: known.updateId }
           : { clientOpId: op.clientOpId, outcome: 'rejected', code: 'OP_ID_REUSED' };
       }
-      if (op.payload.featureId === this.rejectFeature) {
+      if ('featureId' in op.payload && op.payload.featureId === this.rejectFeature) {
         return { clientOpId: op.clientOpId, outcome: 'rejected', code: 'FEATURE_OUT_OF_SCOPE' };
       }
       const updateId = randomUUID();
       this.applied.set(op.clientOpId, { updateId, json });
+      // ADR-070: a correction answers with the update of its line.
+      if (op.kind === 'execution_line.correct') {
+        return { clientOpId: op.clientOpId, outcome: 'applied', updateId: op.payload.updateId };
+      }
       if (op.kind === 'asbuilt_edit.record') {
         this.asBuiltEdits.push(asBuiltEditFrom(op, updateId, request.deviceId));
         return { clientOpId: op.clientOpId, outcome: 'applied', updateId };

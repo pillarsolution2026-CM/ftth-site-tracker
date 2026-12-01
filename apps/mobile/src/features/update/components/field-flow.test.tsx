@@ -6,6 +6,7 @@ import { ltr, translate } from '@ftth/i18n';
 import {
   BOX_MAIN_GROUP,
   LINE_MATERIAL_PROBLEMS,
+  type ExecutionUpdate,
   type OfflineBundle,
   type OpRejectionCode,
   type SyncPushRequest,
@@ -144,6 +145,8 @@ class FakeApi {
   drawings: OfflineBundle['drawings'] = [];
   /** Scope the server reports (ADR-054); null keeps the bundle's own. */
   scope: OfflineBundle['scope'] | null = null;
+  /** Updates the pull returns (ADR-070: with their line reviews). */
+  changes: ExecutionUpdate[] = [];
 
   bundleFor(asked: string | null): OfflineBundle {
     if (this.scope) return { ...bundle, scope: this.scope, drawings: this.drawings };
@@ -187,7 +190,7 @@ class FakeApi {
         serverTime: '2026-10-30T09:00:00.000Z',
         cursor: '1',
         hasMore: false,
-        updates: [],
+        updates: this.changes,
         asBuiltEdits: [],
       });
     }
@@ -407,7 +410,13 @@ describe('supervisor field flow', () => {
         <I18nProvider storage={new InMemoryLocaleStorage()}>
           <FieldProvider projectId={PROJECT} userId={USER} deps={ctx.deps}>
             <Harness wizard={wizardDeps()} />
-            <PendingScreen onBack={() => undefined} />
+            <PendingScreen
+              onBack={() => undefined}
+              correctionDeps={{
+                newId: () => '00000000-0000-4000-8000-0000000000c9',
+                now: () => new Date('2026-10-30T10:00:00.000Z'),
+              }}
+            />
           </FieldProvider>
         </I18nProvider>,
       );
@@ -617,6 +626,100 @@ describe('supervisor field flow', () => {
       expect(await screen.findByText(t('field.pending.rejections.CABLE_MISMATCH'))).toBeTruthy();
     });
 
+    it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-070)', async () => {
+      const UPDATE_ID = '00000000-0000-4000-8000-0000000000aa';
+      const { api, goOnline } = await openWork();
+      await press('work-C-01-self-+1');
+      await press('work-C-01-self-+1');
+      await finish();
+      // The server returned line 1 for a quantity correction; the pull brings its review.
+      api.changes = [
+        {
+          id: UPDATE_ID,
+          // The harness's first update.
+          clientOpId: '00000000-0000-4000-8000-0000000000c1',
+          featureId: BOX,
+          featureType: 'box',
+          drawingId: null,
+          designRevisionId: REVISION,
+          userId: USER,
+          deviceId: '00000000-0000-4000-8000-0000000000d1',
+          workType: 'civil',
+          status: 'pending',
+          lines: [
+            {
+              workOrderItemId: ITEM,
+              quantity: '2',
+              role: 'work',
+              performer: { kind: 'self' },
+              dimensions: null,
+              review: {
+                lineNo: 1,
+                status: 'returned',
+                quantity: '2',
+                decisionCount: 1,
+                correctionCount: 0,
+                reason: 'المنفذ صندوق واحد',
+                materials: [],
+              },
+            },
+          ],
+          label: null,
+          note: null,
+          capturedAt: '2026-10-30T08:31:00.000Z',
+          workDate: '2026-10-30',
+          receivedAt: '2026-10-30T09:00:00.000Z',
+          gpsDistanceM: '120',
+          flags: [],
+          reviewReason: null,
+          photos: [],
+        },
+      ];
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      await waitFor(() => expect(api.pushes).toHaveLength(1));
+      const button = await screen.findByTestId(`correct-${UPDATE_ID}-1`);
+      expect(screen.getByText(new RegExp(t('field.pending.lineStatus.returned')))).toBeTruthy();
+
+      // Offline: the correction is kept on the phone.
+      api.online = false;
+      await fireEvent.press(button);
+      expect(await screen.findByTestId('correct-reason')).toBeTruthy();
+      await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '0');
+      expect(screen.getByTestId('correct-problem-QUANTITY_INVALID')).toBeTruthy();
+      expect(disabled('correct-save')).toBe(true);
+      await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '١');
+      await waitFor(() => expect(disabled('correct-save')).toBe(false));
+      await press('correct-save');
+      // Back on the list: saved once, not offered again for the same return.
+      expect(await screen.findByTestId('saved-1')).toBeTruthy();
+      expect(screen.queryByTestId(`correct-${UPDATE_ID}-1`)).toBeNull();
+
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      await waitFor(() => expect(api.pushes).toHaveLength(2));
+      expect(api.pushes[1]?.ops).toEqual([
+        {
+          kind: 'execution_line.correct',
+          clientOpId: '00000000-0000-4000-8000-0000000000c9',
+          capturedAt: '2026-10-30T10:00:00.000Z',
+          payload: {
+            updateId: UPDATE_ID,
+            lineNo: 1,
+            quantity: '1',
+            dimensions: null,
+            note: null,
+            materials: [],
+            expectedDecisionCount: 1,
+          },
+        },
+      ]);
+    });
+
     it('shows the translated reason when the server refuses a contractor quantity', async () => {
       const { api, goOnline } = await openWork();
       api.rejectWith = 'CONTRACTOR_QUANTITY_EXCEEDED';
@@ -637,6 +740,12 @@ describe('supervisor field flow', () => {
         'CONTRACTOR_QUANTITY_EXCEEDED',
         'CABINET_RECORDED_IN_OTHER_DRAWING',
         ...LINE_MATERIAL_PROBLEMS,
+        'LINE_NOT_FOUND',
+        'NOT_OWN_LINE',
+        'LINE_NOT_RETURNED',
+        'DECISION_CHANGED',
+        'QUANTITY_NOT_VOLUME',
+        'MATERIAL_NOT_FOUND',
       ] as const;
       for (const locale of ['ar', 'en', 'fr'] as const) {
         for (const code of codes) {

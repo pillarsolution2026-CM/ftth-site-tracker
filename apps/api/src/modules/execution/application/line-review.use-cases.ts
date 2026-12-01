@@ -17,7 +17,7 @@ import {
   storeCorrection,
 } from '../../materials/application/line-materials.js';
 import { itemsAboveWorkOrder, refuseDecision } from '../domain/line-review.js';
-import type { LineFacts, LineReviewUnitOfWork } from './line-review.ports.js';
+import type { LineFacts, LineReviewTx, LineReviewUnitOfWork } from './line-review.ports.js';
 import type { ExecutionScope } from './ports.js';
 
 const MESSAGES: Record<LineReviewConflictReason, string> = {
@@ -147,10 +147,116 @@ export class ReviewLinesUseCase {
   }
 }
 
+export interface CorrectLineInput {
+  projectId: string;
+  userId: string;
+  scope: ExecutionScope;
+  updateId: string;
+  lineNo: number;
+  request: CorrectReturnedLineRequest;
+}
+
 /**
- * ADR-063: the supervisor who recorded a returned line answers it with the right quantity from
- * the web, with its materials (ADR-066). Own line, his sites only; the line goes back to pending.
+ * ADR-063: the supervisor who recorded a returned line answers it with the right quantity, with
+ * its materials (ADR-066). Own line, his sites only; the line goes back to pending. Runs inside
+ * the caller's transaction: the web endpoint's own one, or the phone's push (ADR-070), whose op
+ * record must commit or roll back with it. Throws `AppError` (409 reasons as on the web).
  */
+export async function correctReturnedLine(
+  tx: LineReviewTx,
+  deps: { clock: Clock; ids: IdGenerator },
+  input: CorrectLineInput,
+): Promise<LineReviewState> {
+  const { projectId, request } = input;
+  const ref = { updateId: input.updateId, lineNo: input.lineNo };
+  await tx.lockProject(projectId);
+  // A line outside his sites is "not found" exactly like an unknown one (ADR-054).
+  const [line] = await tx.lockLines(projectId, [ref], input.scope);
+  if (!line) throw new AppError('NOT_FOUND', 'Update line not found');
+  if (line.recordedBy !== input.userId) throw conflict('NOT_OWN_LINE');
+  if (line.status !== 'returned') throw conflict('LINE_NOT_RETURNED');
+  if (line.decisionCount !== request.expectedDecisionCount) throw conflict('DECISION_CHANGED');
+
+  // ADR-056: a dimensioned line keeps quantity = L × W × D.
+  if (line.dimensions !== null) {
+    if (request.dimensions === null) {
+      throw new AppError('VALIDATION_FAILED', 'This line needs its dimensions again', {
+        reason: 'DIMENSIONS_REQUIRED',
+      });
+    }
+    if (!sameQuantity(volumeOf(request.dimensions), request.quantity)) {
+      throw conflict('QUANTITY_NOT_VOLUME', { expected: volumeOf(request.dimensions) });
+    }
+  } else if (request.dimensions !== null) {
+    throw new AppError('VALIDATION_FAILED', 'This line has no dimensions', {
+      reason: 'DIMENSIONS_NOT_ALLOWED',
+    });
+  }
+  // The contractor cap (ADR-052, P2-5) holds for the corrected quantity too.
+  if (await tx.contractorWouldExceed(projectId, line, request.quantity)) {
+    throw new AppError('CONFLICT', 'The contractor quantity would be exceeded', {
+      reason: 'CONTRACTOR_QUANTITY_EXCEEDED',
+    });
+  }
+
+  const materials = await prepareCorrection(
+    tx.materials,
+    projectId,
+    ref,
+    request.quantity,
+    request.materials,
+  );
+  if ('unknownId' in materials) {
+    throw new AppError('VALIDATION_FAILED', 'Not a material of this line', {
+      reason: 'MATERIAL_NOT_FOUND',
+      id: materials.unknownId,
+    });
+  }
+  if ('refusal' in materials) {
+    throw conflict(materials.refusal.problem, materials.refusal.details);
+  }
+
+  const at = deps.clock.now();
+  await tx.insertCorrection({
+    projectId,
+    line,
+    quantityAfter: request.quantity,
+    dimensions: request.dimensions,
+    note: request.note,
+    correctorId: input.userId,
+    at,
+  });
+  await tx.appendEvent({
+    projectId,
+    entity: EVENT_ENTITIES.executionUpdateLine,
+    entityId: `${line.updateId}:${line.lineNo}`,
+    type: EVENT_TYPES.executionLineCorrected,
+    actorId: input.userId,
+    payload: {
+      updateId: line.updateId,
+      lineNo: line.lineNo,
+      correctionNo: line.correctionCount + 1,
+      quantityBefore: line.quantity,
+      quantityAfter: request.quantity,
+      dimensions: request.dimensions,
+      note: request.note,
+    },
+  });
+  const refusal = await storeCorrection(
+    tx.materials,
+    deps.ids,
+    (event) => tx.appendEvent(event),
+    materials.prepared,
+    { ...ref, projectId, userId: input.userId, at },
+  );
+  if (refusal) throw conflict(refusal.problem, refusal.details);
+  await tx.refreshUpdateStatus(projectId, line.updateId, at);
+  const [state] = await tx.readStates(projectId, [refOf(line)]);
+  if (!state) throw new Error('line disappeared inside the transaction');
+  return state;
+}
+
+/** The web endpoint of a correction (ADR-063): its own transaction around `correctReturnedLine`. */
 export class CorrectReturnedLineUseCase {
   constructor(
     private readonly uow: LineReviewUnitOfWork,
@@ -158,102 +264,9 @@ export class CorrectReturnedLineUseCase {
     private readonly ids: IdGenerator,
   ) {}
 
-  execute(input: {
-    projectId: string;
-    userId: string;
-    scope: ExecutionScope;
-    updateId: string;
-    lineNo: number;
-    request: CorrectReturnedLineRequest;
-  }): Promise<LineReviewState> {
-    const { projectId, request } = input;
-    const ref = { updateId: input.updateId, lineNo: input.lineNo };
-    return this.uow.run(async (tx) => {
-      await tx.lockProject(projectId);
-      // A line outside his sites is "not found" exactly like an unknown one (ADR-054).
-      const [line] = await tx.lockLines(projectId, [ref], input.scope);
-      if (!line) throw new AppError('NOT_FOUND', 'Update line not found');
-      if (line.recordedBy !== input.userId) throw conflict('NOT_OWN_LINE');
-      if (line.status !== 'returned') throw conflict('LINE_NOT_RETURNED');
-      if (line.decisionCount !== request.expectedDecisionCount) throw conflict('DECISION_CHANGED');
-
-      // ADR-056: a dimensioned line keeps quantity = L × W × D.
-      if (line.dimensions !== null) {
-        if (request.dimensions === null) {
-          throw new AppError('VALIDATION_FAILED', 'This line needs its dimensions again', {
-            reason: 'DIMENSIONS_REQUIRED',
-          });
-        }
-        if (!sameQuantity(volumeOf(request.dimensions), request.quantity)) {
-          throw conflict('QUANTITY_NOT_VOLUME', { expected: volumeOf(request.dimensions) });
-        }
-      } else if (request.dimensions !== null) {
-        throw new AppError('VALIDATION_FAILED', 'This line has no dimensions', {
-          reason: 'DIMENSIONS_NOT_ALLOWED',
-        });
-      }
-      // The contractor cap (ADR-052, P2-5) holds for the corrected quantity too.
-      if (await tx.contractorWouldExceed(projectId, line, request.quantity)) {
-        throw new AppError('CONFLICT', 'The contractor quantity would be exceeded', {
-          reason: 'CONTRACTOR_QUANTITY_EXCEEDED',
-        });
-      }
-
-      const materials = await prepareCorrection(
-        tx.materials,
-        projectId,
-        ref,
-        request.quantity,
-        request.materials,
-      );
-      if ('unknownId' in materials) {
-        throw new AppError('VALIDATION_FAILED', 'Not a material of this line', {
-          reason: 'MATERIAL_NOT_FOUND',
-          id: materials.unknownId,
-        });
-      }
-      if ('refusal' in materials) {
-        throw conflict(materials.refusal.problem, materials.refusal.details);
-      }
-
-      const at = this.clock.now();
-      await tx.insertCorrection({
-        projectId,
-        line,
-        quantityAfter: request.quantity,
-        dimensions: request.dimensions,
-        note: request.note,
-        correctorId: input.userId,
-        at,
-      });
-      await tx.appendEvent({
-        projectId,
-        entity: EVENT_ENTITIES.executionUpdateLine,
-        entityId: `${line.updateId}:${line.lineNo}`,
-        type: EVENT_TYPES.executionLineCorrected,
-        actorId: input.userId,
-        payload: {
-          updateId: line.updateId,
-          lineNo: line.lineNo,
-          correctionNo: line.correctionCount + 1,
-          quantityBefore: line.quantity,
-          quantityAfter: request.quantity,
-          dimensions: request.dimensions,
-          note: request.note,
-        },
-      });
-      const refusal = await storeCorrection(
-        tx.materials,
-        this.ids,
-        (event) => tx.appendEvent(event),
-        materials.prepared,
-        { ...ref, projectId, userId: input.userId, at },
-      );
-      if (refusal) throw conflict(refusal.problem, refusal.details);
-      await tx.refreshUpdateStatus(projectId, line.updateId, at);
-      const [state] = await tx.readStates(projectId, [refOf(line)]);
-      if (!state) throw new Error('line disappeared inside the transaction');
-      return state;
-    });
+  execute(input: CorrectLineInput): Promise<LineReviewState> {
+    return this.uow.run((tx) =>
+      correctReturnedLine(tx, { clock: this.clock, ids: this.ids }, input),
+    );
   }
 }

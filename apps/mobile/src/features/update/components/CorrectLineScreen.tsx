@@ -1,0 +1,225 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ltr } from '@ftth/i18n';
+import type { ExecutionUpdate } from '@ftth/shared';
+import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
+import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { Button } from '../../../shared/ui/Button';
+import { useTheme } from '../../../shared/ui/theme';
+import { useField } from '../../sync/hooks/FieldProvider';
+import {
+  buildCorrectionOp,
+  correctionProblems,
+  NOTE_MAX_LENGTH,
+  offeredForCorrection,
+  quantityOf,
+  startCorrection,
+  type CorrectionDraft,
+  type DimensionTexts,
+  type ReviewedLine,
+} from '../model/line-correction';
+import { LineMaterials } from './LineMaterials';
+
+export interface CorrectLineDeps {
+  newId(): string;
+  now(): Date;
+}
+
+const DIMENSIONS = [
+  { field: 'lengthM', label: 'length' },
+  { field: 'widthM', label: 'width' },
+  { field: 'depthM', label: 'depth' },
+] as const;
+
+/**
+ * ADR-070 (mobile M2): the supervisor answers a returned line offline — the right quantity (or
+ * L × W × D of a digging line), a note, and the line's materials as they should be. Saved in the
+ * outbox like an update and sent when the network returns; the server applies the web's rules.
+ */
+export function CorrectLineScreen({
+  update,
+  reviewed,
+  deps,
+  onDone,
+  onCancel,
+}: {
+  update: ExecutionUpdate;
+  reviewed: ReviewedLine;
+  deps: CorrectLineDeps;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const { bundle, record } = useField();
+  const [draft, setDraft] = useState<CorrectionDraft>(() => startCorrection(update, reviewed));
+  const [busy, setBusy] = useState(false);
+  const item = bundle?.catalog.find((candidate) => candidate.id === reviewed.line.workOrderItemId);
+  const feature = bundle?.features.find((candidate) => candidate.id === update.featureId);
+  const ctx = { item, hasCabinet: feature?.hasCabinet ?? false };
+  const offered = bundle ? offeredForCorrection(bundle, item, update) : [];
+  const problems = correctionProblems(draft, ctx);
+  const quantity = quantityOf(draft);
+  const unit = item?.unit ?? '';
+  const idPrefix = `correct-${reviewed.review.lineNo}`;
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const op = buildCorrectionOp(draft, ctx, {
+        clientOpId: deps.newId(),
+        capturedAt: deps.now().toISOString(),
+      });
+      await record(op, []);
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editDimension = (field: keyof DimensionTexts, text: string) =>
+    setDraft((d) => (d.dimensions ? { ...d, dimensions: { ...d.dimensions, [field]: text } } : d));
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <ScrollView contentContainerStyle={styles.body}>
+        <Text style={[styles.title, { color: theme.text }]}>
+          {t('field.correct.title', { lineNo: ltr(reviewed.review.lineNo) })}
+        </Text>
+        <Text style={{ color: theme.text }}>
+          {item ? `${ltr(item.code)} — ${item.description}` : ''}
+        </Text>
+        {reviewed.review.reason ? (
+          <View style={[styles.reason, { borderColor: statusTokens.inProgress.color }]}>
+            <Text style={{ color: theme.text }} testID="correct-reason">
+              {t('field.correct.reason', { reason: reviewed.review.reason })}
+            </Text>
+          </View>
+        ) : null}
+        <Text style={{ color: theme.text }}>
+          {t('field.correct.recorded', { quantity: ltr(reviewed.review.quantity), unit })}
+        </Text>
+
+        {draft.dimensions ? (
+          <>
+            <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
+              {t('field.update.groups.dimensionsHint')}
+            </Text>
+            <View style={styles.row}>
+              {DIMENSIONS.map(({ field, label }) => (
+                <View key={field} style={styles.cell}>
+                  <Text style={{ color: theme.text }}>{t(`field.update.groups.${label}`)}</Text>
+                  <TextInput
+                    value={draft.dimensions?.[field] ?? ''}
+                    onChangeText={(text) => editDimension(field, text)}
+                    keyboardType="decimal-pad"
+                    maxLength={19}
+                    style={[
+                      styles.input,
+                      styles.number,
+                      { color: theme.text, borderColor: theme.border },
+                    ]}
+                    testID={`${idPrefix}-${label}`}
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={[styles.quantity, { color: theme.text }]} testID={`${idPrefix}-volume`}>
+              {quantity === null ? '—' : ltr(quantity)} {unit}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.label, { color: theme.text }]}>
+              {t('field.correct.quantity', { unit })}
+            </Text>
+            <TextInput
+              value={draft.quantity}
+              onChangeText={(text) => setDraft((d) => ({ ...d, quantity: text }))}
+              keyboardType="decimal-pad"
+              maxLength={19}
+              style={[
+                styles.input,
+                styles.number,
+                {
+                  color: theme.text,
+                  borderColor: problems.includes('QUANTITY_INVALID') ? theme.danger : theme.border,
+                },
+              ]}
+              testID={`${idPrefix}-quantity`}
+            />
+          </>
+        )}
+
+        <Text style={[styles.label, { color: theme.text }]}>{t('field.correct.note')}</Text>
+        <TextInput
+          value={draft.note}
+          onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
+          maxLength={NOTE_MAX_LENGTH}
+          multiline
+          style={[styles.input, styles.note, { color: theme.text, borderColor: theme.border }]}
+          testID={`${idPrefix}-note`}
+        />
+
+        <LineMaterials
+          idPrefix={idPrefix}
+          drafts={draft.materials}
+          onChange={(materials) => setDraft((d) => ({ ...d, materials }))}
+          offered={offered}
+          hasCabinet={ctx.hasCabinet}
+          line={{ main: item?.group?.main ?? null, quantity }}
+        />
+
+        {problems.map((problem) => (
+          <Text key={problem} style={{ color: theme.danger }} testID={`correct-problem-${problem}`}>
+            {t(`field.correct.problems.${problem}`)}
+          </Text>
+        ))}
+        <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
+          {t('field.correct.offlineHint')}
+        </Text>
+      </ScrollView>
+      <View style={[styles.footer, { borderColor: theme.border }]}>
+        <Button
+          variant="secondary"
+          label={t('field.update.cancel')}
+          onPress={onCancel}
+          testID="correct-cancel"
+        />
+        <Button
+          label={t('field.correct.save')}
+          onPress={() => void save()}
+          busy={busy}
+          disabled={problems.length > 0}
+          testID="correct-save"
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  body: { padding: spacing.lg, gap: spacing.md },
+  title: { fontSize: typography.size.xl, fontWeight: '700' },
+  label: { fontWeight: '600' },
+  reason: { borderWidth: 2, borderRadius: radius.md, padding: spacing.md },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  cell: { flex: 1, gap: spacing.xs },
+  input: {
+    borderWidth: 2,
+    borderRadius: radius.md,
+    minHeight: minTouchTarget,
+    paddingHorizontal: spacing.md,
+  },
+  number: { textAlign: 'center', writingDirection: 'ltr' },
+  note: { minHeight: 88, textAlignVertical: 'top' },
+  quantity: { fontSize: typography.size.lg, fontWeight: '700' },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderTopWidth: 1,
+  },
+});

@@ -969,3 +969,16 @@ Today they are typed by hand in Word.
 **Contracts:** `materials/material-drafts.ts`, `common/decimal.ts` (`normalizeDecimalInput`). No migration, no API change.
 
 **Consequences:** correcting a returned line from the phone is still not possible (mobile M2, owner to choose); the phone was not run on a device.
+
+## ADR-070: the phone corrects a returned line offline (mobile M2, option B) — Accepted (owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01); builds on ADR-063 part 2, ADR-024 and ADR-066
+**Context:** a reviewer may return a line for a quantity correction (ADR-063). Only the web could answer it, and the phone never learnt that a line was returned: the pull carried the update's status only, and the update's `sync_seq` moved only when that status changed (one line returned among pending ones changed nothing). A correction from the phone must carry a `client_op_id` (CLAUDE.md rule 4); the web endpoint has none.
+
+**Decision:**
+- **Pull:** every line of a pulled update carries `review` — its number, status, quantity in force, decision and correction counts, the reason of a reject / return, and its materials in force (ids kept). Optional, so older servers and a phone's older copies still read.
+- **Every decision and correction bumps the update's `sync_seq`** (the API updates the row even when the update's own status stays the same; its review columns still change only with the status). Migration 0042 bumps once the updates that already hold a returned line.
+- **Push:** a new op `execution_line.correct` (`updateId`, `lineNo` and the web's correction request: quantity, dimensions, note, materials as they should be, `expectedDecisionCount`). The server runs the web's own function (`correctReturnedLine`) in the op's transaction, so the op record and the correction commit together; a resend is a duplicate. Refusals: `LINE_NOT_FOUND` (unknown or outside his sites), `NOT_OWN_LINE`, `LINE_NOT_RETURNED`, `DECISION_CHANGED`, `QUANTITY_NOT_VOLUME`, `MATERIAL_NOT_FOUND`, plus the existing dimension, contractor-cap and materials codes, with their numbers as text details. A busy project fails the push (the phone retries) instead of refusing the op. Migration 0042 allows the op kind in `sync_operations`.
+- **Phone:** «في الانتظار» shows each line of an update with its state and reason; on his own returned line the supervisor presses «صحّح البند»: the right quantity (or L × W × D), a note, the materials (same editor and checks as recording, ADR-069). The correction is saved in the outbox and sent with the next sync; a correction of the same return is not offered twice. No local database migration (pulled updates are stored as JSON).
+
+**Contracts:** `execution.schemas.ts` (`UpdateLineReviewSchema`, `SyncLineMaterialSchema`), `sync.schemas.ts` (`CorrectLineOpSchema`, op kind, refusal codes). Migration 0042.
+
+**Consequences:** a returned line is listed on the phone only under an update saved on that phone (the list is the phone's outbox); an update recorded on the web or another phone is corrected on the web. The web endpoint is unchanged.

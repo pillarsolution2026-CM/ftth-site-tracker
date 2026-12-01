@@ -3189,7 +3189,13 @@
         "MATERIAL_DETAIL_INVALID": "Un détail de matériel manque ou n'est pas permis — enregistrez à nouveau et corrigez-le",
         "DRUM_MISMATCH": "L'écart du touret n'est pas la quantité du matériel — enregistrez à nouveau et corrigez-le",
         "CABLE_MISMATCH": "Le câble soufflé n'est pas la quantité de soufflage — enregistrez à nouveau et corrigez-le",
-        "PATCH_CORDS_BELOW_MIN": "Jarretières sous le minimum de l'armoire — enregistrez à nouveau avec le bon nombre"
+        "PATCH_CORDS_BELOW_MIN": "Jarretières sous le minimum de l'armoire — enregistrez à nouveau avec le bon nombre",
+        "LINE_NOT_FOUND": "La ligne n'existe pas ou est hors de vos sites",
+        "NOT_OWN_LINE": "Seul le superviseur qui a saisi la ligne peut la corriger",
+        "LINE_NOT_RETURNED": "La ligne n'est plus renvoyée — décidée à nouveau ou déjà corrigée",
+        "DECISION_CHANGED": "Le réviseur a changé sa décision — synchronisez et corrigez à nouveau",
+        "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
+        "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau"
       },
       "updateStatus": {
         "pending": "En attente de validation",
@@ -3198,8 +3204,18 @@
       },
       "reviewReason": "Motif : {reason}",
       "kinds": {
-        "placementPoint": "Point GPS"
-      }
+        "placementPoint": "Point GPS",
+        "correction": "Correction de la ligne {lineNo}"
+      },
+      "line": "Ligne {lineNo} · {code} · {quantity}",
+      "lineStatus": {
+        "pending": "En attente de revue",
+        "approved": "Approuvée",
+        "rejected": "Rejetée",
+        "returned": "Renvoyée pour correction"
+      },
+      "correctionSaved": "Correction enregistrée — {state}",
+      "correct": "Corriger la ligne"
     },
     "placement": {
       "title": "Envoyer mon point",
@@ -3218,6 +3234,21 @@
       "note": "Note (facultative)",
       "send": "Envoyer le point",
       "cancel": "Annuler"
+    },
+    "correct": {
+      "title": "Corriger la ligne {lineNo}",
+      "reason": "Renvoyée car : {reason}",
+      "recorded": "Quantité enregistrée : {quantity} {unit}",
+      "quantity": "Bonne quantité ({unit})",
+      "note": "Note (facultative)",
+      "save": "Enregistrer la correction",
+      "offlineHint": "La correction est gardée sur le téléphone et envoyée au retour du réseau.",
+      "problems": {
+        "QUANTITY_INVALID": "Saisissez une quantité supérieure à zéro (4 décimales au plus)",
+        "DIMENSIONS_INVALID": "Saisissez une longueur, une largeur et une profondeur supérieures à zéro",
+        "NOTE_TOO_LONG": "La note est trop longue",
+        "MATERIALS": "Un matériel est incomplet ou erroné — corrigez-le ou retirez-le"
+      }
     }
   },
   "asbuiltReview": {
@@ -4572,7 +4603,13 @@
       "DRAWING_OUT_OF_SCOPE": "Le plan est hors de vos sites.",
       "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd’hui : enregistrez avec aujourd’hui ou un jour antérieur.",
       "CONTRACTOR_NOT_REGISTERED_ON_DATE": "Le sous-traitant n’était pas inscrit à cette date : changez la date ou choisissez l’entreprise elle-même.",
-      "CABINET_RECORDED_IN_OTHER_DRAWING": "Des travaux sont déjà enregistrés sur cette armoire dans l’autre plan : enregistrez-les depuis ce plan."
+      "CABINET_RECORDED_IN_OTHER_DRAWING": "Des travaux sont déjà enregistrés sur cette armoire dans l’autre plan : enregistrez-les depuis ce plan.",
+      "LINE_NOT_FOUND": "La ligne n'existe pas ou est hors de vos sites",
+      "NOT_OWN_LINE": "Seul le superviseur qui a saisi la ligne peut la corriger",
+      "LINE_NOT_RETURNED": "La ligne n'est plus renvoyée — décidée à nouveau ou déjà corrigée",
+      "DECISION_CHANGED": "Le réviseur a changé sa décision — synchronisez et corrigez à nouveau",
+      "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
+      "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau"
     },
     "outbox": {
       "title": "Enregistrements inachevés",

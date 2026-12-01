@@ -56,7 +56,10 @@ export interface LineReviewTx {
     correctorId: string;
     at: Date;
   }): Promise<void>;
-  /** Sets `execution_updates.status` (and the review fields) from the states of its lines. */
+  /**
+   * Sets `execution_updates.status` (and the review fields) from the states of its lines, and
+   * always bumps its `sync_seq` so the phone pulls the new line states (ADR-070).
+   */
   refreshUpdateStatus(projectId: string, updateId: string, at: Date): Promise<void>;
   readStates(projectId: string, refs: readonly UpdateLineRef[]): Promise<LineReviewState[]>;
   appendEvent(event: DomainEventInput): Promise<void>;

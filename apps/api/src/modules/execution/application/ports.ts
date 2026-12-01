@@ -23,6 +23,7 @@ import type {
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
 import type { LineMaterialsStore } from '../../materials/application/line-materials.ports.js';
+import type { LineReviewTx } from './line-review.ports.js';
 
 /** Where the caller may act: the whole project, or the features of some sites (ADR-054). */
 export type ExecutionScope = { kind: 'project' } | { kind: 'sites'; siteIds: readonly string[] };
@@ -127,6 +128,8 @@ export interface NewUpdate {
 export interface ExecutionTx {
   /** ADR-066: the materials of the works lines, in this transaction. */
   readonly materials: LineMaterialsStore;
+  /** ADR-070: the line review writes, in this transaction (a correction pushed by the phone). */
+  readonly lineReview: LineReviewTx;
   /** Serialises writes per project so `sync_seq` order equals commit order (pull cursor safety). */
   lockProject(projectId: string): Promise<void>;
   findOperation(clientOpId: string): Promise<StoredOperation | null>;

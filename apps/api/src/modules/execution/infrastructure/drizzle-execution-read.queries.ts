@@ -5,6 +5,7 @@ import {
   type ElementGroups,
   type ExecutionUpdate,
   type LineDimensions,
+  type LineReviewStatus,
   type LinePerformer,
   type OfferedMaterial,
   type OfflineFeature,
@@ -13,7 +14,12 @@ import {
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
-import { projectMaterials } from '../../materials/infrastructure/line-materials-sql.js';
+import {
+  installedMaterials,
+  LINE_MATERIALS_JSON,
+  projectMaterials,
+  type MaterialJson,
+} from '../../materials/infrastructure/line-materials-sql.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
@@ -307,6 +313,15 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         role: 'work' | 'material';
         performer: LinePerformer | null;
         dimensions: LineDimensions | null;
+        review: {
+          lineNo: number;
+          status: LineReviewStatus;
+          quantity: string;
+          decisionCount: number;
+          correctionCount: number;
+          reason: string | null;
+          materials: MaterialJson[];
+        };
       }[];
       photos: { photoId: string; requirementKey: string; sizeBytes: number; stored: boolean }[];
     }>(
@@ -326,8 +341,23 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                      END,
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,
-                       'depthM', l.depth_m::text) END) ORDER BY l.line_no), '[]')
-                  FROM execution_update_lines l WHERE l.update_id = u.id) AS lines,
+                       'depthM', l.depth_m::text) END,
+                     -- ADR-070: the line's review and materials in force, for the phone.
+                     'review', json_build_object(
+                       'lineNo', l.line_no,
+                       'status', ls.status,
+                       'quantity', ls.quantity::text,
+                       'decisionCount', ls.decision_count,
+                       'correctionCount', ls.correction_count,
+                       'reason', (SELECT x.reason FROM execution_line_decisions x
+                                  WHERE x.update_id = ls.update_id AND x.line_no = ls.line_no
+                                    AND ls.status IN ('rejected', 'returned')
+                                  ORDER BY x.decision_no DESC LIMIT 1),
+                       'materials', ${LINE_MATERIALS_JSON})) ORDER BY l.line_no), '[]')
+                  FROM execution_update_lines l
+                  JOIN execution_line_state ls
+                    ON ls.update_id = l.update_id AND ls.line_no = l.line_no
+                  WHERE l.update_id = u.id) AS lines,
                  (SELECT COALESCE(json_agg(json_build_object(
                      'photoId', p.id,
                      'requirementKey', p.requirement_key,
@@ -353,8 +383,23 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         deviceId: row.device_id,
         workType: row.work_type,
         status: row.status,
-        lines: row.lines.map((line) => ({
+        lines: row.lines.map(({ review, ...line }) => ({
           ...line,
+          review: {
+            ...review,
+            quantity: toDecimalText(review.quantity),
+            materials: installedMaterials(review.materials).map(
+              ({ id, name, unit, kind, main, quantity, details }) => ({
+                id,
+                name,
+                unit,
+                kind,
+                main,
+                quantity,
+                details,
+              }),
+            ),
+          },
           quantity: toDecimalText(line.quantity),
           dimensions: line.dimensions
             ? {
