@@ -324,6 +324,58 @@ describe('takeoff sheets of a certificate', () => {
     expect(text).toContain('الإجمالي | 81 | 2 | 1');
   });
 
+  it('prints the header frozen with the version', async () => {
+    await ctx.pool.query(`UPDATE work_orders SET governorate = 'x' WHERE project_id = $1`, [
+      projectId,
+    ]);
+    const cab = must((await bookOf(await download(issued.id, 'civil'))).getWorksheet('Cab K-1'));
+    const text = rowsOf(cab).map((r) => r.join(' | '));
+    expect(text.some((t) => t.includes('المحافظة : محافظة تجريبية'))).toBe(true);
+  });
+
+  it('prints the dimensions of the latest correction, the quantities as taken', async () => {
+    const op = randomUUID();
+    await ctx.pool.query(
+      `INSERT INTO sync_operations (client_op_id, project_id, user_id, device_id, kind, payload_sha256, result)
+       VALUES ($1, $2, $3, $4, 'execution_update.record', repeat('a', 64), '{}')`,
+      [op, projectId, supervisorId, randomUUID()],
+    );
+    const { rows } = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO execution_updates (project_id, client_op_id, feature_id, feature_type,
+         design_revision_id, work_type, user_id, device_id, captured_at, work_date)
+       VALUES ($1, $2, $3, 'route', $4, 'civil', $5, $6, now(), '2026-11-21') RETURNING id`,
+      [projectId, op, f.r2, revisionId, supervisorId, randomUUID()],
+    );
+    const id = rows[0]?.id;
+    await ctx.pool.query(
+      `INSERT INTO execution_update_lines (update_id, project_id, line_no, role,
+         work_order_item_id, quantity, performer, length_m, width_m, depth_m)
+       VALUES ($1, $2, 1, 'work', $3, 8, 'self', 20, 0.5, 0.8)`,
+      [id, projectId, items['C-01']],
+    );
+    await ctx.pool.query(
+      `INSERT INTO execution_line_decisions VALUES ($1, $2, 1, 1, 'return', 'r', $3, now())`,
+      [projectId, id, supervisorId],
+    );
+    const correct = (no: number, dims: string) =>
+      ctx.pool.query(
+        `INSERT INTO execution_line_corrections (project_id, update_id, line_no, correction_no,
+           decision_no, quantity_before, quantity_after, length_m, width_m, depth_m, corrected_by, corrected_at)
+         VALUES ($1, $2, 1, $3, 1, 8, 3, ${dims}, $4, '2026-11-22')`,
+        [projectId, id, no, supervisorId],
+      );
+    await correct(1, '30, 0.5, 0.2');
+    await correct(2, '12, 0.5, 0.5');
+    await ctx.pool.query(
+      `INSERT INTO execution_line_decisions VALUES ($1, $2, 1, 2, 'approve', NULL, $3, now())`,
+      [projectId, id, supervisorId],
+    );
+    const next = await issue(await draft());
+    const cab = must((await bookOf(await download(next.id, 'civil'))).getWorksheet('Cab K-1'));
+    const text = rowsOf(cab).map((r) => r.join(' | '));
+    expect(text.some((t) => t.endsWith('12 | 0.5 | 0.5 | 3'))).toBe(true);
+  });
+
   it('answers 409 for a version above the latest and 400 for an unknown kind', async () => {
     const res = await download(issued.id, 'civil', '?version=2');
     expect(res.status).toBe(409);

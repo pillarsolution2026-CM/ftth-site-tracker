@@ -159,14 +159,22 @@ export interface ContractorPdfRecord {
   storageKey: string;
   sizeBytes: number;
   sha256: string;
+  /** Who asked for it first; null for a PDF made before ADR-069. */
+  createdById: string | null;
   createdAt: Date;
 }
 
 /** The stored PDF of each version, at most one. */
 export interface ContractorPdfRepository {
   find(certificateId: string, version: number): Promise<ContractorPdfRecord | null>;
-  /** False when the version already has its PDF (made meanwhile by another request). */
-  insert(record: ContractorPdfRecord): Promise<boolean>;
+  /**
+   * The row and its event in one transaction. False when the version already has its PDF (made
+   * meanwhile by another request): nothing is written.
+   */
+  insert(
+    record: ContractorPdfRecord,
+    context: { projectId: string; number: number },
+  ): Promise<boolean>;
 }
 
 /** The Excel workbook of a frozen version. Throws when its figures do not add up. */

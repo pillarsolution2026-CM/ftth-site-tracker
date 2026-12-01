@@ -167,6 +167,8 @@ export const EVENT_TYPES = {
   contractorCertificateDraftDeleted: 'contractor_certificate.draft_deleted',
   contractorCertificateIssued: 'contractor_certificate.issued',
   contractorCertificateRevised: 'contractor_certificate.revised',
+  /** ADR-069. Payload: number, version, sizeBytes, sha256 (the version's stored PDF, made once). */
+  contractorCertificatePdfFrozen: 'contractor_certificate.pdf_frozen',
   /** ADR-065. Payload: key, name, before / after {kind, specs, main} | null (null = back to the rule). */
   materialChoiceSet: 'material.choice_set',
   /** ADR-065. Payload: key, name, unit, active. */

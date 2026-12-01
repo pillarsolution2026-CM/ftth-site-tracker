@@ -1130,6 +1130,42 @@ describe('database guards', () => {
     );
   });
 
+  it('the first PDF has its event and actor; the counter only moves forward (ADR-069)', async () => {
+    await accepted({ ...box14(), lines: [['C-01', '2']] });
+    const cert = await issued(await draft());
+    const get = () => download(as(tokens.pm)(http().get(`${base()}/${cert.id}/certificate.pdf`)));
+    await get();
+    await get();
+    const { rows } = await ctx.pool.query<{ created_by: string; email: string; sha256: string }>(
+      `SELECT p.created_by, u.email, p.sha256 FROM contractor_certificate_pdfs p
+       JOIN users u ON u.id = p.created_by WHERE p.certificate_id = $1`,
+      [cert.id],
+    );
+    expect(rows).toHaveLength(1);
+    const events = await ctx.pool.query(
+      `SELECT actor_id, project_id, payload FROM events
+       WHERE entity = 'contractor_certificate' AND entity_id = $1
+         AND type = 'contractor_certificate.pdf_frozen'`,
+      [cert.id],
+    );
+    expect(events.rows).toEqual([
+      {
+        actor_id: rows[0]?.created_by,
+        project_id: w.projectId,
+        payload: expect.objectContaining({ number: 1, version: 1, sha256: rows[0]?.sha256 }),
+      },
+    ]);
+    const counter = 'contractor_certificate_counters';
+    const mine = `WHERE contractor_id = '${w.alpha.contractorId}'`;
+    for (const sqlText of [
+      `UPDATE ${counter} SET last_number = 0 ${mine}`,
+      `UPDATE ${counter} SET last_number = last_number + 2 ${mine}`,
+      `DELETE FROM ${counter} ${mine}`,
+    ]) {
+      await expect(ctx.pool.query(sqlText), sqlText).rejects.toThrow(/counter/);
+    }
+  });
+
   /** Writes version 1 of a draft by hand and puts it in force, all in one transaction. */
   async function forge(
     cert: ContractorCertificate,

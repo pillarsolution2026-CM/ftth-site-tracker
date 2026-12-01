@@ -305,12 +305,13 @@ describe('three devices on the same site with a flaky network', () => {
 });
 
 describe('wrong device clocks', () => {
-  it('accepts the updates, flags the clocks and orders by the server, not the device', async () => {
+  it('refuses the future, flags the past and orders by the server, not the device', async () => {
     const network = new SimulatedNetwork();
     const ahead = new Device(fx.tokens.supervisorA, network, 3 * 86_400_000);
     const behind = new Device(fx.tokens.supervisorA, network, -Date.now()); // 1970
     const correct = new Device(fx.tokens.supervisorA, network);
-    const a = ahead.record(fx.boxA, fx.items.civilMetres, '1');
+    // ADR-069: three days ahead is a work date in the future.
+    ahead.record(fx.boxA, fx.items.civilMetres, '1');
     await ahead.syncUntilDone();
     const b = behind.record(fx.boxA, fx.items.civilMetres, '1');
     await behind.syncUntilDone();
@@ -318,9 +319,8 @@ describe('wrong device clocks', () => {
     await correct.syncUntilDone();
 
     const rows = await serverRowsFor([ahead.id, behind.id, correct.id]);
-    expect(rows.map((row) => row.client_op_id)).toEqual([a.clientOpId, b.clientOpId, c.clientOpId]);
+    expect(rows.map((row) => row.client_op_id)).toEqual([b.clientOpId, c.clientOpId]);
     expect(rows.map((row) => row.flags.filter((flag) => flag.startsWith('CLOCK')))).toEqual([
-      ['CLOCK_AHEAD'],
       ['CLOCK_BEHIND'],
       [],
     ]);

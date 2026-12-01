@@ -435,6 +435,45 @@ describe('work order use cases', () => {
     expect(uow.orders.orders.size).toBe(0);
   });
 
+  it('never goes below what client certificates hold, project lock first (ADR-069)', async () => {
+    const { order } = await createIn(PROJECT, {
+      lines: [{ contractItemId: CHAMBER, quantity: '10' }],
+    });
+    const itemId = order.items[0]?.id ?? '';
+    uow.invoiced.quantities.set(itemId, Decimal.parse('4.5'));
+    const scope = { projectId: PROJECT, workOrderId: order.header.id, actorId: ACTOR };
+    const change = (quantity: string) =>
+      update.execute({ ...scope, itemId, request: { quantity } });
+    const details = (requestedQuantity: string) => ({
+      code: 'CONFLICT',
+      details: {
+        reason: 'QUANTITY_BELOW_INVOICED',
+        workOrderItemId: itemId,
+        code: '1-2-1',
+        invoicedQuantity: '4.5',
+        requestedQuantity,
+      },
+    });
+    const lockedFirst = () => {
+      expect(uow.trace.slice(0, 2)).toEqual([`project:${PROJECT}`, `order:${order.header.id}`]);
+      uow.trace.length = 0;
+    };
+    uow.trace.length = 0;
+    await expect(change('4.4999')).rejects.toMatchObject(details('4.4999'));
+    lockedFirst();
+    expect((await change('4.5')).quantity.toString()).toBe('4.5');
+    lockedFirst();
+    await expect(
+      new RemoveWorkOrderItemUseCase(uow).execute({ ...scope, itemId }),
+    ).rejects.toMatchObject(details('0'));
+    lockedFirst();
+    await expect(new DeleteWorkOrderUseCase(uow, storage).execute(scope)).rejects.toMatchObject(
+      details('0'),
+    );
+    lockedFirst();
+    expect(uow.orders.orders.size).toBe(1);
+  });
+
   it('keeps the event snapshot when a work order is deleted and removes its stored files', async () => {
     const { order } = await createIn(PROJECT);
     const attach = new AddAttachmentUseCase(uow, uow.orders, storage, systemClock, ids, 1000);

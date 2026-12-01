@@ -104,6 +104,7 @@ export class ContractorCertificatesController {
     @ProjectIdParam() projectId: string,
     @CertificateIdParam() certificateId: string,
     @FileQuery() query: ContractorCertificateFileQuery,
+    @Req() request: AuthenticatedRequest,
     @Res() response: Response,
   ): Promise<void> {
     const file = await this.files.forProject({
@@ -111,6 +112,7 @@ export class ContractorCertificatesController {
       certificateId: canonical(certificateId),
       version: query.version,
       format: 'xlsx',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }
@@ -122,6 +124,7 @@ export class ContractorCertificatesController {
     @ProjectIdParam() projectId: string,
     @CertificateIdParam() certificateId: string,
     @FileQuery() query: ContractorCertificateFileQuery,
+    @Req() request: AuthenticatedRequest,
     @Res() response: Response,
   ): Promise<void> {
     const file = await this.files.forProject({
@@ -129,6 +132,7 @@ export class ContractorCertificatesController {
       certificateId: canonical(certificateId),
       version: query.version,
       format: 'pdf',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }

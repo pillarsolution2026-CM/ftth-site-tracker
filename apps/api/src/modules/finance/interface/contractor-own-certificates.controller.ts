@@ -9,6 +9,7 @@ import {
 import type { Response } from 'express';
 import { AppError } from '../../../common/app-error.js';
 import { sendDownload } from '../../../common/http/download.js';
+import { actorIdOf } from '../../../common/http/request-actor.js';
 import { UuidParamPipe } from '../../../common/http/uuid-param.pipe.js';
 import { openApiSchema } from '../../../common/openapi.js';
 import {
@@ -67,6 +68,7 @@ export class ContractorOwnCertificatesController {
       contractorId: contractorIdOf(request),
       certificateId: certificateId.toLowerCase(),
       format: 'xlsx',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }
@@ -81,6 +83,7 @@ export class ContractorOwnCertificatesController {
       contractorId: contractorIdOf(request),
       certificateId: certificateId.toLowerCase(),
       format: 'pdf',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }

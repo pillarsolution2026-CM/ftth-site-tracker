@@ -95,6 +95,17 @@ class FakeTx implements CertificateTx {
       items: this.items,
     };
   }
+  header: FrozenVersion['header'] = {
+    contractNumber: 'C-1',
+    contractName: 'Contract',
+    workOrderNumber: 'WO-1',
+    central: 'central',
+    governorate: null,
+    sites: [],
+  };
+  async versionHeader(_p: string, siteIds: readonly string[]) {
+    return { ...this.header, sites: siteIds.map((id) => ({ id, name: 'A' })) };
+  }
   async latestVersion(id: string, version: number) {
     const frozen = this.versions.get(`${id}:${version}`);
     if (!frozen) throw new Error('no version');
@@ -226,6 +237,11 @@ describe('ClientCertificateUseCases', () => {
       issueDate: '2026-11-29',
     });
     expect(tx.sources).toHaveLength(1);
+    expect(tx.versions.get(`${draft.id}:1`)?.header).toEqual({
+      ...tx.header,
+      sites: [{ id: SITE, name: 'A' }],
+    });
+    expect(tx.events[1]?.payload).toMatchObject({ header: { workOrderNumber: 'WO-1' } });
     expect(tx.events.map((e) => e.type)).toEqual(['certificate.created', 'certificate.issued']);
     expect(tx.locks).toBe(2);
     const list = await useCases().list(P);
@@ -315,6 +331,7 @@ describe('ClientCertificateUseCases', () => {
       userId: 'pm',
       request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
     });
+    tx.header = { ...tx.header, workOrderNumber: 'WO-2' };
     const revised = await useCases().revise({
       projectId: P,
       certificateId: draft.id,
@@ -322,6 +339,10 @@ describe('ClientCertificateUseCases', () => {
       request: { scope: scope(), reason: 'fix', confirmNoPlanning: true, expectedVersion: 1 },
     });
     expect(revised).toMatchObject({ version: 2, number: 1, issueDate: '2026-11-29' });
+    expect([1, 2].map((v) => tx.versions.get(`${draft.id}:${v}`)?.header.workOrderNumber)).toEqual([
+      'WO-1',
+      'WO-2',
+    ]);
     expect(revised.history.map((h) => h.reason)).toEqual([null, 'fix']);
 
     const approve = (clientQuantity: string, itemId = ITEM) =>

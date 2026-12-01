@@ -104,6 +104,15 @@ export interface ContractorHoldings {
   registrationCount(workOrderId: string): Promise<number>;
 }
 
+/**
+ * Read-only view of what the client certificates in force hold (ADR-069), supplied by an adapter
+ * so this module never touches the finance module's internals.
+ */
+export interface InvoicedHoldings {
+  /** Σ invoiced of each item; an item with nothing invoiced may be absent. */
+  invoicedOf(projectId: string, workOrderItemIds: readonly string[]): Promise<Map<string, Decimal>>;
+}
+
 /** Sites of a work order (ADR-049). Every method filters by `projectId` (IDOR defence). */
 export interface WorkOrderSiteRepository {
   /** In list order. */
@@ -121,6 +130,12 @@ export interface WorkOrderTx {
   attachments: WorkOrderAttachmentRepository;
   contracts: ContractCatalog;
   contractors: ContractorHoldings;
+  invoiced: InvoicedHoldings;
+  /**
+   * The per-project lock of the line review and the certificates. Taken before any row lock
+   * (project → work order → contract).
+   */
+  lockProject(projectId: string): Promise<void>;
   events: EventLog;
 }
 

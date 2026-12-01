@@ -7,9 +7,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
-import { rowsOf, uuidArray } from '../../../db/sql.js';
+import { rowsOf } from '../../../db/sql.js';
 import type {
-  InvoiceHeaderFacts,
   InvoiceTemplateRecord,
   InvoiceTemplateRepository,
 } from '../application/invoice-template.ports.js';
@@ -121,37 +120,5 @@ export class DrizzleInvoiceTemplateRepository implements InvoiceTemplateReposito
           WHERE certificate_id = ${certificateId} AND version = ${version}`,
     );
     return row ? row.invoice_template_id : undefined;
-  }
-
-  async headerFacts(
-    projectId: string,
-    siteIds: readonly string[],
-  ): Promise<InvoiceHeaderFacts | null> {
-    const [order] = await rowsOf<{
-      id: string;
-      number: string;
-      central: string | null;
-      governorate: string | null;
-    }>(
-      this.db,
-      sql`SELECT id, number, central, governorate FROM work_orders WHERE project_id = ${projectId}`,
-    );
-    if (!order) return null;
-    const sites =
-      siteIds.length === 0
-        ? []
-        : await rowsOf<{ name: string }>(
-            this.db,
-            sql`SELECT name FROM work_order_sites
-                WHERE project_id = ${projectId} AND work_order_id = ${order.id}
-                  AND id = ANY(${uuidArray(siteIds)})
-                ORDER BY position, id`,
-          );
-    return {
-      workOrderNumber: order.number,
-      central: order.central,
-      governorate: order.governorate,
-      siteNames: sites.map((site) => site.name),
-    };
   }
 }

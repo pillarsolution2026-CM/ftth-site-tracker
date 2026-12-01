@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   CertificateListResponseSchema,
   CertificateOptionsResponseSchema,
@@ -1123,6 +1125,314 @@ describe('lifecycle', () => {
       'certificate.created',
       'certificate.draft_deleted',
     ]);
+  });
+});
+
+describe('security fixes (ADR-069)', () => {
+  const pick = () => scope({ cabinets: [{ siteId: w.siteA, cabinetName: '1-4', part: 'both' }] });
+  const item = (quantity: string, id = w.items.C01) =>
+    as(tokens.pm)(
+      http().patch(`/projects/${w.projectId}/work-orders/${w.workOrderId}/items/${id}`),
+    ).send({ quantity });
+
+  async function issuedOf(quantity: string): Promise<{ cert: Certificate; updateId: string }> {
+    const a = w.secondaryA;
+    const updateId = await accepted(on(a.route14, 'route', a.revisionId), 'civil', [
+      { item: w.items.C01, quantity },
+    ]);
+    return { cert: await issued(await draft(pick())), updateId };
+  }
+
+  it('reads the ids of a scope in one case: a doubled cut is refused', async () => {
+    await newWorld();
+    const res = await createDraft(
+      scope({
+        addClientCuts: [
+          { workOrderItemId: w.items.C01, quantity: '1' },
+          { workOrderItemId: w.items.C01.toUpperCase(), quantity: '1' },
+        ],
+      }),
+      400,
+    );
+    expect(res.body.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('a cut comes back only inside the work-order quantity', async () => {
+    await newWorld();
+    const { cert } = await issuedOf('10');
+    const approval = await as(tokens.pm)(http().post(`${base()}/${cert.id}/client-approval`)).send({
+      approvedOn: '2026-12-01',
+      lines: [{ workOrderItemId: w.items.C01, clientQuantity: '7.25' }],
+      expectedVersion: 1,
+    });
+    expect(approval.status, JSON.stringify(approval.body)).toBe(200);
+    expect((await item('8')).status).toBe(200);
+    const cut = (quantity: string) =>
+      scope({ addClientCuts: [{ workOrderItemId: w.items.C01, quantity }] });
+    const refused = await createDraft(cut('2.75'), 409);
+    expect(refused.body.details).toMatchObject({
+      reason: 'CUT_NOT_AVAILABLE',
+      items: [{ workOrderItemId: w.items.C01, requested: '2.75', open: '0.75' }],
+    });
+    await issued(await draft(cut('0.75')));
+    expect(await takeoffRow(w.items.C01)).toMatchObject({ invoiced: '8', clientCutOpen: '2' });
+  });
+
+  it('a work-order line never goes below what is invoiced, nor is it removed', async () => {
+    await newWorld();
+    await issuedOf('6.5');
+    const details = (requestedQuantity: string) => ({
+      reason: 'QUANTITY_BELOW_INVOICED',
+      workOrderItemId: w.items.C01,
+      code: 'C-01',
+      invoicedQuantity: '6.5',
+      requestedQuantity,
+    });
+    const low = await item('6.4999');
+    expect(low.status).toBe(409);
+    expect(low.body.details).toEqual(details('6.4999'));
+    expect((await item('6.5')).status).toBe(200);
+    const path = `/projects/${w.projectId}/work-orders/${w.workOrderId}`;
+    const removed = await as(tokens.pm)(http().delete(`${path}/items/${w.items.C01}`));
+    expect(removed.status).toBe(409);
+    expect(removed.body.details).toEqual(details('0'));
+    const deleted = await as(tokens.admin)(http().delete(path));
+    expect(deleted.status).toBe(409);
+    expect(deleted.body.details).toEqual(details('0'));
+    // The database says the same.
+    await expect(
+      ctx.pool.query('UPDATE work_order_items SET quantity = 6.4 WHERE id = $1', [w.items.C01]),
+    ).rejects.toThrow(/below the invoiced quantity/);
+  });
+
+  it('an issue and a lowering never both win', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      await newWorld();
+      const a = w.secondaryA;
+      await accepted(on(a.route14, 'route', a.revisionId), 'civil', [
+        { item: w.items.C01, quantity: '6' },
+      ]);
+      const d = await draft(pick());
+      const [issue1, lowered] = await Promise.all([issue(d), item('5')]);
+      expect(issue1.status).toBe(200);
+      const line = lineOf(CertificateSchema.parse(issue1.body), w.items.C01);
+      // Lowered first: the certificate takes 5. Issued first: the lowering is refused.
+      expect([lowered.status, line?.quantity]).toEqual(
+        lowered.status === 200 ? [200, '5'] : [409, '6'],
+      );
+    }
+  });
+
+  it('freezes the printed header with each version and the backfill gives the same', async () => {
+    await newWorld();
+    await ctx.pool.query(
+      `UPDATE work_orders SET central = 'central 1', governorate = 'gov 1' WHERE id = $1`,
+      [w.workOrderId],
+    );
+    const { cert } = await issuedOf('6');
+    const headers = async () =>
+      (
+        await ctx.pool.query<{ header: Record<string, unknown> }>(
+          'SELECT header FROM client_certificate_versions WHERE certificate_id = $1 ORDER BY version',
+          [cert.id],
+        )
+      ).rows.map((row) => row.header);
+    const { rows } = await ctx.pool.query(
+      `SELECT c.number AS "contractNumber", c.name AS "contractName", o.number AS "workOrderNumber"
+       FROM work_orders o JOIN projects p ON p.id = o.project_id
+       JOIN contracts c ON c.id = p.contract_id WHERE o.id = $1`,
+      [w.workOrderId],
+    );
+    const expected = {
+      ...rows[0],
+      central: 'central 1',
+      governorate: 'gov 1',
+      sites: [{ id: w.siteA, name: `Site A ${tag}` }],
+    };
+    expect(await headers()).toEqual([expected]);
+
+    // The 0042 backfill statement, run on a version without a header.
+    const migration = readFileSync(
+      fileURLToPath(
+        new URL('../src/db/migrations/0042_phase5_security_fixes.sql', import.meta.url),
+      ),
+      'utf8',
+    );
+    const backfill = /UPDATE client_certificate_versions v\s+SET header[\s\S]*?;/.exec(
+      migration,
+    )?.[0];
+    expect(backfill).toBeTruthy();
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL session_replication_role = replica');
+      await client.query(`UPDATE client_certificate_versions SET header = '{}'`);
+      await client.query(backfill ?? '');
+      const done = await client.query(
+        'SELECT header FROM client_certificate_versions WHERE certificate_id = $1',
+        [cert.id],
+      );
+      expect(done.rows).toEqual([{ header: expected }]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+
+    await ctx.pool.query(
+      `UPDATE work_orders SET central = NULL, governorate = 'gov 2' WHERE id = $1`,
+      [w.workOrderId],
+    );
+    const revised = await as(tokens.pm)(http().post(`${base()}/${cert.id}/revisions`)).send({
+      scope: pick(),
+      reason: 'header',
+      confirmNoPlanning: true,
+      expectedVersion: 1,
+    });
+    expect(revised.status, JSON.stringify(revised.body)).toBe(200);
+    expect(await headers()).toEqual([
+      expected,
+      { ...expected, central: null, governorate: 'gov 2' },
+    ]);
+  });
+
+  it('seals a version in force; header, counter and tables hold', async () => {
+    await newWorld();
+    const { cert, updateId } = await issuedOf('6');
+    const insertLine = (version: number) =>
+      ctx.pool.query(
+        `INSERT INTO client_certificate_lines
+           SELECT certificate_id, project_id, $3, $2, 9, code, description, unit, work_type,
+                  1, 0, 1, 1 FROM client_certificate_lines WHERE certificate_id = $1`,
+        [cert.id, w.items.C02, version],
+      );
+    await expect(insertLine(1)).rejects.toThrow(/sealed/);
+    await expect(
+      ctx.pool.query(
+        `INSERT INTO client_certificate_sources
+         VALUES ($1, $2, 1, $3, 1, $4, 1)`,
+        [cert.id, w.projectId, updateId, w.items.C01],
+      ),
+    ).rejects.toThrow(/sealed/);
+    await expect(
+      ctx.pool.query(
+        `INSERT INTO client_certificate_materials
+         VALUES ($1, $2, 1, 9, $3, 1, 'k', 'n', 'u', 'box', 1)`,
+        [cert.id, w.projectId, randomUUID()],
+      ),
+    ).rejects.toThrow(/sealed/);
+    await expect(
+      ctx.pool.query(
+        `INSERT INTO client_certificate_versions
+           SELECT certificate_id, project_id, 3, number, scope, issue_date, 'r', vat_percent,
+                  currency, totals, created_by, created_at, NULL, NULL, header
+           FROM client_certificate_versions WHERE certificate_id = $1`,
+        [cert.id],
+      ),
+    ).rejects.toThrow(/sealed/);
+    for (const set of [
+      `status = 'draft', number = NULL, issued_at = NULL`,
+      'number = 9',
+      'version = 2',
+      'version = 3',
+      `scope = '{}'`,
+      'issued_at = now()',
+      `id = gen_random_uuid()`,
+      // Approved without a client quantity on every line.
+      `status = 'client_approved', client_approved_on = now(), client_approved_at = now()`,
+    ]) {
+      await expect(
+        ctx.pool.query(`UPDATE client_certificates SET ${set} WHERE id = $1`, [cert.id]),
+        set,
+      ).rejects.toThrow();
+    }
+    await expect(ctx.pool.query('TRUNCATE client_certificates CASCADE')).rejects.toThrow(
+      /append-only/,
+    );
+    await expect(
+      ctx.pool.query(
+        `INSERT INTO client_certificates (id, project_id, work_order_id, contract_id, status, number,
+           version, scope, currency, created_by, issued_at)
+         SELECT gen_random_uuid(), project_id, work_order_id, contract_id, 'issued', 77, 1, scope,
+                currency, created_by, now() FROM client_certificates WHERE id = $1`,
+        [cert.id],
+      ),
+    ).rejects.toThrow(/starts as a draft/);
+    for (const sqlText of [
+      'UPDATE client_certificate_counters SET last_number = 0 WHERE contract_id = $1',
+      'UPDATE client_certificate_counters SET last_number = last_number + 2 WHERE contract_id = $1',
+      'DELETE FROM client_certificate_counters WHERE contract_id = $1',
+    ]) {
+      await expect(ctx.pool.query(sqlText, [w.contractId]), sqlText).rejects.toThrow(/counter/);
+    }
+    await expect(ctx.pool.query('TRUNCATE client_certificate_counters')).rejects.toThrow();
+  });
+
+  it('putting a version in force checks that it adds up', async () => {
+    await newWorld({ 'C-01': '10' });
+    const a = w.secondaryA;
+    const target = on(a.route14, 'route', a.revisionId);
+    const good = await accepted(target, 'civil', [{ item: w.items.C01, quantity: '8' }]);
+    const more = await accepted(target, 'civil', [{ item: w.items.C01, quantity: '8' }]);
+    const pending = await record(target, 'civil', [{ item: w.items.C01, quantity: '4' }]);
+    const d = await draft(pick());
+    const forge = async (over: {
+      line?: string;
+      source?: string;
+      updateId?: string;
+      cut?: string;
+      total?: string;
+      second?: string;
+    }) => {
+      const line = over.line ?? '8';
+      const client = await ctx.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO client_certificate_versions
+             (certificate_id, project_id, version, number, scope, issue_date, vat_percent,
+              currency, totals, created_by, header)
+           SELECT id, project_id, 1, 99, scope, '2026-11-29', 14, currency,
+                  jsonb_build_object('worksTotal', COALESCE($2::text, ($3::numeric * 12.5)::text)),
+                  created_by, '{}'
+           FROM client_certificates WHERE id = $1`,
+          [d.id, over.total ?? null, line],
+        );
+        await client.query(
+          `INSERT INTO client_certificate_lines
+             (certificate_id, project_id, version, work_order_item_id, position, code, description,
+              unit, work_type, quantity, added_back_cut, unit_price, line_total)
+           VALUES ($1, $2, 1, $3, 1, 'C-01', 'd', 'm', 'civil', $4, $5, 12.5, $4::numeric * 12.5)`,
+          [d.id, w.projectId, w.items.C01, line, over.cut ?? '0'],
+        );
+        for (const [updateId, quantity] of [
+          [over.updateId ?? good, over.source ?? line],
+          ...(over.second ? [[more, over.second]] : []),
+        ]) {
+          await client.query(
+            `INSERT INTO client_certificate_sources VALUES ($1, $2, 1, $3, 1, $4, $5)`,
+            [d.id, w.projectId, updateId, w.items.C01, quantity],
+          );
+        }
+        await client.query(
+          `UPDATE client_certificates SET status = 'issued', number = 99, issued_at = now()
+           WHERE id = $1`,
+          [d.id],
+        );
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    };
+    await expect(forge({})).resolves.toBeUndefined();
+    await expect(forge({ total: '1' })).rejects.toThrow(/does not add up/);
+    await expect(forge({ source: '7' })).rejects.toThrow(/do not add up/);
+    await expect(forge({ cut: '1' })).rejects.toThrow(/do not add up/);
+    await expect(forge({ updateId: pending, line: '4' })).rejects.toThrow(/accepted quantity/);
+    await expect(forge({ line: '8.5' })).rejects.toThrow(/accepted quantity/);
+    await expect(forge({ line: '11', source: '8', second: '3' })).rejects.toThrow(
+      /work-order quantity/,
+    );
+    await expect(forge({ line: '9', source: '8', cut: '1' })).rejects.toThrow(/cut/);
   });
 });
 

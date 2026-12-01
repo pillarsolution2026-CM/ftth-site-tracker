@@ -4,11 +4,7 @@ import type { Database } from '../../../db/db.module.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { END_ELEMENT_M, nearestEndElement } from '../../../db/route-ends.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
-import type {
-  SheetHeaderFacts,
-  SheetSourceRow,
-  TakeoffSheetQueries,
-} from '../application/takeoff-sheets.ports.js';
+import type { SheetSourceRow, TakeoffSheetQueries } from '../application/takeoff-sheets.ports.js';
 import { pointName, type DrawingNetwork } from '../domain/takeoff-sheets.js';
 
 export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
@@ -38,11 +34,21 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
       sql`SELECT s.work_order_item_id, s.quantity::text, d.site_id, d.id AS drawing_id,
                  d.drawing_kind, u.feature_id, df.feature_type,
                  ${ELEMENT_CABINET} AS cabinet_key,
-                 l.length_m::text, l.width_m::text, l.depth_m::text,
+                 CASE WHEN k.length_m IS NULL THEN l.length_m ELSE k.length_m END::text AS length_m,
+                 CASE WHEN k.length_m IS NULL THEN l.width_m ELSE k.width_m END::text AS width_m,
+                 CASE WHEN k.length_m IS NULL THEN l.depth_m ELSE k.depth_m END::text AS depth_m,
                  r.id AS revision_id, r.rev_no
           FROM client_certificate_sources s
           JOIN execution_updates u ON u.project_id = s.project_id AND u.id = s.update_id
           JOIN execution_update_lines l ON l.update_id = s.update_id AND l.line_no = s.line_no
+          JOIN client_certificate_versions v
+            ON v.certificate_id = s.certificate_id AND v.version = s.version
+          -- ADR-069: the latest correction the version saw (a line it dropped may change later).
+          LEFT JOIN LATERAL (
+            SELECT y.length_m, y.width_m, y.depth_m FROM execution_line_corrections y
+            WHERE y.update_id = s.update_id AND y.line_no = s.line_no
+              AND y.corrected_at <= v.created_at
+            ORDER BY y.correction_no DESC LIMIT 1) k ON true
           JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
           JOIN site_drawings d
             ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
@@ -151,39 +157,5 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
         .filter((r) => r.revision_id === revisionId)
         .map((r) => ({ featureId: r.feature_id, start: r.start_node, end: r.end_node })),
     }));
-  }
-
-  async header(projectId: string): Promise<SheetHeaderFacts | null> {
-    const [order] = await rowsOf<{
-      id: string;
-      number: string;
-      contract_number: string;
-      contract_name: string;
-      central: string | null;
-      governorate: string | null;
-    }>(
-      this.db,
-      sql`SELECT o.id, o.number, o.central, o.governorate, c.number AS contract_number,
-                 c.name AS contract_name
-          FROM work_orders o
-          JOIN projects p ON p.id = o.project_id
-          JOIN contracts c ON c.id = p.contract_id
-          WHERE o.project_id = ${projectId}`,
-    );
-    if (!order) return null;
-    const sites = await rowsOf<{ id: string; name: string }>(
-      this.db,
-      sql`SELECT id, name FROM work_order_sites
-          WHERE project_id = ${projectId} AND work_order_id = ${order.id}
-          ORDER BY position, id`,
-    );
-    return {
-      contractNumber: order.contract_number,
-      contractTitle: order.contract_name,
-      workOrderNumber: order.number,
-      central: order.central,
-      governorate: order.governorate,
-      sites,
-    };
   }
 }
