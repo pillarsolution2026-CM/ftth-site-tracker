@@ -12,6 +12,8 @@ import {
   type GroupedLines,
   type LineDimensions,
   type LinePerformer,
+  type MaterialDraft,
+  type OfferedMaterial,
 } from '@ftth/shared';
 import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { isZeroQuantity } from '../../../shared/model/quantity';
@@ -38,20 +40,25 @@ import {
   groupBack,
   groupedLinesFor,
   groupView,
+  hasCabinetOf,
   itemsForActivity,
+  mainGroupOf,
+  materialCount,
+  materialsOfLine,
   missingPhotos,
   openMain,
+  offeredMaterialsFor,
   openSub,
   parseDimensions,
   registeredBy,
   setWorkDate,
   photoRequirementsFor,
   ROOT_PATH,
+  setLineMaterials,
   setWorkDimensions,
   startDraft,
   startPlanningDraft,
   SELF_PERFORMER,
-  stepMaterial,
   stepProblems,
   stepWork,
   unsyncedTotals,
@@ -64,6 +71,7 @@ import {
   type UpdateDraft,
   type UpdateTarget,
 } from '../model/update-wizard';
+import { LineMaterials } from './LineMaterials';
 
 export interface UpdateWizardDeps {
   capturePhoto(request: CaptureRequest): Promise<CapturedPhoto | null>;
@@ -81,7 +89,10 @@ interface UpdateWizardScreenProps {
   onCancel: () => void;
 }
 
-/** The «تحديث» tool in 6 fixed steps with a progress bar and a way back on every step (plan). */
+/**
+ * The «تحديث» tool in fixed steps with a progress bar and a way back on every step (plan). The
+ * materials of a works line are recorded under it on the work step (ADR-066).
+ */
 export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWizardScreenProps) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -188,27 +199,27 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
   const element = elementOfDraft(draft, currentDrawingKind(bundle));
   const groups = usesGroups(bundle) ? groupedLinesFor(bundle, element, items) : null;
 
-  const itemsView = (step: 'work' | 'materials', renderItem: (item: CatalogItem) => ReactNode) =>
+  const itemsView = (renderItem: (item: CatalogItem) => ReactNode) =>
     groups ? (
-      <GroupedItems
-        key={step}
-        element={element}
-        groups={groups}
-        draft={draft}
-        renderItem={renderItem}
-      />
+      <GroupedItems element={element} groups={groups} draft={draft} renderItem={renderItem} />
     ) : items.length === 0 ? (
       <Text style={{ color: theme.text }}>{t('field.update.noItems')}</Text>
     ) : (
       items.map(renderItem)
     );
 
+  const hasCabinet = hasCabinetOf(draft);
   const workList = () =>
-    itemsView('work', (item) => (
+    itemsView((item) => (
       <WorkItemCard
         key={`work-${item.id}`}
         item={item}
         draft={draft}
+        offered={offeredMaterialsFor(bundle, draft, item)}
+        hasCabinet={hasCabinet}
+        onMaterials={(performer, materials) =>
+          setDraft((d) => setLineMaterials(d, item.id, performer, materials))
+        }
         workDate={workDate}
         unsyncedByContractorLine={unsynced.byContractorLine}
         overrun={warnings.overrunItemIds.includes(item.id)}
@@ -218,22 +229,6 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           setDraft((d) => setWorkDimensions(d, item.id, performer, dimensions))
         }
       />
-    ));
-
-  const materialList = () =>
-    itemsView('materials', (item) => (
-      <ItemCard
-        key={`material-${item.id}`}
-        item={item}
-        overrun={warnings.overrunItemIds.includes(item.id)}
-        draftTotal={enteredQuantity(draft, item.id)}
-      >
-        <Stepper
-          quantity={draft.materials[item.id] ?? '0'}
-          onStep={(delta) => setDraft((d) => stepMaterial(d, item.id, delta))}
-          idPrefix={`material-${item.code}`}
-        />
-      </ItemCard>
     ));
 
   return (
@@ -276,26 +271,22 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               />
             ))
           : null}
-        {draft.step === 'work' || draft.step === 'materials' ? (
+        {draft.step === 'work' ? (
           <>
-            {draft.step === 'work' ? (
-              <WorkDateBar
-                workDate={workDate}
-                today={today}
-                onInvalid={setDateInvalid}
-                onPick={(day) => {
-                  const next = setWorkDate(draft, day, today, bundle.catalog);
-                  setDroppedLines(next.work.length < draft.work.length);
-                  setDraft(next);
-                }}
-              />
-            ) : null}
-            {draft.step === 'work' && droppedLines ? (
-              <Notice text={t('field.update.workDate.dropped')} />
-            ) : null}
+            <WorkDateBar
+              workDate={workDate}
+              today={today}
+              onInvalid={setDateInvalid}
+              onPick={(day) => {
+                const next = setWorkDate(draft, day, today, bundle.catalog);
+                setDroppedLines(next.work.length < draft.work.length);
+                setDraft(next);
+              }}
+            />
+            {droppedLines ? <Notice text={t('field.update.workDate.dropped')} /> : null}
             <Notice text={t('field.update.phase2Items')} />
             <Notice text={t('field.update.suggestedUnavailable')} />
-            {draft.step === 'work' ? workList() : materialList()}
+            {workList()}
           </>
         ) : null}
         {draft.step === 'location' ? (
@@ -380,10 +371,9 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           <>
             <Text style={{ color: theme.text }} testID="review-summary">
               {t(`items.workTypes.${draft.workType ?? 'civil'}`)} ·{' '}
-              {t('field.update.summaryLines', {
-                count: ltr(draft.work.length + Object.keys(draft.materials).length),
-              })}{' '}
-              · {t('field.update.summaryPhotos', { count: ltr(draft.photos.length) })}
+              {t('field.update.summaryLines', { count: ltr(draft.work.length) })} ·{' '}
+              {t('field.update.summaryMaterials', { count: ltr(materialCount(draft)) })} ·{' '}
+              {t('field.update.summaryPhotos', { count: ltr(draft.photos.length) })}
             </Text>
             <Text style={{ color: theme.text }} testID="review-work-date">
               {t('field.update.workDate.label')}: {ltr(workDate)}
@@ -507,6 +497,9 @@ function ItemCard({
 function WorkItemCard({
   item,
   draft,
+  offered,
+  hasCabinet,
+  onMaterials,
   workDate,
   unsyncedByContractorLine,
   overrun,
@@ -516,6 +509,10 @@ function WorkItemCard({
 }: {
   item: CatalogItem;
   draft: UpdateDraft;
+  /** ADR-066: what may be recorded under a works line of this item. */
+  offered: readonly OfferedMaterial[];
+  hasCabinet: boolean;
+  onMaterials: (performer: LinePerformer, materials: MaterialDraft[]) => void;
   workDate: string;
   unsyncedByContractorLine: Readonly<Record<string, string>>;
   overrun: boolean;
@@ -568,6 +565,20 @@ function WorkItemCard({
                 quantity={workQuantity(draft, item.id, performer)}
                 onStep={(delta) => onStep(performer, delta)}
                 idPrefix={`work-${item.code}-${key}`}
+              />
+            )}
+            {/* The materials go with a works line once it has a quantity (ADR-066). */}
+            {isZeroQuantity(workQuantity(draft, item.id, performer)) ? null : (
+              <LineMaterials
+                idPrefix={`work-${item.code}-${key}`}
+                drafts={materialsOfLine(draft, item.id, performer)}
+                onChange={(materials) => onMaterials(performer, materials)}
+                offered={offered}
+                hasCabinet={hasCabinet}
+                line={{
+                  main: mainGroupOf(item),
+                  quantity: workQuantity(draft, item.id, performer),
+                }}
               />
             )}
           </View>

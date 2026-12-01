@@ -3070,7 +3070,6 @@
     "steps": {
       "activity": "Activity",
       "work": "Work items",
-      "materials": "Materials",
       "location": "Label & location",
       "photos": "Photos",
       "review": "Review"
@@ -3136,7 +3135,11 @@
         "today": "Today",
         "invalid": "Type a valid date such as 2026-11-10, today or earlier",
         "dropped": "Quantities of contractors not registered on that date were removed"
-      }
+      },
+      "summaryMaterials": "{count} materials",
+      "materialsUnder": "Materials installed with this line",
+      "materialsShow": "Materials ({count})",
+      "materialsHide": "Hide materials"
     },
     "warnings": {
       "GPS_FAR": "You are more than {distance} m from the feature",
@@ -3150,7 +3153,8 @@
       "NOTE_TOO_LONG": "The notes are too long",
       "PHOTOS_MISSING": "Mandatory photos are missing",
       "CONTRACTOR_QUANTITY_EXCEEDED": "A contractor quantity is above what is left for them: lower it or ask the admin to raise the contractor quantity",
-      "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day"
+      "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day",
+      "MATERIALS": "A material under a line is missing a field or is wrong — correct or remove it"
     },
     "pending": {
       "title": "Pending",
@@ -3180,7 +3184,12 @@
         "DRAWING_OUT_OF_SCOPE": "The drawing is outside your sites",
         "WORK_DATE_IN_FUTURE": "The work date is after today — record it on today or an earlier day",
         "CONTRACTOR_NOT_REGISTERED_ON_DATE": "The contractor was not registered on that date — change the date or pick «own company»",
-        "CABINET_RECORDED_IN_OTHER_DRAWING": "Work on this cabinet is already recorded in the other drawing — record it there"
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "Work on this cabinet is already recorded in the other drawing — record it there",
+        "MATERIAL_NOT_OFFERED": "A material is not offered for this works line — record the update again and pick from the list",
+        "MATERIAL_DETAIL_INVALID": "A material detail is missing or not allowed — record the update again and correct it",
+        "DRUM_MISMATCH": "The drum difference is not the material quantity — record the update again and correct it",
+        "CABLE_MISMATCH": "The blown cable is not the blowing quantity — record the update again and correct it",
+        "PATCH_CORDS_BELOW_MIN": "Patch cords below the cabinet minimum — record the update again with the right number"
       },
       "updateStatus": {
         "pending": "Awaiting review",

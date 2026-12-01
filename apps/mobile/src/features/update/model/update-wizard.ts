@@ -3,7 +3,11 @@ import {
   LineDimensionsSchema,
   RecordUpdateOpSchema,
   elementKeyOf,
+  buildMaterials,
   groupsForElement,
+  hasDraftProblems,
+  lineProblemOf,
+  offeredForLine,
   performerKeyOf,
   volumeOf,
   workDayOf,
@@ -16,6 +20,9 @@ import {
   type ClientWarning,
   type GpsFix,
   type LinePerformer,
+  type MaterialDraft,
+  type MaterialFailure,
+  type OfferedMaterial,
   type OfflineBundle,
   type OfflineFeature,
   type PhotoRequirement,
@@ -33,17 +40,12 @@ import {
 } from '../../../shared/model/quantity';
 
 /**
- * The 6 fixed steps of the update tool (plan, "مبادئ UI/UX"):
- * activity › work items › materials › label & location › photos › review.
+ * The fixed steps of the update tool (plan, "مبادئ UI/UX"):
+ * activity › work items (each with its materials, ADR-066) › label & location › photos › review.
+ * The separate materials step is gone: a material is recorded under its works line, never as a
+ * `material` line (owner 2026-12-01, same as the web recording screen of ADR-067).
  */
-export const UPDATE_STEPS = [
-  'activity',
-  'work',
-  'materials',
-  'location',
-  'photos',
-  'review',
-] as const;
+export const UPDATE_STEPS = ['activity', 'work', 'location', 'photos', 'review'] as const;
 export type UpdateStep = (typeof UPDATE_STEPS)[number];
 
 export interface CapturedPhoto {
@@ -83,8 +85,12 @@ export interface UpdateDraft {
    * contractors and the company itself. A performer appears once per item.
    */
   work: readonly WorkLine[];
-  /** itemId → quantity (decimal string); material lines carry no performer. */
-  materials: Readonly<Record<string, string>>;
+  /**
+   * ADR-066: the materials of each works line, by `lineKeyOf(itemId, performer)`. Kept apart from
+   * `work` so a line stepped down to zero (or with its dimensions being retyped) does not lose
+   * them; only the materials of lines still in `work` are checked and sent.
+   */
+  lineMaterials: Readonly<Record<string, readonly MaterialDraft[]>>;
   label: string;
   note: string;
   gps: GpsFix | null;
@@ -103,7 +109,7 @@ const emptyDraft = (target: UpdateTarget): UpdateDraft => ({
   step: 'activity',
   workType: null,
   work: [],
-  materials: {},
+  lineMaterials: {},
   label: '',
   note: '',
   gps: null,
@@ -150,17 +156,7 @@ export function elementOfDraft(draft: Pick<UpdateDraft, 'target'>, kind: Drawing
 export function chooseWorkType(draft: UpdateDraft, workType: WorkType): UpdateDraft {
   // Changing the activity drops lines of the previous one: items belong to one work type.
   if (draft.workType === workType) return draft;
-  return { ...draft, workType, work: [], materials: {} };
-}
-
-/** Stepper buttons on a material line (no keyboard for numbers, plan): ±1 or ±10 whole units. */
-export function stepMaterial(draft: UpdateDraft, itemId: string, delta: number): UpdateDraft {
-  const next = stepQuantity(draft.materials[itemId] ?? '0', delta);
-  const others = Object.entries(draft.materials).filter(([id]) => id !== itemId);
-  return {
-    ...draft,
-    materials: Object.fromEntries(isZeroQuantity(next) ? others : [...others, [itemId, next]]),
-  };
+  return { ...draft, workType, work: [], lineMaterials: {} };
 }
 
 const isLine = (line: WorkLine, itemId: string, performer: LinePerformer): boolean =>
@@ -249,11 +245,106 @@ export function setWorkDimensions(
   return { ...draft, work };
 }
 
-/** Total typed on one item (all performers and materials), '0' when nothing. */
-export function enteredQuantity(draft: UpdateDraft, itemId: string): string {
+/** Total typed on one item (all performers), '0' when nothing. */
+export function enteredQuantity(draft: Pick<UpdateDraft, 'work'>, itemId: string): string {
   return addQuantities(
-    draft.materials[itemId] ?? '0',
+    '0',
     ...draft.work.filter((line) => line.itemId === itemId).map((line) => line.quantity),
+  );
+}
+
+// ---------- materials of a works line (ADR-066) ----------
+
+/** The key of a works line: a performer appears once per work-order line. */
+export const lineKeyOf = (itemId: string, performer: LinePerformer): string =>
+  `${itemId}:${performerKeyOf(performer)}`;
+
+/** The element belongs to a cabinet (`materialDetailRule`); false on «التخطيط». */
+export const hasCabinetOf = (draft: Pick<UpdateDraft, 'target'>): boolean =>
+  featureOf(draft)?.hasCabinet ?? false;
+
+/** The main group of a catalog line (null: ungrouped); materials are offered by it. */
+export const mainGroupOf = (item: Pick<CatalogItem, 'group'> | undefined): string | null =>
+  item?.group?.main ?? null;
+
+/**
+ * What may be recorded under a works line of `item`: the contract's list (from the bundle) of the
+ * line's main group and the element's type. Nothing on «التخطيط» (no element, or that activity),
+ * nor from an older server that sends no list.
+ */
+export function offeredMaterialsFor(
+  bundle: Pick<OfflineBundle, 'materials'>,
+  draft: Pick<UpdateDraft, 'target' | 'workType'>,
+  item: Pick<CatalogItem, 'group'>,
+): OfferedMaterial[] {
+  const feature = featureOf(draft);
+  if (feature === null || draft.workType === 'planning') return [];
+  return offeredForLine(bundle.materials ?? [], mainGroupOf(item), feature.type);
+}
+
+export const materialsOfLine = (
+  draft: Pick<UpdateDraft, 'lineMaterials'>,
+  itemId: string,
+  performer: LinePerformer,
+): readonly MaterialDraft[] => draft.lineMaterials[lineKeyOf(itemId, performer)] ?? [];
+
+export function setLineMaterials(
+  draft: UpdateDraft,
+  itemId: string,
+  performer: LinePerformer,
+  materials: readonly MaterialDraft[],
+): UpdateDraft {
+  const key = lineKeyOf(itemId, performer);
+  const others = Object.entries(draft.lineMaterials).filter(([entry]) => entry !== key);
+  return {
+    ...draft,
+    lineMaterials: Object.fromEntries(
+      materials.length > 0 ? [...others, [key, materials]] : others,
+    ),
+  };
+}
+
+/** The works lines still in the draft with the materials typed under them. */
+function linesWithMaterials(draft: Pick<UpdateDraft, 'work' | 'lineMaterials'>) {
+  return draft.work.flatMap((line) => {
+    const materials = materialsOfLine(draft, line.itemId, line.performer);
+    return materials.length > 0 ? [{ line, materials }] : [];
+  });
+}
+
+/** Materials recorded with the lines of this update (for the review). */
+export const materialCount = (draft: Pick<UpdateDraft, 'work' | 'lineMaterials'>): number =>
+  linesWithMaterials(draft).reduce((sum, { materials }) => sum + materials.length, 0);
+
+/**
+ * The shared check the server runs on the materials of one works line (drum, the blown cable
+ * against the blowing quantity, a detail); null when there is nothing to say yet.
+ */
+export function lineMaterialsFailure(
+  draft: Pick<UpdateDraft, 'target' | 'lineMaterials'>,
+  line: WorkLine,
+  item: Pick<CatalogItem, 'group'> | undefined,
+): MaterialFailure | null {
+  const materials = materialsOfLine(draft, line.itemId, line.performer);
+  if (materials.length === 0) return null;
+  return lineProblemOf(
+    { main: mainGroupOf(item), quantity: line.quantity },
+    materials,
+    hasCabinetOf(draft),
+  );
+}
+
+/** True when the materials of a works line block saving: a field empty or wrong, or a refusal. */
+export function lineMaterialsBlocked(
+  draft: Pick<UpdateDraft, 'target' | 'lineMaterials'>,
+  line: WorkLine,
+  item: Pick<CatalogItem, 'group'> | undefined,
+): boolean {
+  const materials = materialsOfLine(draft, line.itemId, line.performer);
+  if (materials.length === 0) return false;
+  return (
+    hasDraftProblems(materials, hasCabinetOf(draft)) ||
+    lineMaterialsFailure(draft, line, item) !== null
   );
 }
 
@@ -465,7 +556,8 @@ export type StepProblem =
   | 'NOTE_TOO_LONG'
   | 'PHOTOS_MISSING'
   | 'CONTRACTOR_QUANTITY_EXCEEDED'
-  | 'WORK_DATE_IN_FUTURE';
+  | 'WORK_DATE_IN_FUTURE'
+  | 'MATERIALS';
 
 /** What the phone knows about contractor quantities (for the block of ADR-052). */
 export interface ContractorContext {
@@ -487,6 +579,8 @@ export function stepProblems(
       return draft.workType ? [] : ['NO_ACTIVITY'];
     case 'work': {
       const problems: StepProblem[] = [];
+      // An update records at least one works line; its materials go with it (ADR-066).
+      if (draft.work.length === 0) problems.push('NO_LINES');
       // ADR-057: a work date kept past midnight in the future cannot happen (setWorkDate clamps);
       // this guards a draft built by other code.
       if (contractors?.today && draft.workDate && draft.workDate > contractors.today) {
@@ -499,11 +593,20 @@ export function stepProblems(
       ) {
         problems.push('CONTRACTOR_QUANTITY_EXCEEDED');
       }
+      const catalog = contractors?.catalog ?? [];
+      if (
+        draft.work.some((line) =>
+          lineMaterialsBlocked(
+            draft,
+            line,
+            catalog.find((item) => item.id === line.itemId),
+          ),
+        )
+      ) {
+        problems.push('MATERIALS');
+      }
       return problems;
     }
-    case 'materials':
-      // Either step may be empty, not both: an update records at least one line.
-      return draft.work.length + Object.keys(draft.materials).length === 0 ? ['NO_LINES'] : [];
     case 'location': {
       const problems: StepProblem[] = [];
       if (draft.label.trim().length > 200) problems.push('LABEL_TOO_LONG');
@@ -574,11 +677,7 @@ export function computeWarnings(draft: UpdateDraft, ctx: WarningContext): Update
   }
 
   const totals = new Map<string, string>();
-  const recorded = [
-    ...draft.work.map((line) => [line.itemId, line.quantity] as const),
-    ...Object.entries(draft.materials),
-  ];
-  for (const [itemId, quantity] of recorded) {
+  for (const { itemId, quantity } of draft.work) {
     totals.set(itemId, addQuantities(totals.get(itemId) ?? '0', quantity));
   }
   const overrunItemIds: string[] = [];
@@ -616,22 +715,25 @@ export function buildRecordOp(
   warnings: readonly ClientWarning[],
 ): RecordUpdateOp {
   if (!draft.workType) throw new Error('No activity chosen');
-  const lines = [
-    ...draft.work.map((line) => ({
+  const hasCabinet = hasCabinetOf(draft);
+  // Works lines only: the materials of a line go with it (ADR-066), never as `material` lines.
+  const lines = draft.work.map((line) => {
+    const built = buildMaterials(materialsOfLine(draft, line.itemId, line.performer), hasCabinet);
+    if (!built.ok) throw new Error('The materials are not valid');
+    const materials = built.materials.map(({ name, quantity, details }) => ({
+      name,
+      quantity,
+      details,
+    }));
+    return {
       workOrderItemId: line.itemId,
       quantity: line.quantity,
       role: 'work' as const,
       performer: line.performer,
       dimensions: line.dimensions ?? null,
-    })),
-    ...Object.entries(draft.materials).map(([workOrderItemId, quantity]) => ({
-      workOrderItemId,
-      quantity,
-      role: 'material' as const,
-      performer: null,
-      dimensions: null,
-    })),
-  ];
+      ...(materials.length > 0 ? { materials } : {}),
+    };
+  });
   const label = draft.label.trim();
   const note = draft.note.trim();
   return RecordUpdateOpSchema.parse({

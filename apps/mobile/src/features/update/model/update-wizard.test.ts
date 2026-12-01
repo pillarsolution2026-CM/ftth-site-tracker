@@ -1,5 +1,14 @@
 import { createProjectCrs } from '@ftth/geo';
-import type { CatalogItem, LinePerformer, OfflineBundle, OfflineFeature } from '@ftth/shared';
+import {
+  BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  draftOfOffered,
+  type CatalogItem,
+  type LinePerformer,
+  type OfferedMaterial,
+  type OfflineBundle,
+  type OfflineFeature,
+} from '@ftth/shared';
 import type { OutboxEntry } from '@ftth/sync';
 import {
   acknowledge,
@@ -27,12 +36,16 @@ import {
   usesGroups,
   goBack,
   goNext,
+  lineMaterialsFailure,
+  materialCount,
+  materialsOfLine,
+  offeredMaterialsFor,
+  setLineMaterials,
   itemsForActivity,
   missingPhotos,
   photoRequirementsFor,
   startDraft,
   SELF_PERFORMER as SELF,
-  stepMaterial,
   stepProblems,
   stepWork,
   unsyncedTotals,
@@ -40,6 +53,7 @@ import {
   workQuantity,
   type CapturedPhoto,
   type UpdateDraft,
+  type WorkLine,
 } from './update-wizard';
 
 const E = 330_000;
@@ -120,21 +134,21 @@ function complete(): UpdateDraft {
   let draft = startDraft(box);
   draft = chooseWorkType(draft, 'civil');
   draft = stepWork(draft, id(101), SELF, 1);
-  draft = stepMaterial(draft, id(102), 10);
+  draft = stepWork(draft, id(102), SELF, 10);
   return { ...draft, gps: gpsAt(E + 10, N), photos: [photo], step: 'review' };
 }
 
 describe('update wizard', () => {
-  it('walks the six steps forward only when each is complete, and back freely', () => {
+  it('walks the five steps forward only when each is complete, and back freely', () => {
     let draft = startDraft(box);
     expect(draft.label).toBe('1-1');
     expect(goNext(draft, requirements).step).toBe('activity');
     draft = goNext(chooseWorkType(draft, 'civil'), requirements);
     expect(draft.step).toBe('work');
-    draft = goNext(draft, requirements); // work may be empty …
-    expect(draft.step).toBe('materials');
-    expect(stepProblems(draft, 'materials', requirements)).toEqual(['NO_LINES']); // … not both
-    draft = goNext(stepMaterial(draft, id(102), 1), requirements);
+    // ADR-066: no materials step; an update records at least one works line.
+    expect(stepProblems(draft, 'work', requirements)).toEqual(['NO_LINES']);
+    expect(goNext(draft, requirements).step).toBe('work');
+    draft = goNext(stepWork(draft, id(102), SELF, 1), requirements);
     expect(draft.step).toBe('location');
     draft = goNext(draft, requirements);
     expect(draft.step).toBe('photos');
@@ -159,9 +173,6 @@ describe('update wizard', () => {
     draft = stepWork(draft, id(101), SELF, -1);
     expect(draft.work).toEqual([{ itemId: id(101), performer: SELF, quantity: '9' }]);
     expect(stepWork(draft, id(101), SELF, -10).work).toEqual([]);
-    draft = stepMaterial(stepMaterial(draft, id(102), 10), id(102), -1);
-    expect(draft.materials).toEqual({ [id(102)]: '9' });
-    expect(stepMaterial(draft, id(102), -10).materials).toEqual({});
   });
 
   it('splits one work line between several performers, each with its own quantity', () => {
@@ -180,11 +191,10 @@ describe('update wizard', () => {
     expect(draft.work.map((line) => line.performer)).toEqual([via(1), SELF]);
   });
 
-  it('sends the performer of each work line and none on material lines', () => {
+  it('sends the performer of each work line and never a material line', () => {
     let draft = chooseWorkType(startDraft(box), 'civil');
     draft = stepWork(draft, id(101), via(1), 2);
     draft = stepWork(draft, id(101), SELF, 3);
-    draft = stepMaterial(draft, id(102), 4);
     const op = buildRecordOp(
       { ...draft, gps: gpsAt(E, N), photos: [photo] },
       { clientOpId: id(900), capturedAt: '2026-10-30T10:00:00Z', designRevisionId: id(901) },
@@ -199,13 +209,6 @@ describe('update wizard', () => {
         dimensions: null,
       },
       { workOrderItemId: id(101), quantity: '3', role: 'work', performer: SELF, dimensions: null },
-      {
-        workOrderItemId: id(102),
-        quantity: '4',
-        role: 'material',
-        performer: null,
-        dimensions: null,
-      },
     ]);
   });
 
@@ -396,13 +399,7 @@ describe('update wizard', () => {
     );
     expect(op.payload.lines).toEqual([
       { workOrderItemId: id(101), quantity: '1', role: 'work', performer: SELF, dimensions: null },
-      {
-        workOrderItemId: id(102),
-        quantity: '10',
-        role: 'material',
-        performer: null,
-        dimensions: null,
-      },
+      { workOrderItemId: id(102), quantity: '10', role: 'work', performer: SELF, dimensions: null },
     ]);
     expect(op.payload.note).toBe('حفر يدوي');
     expect(op.payload.label).toBeNull();
@@ -633,5 +630,109 @@ describe('work date (ADR-057)', () => {
     const draft = { ...complete(), step: 'work' as const, workDate: '2026-11-12' };
     const ctx = { catalog, unsyncedByContractorLine: {}, today: TODAY };
     expect(stepProblems(draft, 'work', requirements, ctx)).toEqual(['WORK_DATE_IN_FUTURE']);
+  });
+});
+
+describe('materials under a works line (ADR-066)', () => {
+  const offered = (name: string, kind: 'abf' | 'box', main: string): OfferedMaterial => ({
+    name,
+    unit: 'م',
+    state: { kind, specs: {}, main, place: null, source: 'rule' },
+  });
+  const ABF = offered('كابل ABF 24', 'abf', BLOWING_MAIN_GROUP);
+  const BOX = offered('بوكس 8', 'box', BOX_MAIN_GROUP);
+  const bundle = { materials: [ABF, BOX] };
+  const blowing: CatalogItem = {
+    ...item(4, 'installation', '500'),
+    group: { main: BLOWING_MAIN_GROUP, sub: null },
+  };
+  const onCabinet: OfflineFeature = { ...box, hasCabinet: true };
+  const start = () =>
+    stepWork(chooseWorkType(startDraft(onCabinet), 'installation'), blowing.id, SELF, 10);
+  const ctx = { catalog: [blowing], unsyncedByContractorLine: {} };
+
+  it('offers the contract materials of the line main group, never on «التخطيط»', () => {
+    const draft = start();
+    expect(offeredMaterialsFor(bundle, draft, blowing)).toEqual([ABF]);
+    expect(offeredMaterialsFor(bundle, draft, item(1, 'civil', '1'))).toEqual([]);
+    expect(offeredMaterialsFor({}, draft, blowing)).toEqual([]); // an older server: no list
+    const planning = { ...startPlanningDraft(id(77)), workType: 'planning' as const };
+    expect(offeredMaterialsFor(bundle, planning, blowing)).toEqual([]);
+  });
+
+  it('keeps the materials of a line stepped to zero and back, and drops them with the activity', () => {
+    let draft = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '10')]);
+    draft = stepWork(draft, blowing.id, SELF, -10);
+    expect(materialCount(draft)).toBe(0); // the line is gone: nothing counted or sent
+    draft = stepWork(draft, blowing.id, SELF, 10);
+    expect(materialsOfLine(draft, blowing.id, SELF)).toHaveLength(1);
+    expect(materialCount(draft)).toBe(1);
+    expect(chooseWorkType(draft, 'civil').lineMaterials).toEqual({});
+    expect(setLineMaterials(draft, blowing.id, SELF, []).lineMaterials).toEqual({});
+  });
+
+  it('blocks the work step while a material is incomplete or the blown cable is not the line', () => {
+    const incomplete = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '')]);
+    expect(stepProblems(incomplete, 'work', requirements, ctx)).toEqual(['MATERIALS']);
+    const short = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '9')]);
+    expect(lineMaterialsFailure(short, short.work[0] as WorkLine, blowing)?.problem).toBe(
+      'CABLE_MISMATCH',
+    );
+    expect(stepProblems(short, 'work', requirements, ctx)).toEqual(['MATERIALS']);
+    const exact = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '١٠')]);
+    expect(stepProblems(exact, 'work', requirements, ctx)).toEqual([]);
+  });
+
+  it('sends the materials with their line, numbers converted, and nothing under a bare line', () => {
+    let draft = setLineMaterials(start(), blowing.id, SELF, [
+      { ...draftOfOffered(ABF, '10'), drumStart: '٤٠٠٠', drumEnd: '3990' },
+    ]);
+    draft = stepWork(draft, blowing.id, via(1), 2);
+    const op = buildRecordOp(
+      { ...draft, gps: gpsAt(E, N), photos: [photo] },
+      { clientOpId: id(900), capturedAt: '2026-10-30T10:00:00Z', designRevisionId: id(901) },
+      [],
+    );
+    expect(op.payload.lines).toEqual([
+      {
+        workOrderItemId: blowing.id,
+        quantity: '10',
+        role: 'work',
+        performer: SELF,
+        dimensions: null,
+        materials: [
+          {
+            name: 'كابل ABF 24',
+            quantity: '10',
+            details: {
+              drumStart: '4000',
+              drumEnd: '3990',
+              bundleNo: null,
+              tubeColour: null,
+              address: null,
+            },
+          },
+        ],
+      },
+      {
+        workOrderItemId: blowing.id,
+        quantity: '2',
+        role: 'work',
+        performer: via(1),
+        dimensions: null,
+      },
+    ]);
+    expect(op.payload.lines.some((line) => line.role === 'material')).toBe(false);
+  });
+
+  it('refuses to build an update whose materials are not valid', () => {
+    const draft = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(BOX, '1')]);
+    expect(() =>
+      buildRecordOp(
+        { ...draft, photos: [photo] },
+        { clientOpId: id(900), capturedAt: '2026-10-30T10:00:00Z', designRevisionId: id(901) },
+        [],
+      ),
+    ).toThrow('The materials are not valid');
   });
 });

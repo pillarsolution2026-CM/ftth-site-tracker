@@ -301,6 +301,18 @@ Started 2026-10-30 at the owner's request, before Phase 2 (contract, BOQ, `type_
 - **Decisions waiting for the owner:** who may record updates (assumed supervisor, pm, admin; qc read-only; contractor nothing); one photo minimum per update until Phase 2 rules (from the plan's "every quantity with its photos"); feature-in-zone by polygon intersection; the 5-minute clock tolerance and the 50 m GPS distance (plan default); whether supervisors may see work-order quantities of the whole project; the open 1b questions (route count, permissions, B/P/U codes, tuning values, publishing with unreviewed items) are unchanged.
 - **Infrastructure note:** commits from the build sandbox are pushed unsigned; signed pushes were refused by GitHub ("fatal error in commit_refs_rules"). The API Dockerfile now copies `packages/sync` (dev dependency of the API tests). No change to `infra/staging` or the deploy workflows.
 
+#### Mobile M1 — materials under each works line (ADR-069; owner «شيلها وابدأ في M1», 2026-12-01)
+The phone catches up with the server (ADR-066): mobile plan M1 of 3 (M2 returned lines on the phone — owner to choose; M3 first run on a real phone).
+- **Done:**
+  - Shared: the draft rules of a line's materials moved from the web to `packages/shared/src/materials/material-drafts.ts` (and `normalizeDecimalInput` to `common/decimal.ts`); the web model is a thin adapter with the same exports, its screens unchanged.
+  - Phone: the separate «المهمات» step removed (5 steps); under each works line with a quantity, «ضيف مهمة» from the contract's list of the line's main group; only the fields of the material's kind, required ones marked; live checks (drum, blown cable against the blowing quantity, details); `MATERIALS` blocks the work step; materials sent with their line, never as `material` lines; the review counts the materials.
+  - «في الانتظار»: messages for the 5 materials refusal codes (ar / en / fr). `CABINET_RECORDED_IN_OTHER_DRAWING` already had one.
+- **Not done / limits:**
+  - Not run on a phone or emulator (M3); the screens were checked by component tests only.
+  - A materials refusal shows a general message: the phone's outbox keeps the code, not its numbers.
+  - A returned line cannot be corrected on the phone yet (M2).
+- **Test report (local, Linux):** `turbo run typecheck lint test` for shared, i18n, mobile, web and API: shared 686, i18n 4, mobile 188, web 1711, API unit 1020, all passed; lint and Prettier clean. API integration tests not run (no API change).
+
 ### Phase 2 — Contract, BOQ & rules (started 2026-10-31, owner)
 - **Plan:** step 1 contract + BOQ (this step); step 2 work-order items from the contract (price from the contract, quantity reserved across the contract's work orders, items outside or above the contract blocked, one work order per project); step 3 `type_rules` + the real `SuggestedQuantityPort`; step 4 zones (draw/import boundaries, assignment); step 5 design-item ↔ BOQ matching; step 6 web CAD viewer. Acceptance: PM prepares the Qalyub project from the UI (needs the Qalyub drawings).
 - **Owner decisions (2026-10-31):** names were swapped — the old «project» is really the contract, the work order is the real project; contract → project (= exactly one work order); drawing CRS on the work order/project; contracts written by platform admins only, PM reads; staging test data («test» / work order 123) to be deleted when Phase 2 lands. Sample BOQ rules (applied to both imports): `مسلسل` = code, row without unit and price = heading, zero quantity/price imported, work type per row, priced item may have priced children, heading without title shown by code, unit typed differently → warning only, prices EGP excl. tax (tax → Phase 5), discount table for incomplete items → Phase 5.

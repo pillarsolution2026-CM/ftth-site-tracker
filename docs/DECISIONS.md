@@ -954,3 +954,18 @@ Today they are typed by hand in Word.
 **Contracts:** `materials/cross-connection.ts`.
 
 **Consequences:** no migration, no phone change; materials are recorded on the web only for now.
+
+## ADR-069: the phone records materials under their works line (mobile M1) — Accepted (owner «شيلها وابدأ في M1», 2026-12-01); completes ADR-066 on the phone
+**Context:** ADR-066 made a works line carry its materials and the web screen (ADR-067) follows it. The phone still had a separate «المهمات» step that sent BOQ `material` lines, so its materials reached neither the certificate's materials sheet nor the cross-connection sheet. The server needed no change: the bundle already carries the contract's list (`OfflineBundle.materials`) and `hasCabinet`.
+
+**Decision:**
+- The separate materials step is removed (owner 2026-12-01). The update tool has 5 steps: activity › works lines with their materials › label & location › photos › review. The phone never sends `material` lines; old ones still waiting in a phone's outbox stay valid for the server.
+- Under a works line that has a quantity, the supervisor adds materials from the contract's list of the line's main group and the element's type (`offeredForLine`); nothing on «التخطيط». Each material takes only the fields its kind allows; the required ones are marked from the start.
+- The draft rules (typed texts, checks, the request, refusal messages) moved from the web to `packages/shared/src/materials/material-drafts.ts`, so the phone, the web and the server check the same way; the web keeps a thin adapter. `normalizeDecimalInput` moved to `@ftth/shared` too.
+- The work step is blocked while a material is incomplete or the shared line check fails (drum, blown cable against the blowing quantity, a detail): `MATERIALS`. An update records at least one works line (`NO_LINES` moved to the work step).
+- The materials of a line are kept apart from the line itself, so stepping a quantity down to zero and back (or retyping dimensions) does not lose them; only the materials of lines still in the update are checked and sent.
+- A refusal of the materials by the server shows its own message in «في الانتظار» (ar / en / fr). The phone keeps the refusal code only, not its numbers, so the message is general; the supervisor records the update again.
+
+**Contracts:** `materials/material-drafts.ts`, `common/decimal.ts` (`normalizeDecimalInput`). No migration, no API change.
+
+**Consequences:** correcting a returned line from the phone is still not possible (mobile M2, owner to choose); the phone was not run on a device.

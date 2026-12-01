@@ -43,3 +43,19 @@ export type DecimalString = z.infer<typeof DecimalStringSchema>;
 /** ISO 4217 code, copied from the project. */
 export const CurrencyCodeSchema = z.string().regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code');
 export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
+
+const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
+const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
+
+/**
+ * Typed input → plain decimal string: Arabic-Indic digits and the Arabic / comma decimal marks
+ * converted, the Arabic thousands mark and spaces dropped. Validation is the caller's.
+ */
+export function normalizeDecimalInput(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC.indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String(EXTENDED_ARABIC_INDIC.indexOf(digit)))
+    .replace(/[٫,]/g, '.')
+    .replace(/[٬\s]/g, '');
+}

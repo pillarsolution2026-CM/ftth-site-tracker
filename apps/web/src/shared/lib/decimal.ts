@@ -107,15 +107,5 @@ export function multiplyDecimals(a: string, b: string): string {
   return `${negative ? '-' : ''}${integer}${fraction ? `.${fraction}` : ''}`;
 }
 
-const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
-const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
-
-/** Typed input → plain decimal string: Arabic digits and separators converted, spaces dropped. */
-export function normalizeDecimalInput(raw: string): string {
-  return raw
-    .trim()
-    .replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC.indexOf(digit)))
-    .replace(/[۰-۹]/g, (digit) => String(EXTENDED_ARABIC_INDIC.indexOf(digit)))
-    .replace(/[٫,]/g, '.')
-    .replace(/[٬\s]/g, '');
-}
+/** Typed input → plain decimal string (shared with the phone). */
+export { normalizeDecimalInput } from '@ftth/shared';

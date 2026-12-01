@@ -3070,7 +3070,6 @@
     "steps": {
       "activity": "Activité",
       "work": "Travaux",
-      "materials": "Matériels",
       "location": "Label et position",
       "photos": "Photos",
       "review": "Vérification"
@@ -3136,7 +3135,11 @@
         "today": "Aujourd'hui",
         "invalid": "Saisissez une date valide comme 2026-11-10, aujourd'hui ou avant",
         "dropped": "Les quantités des sous-traitants non inscrits à cette date ont été retirées"
-      }
+      },
+      "summaryMaterials": "{count} matériels",
+      "materialsUnder": "Matériels posés avec cette ligne",
+      "materialsShow": "Matériels ({count})",
+      "materialsHide": "Masquer les matériels"
     },
     "warnings": {
       "GPS_FAR": "Vous êtes à plus de {distance} m de l'élément",
@@ -3150,7 +3153,8 @@
       "NOTE_TOO_LONG": "Les remarques sont trop longues",
       "PHOTOS_MISSING": "Des photos obligatoires manquent",
       "CONTRACTOR_QUANTITY_EXCEEDED": "Une quantité de sous-traitant dépasse son reste : réduisez-la ou demandez à l’administrateur de l’augmenter",
-      "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd'hui — choisissez aujourd'hui ou un jour antérieur"
+      "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd'hui — choisissez aujourd'hui ou un jour antérieur",
+      "MATERIALS": "Un matériel sous une ligne est incomplet ou erroné — corrigez-le ou retirez-le"
     },
     "pending": {
       "title": "En attente",
@@ -3180,7 +3184,12 @@
         "DRAWING_OUT_OF_SCOPE": "Le plan est hors de vos sites",
         "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd'hui — enregistrez-la à aujourd'hui ou avant",
         "CONTRACTOR_NOT_REGISTERED_ON_DATE": "Le sous-traitant n'était pas inscrit à cette date — changez la date ou choisissez «l'entreprise elle-même»",
-        "CABINET_RECORDED_IN_OTHER_DRAWING": "Des travaux sur cette armoire sont déjà enregistrés sur l'autre plan — enregistrez-les là-bas"
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "Des travaux sur cette armoire sont déjà enregistrés sur l'autre plan — enregistrez-les là-bas",
+        "MATERIAL_NOT_OFFERED": "Un matériel n'est pas proposé pour cette ligne de travaux — enregistrez à nouveau et choisissez dans la liste",
+        "MATERIAL_DETAIL_INVALID": "Un détail de matériel manque ou n'est pas permis — enregistrez à nouveau et corrigez-le",
+        "DRUM_MISMATCH": "L'écart du touret n'est pas la quantité du matériel — enregistrez à nouveau et corrigez-le",
+        "CABLE_MISMATCH": "Le câble soufflé n'est pas la quantité de soufflage — enregistrez à nouveau et corrigez-le",
+        "PATCH_CORDS_BELOW_MIN": "Jarretières sous le minimum de l'armoire — enregistrez à nouveau avec le bon nombre"
       },
       "updateStatus": {
         "pending": "En attente de validation",
