@@ -3,7 +3,7 @@
     "name": "FTTH Site Tracker",
     "slug": "ftth-site-tracker",
     "scheme": "ftth",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,7 +12,8 @@
     },
     "android": {
       "package": "com.ftth.sitetracker",
-      "allowBackup": false
+      "allowBackup": false,
+      "versionCode": 1
     },
     "web": {
       "bundler": "metro",
@@ -31,7 +32,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Used to take the mandatory photos of each update."
+          "cameraPermission": "Used to take the mandatory photos of each update.",
+          "microphonePermission": false
         }
       ],
       "@morrowdigital/watermelondb-expo-plugin",
@@ -40,7 +42,9 @@
         {
           "android": {
             "packagingOptions": {
-              "pickFirst": ["**/libc++_shared.so"]
+              "pickFirst": [
+                "**/libc++_shared.so"
+              ]
             }
           }
         }
