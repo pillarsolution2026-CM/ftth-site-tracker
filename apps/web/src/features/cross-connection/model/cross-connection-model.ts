@@ -53,6 +53,11 @@ export function isFiltering(filter: MissingFilter): boolean {
   return filter.query.trim() !== '' || filter.reason !== '';
 }
 
+const nameMatches = (cabinet: CabinetRow, query: string): boolean => {
+  const needle = query.trim().toLowerCase();
+  return needle !== '' && cabinet.cabinetName.toLowerCase().includes(needle);
+};
+
 /**
  * The missing entries of a cabinet that match the filter. The text matches the cabinet name, the
  * box and the reviewer comment (case-insensitive); a match on the cabinet name keeps all its entries.
@@ -62,7 +67,7 @@ export function filterMissing(
   filter: MissingFilter,
 ): CrossConnectionMissing[] {
   const needle = filter.query.trim().toLowerCase();
-  const cabinetHit = needle !== '' && cabinet.cabinetName.toLowerCase().includes(needle);
+  const cabinetHit = nameMatches(cabinet, filter.query);
   return cabinet.missing.filter((item) => {
     if (filter.reason !== '' && item.reason !== filter.reason) return false;
     if (needle === '' || cabinetHit) return true;
@@ -81,7 +86,7 @@ export interface VisibleSite {
   cabinets: VisibleCabinet[];
 }
 
-/** With a filter active only cabinets that have a matching entry stay; without, all of them. */
+/** With a filter active only cabinets with a matching entry, or found by name, stay. */
 export function visibleGroups(groups: readonly SiteGroup[], filter: MissingFilter): VisibleSite[] {
   const filtering = isFiltering(filter);
   return groups
@@ -90,7 +95,12 @@ export function visibleGroups(groups: readonly SiteGroup[], filter: MissingFilte
       siteName: group.siteName,
       cabinets: group.cabinets
         .map((cabinet) => ({ cabinet, missing: filterMissing(cabinet, filter) }))
-        .filter((entry) => !filtering || entry.missing.length > 0),
+        .filter(
+          (entry) =>
+            !filtering ||
+            entry.missing.length > 0 ||
+            (filter.reason === '' && nameMatches(entry.cabinet, filter.query)),
+        ),
     }))
     .filter((group) => group.cabinets.length > 0);
 }

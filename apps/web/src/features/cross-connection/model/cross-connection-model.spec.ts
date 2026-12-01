@@ -72,6 +72,9 @@ describe('cross-connection model', () => {
     const filtered = visibleGroups(groups, { query: '', reason: 'rejected' });
     expect(filtered[0]?.cabinets.map((e) => e.cabinet.cabinetKey)).toEqual(['A']);
     expect(visibleGroups(groups, { query: '', reason: 'short' })).toEqual([]);
+    const complete = groupBySite([cabinet({ cabinetName: 'North', missing: [] })]);
+    expect(visibleGroups(complete, { query: 'north', reason: '' })).toHaveLength(1);
+    expect(visibleGroups(complete, { query: 'north', reason: 'short' })).toEqual([]);
   });
 
   it('links to the recorded work only for pending, returned and rejected', () => {
