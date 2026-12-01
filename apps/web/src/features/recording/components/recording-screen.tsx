@@ -1,0 +1,254 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { EXECUTION_LIMITS } from '@ftth/shared';
+import { useMeQuery } from '@/features/auth/api/queries';
+import { useProject } from '@/features/projects/hooks/project-access-context';
+import { Card } from '@/shared/ui/card';
+import { ErrorNotice } from '@/shared/ui/error-notice';
+import { Notice } from '@/shared/ui/notice';
+import { PageHeader } from '@/shared/ui/table';
+import { useI18n } from '@/shared/i18n/locale-provider';
+import { browserServices, type RecordingServices } from '../api/browser-services';
+import { useRecordingScreen, type RecordingIdentity } from '../hooks/use-recording-screen';
+import { useServices } from '../hooks/use-services';
+import { isPlanningUpdate } from '../model/recording-rules';
+import { ActivitySection } from './activity-section';
+import { DetailsSection } from './details-section';
+import { DrawingSection } from './drawing-section';
+import { ElementSection } from './element-section';
+import { LinesSection } from './lines-section';
+import { OutboxPanel } from './outbox-panel';
+import { PhotosSection } from './photos-section';
+import { ReviewSection } from './review-section';
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Card className="flex flex-col gap-3" data-section={id}>
+      <h2 id={`record-section-${id}`} className="m-0 text-lg font-semibold">
+        {title}
+      </h2>
+      <div aria-labelledby={`record-section-${id}`} role="group">
+        {children}
+      </div>
+    </Card>
+  );
+}
+
+interface Props {
+  projectId: string;
+  services: RecordingServices;
+  identity: RecordingIdentity;
+}
+
+/** One page: site › drawing › element › activity › lines (with materials) › date › photos › save. */
+export function RecordingScreen({ projectId, services, identity }: Props) {
+  const { t, locale } = useI18n();
+  const m = useRecordingScreen({
+    projectId,
+    services,
+    identity,
+    confirmLoss: () => window.confirm(t('recording.confirmLoss')),
+    typeName: (type) => t(`featureType.${type}`),
+  });
+  const { bundle, draft, form } = m;
+
+  const header = (
+    <PageHeader className="mb-0">
+      <div>
+        <h1 className="text-xl font-semibold">{t('recording.title')}</h1>
+        <p className="m-0 text-sm">{t('recording.intro')}</p>
+      </div>
+    </PageHeader>
+  );
+
+  if (m.unsupported) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Notice kind="error">{t('recording.unsupported')}</Notice>
+      </div>
+    );
+  }
+  if (m.source.errorCode) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <ErrorNotice code={m.source.errorCode} />
+      </div>
+    );
+  }
+  if (!bundle) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <p role="status">{t('common.loading')}</p>
+        <OutboxPanel {...outboxProps(m)} />
+      </div>
+    );
+  }
+  if (m.source.noSites || m.source.nothingPublished) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Notice kind="warning">
+          {m.source.noSites ? t('mobileSites.noSites') : t('mobileSites.empty')}
+        </Notice>
+        <OutboxPanel {...outboxProps(m)} />
+      </div>
+    );
+  }
+
+  const planning = draft.target?.kind === 'planning';
+  const rejected = m.submit.result?.kind === 'rejected' ? m.submit.result.view.materials : null;
+  const lineLabels = Object.fromEntries(
+    draft.lines.map((line) => [
+      line.key,
+      bundle.catalog.find((item) => item.id === line.itemId)?.code ?? line.key,
+    ]),
+  );
+  const elementName = m.feature
+    ? `${t(`featureType.${m.feature.type}`)} ${m.feature.code ?? ''}`.trim()
+    : planning
+      ? t('field.update.groups.planning')
+      : '—';
+  return (
+    <div className="flex flex-col gap-4">
+      {header}
+      <OutboxPanel {...outboxProps(m)} />
+      <Section id="drawing" title={t('recording.section.drawing')}>
+        <DrawingSection
+          sites={m.source.sites}
+          drawing={m.source.drawing}
+          switching={m.source.switching}
+          onSite={m.selectSite}
+          onDrawing={m.selectDrawing}
+        />
+      </Section>
+      <Section id="element" title={t('recording.section.element')}>
+        <ElementSection
+          features={m.source.features}
+          selectedId={m.feature?.id ?? null}
+          planningSelected={planning}
+          onPick={m.pickFeature}
+          onPlanning={m.pickPlanning}
+        />
+        {draft.target ? (
+          <p className="mt-2 mb-0 font-semibold" data-selected-element>
+            {t('recording.element.selected', { name: elementName })}
+          </p>
+        ) : null}
+      </Section>
+      {draft.target ? (
+        <>
+          <Section id="activity" title={t('recording.section.activity')}>
+            <ActivitySection
+              workType={draft.workType}
+              fixed={planning}
+              onChange={form.chooseWorkType}
+            />
+          </Section>
+          {draft.workType ? (
+            <Section id="lines" title={t('recording.section.lines')}>
+              <LinesSection
+                bundle={bundle}
+                draft={draft}
+                form={form}
+                items={m.items}
+                groups={m.groups}
+                day={m.day}
+                unsyncedByContractorLine={m.unsynced.byContractorLine}
+                overrunItemIds={m.warned.overrunItemIds}
+                planning={isPlanningUpdate(draft)}
+                featureType={m.feature?.type ?? null}
+                hasCabinet={m.feature?.hasCabinet ?? false}
+                attempted={m.attempted}
+                materialFailure={rejected}
+              />
+            </Section>
+          ) : null}
+          <Section id="details" title={t('recording.section.details')}>
+            <DetailsSection
+              day={m.day}
+              today={m.today}
+              dropped={form.dropped}
+              label={draft.label}
+              note={draft.note}
+              onDate={form.setWorkDate}
+              onLabel={form.setLabel}
+              onNote={form.setNote}
+            />
+          </Section>
+          <Section id="photos" title={t('recording.section.photos')}>
+            <PhotosSection
+              photos={m.photos.photos}
+              failures={m.photos.failures}
+              processing={m.photos.processing}
+              requirements={m.requirements}
+              missingCount={m.missingCount}
+              max={EXECUTION_LIMITS.maxPhotosPerUpdate}
+              gpsStatus={m.gps.status}
+              gpsAccuracyM={m.gps.fix?.accuracyM ?? null}
+              gpsDistanceM={m.warned.gpsDistanceM}
+              onAdd={(files, key) => void m.addPhotos(files, key)}
+              onRemove={m.photos.remove}
+              onGps={() => void m.gps.request()}
+            />
+          </Section>
+        </>
+      ) : null}
+      <Section id="review" title={t('recording.section.review')}>
+        <ReviewSection
+          summary={{
+            element: elementName,
+            activity: draft.workType ? t(`items.workTypes.${draft.workType}`) : null,
+            date: m.day,
+            lineCount: draft.lines.length,
+            photoCount: m.photos.photos.length,
+          }}
+          problems={m.problems}
+          lineLabels={lineLabels}
+          warnings={m.warned.warnings}
+          gpsWarningDistanceM={bundle.settings.gpsWarningDistanceM}
+          acknowledged={m.warned.warnings.every((w) => draft.acknowledged.includes(w))}
+          saving={m.submit.saving}
+          attempted={m.attempted}
+          result={m.submit.result}
+          updatesHref={`/${locale}/projects/${projectId}/updates`}
+          onAcknowledge={() => form.acknowledge(m.warned.warnings)}
+          onSave={m.trySave}
+        />
+      </Section>
+    </div>
+  );
+}
+
+function outboxProps(m: ReturnType<typeof useRecordingScreen>) {
+  return {
+    entries: m.outbox.entries,
+    notes: m.outbox.notes,
+    busy: m.outbox.busy,
+    canOpenEdit: m.canOpenForEdit,
+    onOpenEdit: m.openForEdit,
+    onRetry: (entry: Parameters<typeof m.outbox.retry>[0]) => void m.outbox.retry(entry),
+    onDiscard: (entry: Parameters<typeof m.outbox.discard>[0]) => void m.outbox.discard(entry),
+  };
+}
+
+/** The route's container: needs `execution:write` and the signed-in user, then the screen. */
+export function RecordingPage({ projectId }: { projectId: string }) {
+  const { t } = useI18n();
+  const { can } = useProject();
+  const me = useMeQuery();
+  const services = useServices(browserServices);
+  if (!can('execution:write')) return <Notice kind="error">{t('recording.noPermission')}</Notice>;
+  if (me.isError) return <ErrorNotice code="INTERNAL" />;
+  if (!me.data || !services) return <p role="status">{t('common.loading')}</p>;
+  return (
+    <RecordingScreen
+      projectId={projectId}
+      services={services}
+      identity={{ userId: me.data.id, displayName: me.data.displayName }}
+    />
+  );
+}

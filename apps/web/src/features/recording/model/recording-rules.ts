@@ -1,0 +1,345 @@
+import { createProjectCrs } from '@ftth/geo';
+import {
+  EXECUTION_LIMITS,
+  RecordUpdateOpSchema,
+  workDayOf,
+  type CatalogContractor,
+  type CatalogItem,
+  type ClientWarning,
+  type GpsFix,
+  type OfflineBundle,
+  type RecordUpdateOp,
+} from '@ftth/shared';
+import {
+  buildMaterials,
+  hasDraftProblems,
+  lineProblemOf,
+  type MaterialFailure,
+} from '@/features/installed-materials/model/installed-materials-model';
+import { sumDecimals } from '@/shared/lib/decimal';
+import { distanceToGeometry, type MapFeature } from './map-model';
+import type { OutboxEntry } from './outbox';
+import { isAbove, leftOf } from './quantity';
+import { resolveLine, workDateOf, type DraftLine, type RecordingDraft } from './recording-draft';
+import { mainGroupOf } from './group-nav';
+
+// ---------- quantity left of a contractor (ADR-052) ----------
+
+/**
+ * What this browser recorded since the bundle was built and the server does not count yet:
+ * the entries of the outbox not applied. Per item, and per contractor line.
+ */
+export function unsyncedTotals(
+  entries: readonly OutboxEntry[],
+  since: string,
+): { byItem: Record<string, string>; byContractorLine: Record<string, string> } {
+  const byItem: Record<string, string> = {};
+  const byContractorLine: Record<string, string> = {};
+  for (const entry of entries) {
+    // An applied entry is already counted by the server (the bundle read after it includes it).
+    // A refused entry will never be recorded with this id: it counts for nothing.
+    if (entry.applied || entry.refused || entry.op.capturedAt < since) continue;
+    for (const line of entry.op.payload.lines) {
+      byItem[line.workOrderItemId] = sumDecimals([
+        byItem[line.workOrderItemId] ?? '0',
+        line.quantity,
+      ]);
+      if (line.performer?.kind === 'contractor') {
+        const id = line.performer.contractorLineId;
+        byContractorLine[id] = sumDecimals([byContractorLine[id] ?? '0', line.quantity]);
+      }
+    }
+  }
+  return { byItem, byContractorLine };
+}
+
+export function contractorLeft(
+  contractor: Pick<CatalogContractor, 'quantity' | 'recordedQuantity' | 'contractorLineId'>,
+  unsyncedByContractorLine: Readonly<Record<string, string>>,
+): string {
+  return leftOf(
+    contractor.quantity,
+    contractor.recordedQuantity,
+    unsyncedByContractorLine[contractor.contractorLineId] ?? '0',
+  );
+}
+
+export interface ContractorOverrun {
+  lineKey: string;
+  itemId: string;
+  contractor: CatalogContractor;
+  left: string;
+}
+
+/** Contractor lines whose typed quantity is above what is left of them (saving is blocked). */
+export function contractorOverruns(
+  draft: Pick<RecordingDraft, 'lines'>,
+  catalog: readonly CatalogItem[],
+  unsyncedByContractorLine: Readonly<Record<string, string>>,
+): ContractorOverrun[] {
+  return draft.lines.flatMap((line): ContractorOverrun[] => {
+    if (line.performer.kind !== 'contractor') return [];
+    const lineId = line.performer.contractorLineId;
+    const item = catalog.find((candidate) => candidate.id === line.itemId);
+    const contractor = item?.contractors.find((c) => c.contractorLineId === lineId);
+    // A contractor line the bundle does not know cannot be checked here; the server decides.
+    if (!item || !contractor) return [];
+    const { quantity } = resolveLine(line, item);
+    const left = contractorLeft(contractor, unsyncedByContractorLine);
+    return quantity !== null && isAbove(quantity, left)
+      ? [{ lineKey: line.key, itemId: line.itemId, contractor, left }]
+      : [];
+  });
+}
+
+// ---------- warnings (accepted by the user before saving, never a block) ----------
+
+export interface WarningContext {
+  bundle: Pick<OfflineBundle, 'project' | 'settings' | 'catalog'>;
+  feature: MapFeature | null;
+  gps: GpsFix | null;
+  unsyncedByItem: Readonly<Record<string, string>>;
+}
+
+export interface RecordingWarnings {
+  /** Metres from the GPS fix to the element, or null without a fix / an element. */
+  gpsDistanceM: number | null;
+  warnings: ClientWarning[];
+  overrunItemIds: string[];
+}
+
+function distanceFromFix(ctx: WarningContext): number | null {
+  if (!ctx.feature || !ctx.gps) return null;
+  try {
+    const projected = createProjectCrs(ctx.bundle.project.crsEpsg).fromWgs84({
+      lon: ctx.gps.lon,
+      lat: ctx.gps.lat,
+    });
+    return distanceToGeometry(ctx.feature.geometry, projected);
+  } catch {
+    // A CRS the browser cannot convert: the server still flags a far fix.
+    return null;
+  }
+}
+
+export function computeWarnings(draft: RecordingDraft, ctx: WarningContext): RecordingWarnings {
+  const warnings: ClientWarning[] = [];
+  const gpsDistanceM = distanceFromFix(ctx);
+  if (!ctx.gps) warnings.push('GPS_UNAVAILABLE');
+  else if (gpsDistanceM !== null && gpsDistanceM > ctx.bundle.settings.gpsWarningDistanceM) {
+    warnings.push('GPS_FAR');
+  }
+
+  const totals = new Map<string, string>();
+  for (const line of draft.lines) {
+    const item = ctx.bundle.catalog.find((candidate) => candidate.id === line.itemId);
+    const { quantity } = resolveLine(line, item);
+    if (quantity !== null) {
+      totals.set(line.itemId, sumDecimals([totals.get(line.itemId) ?? '0', quantity]));
+    }
+  }
+  const overrunItemIds: string[] = [];
+  for (const [itemId, quantity] of totals) {
+    const item = ctx.bundle.catalog.find((candidate) => candidate.id === itemId);
+    if (!item) continue;
+    const after = sumDecimals([item.recordedQuantity, ctx.unsyncedByItem[itemId] ?? '0', quantity]);
+    if (isAbove(after, item.quantity)) overrunItemIds.push(itemId);
+  }
+  if (overrunItemIds.length > 0) warnings.push('ITEM_OVERRUN');
+  return { gpsDistanceM, warnings, overrunItemIds };
+}
+
+export const acknowledge = (
+  draft: RecordingDraft,
+  warnings: readonly ClientWarning[],
+): RecordingDraft => ({
+  ...draft,
+  acknowledged: [...new Set([...draft.acknowledged, ...warnings])],
+});
+
+export const allAcknowledged = (
+  draft: Pick<RecordingDraft, 'acknowledged'>,
+  warnings: readonly ClientWarning[],
+): boolean => warnings.every((warning) => draft.acknowledged.includes(warning));
+
+// ---------- materials of a line (ADR-066) ----------
+
+export type LineMaterialsState =
+  | { kind: 'ok' }
+  /** A field is empty or wrong; the editor marks it (after a save was tried). */
+  | { kind: 'fields' }
+  /** The shared check the server runs (drum, cable against the blowing line, a detail). */
+  | { kind: 'refused'; failure: MaterialFailure };
+
+/** Nothing is offered under a «التخطيط» update: no element, or the activity planning. */
+export const isPlanningUpdate = (draft: Pick<RecordingDraft, 'target' | 'workType'>): boolean =>
+  draft.target?.kind !== 'feature' || draft.workType === 'planning';
+
+export function materialsStateOf(
+  line: DraftLine,
+  item: CatalogItem | undefined,
+  quantity: string | null,
+  hasCabinet: boolean,
+): LineMaterialsState {
+  if (line.materials.length === 0) return { kind: 'ok' };
+  if (hasDraftProblems(line.materials, hasCabinet)) return { kind: 'fields' };
+  const failure = lineProblemOf({ main: mainGroupOf(item), quantity }, line.materials, hasCabinet);
+  return failure ? { kind: 'refused', failure } : { kind: 'ok' };
+}
+
+// ---------- what blocks saving ----------
+
+export const PROBLEM_CODES = [
+  'NO_TARGET',
+  'NO_ACTIVITY',
+  'NO_LINES',
+  'QUANTITY_INVALID',
+  'DIMENSIONS_INVALID',
+  'CONTRACTOR_QUANTITY_EXCEEDED',
+  'MATERIALS',
+  'WORK_DATE_IN_FUTURE',
+  'LABEL_TOO_LONG',
+  'NOTE_TOO_LONG',
+  'PHOTOS_MISSING',
+  'PHOTOS_TOO_MANY',
+  /** There are warnings and the user has not accepted them yet. */
+  'WARNINGS_NOT_ACCEPTED',
+] as const;
+export type ProblemCode = (typeof PROBLEM_CODES)[number];
+
+export interface Problem {
+  code: ProblemCode;
+  /** The row the problem is on, when it is on one. */
+  lineKey?: string;
+}
+
+export interface ProblemContext {
+  bundle: Pick<OfflineBundle, 'catalog'>;
+  feature: MapFeature | null;
+  today: string;
+  unsyncedByContractorLine: Readonly<Record<string, string>>;
+  photoCount: number;
+  photosMissing: number;
+}
+
+export function recordingProblems(draft: RecordingDraft, ctx: ProblemContext): Problem[] {
+  const problems: Problem[] = [];
+  if (draft.target === null) problems.push({ code: 'NO_TARGET' });
+  if (draft.workType === null) problems.push({ code: 'NO_ACTIVITY' });
+  if (draft.lines.length === 0) problems.push({ code: 'NO_LINES' });
+  const hasCabinet = ctx.feature?.hasCabinet ?? false;
+  for (const line of draft.lines) {
+    const item = ctx.bundle.catalog.find((candidate) => candidate.id === line.itemId);
+    const { quantity } = resolveLine(line, item);
+    if (quantity === null) {
+      problems.push({
+        code: item?.needsDimensions ? 'DIMENSIONS_INVALID' : 'QUANTITY_INVALID',
+        lineKey: line.key,
+      });
+    }
+    if (materialsStateOf(line, item, quantity, hasCabinet).kind !== 'ok') {
+      problems.push({ code: 'MATERIALS', lineKey: line.key });
+    }
+  }
+  for (const overrun of contractorOverruns(
+    draft,
+    ctx.bundle.catalog,
+    ctx.unsyncedByContractorLine,
+  )) {
+    problems.push({ code: 'CONTRACTOR_QUANTITY_EXCEEDED', lineKey: overrun.lineKey });
+  }
+  if (draft.workDate !== null && draft.workDate > ctx.today) {
+    problems.push({ code: 'WORK_DATE_IN_FUTURE' });
+  }
+  if (draft.label.trim().length > EXECUTION_LIMITS.labelMaxLength) {
+    problems.push({ code: 'LABEL_TOO_LONG' });
+  }
+  if (draft.note.trim().length > EXECUTION_LIMITS.noteMaxLength) {
+    problems.push({ code: 'NOTE_TOO_LONG' });
+  }
+  if (ctx.photosMissing > 0) problems.push({ code: 'PHOTOS_MISSING' });
+  if (ctx.photoCount > EXECUTION_LIMITS.maxPhotosPerUpdate)
+    problems.push({ code: 'PHOTOS_TOO_MANY' });
+  return problems;
+}
+
+// ---------- the operation ----------
+
+export interface BuildInput {
+  draft: RecordingDraft;
+  bundle: Pick<OfflineBundle, 'catalog' | 'revision'>;
+  drawingId: string;
+  feature: MapFeature | null;
+  /** The photos in order; their ids are made here, new on every save. */
+  photos: readonly {
+    requirementKey: string;
+    sha256: string;
+    sizeBytes: number;
+    takenAt: string;
+    gps: GpsFix | null;
+  }[];
+  gps: GpsFix | null;
+  clientOpId: string;
+  capturedAt: Date;
+  warnings: readonly ClientWarning[];
+  newId: () => string;
+}
+
+/**
+ * The operation of a finished draft, validated with the shared contract. Works lines only: the
+ * materials of a line go with it (ADR-066), never as `material` lines.
+ */
+export function buildRecordOp(input: BuildInput): RecordUpdateOp {
+  const { draft, bundle, feature } = input;
+  if (!draft.workType || !bundle.revision) throw new Error('Nothing to record');
+  const hasCabinet = feature?.hasCabinet ?? false;
+  const lines = draft.lines.map((line) => {
+    const item = bundle.catalog.find((candidate) => candidate.id === line.itemId);
+    const { quantity, dimensions } = resolveLine(line, item);
+    const built = buildMaterials(line.materials, hasCabinet);
+    if (!built.ok) throw new Error('The materials are not valid');
+    const materials = built.materials.map(({ name, quantity: amount, details }) => ({
+      name,
+      quantity: amount,
+      details,
+    }));
+    return {
+      workOrderItemId: line.itemId,
+      quantity,
+      role: 'work' as const,
+      performer: line.performer,
+      dimensions,
+      ...(materials.length > 0 ? { materials } : {}),
+    };
+  });
+  const label = draft.label.trim();
+  const note = draft.note.trim();
+  return RecordUpdateOpSchema.parse({
+    kind: 'execution_update.record',
+    clientOpId: input.clientOpId,
+    capturedAt: input.capturedAt.toISOString(),
+    payload: {
+      featureId: draft.target?.kind === 'feature' ? draft.target.featureId : null,
+      drawingId: draft.target?.kind === 'planning' ? input.drawingId : null,
+      designRevisionId: bundle.revision.id,
+      workType: draft.workType,
+      lines,
+      label: label === '' ? null : label,
+      note: note === '' ? null : note,
+      gps: input.gps,
+      photos: input.photos.map((photo) => ({
+        photoId: input.newId(),
+        requirementKey: photo.requirementKey,
+        sha256: photo.sha256,
+        sizeBytes: photo.sizeBytes,
+        contentType: 'image/jpeg',
+        takenAt: photo.takenAt,
+        gps: photo.gps,
+      })),
+      acknowledgedWarnings: draft.acknowledged.filter((warning) =>
+        input.warnings.includes(warning),
+      ),
+      workDate: workDateOf(draft, workDayOf(input.capturedAt)),
+    },
+  });
+}

@@ -17,6 +17,8 @@ export function useUpdateList(projectId: string) {
   const query = useUpdates(projectId, listQuery(status, siteId, page), canRead);
   return {
     canRead,
+    /** ADR-067: the same people who may record on the phone may record on the web. */
+    canRecord: can('execution:write'),
     status,
     siteId,
     page,

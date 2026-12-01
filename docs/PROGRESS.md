@@ -668,6 +668,14 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Web: materials under each works line, corrected with its quantity; ar / en / fr.
 - **One recording, part 1 not checked:** the screens in a browser.
 - **One recording, part 1 tests:** shared 675, API unit and web suites; `installed-materials.int-spec.ts` 22 and `certificate-materials.int-spec.ts` 18 passed.
-- **Next:** part 2, the web recording screen; then 7-D.
+- **One recording, part 1 merged:** PR #93 (merge 0db8836), on staging, 2026-12-01.
+- **Done (one recording, part 2, the web recording screen; ADR-067; branch `feat/phase5-web-recording`):**
+  - Web: «سجّل شغل» (site, drawing, element on the map or list, activity, lines with contractor and materials, date, photos, GPS, save) over the phone's own sync contract; the BFF opens only bootstrap, push and the photo routes; ar / en / fr. No API or migration change.
+  - Unfinished saves stay in the browser (IndexedDB) with their photos and are sent again with the same client_op_id.
+- **One recording, part 2 checked in a browser (local API, real PostGIS, desktop and phone width):** element from the map, Arabic digits, cable mismatch blocked, photo resized and watermarked, upload cut and finished after a reload, the recording with its materials in «الشغل المسجّل».
+- **One recording, part 2 not checked:** a real camera and a real GPS fix, EXIF rotation, staging.
+- **One recording, part 2 limit:** an element added by As-Built (not in the design) cannot be picked; a retry is a button, not automatic.
+- **Build warning (for the security review):** `next build` warned in an agent's run that Next 16.4.3 has a known vulnerability; not upgraded.
+- **Next:** 7-D.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

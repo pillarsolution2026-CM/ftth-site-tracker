@@ -1,0 +1,31 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { RecordingApi } from './recording-api';
+
+export const bundleRootKey = (projectId: string) => ['recording-bundle', projectId] as const;
+
+/**
+ * The offline bundle of the picked drawing (`null`: the server picks the General published
+ * last). It carries what the phone reads: drawings, features, catalog, groups, materials,
+ * As-Built state and settings. A supervisor's reach is his sites (ADR-054).
+ */
+export function useRecordingBundleQuery(
+  api: RecordingApi,
+  projectId: string,
+  drawingId: string | null,
+) {
+  return useQuery({
+    retry: false,
+    // Quantities left must be the server's of now; a window focus must not swap the bundle under
+    // a half-filled form, so only an explicit refetch (after a save) renews it.
+    refetchOnWindowFocus: false,
+    queryKey: [...bundleRootKey(projectId), drawingId],
+    queryFn: () => api.bootstrap(projectId, drawingId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Marks every bundle of the project stale and reads the shown one again. */
+export function useRefreshBundle(projectId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: bundleRootKey(projectId) });
+}

@@ -1,0 +1,81 @@
+import {
+  OfflineBundleSchema,
+  PhotoUploadStatusSchema,
+  SyncPushResponseSchema,
+  UPLOAD_OFFSET_HEADER,
+  type OfflineBundle,
+  type PhotoUploadStatus,
+  type SyncPushRequest,
+  type SyncPushResponse,
+} from '@ftth/shared';
+import { ApiClientError, bffJson, projectApiPath, toClientError } from '@/shared/api/bff-client';
+import type { RecordingTransport } from '../model/submit-engine';
+
+/** Everything the screen asks of the server: the phone's sync contract through the BFF (ADR-067). */
+export interface RecordingApi extends RecordingTransport {
+  bootstrap(projectId: string, drawingId: string | null): Promise<OfflineBundle>;
+}
+
+const syncPath = (projectId: string, suffix: string) => projectApiPath(projectId, `/sync${suffix}`);
+const UPLOAD_TIMEOUT_MS = 60_000;
+
+async function sendChunk(path: string, offset: number, bytes: Uint8Array): Promise<Response> {
+  try {
+    return await fetch(path, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        'content-type': 'application/octet-stream',
+        [UPLOAD_OFFSET_HEADER]: String(offset),
+      },
+      body: bytes as unknown as BodyInit,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiClientError('NETWORK', 0);
+  }
+}
+
+/** One raw chunk (the proxy does not replay a body, so one retry after a token refresh). */
+async function putChunk(
+  projectId: string,
+  photoId: string,
+  offset: number,
+  bytes: Uint8Array,
+): Promise<PhotoUploadStatus> {
+  const path = syncPath(projectId, `/photos/${encodeURIComponent(photoId)}/content`);
+  let response = await sendChunk(path, offset, bytes);
+  if (response.status === 401) {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (toClientError(401, body).code === 'TOKEN_EXPIRED') {
+      response = await sendChunk(path, offset, bytes);
+    }
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw toClientError(response.status, body);
+  const parsed = PhotoUploadStatusSchema.safeParse(body);
+  if (!parsed.success) throw new ApiClientError('INTERNAL', 502);
+  return parsed.data;
+}
+
+export const recordingApi: RecordingApi = {
+  bootstrap: (projectId, drawingId) =>
+    bffJson(
+      syncPath(
+        projectId,
+        `/bootstrap${drawingId ? `?drawingId=${encodeURIComponent(drawingId)}` : ''}`,
+      ),
+      OfflineBundleSchema,
+    ),
+  push: (projectId, request: SyncPushRequest): Promise<SyncPushResponse> =>
+    bffJson(syncPath(projectId, '/push'), SyncPushResponseSchema, {
+      method: 'POST',
+      body: request,
+    }),
+  photoStatus: (projectId, photoId) =>
+    bffJson(syncPath(projectId, `/photos/${encodeURIComponent(photoId)}`), PhotoUploadStatusSchema),
+  putChunk,
+};

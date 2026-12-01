@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { UpdateListItem, UpdateListLine } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -331,6 +332,8 @@ interface UpdateListViewProps {
   onPageChange: (page: number) => void;
   /** Page-level warnings shown under the title (cabinets short of patch cords). */
   warnings?: React.ReactNode;
+  /** The recording screen (ADR-067) for those who may record; null otherwise. */
+  recordHref?: string | null;
 }
 
 export function UpdateListView({
@@ -348,6 +351,7 @@ export function UpdateListView({
   onSiteChange,
   onPageChange,
   warnings,
+  recordHref = null,
 }: UpdateListViewProps) {
   const { t } = useI18n();
   return (
@@ -356,6 +360,14 @@ export function UpdateListView({
         <div>
           <h1 className="text-xl font-semibold">{t('updatesList.title')}</h1>
           <p className="m-0 text-sm">{t('updatesList.hint')}</p>
+          {recordHref ? (
+            <Link
+              href={recordHref}
+              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md border border-transparent bg-(--color-brand) px-4 font-semibold text-(--color-brandContrast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+            >
+              {t('nav.record')}
+            </Link>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-3">
           <Select
@@ -410,6 +422,7 @@ export function UpdateListView({
 }
 
 export function UpdateList({ projectId }: { projectId: string }) {
+  const { locale } = useI18n();
   const state = useUpdateList(projectId);
   const review = useLineReview(projectId, state.items);
   const { clearSelection } = review;
@@ -417,6 +430,7 @@ export function UpdateList({ projectId }: { projectId: string }) {
     <UpdateListView
       projectId={projectId}
       review={review}
+      recordHref={state.canRecord ? `/${locale}/projects/${projectId}/record` : null}
       warnings={<CabinetWarnings projectId={projectId} enabled={state.canRead} />}
       items={state.canRead ? state.items : []}
       total={state.total}
