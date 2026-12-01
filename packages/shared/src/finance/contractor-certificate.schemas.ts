@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CurrencyCodeSchema, DecimalStringSchema } from '../common/decimal.js';
+import { DateInputSchema, freeText, IdInputSchema } from '../common/safe-input.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import {
   CERTIFICATE_SCOPE_LIMITS,
@@ -39,12 +40,15 @@ export type ContractorCertificateStatus = z.infer<typeof ContractorCertificateSt
 
 export const ContractorCertificateScopeSchema = z
   .object({
-    siteIds: z.array(z.uuid()).min(1).max(CERTIFICATE_SCOPE_LIMITS.sites),
+    siteIds: z.array(IdInputSchema).min(1).max(CERTIFICATE_SCOPE_LIMITS.sites),
     cabinets: z
-      .array(z.object({ siteId: z.uuid(), cabinetName: z.string().trim().min(1).max(64) }))
+      .array(z.object({ siteId: IdInputSchema, cabinetName: z.string().trim().min(1).max(64) }))
       .max(CERTIFICATE_SCOPE_LIMITS.cabinets)
       .default([]),
-    mainElementFeatureIds: z.array(z.uuid()).max(CERTIFICATE_SCOPE_LIMITS.elements).default([]),
+    mainElementFeatureIds: z
+      .array(IdInputSchema)
+      .max(CERTIFICATE_SCOPE_LIMITS.elements)
+      .default([]),
   })
   .superRefine((scope, ctx) => {
     if (scope.cabinets.length + scope.mainElementFeatureIds.length === 0) {
@@ -103,7 +107,7 @@ export type UpdateContractorCertificateDraftRequest = z.infer<
 >;
 
 export const IssueContractorCertificateRequestSchema = z.strictObject({
-  issueDate: z.iso.date(),
+  issueDate: DateInputSchema,
   expectedVersion: ExpectedVersionSchema,
 });
 export type IssueContractorCertificateRequest = z.infer<
@@ -113,7 +117,7 @@ export type IssueContractorCertificateRequest = z.infer<
 export const ReviseContractorCertificateRequestSchema = z.strictObject({
   scope: ContractorCertificateScopeSchema,
   issueDate: z.iso.date().optional(),
-  reason: z.string().trim().min(1).max(CERTIFICATE_REASON_MAX_LENGTH),
+  reason: freeText(CERTIFICATE_REASON_MAX_LENGTH),
   expectedVersion: ExpectedVersionSchema,
 });
 export type ReviseContractorCertificateRequest = z.infer<

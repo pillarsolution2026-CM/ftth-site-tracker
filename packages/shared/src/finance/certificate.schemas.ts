@@ -4,6 +4,7 @@ import {
   Decimal4StringSchema,
   DecimalStringSchema,
 } from '../common/decimal.js';
+import { DateInputSchema, freeText, IdInputSchema } from '../common/safe-input.js';
 import { addExact, percentOfExact } from '../common/exact-decimal.js';
 import { WORK_TYPES, WorkTypeSchema, type WorkType } from '../work-orders/work-order.schemas.js';
 
@@ -49,7 +50,7 @@ const CabinetNameSchema = z.string().trim().min(1).max(64);
 
 /** A Secondary cabinet, whole, by its site and its name in the drawing (e.g. «1-4»). */
 export const CertificateCabinetSchema = z.object({
-  siteId: z.uuid(),
+  siteId: IdInputSchema,
   cabinetName: CabinetNameSchema,
   part: CertificatePartSchema,
 });
@@ -57,21 +58,21 @@ export type CertificateCabinet = z.infer<typeof CertificateCabinetSchema>;
 
 /** Any element of a Main (General) drawing (route, room, joint…), chosen one by one. */
 export const CertificateMainElementSchema = z.object({
-  featureId: z.uuid(),
+  featureId: IdInputSchema,
   part: CertificatePartSchema,
 });
 export type CertificateMainElement = z.infer<typeof CertificateMainElementSchema>;
 
 /** A quantity the client cut earlier, added back to this certificate by choice. */
 export const CertificateCutAddBackSchema = z.object({
-  workOrderItemId: z.uuid(),
+  workOrderItemId: IdInputSchema,
   quantity: Decimal4StringSchema.refine((value) => !/^0(\.0+)?$/.test(value), 'Must be > 0'),
 });
 export type CertificateCutAddBack = z.infer<typeof CertificateCutAddBackSchema>;
 
 export const CertificateScopeSchema = z
   .object({
-    siteIds: z.array(z.uuid()).min(1).max(CERTIFICATE_SCOPE_LIMITS.sites),
+    siteIds: z.array(IdInputSchema).min(1).max(CERTIFICATE_SCOPE_LIMITS.sites),
     cabinets: z.array(CertificateCabinetSchema).max(CERTIFICATE_SCOPE_LIMITS.cabinets).default([]),
     mainElements: z
       .array(CertificateMainElementSchema)
@@ -129,7 +130,7 @@ export const CertificateScopeSchema = z
 export type CertificateScope = z.infer<typeof CertificateScopeSchema>;
 
 const ExpectedVersionSchema = z.number().int().min(1);
-const ReasonSchema = z.string().trim().min(1).max(CERTIFICATE_REASON_MAX_LENGTH);
+const ReasonSchema = freeText(CERTIFICATE_REASON_MAX_LENGTH);
 
 /** POST /projects/:projectId/certificates — a new draft. */
 export const CreateCertificateRequestSchema = z.strictObject({ scope: CertificateScopeSchema });
@@ -144,7 +145,7 @@ export type UpdateCertificateDraftRequest = z.infer<typeof UpdateCertificateDraf
 
 /** POST …/certificates/:certificateId/issue — gives the next number and freezes version 1. */
 export const IssueCertificateRequestSchema = z.strictObject({
-  issueDate: z.iso.date(),
+  issueDate: DateInputSchema,
   /** The PM saw that a drawing of the certificate has no accepted planning, and goes on. */
   confirmNoPlanning: z.boolean().default(false),
   expectedVersion: ExpectedVersionSchema,
@@ -154,7 +155,7 @@ export type IssueCertificateRequest = z.infer<typeof IssueCertificateRequestSche
 /** POST …/certificates/:certificateId/revisions — an issued certificate, new version, same number. */
 export const ReviseCertificateRequestSchema = z.strictObject({
   scope: CertificateScopeSchema,
-  issueDate: z.iso.date().optional(),
+  issueDate: DateInputSchema.optional(),
   confirmNoPlanning: z.boolean().default(false),
   reason: ReasonSchema,
   expectedVersion: ExpectedVersionSchema,
@@ -167,9 +168,9 @@ export type ReviseCertificateRequest = z.infer<typeof ReviseCertificateRequestSc
  */
 export const RecordClientApprovalRequestSchema = z
   .strictObject({
-    approvedOn: z.iso.date(),
+    approvedOn: DateInputSchema,
     lines: z
-      .array(z.object({ workOrderItemId: z.uuid(), clientQuantity: Decimal4StringSchema }))
+      .array(z.object({ workOrderItemId: IdInputSchema, clientQuantity: Decimal4StringSchema }))
       .max(5000)
       .default([]),
     note: ReasonSchema.nullable().default(null),
@@ -193,7 +194,8 @@ export type RecordClientApprovalRequest = z.infer<typeof RecordClientApprovalReq
  *   that are outside every zone (details: the elements); blocks the issue and revisions.
  * - PLANNING_MISSING: a drawing of the certificate has no accepted planning; send again with
  *   `confirmNoPlanning` (details: the drawings).
- * - CUT_NOT_AVAILABLE: more client cut added back than is open for the item.
+ * - CUT_NOT_AVAILABLE: more client cut added back than is open for the item, or than the
+ *   work-order quantity leaves.
  * - CLIENT_QUANTITY_ABOVE_CERTIFICATE: the client approved more than the certificate holds.
  * - VAT_PERCENT_MISSING: the contract has no VAT % yet (needed to issue).
  * - OVERLAPS_DRAFT: the scope's quantities are held by another open draft of the work order.
