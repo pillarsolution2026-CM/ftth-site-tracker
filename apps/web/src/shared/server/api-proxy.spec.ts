@@ -693,6 +693,46 @@ describe('createApiProxy', () => {
     ]);
   });
 
+  it('exposes exactly the two cross-connection GETs (ADR-068)', async () => {
+    const SITE = '7a000000-0000-4000-8000-0000000000a1';
+    expect(upstreamPath([PROJECT, 'cross-connection'])).toBe(
+      `/projects/${PROJECT}/cross-connection`,
+    );
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet.xlsx'])).toBe(
+      `/projects/${PROJECT}/cross-connection/${SITE}/sheet.xlsx`,
+    );
+    expect(upstreamPath([PROJECT, 'cross-connection', 'not-a-uuid', 'sheet.xlsx'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE])).toBeNull();
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet.csv'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet.xlsx', 'x'])).toBeNull();
+
+    const proxy = createApiProxy({ apiUrl, session: session('access-1') });
+    const attempt = async (method: string, segments: string[]) =>
+      (
+        await proxy(
+          request(
+            method,
+            segments.join('/'),
+            method === 'GET' ? {} : { headers: jsonHeaders, body: '{}' },
+          ),
+          segments,
+        )
+      ).status;
+    const file = [PROJECT, 'cross-connection', SITE, 'sheet.xlsx'];
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(await attempt(method, [PROJECT, 'cross-connection'])).toBe(405);
+      expect(await attempt(method, file)).toBe(405);
+    }
+    expect(seen).toHaveLength(0);
+    expect(await attempt('GET', [PROJECT, 'cross-connection'])).toBe(200);
+    const response = await proxy(request('GET', `${file.join('/')}?cabinet=CAB%201%2Fx`), file);
+    expect(response.status).toBe(200);
+    expect(seen.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      `GET /projects/${PROJECT}/cross-connection`,
+      `GET /projects/${PROJECT}/cross-connection/${SITE}/sheet.xlsx?cabinet=CAB%201%2Fx`,
+    ]);
+  });
+
   it('lets supervisor-sites take GET only and the supervisor sites route PUT only', async () => {
     const proxy = createApiProxy({ apiUrl, session: session('access-1') });
     const U = '7a000000-0000-4000-8000-000000000001';

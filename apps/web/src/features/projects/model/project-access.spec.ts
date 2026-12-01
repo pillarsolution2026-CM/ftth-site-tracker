@@ -37,6 +37,7 @@ describe('project access and navigation', () => {
       'contractors',
       'record',
       'updates',
+      'crossConnection',
       'asbuilt',
       'supervisorSites',
     ]);
@@ -46,7 +47,7 @@ describe('project access and navigation', () => {
 
   it('gives a QC user read access but no write actions', () => {
     const access = resolveProjectAccess(me({ memberships: [membership(P1, 'qc')] }), P1);
-    expect(visibleNavItems(access)).toHaveLength(5);
+    expect(visibleNavItems(access)).toHaveLength(6);
     expect(visibleNavItems(access).map((item) => item.id)).toContain('asbuilt');
     expect(visibleNavItems(access).map((item) => item.id)).toContain('updates');
     // Recording needs execution:write, which QC does not hold.
@@ -85,6 +86,7 @@ describe('project access and navigation', () => {
     expect(visibleNavItems(access).map((item) => item.id)).toEqual([
       'record',
       'updates',
+      'crossConnection',
       'asbuilt',
     ]);
     expect(firstSectionPath('ar', access)).toBe(`/ar/projects/${P1}/record`);
