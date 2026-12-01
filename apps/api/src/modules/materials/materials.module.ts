@@ -18,16 +18,29 @@ import {
 } from './application/materials.use-cases.js';
 import type { CabinetMaterialsQueries } from './application/installed-materials.ports.js';
 import { ListCabinetMaterialWarningsUseCase } from './application/installed-materials.use-cases.js';
+import type {
+  CrossConnectionQueries,
+  CrossConnectionWorkbook,
+} from './application/cross-connection.ports.js';
+import {
+  GetCrossConnectionFileUseCase,
+  ListCrossConnectionUseCase,
+} from './application/cross-connection.use-cases.js';
 import type { MaterialsQueries, MaterialsUnitOfWork } from './application/ports.js';
+import { DrizzleCrossConnectionQueries } from './infrastructure/drizzle-cross-connection.queries.js';
+import { ExcelJsCrossConnection } from './infrastructure/exceljs-cross-connection.js';
 import { DrizzleCabinetMaterialsQueries } from './infrastructure/drizzle-cabinet-materials.queries.js';
 import {
   DrizzleMaterialsQueries,
   DrizzleMaterialsUnitOfWork,
 } from './infrastructure/drizzle-materials.repository.js';
 import { AdminMaterialsController } from './interface/admin-materials.controller.js';
+import { CrossConnectionController } from './interface/cross-connection.controller.js';
 import { InstalledMaterialsController } from './interface/installed-materials.controller.js';
 import {
   CABINET_MATERIALS_QUERIES,
+  CROSS_CONNECTION_QUERIES,
+  CROSS_CONNECTION_WORKBOOK,
   MATERIALS_QUERIES,
   MATERIALS_UNIT_OF_WORK,
   MATERIALS_WORKBOOK_READER,
@@ -113,12 +126,30 @@ const providers: Provider[] = [
     useFactory: (queries: CabinetMaterialsQueries) =>
       new ListCabinetMaterialWarningsUseCase(queries),
   },
+  // ADR-068: the cross-connection sheet of a cabinet.
+  {
+    provide: CROSS_CONNECTION_QUERIES,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleCrossConnectionQueries(db),
+  },
+  { provide: CROSS_CONNECTION_WORKBOOK, useValue: new ExcelJsCrossConnection() },
+  {
+    provide: ListCrossConnectionUseCase,
+    inject: [CROSS_CONNECTION_QUERIES],
+    useFactory: (queries: CrossConnectionQueries) => new ListCrossConnectionUseCase(queries),
+  },
+  {
+    provide: GetCrossConnectionFileUseCase,
+    inject: [CROSS_CONNECTION_QUERIES, CROSS_CONNECTION_WORKBOOK],
+    useFactory: (queries: CrossConnectionQueries, workbook: CrossConnectionWorkbook) =>
+      new GetCrossConnectionFileUseCase(queries, workbook),
+  },
 ];
 
 /** Phase 5 part 7: the materials lists and the installed materials (ADR-065). */
 @Module({
   imports: [IdentityModule, ExecutionModule],
-  controllers: [AdminMaterialsController, InstalledMaterialsController],
+  controllers: [AdminMaterialsController, InstalledMaterialsController, CrossConnectionController],
   providers,
 })
 export class MaterialsModule {}
