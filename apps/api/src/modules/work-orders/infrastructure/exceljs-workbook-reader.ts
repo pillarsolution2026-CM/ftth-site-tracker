@@ -7,7 +7,10 @@ import type { RawCell, RawSheet, RawWorkbook } from '../domain/import/raw-workbo
 
 function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  // A date cell may hold a number that is no date.
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
+  }
   if (typeof value === 'object' && value !== null) {
     if ('richText' in value && Array.isArray(value.richText)) {
       return value.richText.map((part: { text?: string }) => part.text ?? '').join('');

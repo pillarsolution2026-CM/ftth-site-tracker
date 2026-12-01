@@ -1,3 +1,4 @@
+import { assertPlainXml, isCustomXml, relationshipsOf } from '../xlsx/plain-xml.js';
 import { readSafeZip, UnsafeFileError, yieldToLoop } from '../xlsx/safe-zip.js';
 
 /** The file is a package, but not a Word document (the caller maps it to its NOT_DOCX error). */
@@ -24,8 +25,8 @@ const ENTITY = Buffer.from('<!ENTITY');
 /** Instructions that read another file, run a program or talk to another application. */
 const DANGEROUS_FIELD = /^[\s"']*(DDEAUTO|DDE|INCLUDETEXT|INCLUDEPICTURE|LINK|IMPORT|INCLUDE)\b/i;
 
-/** Parts whose text holds fields: the body, headers, footers, notes and comments. */
-const FIELD_PARTS = /^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/i;
+/** Parts whose text may hold fields. */
+const FIELD_PARTS = /^word\/[^/]+\.xml$/i;
 
 function checkFields(name: string, xml: string): void {
   // One entry per open field: its instruction so far, and whether it is still being written.
@@ -33,6 +34,7 @@ function checkFields(name: string, xml: string): void {
   const tokens =
     /<w:fldChar\b([^<>]*)>|<w:instrText\b[^<>]*>([^<]*)<\/w:instrText>|<w:fldSimple\b([^<>]*)>/g;
   const check = (text: string): void => {
+    if (text.includes('&#')) throw active(`${name} holds a field written in an unusual way`);
     if (DANGEROUS_FIELD.test(text)) throw active(`${name} holds a ${fieldName(text)} field`);
   };
   for (const match of xml.matchAll(tokens)) {
@@ -115,13 +117,16 @@ export async function readSafeDocx(file: Buffer): Promise<Map<string, Buffer>> {
     if (/\.(xml|rels|vml)$/i.test(name) && (data.includes(DOCTYPE) || data.includes(ENTITY))) {
       throw active(`${name} declares a DTD`);
     }
+    if (/\.(xml|rels)$/i.test(name) && !isCustomXml(name)) await assertPlainXml(name, data);
     if (/\.rels$/i.test(name)) {
       const isSettings = name === 'word/_rels/settings.xml.rels';
-      for (const match of data.toString('utf8').matchAll(/<Relationship\b([^<>]*)>/g)) {
-        const attributes = match[1] ?? '';
-        const type = /\bType="([^"]*)"/.exec(attributes)?.[1] ?? '';
+      for (const { type, target, external } of relationshipsOf(name, data.toString('utf8'))) {
         if (ACTIVE_RELATIONSHIP.test(type)) throw active(`${name} links an embedded object`);
-        if (!/\bTargetMode="External"/i.test(attributes)) continue;
+        // The reader must open the very part that is checked.
+        if (/\/officeDocument$/i.test(type) && !/^\/?word\/document\.xml$/.test(target)) {
+          throw active(`${name} opens another part`);
+        }
+        if (!external) continue;
         const allowed =
           /\/hyperlink$/i.test(type) || (isSettings && /\/attachedTemplate$/i.test(type));
         if (!allowed) throw active(`${name} links an external resource`);

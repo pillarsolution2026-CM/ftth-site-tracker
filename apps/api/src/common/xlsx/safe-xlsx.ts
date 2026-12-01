@@ -1,3 +1,4 @@
+import { assertPlainXml, isCustomXml, relationshipsOf } from './plain-xml.js';
 import { AppError } from '../app-error.js';
 import { readSafeZip, UnsafeFileError, writeStoredZip, yieldToLoop } from './safe-zip.js';
 
@@ -207,16 +208,14 @@ async function checkSheet(xml: string, stats: SheetStats): Promise<void> {
   }
 }
 
-const EXTERNAL_OK = /\/(hyperlink|externalLinkPath)$/i;
+const EXTERNAL_OK =
+  /\/(hyperlink|externalLinkPath|xlPathMissing|xlStartup|xlLibrary|xlAlternateStartup)$/i;
 const ACTIVE_RELATIONSHIP =
   /(vbaProject|oleObject|ddeLink|oleLink|activeX|macrosheet|\/package$|ctrlProp|\/control$)/i;
 
 function checkRelationships(name: string, xml: string): void {
-  for (const match of xml.matchAll(/<Relationship\b([^<>]*)>/g)) {
-    const attributes = match[1] ?? '';
-    const type = /\bType="([^"]*)"/.exec(attributes)?.[1] ?? '';
+  for (const { type, external } of relationshipsOf(name, xml)) {
     if (ACTIVE_RELATIONSHIP.test(type)) throw active(`${name} links an embedded or active object`);
-    const external = /\bTargetMode="External"/i.test(attributes);
     if (external && !EXTERNAL_OK.test(type)) {
       throw active(`${name} links an external resource other than a hyperlink`);
     }
@@ -248,6 +247,8 @@ export async function prepareXlsx(file: Buffer): Promise<Buffer> {
       if (data.includes(DOCTYPE) || data.includes(ENTITY)) {
         throw active(`${name} declares a DTD`);
       }
+      // Legacy drawings (VML) are HTML-like, custom XML is free data; nothing in them is checked by pattern.
+      if (!lower.endsWith('.vml') && !isCustomXml(name)) await assertPlainXml(name, data);
     }
     if (name === '[Content_Types].xml') {
       if (/macroEnabled|vbaProject|activeX|oleObject/i.test(data.toString('utf8'))) {
