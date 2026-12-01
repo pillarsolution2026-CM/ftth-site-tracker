@@ -938,3 +938,19 @@ Today they are typed by hand in Word.
 - GPS distance on the screen is measured to the approved As-Built geometry when there is one; the server's own flag is unchanged.
 
 **Consequences:** no migration, no API change.
+
+## ADR-068: the cross-connection sheet (part 7-D) — Accepted (owner «نفذ», 2026-12-01)
+**Context:** the handover needs, per cabinet, the path of every box. The owner chose one template of our own (2026-11-28), filled outside for any client.
+
+**Decision:**
+- One Excel file per cabinet, read live at any time: the agreed template, one row per box, plus a sheet of what is missing and why (with the reviewer's comment on a returned or rejected line).
+- Only accepted lines give values. Boxes and numbers: the latest published Secondary. GPS: the last accepted installation line.
+- Ports are sequential by box number: LGX outputs as recorded, 12-port cassettes, the cores of the box's cable. Boxes of different cores, or LGX of different outputs: those ports stay empty.
+- ODF1 = the cabinet ODF with the feeder cable's cores, the other is ODF2. Feeder cable and bundle: recorded on the one General route that ends at the cabinet. Anything unclear stays empty.
+- A box's bundle = the cabinet's bundle recorded with the same number: lengths added; drum start / end only from a single record.
+- Codes, the central side and GPON are exported empty.
+- Read and download: `execution:read` (admin, pm, qc, and the supervisor for his sites only; owner 2026-12-01). No prices.
+
+**Contracts:** `materials/cross-connection.ts`.
+
+**Consequences:** no migration, no phone change; materials are recorded on the web only for now.
