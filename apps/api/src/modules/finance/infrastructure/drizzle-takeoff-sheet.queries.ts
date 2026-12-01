@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Database } from '../../../db/db.module.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { END_ELEMENT_M, nearestEndElement } from '../../../db/route-ends.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type {
   SheetHeaderFacts,
@@ -9,9 +10,6 @@ import type {
   TakeoffSheetQueries,
 } from '../application/takeoff-sheets.ports.js';
 import { pointName, type DrawingNetwork } from '../domain/takeoff-sheets.js';
-
-/** A symbol at a route end counts within 1 m (ROUTE_NODE_ITEM_M of the CAD checks). */
-const END_ELEMENT_M = 1.0;
 
 export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
   constructor(private readonly db: Database) {}
@@ -115,12 +113,6 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
     // the CAD «route ends touch» distance).
     const bare = (point: ReturnType<typeof sql>) =>
       sql`'xy:' || round(ST_X(${point})::numeric / 0.05) || ':' || round(ST_Y(${point})::numeric / 0.05)`;
-    const endElement = (point: ReturnType<typeof sql>) =>
-      sql`(SELECT p.feature_id::text FROM design_features p
-           WHERE p.revision_id = rt.revision_id
-             AND p.feature_type IN ('cabinet', 'box', 'joint', 'hhi', 'mh')
-             AND ST_DWithin(p.geom, ${point}, ${END_ELEMENT_M})
-           ORDER BY p.geom <-> ${point}, p.feature_id LIMIT 1)`;
     const start = sql`ST_StartPoint(rt.geom)`;
     const end = sql`ST_EndPoint(rt.geom)`;
     const routes = await rowsOf<{
@@ -131,8 +123,8 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
     }>(
       this.db,
       sql`SELECT rt.revision_id, rt.feature_id,
-                 COALESCE(${endElement(start)}, ${bare(start)}) AS start_node,
-                 COALESCE(${endElement(end)}, ${bare(end)}) AS end_node
+                 COALESCE(${nearestEndElement(start)}, ${bare(start)}) AS start_node,
+                 COALESCE(${nearestEndElement(end)}, ${bare(end)}) AS end_node
           FROM design_features rt
           WHERE rt.project_id = ${projectId} AND rt.revision_id = ANY(${uuidArray(ids)})
             AND rt.feature_type = 'route'
