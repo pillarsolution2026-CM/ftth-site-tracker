@@ -172,12 +172,11 @@ const inMains = (line: LineFact, mains: readonly string[]): boolean =>
   line.main !== null && mains.includes(line.main);
 
 /**
- * Why a field has no value: the latest (work date, received) line of its works main groups that
- * is not approved; with none, or when an approved line gave no such material, «not recorded».
+ * Why a field has no value: the state of the latest (work date, received) line of its works main
+ * groups; with none, or when that line is approved but gave no such material, «not recorded».
  */
 function absence(lines: readonly LineFact[], mains: readonly string[]): Absence {
   const relevant = lines.filter((line) => inMains(line, mains));
-  if (relevant.some((line) => line.status === 'approved')) return NOT_RECORDED;
   const latest = [...relevant].sort(byTime).at(-1);
   if (latest === undefined) return NOT_RECORDED;
   switch (latest.status) {

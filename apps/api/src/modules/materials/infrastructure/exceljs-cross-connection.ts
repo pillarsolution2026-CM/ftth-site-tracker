@@ -339,7 +339,7 @@ export class ExcelJsCrossConnection implements CrossConnectionWorkbook {
     header: { workOrderNumber: string | null },
   ): void {
     const sheet = workbook.addWorksheet(SHEET_NAME, {
-      views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', xSplit: 0, ySplit: 13 }],
+      views: [{ rightToLeft: true, showGridLines: false }],
     });
     WIDTHS.forEach((width, i) => {
       if (width !== null) sheet.getColumn(i + 1).width = width;

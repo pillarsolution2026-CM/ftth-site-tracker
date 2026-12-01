@@ -159,6 +159,21 @@ describe('buildCrossConnection', () => {
     expect(of('Box 3', 'box_cable')).toMatchObject({ reason: 'not_recorded', workDate: null });
   });
 
+  it('reads the reason from the latest line, not from an older approved one without materials', () => {
+    const later = box(1, [
+      line(BOX_MAIN_GROUP),
+      line(BOX_MAIN_GROUP, [], { status: 'returned', comment: 'add the box' }),
+    ]);
+    const earlier = box(2, [
+      line(BOX_MAIN_GROUP, [], { status: 'rejected', comment: 'old' }),
+      line(BOX_MAIN_GROUP),
+    ]);
+    const sheet = buildCrossConnection(facts([later, earlier]));
+    const of = (name: string) => sheet.missing.find((m) => m.boxName === name && m.field === 'box');
+    expect(of('Box 1')).toMatchObject({ reason: 'returned', comment: 'add the box' });
+    expect(of('Box 2')).toMatchObject({ reason: 'not_recorded', comment: null });
+  });
+
   it('uses the last approved line for GPS and reports a missing fix', () => {
     const older = line(BOX_MAIN_GROUP, [BOX_MATERIAL], {
       decidedAt: '2026-12-01T09:00:00.000Z',

@@ -81,7 +81,7 @@ describe('ExcelJsCrossConnection (ADR-068)', () => {
     expect(book.worksheets.map((s) => s.name)).toEqual([SHEET_NAME, MISSING_SHEET_NAME]);
     const sheet = book.getWorksheet(SHEET_NAME);
     if (!sheet) throw new Error('no sheet');
-    expect(sheet.views[0]).toMatchObject({ rightToLeft: true, state: 'frozen', ySplit: 13 });
+    expect(sheet.views[0]).toMatchObject({ rightToLeft: true });
     expect(sheet.pageSetup.orientation).toBe('landscape');
     expect([...sheet.model.merges].sort()).toEqual(
       [
