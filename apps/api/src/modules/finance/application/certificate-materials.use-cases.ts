@@ -3,15 +3,15 @@ import {
   certificateMaterialsFileName,
   type CertificateMaterialsConflictReason,
   type CertificateMaterialsResponse,
-  type CertificateScope,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import { pickMaterials, scopeText } from '../domain/certificate-materials.js';
+import { scopeText } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
   CertificateTx,
   CertificateUnitOfWork,
 } from './certificate.ports.js';
+import { compute, contextOf } from './certificate.use-cases.js';
 import type { MaterialsSheetWorkbook } from './certificate-materials.ports.js';
 import type { TakeoffSheetQueries } from './takeoff-sheets.ports.js';
 
@@ -45,22 +45,20 @@ export class GetCertificateMaterialsUseCase {
   execute(input: Input): Promise<CertificateMaterialsResponse> {
     return this.certificates.run(async (tx) => {
       const record = await findCertificate(tx, input);
-      const live = async (scope: CertificateScope) =>
-        pickMaterials(scope, await tx.candidateMaterials(record.projectId, scope.siteIds, null));
       if (record.status === 'draft') {
         // A draft has no frozen version: its own counter only counts edits.
         if (input.version !== undefined) {
           throw conflict('VERSION_NOT_FOUND', { version: input.version });
         }
-        const { taken, notAccepted } = await live(record.scope);
-        return { version: null, rows: certificateMaterialRows(taken), notAccepted };
+        const context = await contextOf(tx, record.projectId);
+        const { computed } = await compute(tx, record.projectId, context, record.scope, null);
+        const taken = await tx.materialsOfLines(record.id, computed.sources);
+        return { version: null, rows: certificateMaterialRows(taken) };
       }
       const version = versionOf(record, input.version);
-      const { scope } = await tx.latestVersion(record.id, version);
       return {
         version,
         rows: certificateMaterialRows(await tx.frozenMaterials(record.id, version)),
-        notAccepted: (await live(scope)).notAccepted,
       };
     });
   }

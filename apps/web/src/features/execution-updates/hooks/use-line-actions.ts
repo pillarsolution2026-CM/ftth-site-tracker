@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { MessageKey } from '@ftth/i18n';
 import type { LineReviewDecision, UpdateListItem, UpdateListLine } from '@ftth/shared';
+import type {
+  MaterialFailure,
+  Message,
+} from '@/features/installed-materials/model/installed-materials-model';
 import { correctionFormOf, reasonNeeded, type CorrectionForm } from '../model/line-review-model';
 import type { LineReviewController } from './use-line-review';
 
@@ -16,13 +19,25 @@ export function useLineActions(
 ) {
   const [mode, setMode] = useState<Mode>(null);
   const [reason, setReason] = useState('');
-  const [form, setForm] = useState<CorrectionForm>(() => correctionFormOf(line));
-  const [error, setError] = useState<MessageKey | null>(null);
+  const [form, setFormState] = useState<CorrectionForm>(() => correctionFormOf(line));
+  const [error, setError] = useState<Message | null>(null);
+  /** The refused correction names the line's materials: beside its material, or on the list. */
+  const [materialFailure, setMaterialFailure] = useState<MaterialFailure | null>(null);
+  /** A correction was tried: the fields still empty are marked too. */
+  const [attempted, setAttempted] = useState(false);
 
   const close = () => {
     setMode(null);
     setReason('');
     setError(null);
+    setMaterialFailure(null);
+    setAttempted(false);
+  };
+
+  /** Anything typed answers the refusal: it goes away (what was typed stays). */
+  const setForm = (next: CorrectionForm) => {
+    setFormState(next);
+    setMaterialFailure(null);
   };
 
   /** Approve with nothing to explain goes straight out; the rest open the reason field. */
@@ -45,15 +60,24 @@ export function useLineActions(
   };
 
   const startCorrection = () => {
-    setForm(correctionFormOf(line));
+    setFormState(correctionFormOf(line));
     setError(null);
+    setMaterialFailure(null);
+    setAttempted(false);
     setMode('correct');
   };
 
+  /** A failed save keeps everything typed; a materials refusal shows beside its material. */
   const submitCorrection = async () => {
+    setAttempted(true);
+    setError(null);
     const failure = await review.correct(update, line, form);
-    if (failure) setError(failure);
-    else close();
+    if (!failure) {
+      close();
+      return;
+    }
+    if (failure.material) setMaterialFailure(failure.material);
+    else setError(failure.message);
   };
 
   return {
@@ -61,6 +85,8 @@ export function useLineActions(
     reason,
     form,
     error,
+    materialFailure,
+    attempted,
     setReason,
     setForm,
     close,
@@ -70,3 +96,5 @@ export function useLineActions(
     submitCorrection,
   };
 }
+
+export type LineActionsState = ReturnType<typeof useLineActions>;

@@ -3,6 +3,7 @@ import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js'
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
+import { RecordedMaterialsSchema } from '../materials/installed-materials.js';
 import { LineDimensionsSchema, sameQuantity, volumeOf } from './element-groups.js';
 
 /**
@@ -57,6 +58,8 @@ export const UpdateLineInputSchema = z.object({
    * which lines: `needsDimensions`). `quantity` must equal `volumeOf(dimensions)`. Null elsewhere.
    */
   dimensions: LineDimensionsSchema.nullable().default(null),
+  /** ADR-066: the materials installed with this works line; absent = none (an older phone) and on a `material` line. */
+  materials: RecordedMaterialsSchema.optional(),
 });
 export type UpdateLineInput = z.infer<typeof UpdateLineInputSchema>;
 
@@ -154,6 +157,13 @@ export const RecordUpdatePayloadSchema = z
             message: 'The quantity must be length × width × depth',
           });
         }
+      }
+      if (line.role === 'material' && (line.materials ?? []).length > 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', index, 'materials'],
+          message: 'Only a work line carries materials',
+        });
       }
       if (line.role === 'work' && line.performer === null) {
         ctx.addIssue({

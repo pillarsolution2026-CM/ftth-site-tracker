@@ -1,6 +1,6 @@
 import type { CertificateMaterialRow, CertificateScope } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
-import type { CandidateMaterial, TakenMaterial } from '../domain/certificate-materials.js';
+import type { TakenMaterial } from '../domain/certificate-materials.js';
 import type { MaterialsSheetHeader } from './certificate-materials.ports.js';
 import {
   GetCertificateMaterialsFileUseCase,
@@ -24,23 +24,14 @@ const taken = (materialId: string, quantity: string): TakenMaterial => ({
   kind: 'box',
   quantity,
 });
-const candidate = (
-  materialId: string,
-  quantity: string,
-  status: CandidateMaterial['status'] = 'approved',
-): CandidateMaterial => ({
-  ...taken(materialId, quantity),
-  status,
-  workType: 'civil',
-  siteId: 's1',
-  drawingKind: 'secondary',
-  featureId: 'f',
-  cabinetKey: '1-4',
-});
-
 function world(
   status: 'draft' | 'issued' | 'client_approved' | null,
-  over: { frozen?: TakenMaterial[]; header?: boolean; central?: string | null } = {},
+  over: {
+    frozen?: TakenMaterial[];
+    header?: boolean;
+    central?: string | null;
+    context?: boolean;
+  } = {},
 ) {
   const frozenMaterials = over.frozen ?? [taken('m1', '1.5'), taken('m2', '0.25')];
   const reads: unknown[][] = [];
@@ -53,14 +44,49 @@ function world(
       scope,
       issueDate: '2026-11-29',
     }),
-    candidateMaterials: async (...args: unknown[]) => {
+    workOrderContext: async () =>
+      over.context === false ? null : { workOrderId: 'w', contractId: 'k' },
+    scopeFacts: async () => ({
+      targets: {
+        siteIds: new Set(),
+        cabinetKeysBySite: new Map(),
+        generalSitesByFeature: new Map(),
+      },
+      lines: [
+        {
+          updateId: 'u1',
+          lineNo: 2,
+          workOrderItemId: 'i',
+          workType: 'civil',
+          siteId: 's1',
+          drawingId: 'd',
+          drawingKind: 'secondary',
+          planningDrawingId: null,
+          featureId: 'f',
+          featureType: 'box',
+          featureCode: null,
+          cabinetKey: '1-4',
+          open: '1',
+        },
+      ],
+      items: [
+        {
+          workOrderItemId: 'i',
+          lineNo: 1,
+          code: 'c',
+          description: 'd',
+          unit: 'u',
+          workType: 'civil',
+          unitPrice: '1',
+          workOrderQuantity: '10',
+          invoiced: '0',
+          clientCutOpen: '0',
+        },
+      ],
+    }),
+    materialsOfLines: async (...args: unknown[]) => {
       reads.push(args);
-      return [
-        candidate('m1', '3'),
-        candidate('m2', '4.5'),
-        candidate('m3', '9', 'pending'),
-        candidate('m4', '9', 'returned'),
-      ];
+      return [taken('m1', '3'), taken('m2', '4.5')];
     },
     frozenMaterials: async () => frozenMaterials,
   } as unknown as CertificateTx;
@@ -104,16 +130,19 @@ const refusal = (reason: string) => ({ code: 'CONFLICT', details: { reason } });
 describe('GetCertificateMaterialsUseCase (ADR-065 part 7-C)', () => {
   it('shows a draft live, without a version', async () => {
     const w = world('draft');
-    expect(await w.json()).toEqual({ version: null, rows: [row('7.5')], notAccepted: 2 });
-    expect(w.reads).toEqual([['p', ['s2', 's1'], null]]);
+    expect(await w.json()).toEqual({ version: null, rows: [row('7.5')] });
+    // The materials of the lines it would take now.
+    expect(w.reads).toMatchObject([['c', [{ updateId: 'u1', lineNo: 2 }]]]);
+    await expect(world('draft', { context: false }).json()).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
-  it('shows the frozen rows of a version with the live count of lines not accepted', async () => {
+  it('shows the frozen rows of a version and nothing live', async () => {
     for (const status of ['issued', 'client_approved'] as const) {
       expect(await world(status).json()).toEqual({
         version: 2,
         rows: [row('1.75')],
-        notAccepted: 2,
       });
     }
     expect(await world('issued').json(1)).toMatchObject({ version: 1 });

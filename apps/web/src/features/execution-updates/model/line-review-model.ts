@@ -14,6 +14,18 @@ import {
   type UpdateListLine,
 } from '@ftth/shared';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
+import { normalizeDecimalInput } from '@/shared/lib/decimal';
+import {
+  buildMaterials,
+  draftsOfMaterials,
+  failureOfProblem,
+  isLineMaterialProblem,
+  lineProblemOf,
+  lineQuantityOf,
+  type MaterialDraft,
+  type MaterialFailure,
+  type Message,
+} from '@/features/installed-materials/model/installed-materials-model';
 
 /** A line is addressed by its update and its number inside it. */
 export function lineKey(updateId: string, lineNo: number): string {
@@ -115,7 +127,7 @@ export function approvalsOf(
 // ---------- errors ----------
 
 export type ReviewError =
-  | { kind: 'reason'; reason: LineReviewConflictReason }
+  | { kind: 'reason'; reason: LineReviewConflictReason; details?: unknown }
   | { kind: 'code'; code: ClientErrorCode }
   | { kind: 'reasonMissing' };
 
@@ -128,6 +140,12 @@ export const CONFLICT_MESSAGE: Record<LineReviewConflictReason, MessageKey> = {
   LINE_NOT_RETURNED: 'updatesList.review.conflict.LINE_NOT_RETURNED',
   NOT_OWN_LINE: 'updatesList.review.conflict.NOT_OWN_LINE',
   QUANTITY_NOT_VOLUME: 'updatesList.review.conflict.QUANTITY_NOT_VOLUME',
+  // ADR-066: the materials of the line; the text takes the numbers of the details.
+  MATERIAL_NOT_OFFERED: 'installedMaterials.conflict.MATERIAL_NOT_OFFERED',
+  MATERIAL_DETAIL_INVALID: 'installedMaterials.conflict.MATERIAL_DETAIL_INVALID',
+  DRUM_MISMATCH: 'installedMaterials.conflict.DRUM_MISMATCH',
+  CABLE_MISMATCH: 'installedMaterials.conflict.CABLE_MISMATCH',
+  PATCH_CORDS_BELOW_MIN: 'installedMaterials.conflict.PATCH_CORDS_BELOW_MIN',
 };
 
 const CONFLICT_REASONS = new Set<string>(Object.keys(CONFLICT_MESSAGE));
@@ -136,10 +154,22 @@ export function isConflictReason(value: string | null): value is LineReviewConfl
   return value !== null && CONFLICT_REASONS.has(value);
 }
 
-export function reviewErrorKey(error: ReviewError): MessageKey {
-  if (error.kind === 'reasonMissing') return 'updatesList.review.reasonRequired';
-  if (error.kind === 'reason') return CONFLICT_MESSAGE[error.reason];
-  return `errors.${error.code}`;
+/** The message of a refused request, with the numbers of a materials problem filled in. */
+export function reviewMessage(error: ReviewError): Message {
+  if (error.kind === 'reasonMissing') return { key: 'updatesList.review.reasonRequired' };
+  if (error.kind === 'reason') {
+    return isLineMaterialProblem(error.reason)
+      ? failureOfProblem(error.reason, error.details).message
+      : { key: CONFLICT_MESSAGE[error.reason] };
+  }
+  return { key: `errors.${error.code}` };
+}
+
+/** The line a materials refusal of an approval belongs to: the one the server names, else null. */
+export function materialTargetOf(error: ReviewError): MaterialFailure['target'] {
+  return error.kind === 'reason' && isLineMaterialProblem(error.reason)
+    ? failureOfProblem(error.reason, error.details).target
+    : null;
 }
 
 /** ABOVE_WORK_ORDER details: the items whose accepted quantity passes the work order's. */
@@ -168,6 +198,8 @@ export interface CorrectionForm {
   widthM: string;
   depthM: string;
   note: string;
+  /** ADR-066: the line's materials as typed, edited with the quantity in one save. */
+  materials: MaterialDraft[];
 }
 
 export function correctionFormOf(line: UpdateListLine): CorrectionForm {
@@ -178,6 +210,7 @@ export function correctionFormOf(line: UpdateListLine): CorrectionForm {
     widthM: dims?.widthM ?? '',
     depthM: dims?.depthM ?? '',
     note: '',
+    materials: draftsOfMaterials(line.materials),
   };
 }
 
@@ -189,42 +222,71 @@ export function isDimensioned(line: UpdateListLine): boolean {
 /** L × W × D of the form, or null while a dimension is missing or invalid. */
 export function formVolume(form: CorrectionForm): string | null {
   const dims = LineDimensionsSchema.safeParse({
-    lengthM: form.lengthM.trim(),
-    widthM: form.widthM.trim(),
-    depthM: form.depthM.trim(),
+    lengthM: normalizeDecimalInput(form.lengthM),
+    widthM: normalizeDecimalInput(form.widthM),
+    depthM: normalizeDecimalInput(form.depthM),
   });
   return dims.success ? volumeOf(dims.data) : null;
 }
 
+/** The quantity the form stands for now (the volume of a dimensioned line), or null while invalid. */
+export function formQuantity(line: UpdateListLine, form: CorrectionForm): string | null {
+  return isDimensioned(line) ? formVolume(form) : lineQuantityOf(form.quantity);
+}
+
+/** Materials travel with the correction when the line has some or the contract offers some. */
+export const takesMaterials = (line: UpdateListLine): boolean =>
+  line.materials.length > 0 || line.offeredMaterials.length > 0;
+
 export type CorrectionResult =
-  { ok: true; request: CorrectReturnedLineRequest } | { ok: false; error: MessageKey };
+  | { ok: true; request: CorrectReturnedLineRequest }
+  | { ok: false; error: Message; material: MaterialFailure | null };
 
 export function buildCorrection(
   line: UpdateListLine,
   form: CorrectionForm,
+  hasCabinet: boolean,
   expectedDecisionCount: number,
 ): CorrectionResult {
+  const fail = (key: MessageKey): CorrectionResult => ({
+    ok: false,
+    error: { key },
+    material: null,
+  });
   let dimensions: unknown = null;
-  let quantity = form.quantity.trim();
+  let quantity = normalizeDecimalInput(form.quantity);
   if (isDimensioned(line)) {
     const volume = formVolume(form);
-    if (volume === null) {
-      return { ok: false, error: 'updatesList.review.correct.invalidDimensions' };
-    }
+    if (volume === null) return fail('updatesList.review.correct.invalidDimensions');
     dimensions = {
-      lengthM: form.lengthM.trim(),
-      widthM: form.widthM.trim(),
-      depthM: form.depthM.trim(),
+      lengthM: normalizeDecimalInput(form.lengthM),
+      widthM: normalizeDecimalInput(form.widthM),
+      depthM: normalizeDecimalInput(form.depthM),
     };
     quantity = volume;
+  }
+  let materials: unknown = null;
+  if (takesMaterials(line)) {
+    const built = buildMaterials(form.materials, hasCabinet);
+    if (!built.ok) return fail('updatesList.review.correct.invalidMaterials');
+    materials = built.materials;
   }
   const parsed = CorrectReturnedLineRequestSchema.safeParse({
     quantity,
     dimensions,
     note: form.note.trim() === '' ? null : form.note.trim(),
+    materials,
     expectedDecisionCount,
   });
-  return parsed.success
-    ? { ok: true, request: parsed.data }
-    : { ok: false, error: 'updatesList.review.correct.invalidQuantity' };
+  if (!parsed.success) return fail('updatesList.review.correct.invalidQuantity');
+  if (takesMaterials(line)) {
+    // The same check as the server: refused here until corrected, with the numbers.
+    const problem = lineProblemOf(
+      { main: line.mainGroup, quantity: parsed.data.quantity },
+      form.materials,
+      hasCabinet,
+    );
+    if (problem) return { ok: false, error: problem.message, material: problem };
+  }
+  return { ok: true, request: parsed.data };
 }

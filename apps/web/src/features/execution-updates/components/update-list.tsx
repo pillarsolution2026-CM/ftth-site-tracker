@@ -14,8 +14,10 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { CabinetWarnings } from '@/features/installed-materials/components/cabinet-warnings';
-import { InstalledMaterialsSection } from '@/features/installed-materials/components/installed-materials-section';
+import { LineMaterials } from '@/features/installed-materials/components/line-materials';
+import { renderMessage } from '@/features/installed-materials/model/installed-materials-model';
 import { updatePhotoUrl } from '../api/updates-api';
+import { useLineActions } from '../hooks/use-line-actions';
 import { useLineReview, type LineReviewController } from '../hooks/use-line-review';
 import { useUpdateList } from '../hooks/use-update-list';
 import { isSelectable, lineKey } from '../model/line-review-model';
@@ -24,14 +26,10 @@ import {
   FILTER_LABEL,
   FLAG_LABEL,
   gpsText,
-  isMaterialFilter,
   isStatusFilter,
-  MATERIAL_FILTER_LABEL,
-  MATERIAL_FILTERS,
   STATUS_FILTERS,
   STATUS_ICON,
   STATUS_LABEL,
-  type MaterialFilter,
   type StatusFilter,
 } from '../model/update-list-model';
 import { LineDimensionsText } from './line-dimensions';
@@ -57,6 +55,7 @@ function LineRow({
   review: LineReviewController;
 }) {
   const { t } = useI18n();
+  const actions = useLineActions(review, update, line);
   const key = lineKey(update.id, line.lineNo);
   const inForce = line.review?.quantity ?? line.quantity;
   const performer =
@@ -105,8 +104,11 @@ function LineRow({
           {t('updatesList.review.quantityInForce')} <Ltr>{inForce}</Ltr> {line.unit}
         </span>
       ) : null}
+      {actions.mode !== 'correct' ? (
+        <LineMaterials materials={line.materials} missing={line.materialsMissing} />
+      ) : null}
       {line.review ? <LineHistory review={line.review} /> : null}
-      <LineActions review={review} update={update} line={line} />
+      <LineActions review={review} update={update} line={line} actions={actions} />
     </li>
   );
 }
@@ -205,7 +207,6 @@ export function UpdateCard({
           ))}
         </ul>
       </section>
-      <InstalledMaterialsSection projectId={projectId} update={update} />
       {update.label || update.note || update.reviewReason ? (
         <dl className="m-0 flex flex-col gap-2">
           {update.label ? <Field label={t('updatesList.field.label')}>{update.label}</Field> : null}
@@ -281,7 +282,7 @@ function ReviewBar({ review, items }: { review: LineReviewController; items: Upd
           </span>
         </div>
       ) : null}
-      {review.error ? <Notice kind="error">{t(review.error)}</Notice> : null}
+      {review.error ? <Notice kind="error">{renderMessage(t, review.error)}</Notice> : null}
       {review.warning ? (
         <Notice kind="warning">
           <div className="flex flex-col gap-2" data-above-work-order>
@@ -323,11 +324,9 @@ interface UpdateListViewProps {
   page: number;
   pageSize: number;
   status: StatusFilter;
-  materialStatus: MaterialFilter;
   siteId: string;
   errorCode: ClientErrorCode | null;
   onStatusChange: (status: StatusFilter) => void;
-  onMaterialStatusChange: (status: MaterialFilter) => void;
   onSiteChange: (siteId: string) => void;
   onPageChange: (page: number) => void;
   /** Page-level warnings shown under the title (cabinets short of patch cords). */
@@ -343,11 +342,9 @@ export function UpdateListView({
   page,
   pageSize,
   status,
-  materialStatus,
   siteId,
   errorCode,
   onStatusChange,
-  onMaterialStatusChange,
   onSiteChange,
   onPageChange,
   warnings,
@@ -372,22 +369,6 @@ export function UpdateListView({
             {STATUS_FILTERS.map((value) => (
               <option key={value} value={value}>
                 {t(FILTER_LABEL[value])}
-              </option>
-            ))}
-          </Select>
-          <Select
-            id="updates-material-filter"
-            label={t('updatesList.filter.materialStatus')}
-            value={materialStatus}
-            onChange={(event) => {
-              if (isMaterialFilter(event.target.value)) {
-                onMaterialStatusChange(event.target.value);
-              }
-            }}
-          >
-            {MATERIAL_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(MATERIAL_FILTER_LABEL[value])}
               </option>
             ))}
           </Select>
@@ -443,16 +424,11 @@ export function UpdateList({ projectId }: { projectId: string }) {
       page={state.page}
       pageSize={state.pageSize}
       status={state.status}
-      materialStatus={state.materialStatus}
       siteId={state.siteId}
       errorCode={!state.canRead ? 'FORBIDDEN' : state.errorCode}
       onStatusChange={(next) => {
         clearSelection();
         state.changeStatus(next);
-      }}
-      onMaterialStatusChange={(next) => {
-        clearSelection();
-        state.changeMaterialStatus(next);
       }}
       onSiteChange={(next) => {
         clearSelection();

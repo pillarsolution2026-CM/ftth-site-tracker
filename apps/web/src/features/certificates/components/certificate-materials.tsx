@@ -2,7 +2,6 @@
 
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Ltr } from '@/shared/ui/ltr';
-import { Notice } from '@/shared/ui/notice';
 import { Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useCertificateMaterials } from '../hooks/use-certificate-materials';
@@ -34,15 +33,11 @@ export function CertificateMaterials({
       <p className="m-0 text-sm">
         {draft ? t('certificates.materials.live') : t('certificates.materials.frozen', { version })}
       </p>
+      <p className="m-0 text-sm" data-materials-with-works>
+        {t('certificates.materials.withWorks')}
+      </p>
       {loading ? <p role="status">{t('certificates.materials.loading')}</p> : null}
       {loadErrorCode ? <ErrorNotice code={loadErrorCode} /> : null}
-      {data && data.notAccepted > 0 ? (
-        <Notice kind="warning">
-          <p className="m-0">
-            {t('certificates.materials.notAccepted', { count: data.notAccepted })}
-          </p>
-        </Notice>
-      ) : null}
       {data && data.rows.length === 0 ? (
         <p className="m-0">{t('certificates.materials.empty')}</p>
       ) : null}

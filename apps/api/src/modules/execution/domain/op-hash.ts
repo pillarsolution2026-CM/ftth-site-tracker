@@ -15,7 +15,8 @@ export function canonicalJson(value: unknown): string {
 /**
  * Fields added after the first ops were stored hash only when they carry a value: a line without a
  * performer hashes as before ADR-052, a line without dimensions and a payload without `drawingId`
- * as before ADR-056, a payload without `workDate` as before ADR-057. An op applied then and resent
+ * as before ADR-056, a payload without `workDate` as before ADR-057, a line without materials as
+ * before ADR-066. An op applied then and resent
  * now (parsed with those fields as `null`) is still a duplicate; an op resent with different
  * dimensions, drawing or work date hashes differently (OP_ID_REUSED).
  */
@@ -32,11 +33,12 @@ function withoutNullNewFields(payload: unknown): unknown {
     ...base,
     lines: base.lines.map((line: unknown) => {
       if (line === null || typeof line !== 'object') return line;
-      const { performer, dimensions, ...rest } = line as Record<string, unknown>;
+      const { performer, dimensions, materials, ...rest } = line as Record<string, unknown>;
       return {
         ...rest,
         ...(performer === null ? {} : { performer }),
         ...(dimensions === null ? {} : { dimensions }),
+        ...(Array.isArray(materials) && materials.length > 0 ? { materials } : {}),
       };
     }),
   };

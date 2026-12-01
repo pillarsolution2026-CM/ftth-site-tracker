@@ -65,7 +65,6 @@ const sheet = (
     { name: 'Blown cable 48', unit: 'm', kind: 'abf', quantity: '120.5' },
     { name: 'Pipe 20', unit: 'm', kind: 'pipe', quantity: '30' },
   ],
-  notAccepted: 0,
   ...patch,
 });
 
@@ -114,17 +113,10 @@ describe('materials used section', () => {
     expect(getMaterials).toHaveBeenCalledWith(PROJECT_ID, CERT_ID, null);
   });
 
-  it('warns about the lines not accepted yet', async () => {
-    getMaterials.mockResolvedValue(sheet({ version: 2, notAccepted: 3 }));
-    renderPage();
-    expect(
-      await screen.findByText('3 materials are not accepted yet and are not in the sheet.'),
-    ).toBeInTheDocument();
-  });
-
-  it('shows no warning when everything is accepted', async () => {
+  it('says the materials go with the works the certificate took, with no warning (ADR-066)', async () => {
     renderPage();
     await screen.findByText('Blown cable 48');
+    expect(screen.getByText(/go with the works this certificate took/)).toBeInTheDocument();
     expect(screen.queryByText(/not accepted yet/)).not.toBeInTheDocument();
   });
 

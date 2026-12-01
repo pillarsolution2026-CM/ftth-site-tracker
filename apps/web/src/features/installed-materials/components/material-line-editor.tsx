@@ -4,7 +4,6 @@ import type { MessageKey } from '@ftth/i18n';
 import type { MaterialDetailKey } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { normalizeDecimalInput } from '@/shared/lib/decimal';
 import {
@@ -13,29 +12,18 @@ import {
   ruleOf,
   type DraftField,
   type DraftProblem,
-  type Failure,
   type MaterialDraft,
+  type MaterialFailure,
 } from '../model/installed-materials-model';
-
-interface Check {
-  materials?: string;
-  works?: string;
-  minimum?: string;
-  recorded?: string;
-  missing?: string;
-}
 
 interface Props {
   draft: MaterialDraft;
   hasCabinet: boolean;
   problems: DraftProblem[];
-  /** The refused save, when it names this line. */
-  failure: Failure | null;
-  /** Live cable check (blown cable lines only) and blowing total. */
-  cable: Check | null;
-  blowingQuantity: string;
-  /** Live patch cord check (patch cord lines only). */
-  patchCords: Check | null;
+  /** The refused request, when it names this material. */
+  failure: Pick<MaterialFailure, 'message' | 'field'> | null;
+  /** Quantity of the blowing line, shown beside a blown cable material (null elsewhere). */
+  blowingQuantity: string | null;
   onChange: (patch: Partial<MaterialDraft>) => void;
   onRemove: () => void;
 }
@@ -48,9 +36,7 @@ export function MaterialLineEditor({
   hasCabinet,
   problems,
   failure,
-  cable,
   blowingQuantity,
-  patchCords,
   onChange,
   onRemove,
 }: Props) {
@@ -184,30 +170,10 @@ export function MaterialLineEditor({
           {t('installedMaterials.live.drumDifference', { length: difference, unit: draft.unit })}
         </p>
       ) : null}
-      {cable ? (
-        <div className="flex flex-col gap-1" data-cable-check>
-          <Notice kind="warning" live={false}>
-            {t('installedMaterials.live.cable', {
-              materials: cable.materials ?? '—',
-              works: cable.works ?? '—',
-            })}
-          </Notice>
-        </div>
-      ) : draft.kind === 'abf' ? (
+      {draft.kind === 'abf' && blowingQuantity !== null ? (
         <p className="m-0 text-sm">
           {t('installedMaterials.live.blowing', { quantity: blowingQuantity })}
         </p>
-      ) : null}
-      {patchCords ? (
-        <div data-patch-check>
-          <Notice kind="warning" live={false}>
-            {t('installedMaterials.live.patchCords', {
-              recorded: patchCords.recorded ?? '—',
-              minimum: patchCords.minimum ?? '—',
-              missing: patchCords.missing ?? '—',
-            })}
-          </Notice>
-        </div>
       ) : null}
       {lineErrors.length > 0 ? (
         <div id={lineErrorId} role="alert" className="flex flex-col gap-1">

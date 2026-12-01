@@ -58,6 +58,16 @@ describe('canonicalJson / operationHash', () => {
     expect(hash(dims, 'd1')).toBe(base);
   });
 
+  it('hashes a line without materials as before ADR-066, and other materials differently', () => {
+    const line = { workOrderItemId: 'i', quantity: '1', role: 'work', performer: { kind: 'self' } };
+    const hash = (over: object) =>
+      operationHash({ kind: 'k', capturedAt: 't', payload: { lines: [{ ...line, ...over }] } });
+    expect(hash({ materials: [] })).toBe(hash({}));
+    const one = hash({ materials: [{ name: 'n', quantity: '1' }] });
+    expect(one).not.toBe(hash({}));
+    expect(one).not.toBe(hash({ materials: [{ name: 'n', quantity: '2' }] }));
+  });
+
   it('ignores key order and undefined fields', () => {
     expect(canonicalJson({ b: 1, a: [{ e: null, c: undefined, d: 2 }] })).toBe(
       '{"a":[{"d":2,"e":null}],"b":1}',

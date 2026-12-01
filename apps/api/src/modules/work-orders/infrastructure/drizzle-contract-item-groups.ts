@@ -7,7 +7,24 @@ import type { ContractItemGroups } from '../domain/work-order.repository.js';
 
 /** Reads contract lines and the admin's choices straight from their tables, read-only (like the catalog). */
 export class DrizzleContractItemGroups implements ContractItemGroups {
-  constructor(private readonly db: DbHandle) {}
+  /**
+   * `known`: only for a reader of one request or transaction, which then reads each BOQ once
+   * (contract -> item -> group). Never on a shared instance.
+   */
+  constructor(
+    private readonly db: DbHandle,
+    private readonly known: Map<string, Map<string, ItemGroup>> | null = null,
+  ) {}
+
+  static perRequest(db: DbHandle): DrizzleContractItemGroups {
+    return new DrizzleContractItemGroups(db, new Map());
+  }
+
+  /** Works main group of every grouped item of the contract. */
+  async mainsOfContract(contractId: string): Promise<Map<string, string>> {
+    const groups = (await this.load([contractId])).get(contractId);
+    return new Map([...(groups ?? [])].map(([itemId, group]) => [itemId, group.main]));
+  }
 
   async groupsOf(contractItemIds: readonly string[]): Promise<Map<string, ItemGroup>> {
     const wanted = new Set(contractItemIds);
@@ -18,7 +35,22 @@ export class DrizzleContractItemGroups implements ContractItemGroups {
       .selectDistinct({ contractId: contractItems.contractId })
       .from(contractItems)
       .where(inArray(contractItems.id, [...wanted]));
-    const contractIds = owners.map((row) => row.contractId);
+    const groups = await this.load(owners.map((row) => row.contractId));
+    for (const ofContract of groups.values()) {
+      for (const [id, group] of ofContract) {
+        if (wanted.has(id)) result.set(id, group);
+      }
+    }
+    return result;
+  }
+
+  private async load(wanted: readonly string[]): Promise<Map<string, Map<string, ItemGroup>>> {
+    const result = new Map<string, Map<string, ItemGroup>>();
+    for (const id of wanted) {
+      const groups = this.known?.get(id);
+      if (groups) result.set(id, groups);
+    }
+    const contractIds = wanted.filter((id) => !result.has(id));
     if (contractIds.length === 0) return result;
 
     // Whole BOQs, in two queries for all contracts: the rule reads the headings above each line.
@@ -53,9 +85,12 @@ export class DrizzleContractItemGroups implements ContractItemGroups {
         lines.filter((line) => line.contractId === contractId),
         manual,
       );
+      const groups = new Map<string, ItemGroup>();
       for (const [id, state] of states) {
-        if (wanted.has(id) && state.group) result.set(id, state.group);
+        if (state.group) groups.set(id, state.group);
       }
+      result.set(contractId, groups);
+      this.known?.set(contractId, groups);
     }
     return result;
   }

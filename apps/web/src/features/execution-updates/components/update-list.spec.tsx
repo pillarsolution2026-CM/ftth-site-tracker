@@ -44,6 +44,10 @@ const digging: UpdateListLine = {
   review: reviewState(1, { quantity: '3.15', recordedQuantity: '3.15' }),
   canReview: false,
   canCorrect: false,
+  mainGroup: null,
+  materials: [],
+  materialsMissing: false,
+  offeredMaterials: [],
 };
 
 const pipe: UpdateListLine = {
@@ -59,6 +63,10 @@ const pipe: UpdateListLine = {
   review: reviewState(2),
   canReview: false,
   canCorrect: false,
+  mainGroup: null,
+  materials: [],
+  materialsMissing: false,
+  offeredMaterials: [],
 };
 
 const update: UpdateListItem = {
@@ -84,7 +92,7 @@ const update: UpdateListItem = {
   note: 'note text',
   reviewReason: null,
   lines: [digging, pipe],
-  materials: { total: 0, pending: 0, returned: 0 },
+  hasCabinet: false,
   photos: [
     { photoId: '0f8fad5b-d9cb-469f-a165-70867728950e', requirementKey: 'general', stored: true },
     { photoId: '0f8fad5b-d9cb-469f-a165-70867728950f', requirementKey: 'general', stored: false },
@@ -140,11 +148,9 @@ function Harness({ items }: { items: UpdateListItem[] | null }) {
       page={1}
       pageSize={20}
       status="all"
-      materialStatus="all"
       siteId=""
       errorCode={null}
       onStatusChange={vi.fn()}
-      onMaterialStatusChange={vi.fn()}
       onSiteChange={vi.fn()}
       onPageChange={vi.fn()}
     />
@@ -213,17 +219,6 @@ describe('UpdateListView (ADR-059)', () => {
       offset: 40,
     });
     expect(listQuery('returned', '', 1)).toEqual({ lineStatus: 'returned', limit: 20, offset: 0 });
-    // ADR-065: the materials status is a filter of its own
-    expect(listQuery('all', '', 2, 'pending')).toEqual({
-      materialStatus: 'pending',
-      limit: 20,
-      offset: 20,
-    });
-    expect(listQuery('pending', '', 1, 'all')).toEqual({
-      lineStatus: 'pending',
-      limit: 20,
-      offset: 0,
-    });
   });
 
   it('offers the line statuses as a filter', () => {
@@ -576,7 +571,13 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
     expect(sent(0)).toEqual({
       path: `/api/projects/${PROJECT}/execution-updates/${UPDATE}/lines/2/correction`,
       method: 'PUT',
-      body: { quantity: '12.5', dimensions: null, note: 'Re-measured', expectedDecisionCount: 1 },
+      body: {
+        quantity: '12.5',
+        dimensions: null,
+        note: 'Re-measured',
+        materials: null,
+        expectedDecisionCount: 1,
+      },
     });
   });
 
@@ -606,6 +607,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
       quantity: '3.5',
       dimensions: { lengthM: '10', widthM: '0.35', depthM: '1' },
       note: null,
+      materials: null,
       expectedDecisionCount: 2,
     });
   });

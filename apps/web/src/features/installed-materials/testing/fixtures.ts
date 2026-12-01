@@ -2,16 +2,17 @@ import type {
   InstalledMaterial,
   OfferedMaterial,
   UpdateListItem,
-  UpdateMaterialsResponse,
+  UpdateListLine,
 } from '@ftth/shared';
+import { BLOWING_MAIN_GROUP } from '@ftth/shared';
 
 /** Test data of the installed materials: generic names only. */
 export const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950a';
 export const SITE = '0f8fad5b-d9cb-469f-a165-70867728950b';
 export const UPDATE = '0f8fad5b-d9cb-469f-a165-70867728950c';
-export const LINE_A = '1f8fad5b-d9cb-469f-a165-70867728950a';
-export const LINE_B = '1f8fad5b-d9cb-469f-a165-70867728950b';
-export const LINE_C = '1f8fad5b-d9cb-469f-a165-70867728950c';
+export const MATERIAL_A = '1f8fad5b-d9cb-469f-a165-70867728950a';
+export const MATERIAL_B = '1f8fad5b-d9cb-469f-a165-70867728950b';
+export const MATERIAL_C = '1f8fad5b-d9cb-469f-a165-70867728950c';
 
 export const NO_DETAILS = {
   drumStart: null,
@@ -23,30 +24,32 @@ export const NO_DETAILS = {
 
 const WHEN = '2026-11-29T08:00:00.000Z';
 
+/** The value, or a failure of the test when it is missing (no non-null assertions). */
+export function must<T>(value: T | undefined | null): T {
+  if (value === undefined || value === null) throw new Error('A value the test needs is missing');
+  return value;
+}
+
+export const VERSION_ONE: InstalledMaterial['versions'][number] = {
+  versionNo: 1,
+  quantity: '100',
+  details: NO_DETAILS,
+  removed: false,
+  savedByName: 'Supervisor one',
+  savedAt: WHEN,
+};
+
 export function materialLine(patch: Partial<InstalledMaterial> = {}): InstalledMaterial {
   return {
-    id: LINE_A,
+    id: MATERIAL_A,
     name: 'Blown cable 48',
     unit: 'm',
     kind: 'abf',
     specs: { cores: '48' },
-    main: 'Blowing group',
+    main: BLOWING_MAIN_GROUP,
     quantity: '100',
     details: NO_DETAILS,
-    status: 'pending',
-    reason: null,
-    inCertificate: false,
-    versions: [
-      {
-        versionNo: 1,
-        quantity: '100',
-        details: NO_DETAILS,
-        removed: false,
-        savedByName: 'Supervisor one',
-        savedAt: WHEN,
-      },
-    ],
-    decisions: [],
+    versions: [VERSION_ONE],
     ...patch,
   };
 }
@@ -54,26 +57,43 @@ export function materialLine(patch: Partial<InstalledMaterial> = {}): InstalledM
 export function offeredMaterial(
   name: string,
   kind: OfferedMaterial['state']['kind'],
-  main: string,
+  main: string = BLOWING_MAIN_GROUP,
   unit = 'm',
 ): OfferedMaterial {
   return { name, unit, state: { kind, specs: {}, main, place: null, source: 'rule' } };
 }
 
-export function materialsResponse(
-  patch: Partial<UpdateMaterialsResponse> = {},
-): UpdateMaterialsResponse {
+/** A works line of the list with the ADR-066 fields; pending, for the reviewer. */
+export function workLine(patch: Partial<UpdateListLine> = {}): UpdateListLine {
   return {
-    updateId: UPDATE,
-    version: 3,
-    canEdit: false,
-    canReview: false,
-    hasCabinet: false,
-    offered: [],
-    lines: [],
-    blowingQuantity: '100',
-    cableMismatch: null,
-    patchCords: null,
+    lineNo: 1,
+    role: 'work',
+    workOrderNumber: 'WO-1',
+    itemCode: 'C-10',
+    itemDescription: 'Blowing',
+    unit: 'm',
+    quantity: '100',
+    dimensions: null,
+    performer: null,
+    review: {
+      updateId: UPDATE,
+      lineNo: 1,
+      status: 'pending',
+      quantity: '100',
+      recordedQuantity: '100',
+      decisionCount: 0,
+      correctionCount: 0,
+      reason: null,
+      inCertificate: false,
+      decisions: [],
+      corrections: [],
+    },
+    canReview: true,
+    canCorrect: false,
+    mainGroup: BLOWING_MAIN_GROUP,
+    materials: [],
+    materialsMissing: false,
+    offeredMaterials: [],
     ...patch,
   };
 }
@@ -102,8 +122,8 @@ export function updateItem(patch: Partial<UpdateListItem> = {}): UpdateListItem 
     note: null,
     reviewReason: null,
     lines: [],
-    materials: { total: 3, pending: 2, returned: 1 },
     photos: [],
+    hasCabinet: false,
     ...patch,
   };
 }

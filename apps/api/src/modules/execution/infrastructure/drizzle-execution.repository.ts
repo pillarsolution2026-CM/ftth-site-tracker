@@ -3,6 +3,7 @@ import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import { sql, type SQL } from 'drizzle-orm';
+import { DrizzleLineMaterialsStore } from '../../materials/infrastructure/drizzle-line-materials.store.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
@@ -55,13 +56,17 @@ function enumArray(values: readonly string[]): SQL {
 }
 
 export class DrizzleExecutionTx implements ExecutionTx {
+  readonly materials: DrizzleLineMaterialsStore;
   private readonly events: DrizzleEventLog;
+  private readonly groups: DrizzleContractItemGroups;
 
   constructor(
     private readonly db: DbHandle,
     private readonly lockTimeoutMs: number,
   ) {
     this.events = new DrizzleEventLog(db);
+    this.groups = DrizzleContractItemGroups.perRequest(db);
+    this.materials = new DrizzleLineMaterialsStore(db, this.groups);
   }
 
   async lockProject(projectId: string): Promise<void> {
@@ -232,7 +237,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
           WHERE project_id = ${projectId} AND id = ANY(${uuidArray(itemIds)}) AND ${inScope}`,
     );
     // ADR-056: the effective ADR-048 group of the contract line decides who takes dimensions.
-    const groups = await new DrizzleContractItemGroups(this.db).groupsOf(
+    const groups = await this.groups.groupsOf(
       rows.flatMap((row) => (row.contract_item_id === null ? [] : [row.contract_item_id])),
     );
     return rows.map((row) => ({

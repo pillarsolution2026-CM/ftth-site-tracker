@@ -28,7 +28,7 @@ import {
   statusRefusal,
   type ComputedCertificate,
 } from '../domain/certificate.js';
-import { pickMaterials, type TakenMaterial } from '../domain/certificate-materials.js';
+import type { TakenMaterial } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
   CertificateTx,
@@ -287,7 +287,7 @@ export class ClientCertificateUseCases {
         null,
         request.confirmNoPlanning,
       );
-      const materials = await materialsOf(tx, record, record.scope);
+      const materials = await tx.materialsOfLines(record.id, computed.sources);
       const number = await tx.takeNextNumber(context.contractId);
       const frozen = freeze(record.scope, computed, {
         version: 1,
@@ -363,7 +363,7 @@ export class ClientCertificateUseCases {
         request.confirmNoPlanning,
       );
       await assertNoOverlap(tx, input.projectId, scope, record.id);
-      const materials = await materialsOf(tx, record, scope);
+      const materials = await tx.materialsOfLines(record.id, computed.sources);
       const number = record.number ?? previous.number;
       const version = record.version + 1;
       const frozen = freeze(scope, computed, {
@@ -481,7 +481,7 @@ export class ClientCertificateUseCases {
 
 // ---------- helpers ----------
 
-async function contextOf(tx: CertificateTx, projectId: string): Promise<WorkOrderContext> {
+export async function contextOf(tx: CertificateTx, projectId: string): Promise<WorkOrderContext> {
   const context = await tx.workOrderContext(projectId);
   if (!context) throw new AppError('NOT_FOUND', 'The project has no work order under a contract');
   return context;
@@ -533,7 +533,7 @@ async function assertNoOverlap(
   }
 }
 
-async function compute(
+export async function compute(
   tx: CertificateTx,
   projectId: string,
   context: WorkOrderContext,
@@ -603,16 +603,6 @@ function freeze(
     lines: computed.lines,
     totals: totalsOf(computed.lines, header),
   };
-}
-
-/** The material lines the scope takes now; the certificate's own rows do not count as taken. */
-async function materialsOf(
-  tx: CertificateTx,
-  record: CertificateRecord,
-  scope: CertificateScope,
-): Promise<TakenMaterial[]> {
-  const candidates = await tx.candidateMaterials(record.projectId, scope.siteIds, record.id);
-  return pickMaterials(scope, candidates).taken;
 }
 
 function snapshotOf(

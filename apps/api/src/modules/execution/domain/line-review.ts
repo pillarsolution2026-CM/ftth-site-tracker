@@ -42,8 +42,8 @@ export function refuseDecision(
   return refuseChange(line.status, input);
 }
 
-/** The content of a decision against the status it changes (work lines; materials, ADR-065). */
-export function refuseChange(
+/** The content of a decision against the status it changes. */
+function refuseChange(
   status: LineReviewStatus,
   input: Pick<LineDecisionInput, 'decision' | 'reason'>,
 ): 'SAME_DECISION' | 'REASON_REQUIRED' | null {

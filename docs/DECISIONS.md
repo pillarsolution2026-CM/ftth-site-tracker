@@ -910,3 +910,18 @@ Today they are typed by hand in Word.
 **Contracts (7-B):** `materials/installed-materials.ts` and events `update_materials.saved`, `update_material.decided`. Migration 0039.
 
 **Contracts (7-C):** `finance/certificate-materials.ts`; the issue / revision events also hold the materials. Migration 0040.
+
+## ADR-066: one recording — a works line and its materials, on the phone and on the web — Accepted (owner «نفذ», 2026-11-30); changes ADR-065 7-B / 7-C
+**Context:** 7-B recorded materials on the web after the works were recorded on the phone, with a review of their own. The owner corrected it: web and mobile are one system (same functions and rules, two screens), and a material is accepted or rejected with its works.
+
+**Decision:**
+- **One operation:** a works line carries its materials in `execution_update.record`; they are stored with the update in one transaction (client_op_id as before). The phone and the web send the same operation; the bundle carries the contract's materials list.
+- **No review of its own:** the status of a material is its line's (accepted, rejected, returned). The separate material save and review endpoints, their filter and counts are removed; their decisions stay as history.
+- **Changes:** only while the line is returned, in the correction, with the line's quantity.
+- **Checks per line:** the ABF total = the quantity of its blowing line exactly; drum; bundle number and tube colour; patch cords cumulative per cabinet as before. A line with no material is accepted; the reviewer sees a warning when materials are offered under it.
+- **Certificate:** the sheet takes the materials of the work lines the version took, whole, with the first certificate that takes the line. «Not accepted» no longer exists.
+- **Web recording (next part):** the same steps as the phone, photos (at least one) and GPS included, for who holds `execution:write`, a supervisor in his sites only.
+
+**Contracts:** `materials/installed-materials.ts`, `UpdateLineInput.materials`, `OfflineBundle.materials`, the correction's `materials`. Migration 0041.
+
+**Consequences:** the phone screen follows when Android is reopened; the server needs no change for it.

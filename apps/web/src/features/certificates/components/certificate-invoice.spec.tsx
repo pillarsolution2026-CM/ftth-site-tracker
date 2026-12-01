@@ -25,7 +25,7 @@ vi.mock('../api/certificates-api', async (importOriginal) => ({
 }));
 vi.mock('../api/certificate-materials-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  getCertificateMaterials: () => Promise.resolve({ version: null, rows: [], notAccepted: 0 }),
+  getCertificateMaterials: () => Promise.resolve({ version: null, rows: [] }),
 }));
 vi.mock('../api/certificate-documents-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

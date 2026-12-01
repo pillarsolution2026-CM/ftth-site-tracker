@@ -82,8 +82,8 @@ export class ExecutionUpdatesController {
   }
 
   /**
-   * ADR-063: the supervisor answers a returned line with the right quantity (his own line, his
-   * sites only). `execution:write` is what the supervisor already holds for the phone.
+   * ADR-063: the supervisor answers a returned line with the right quantity and its materials
+   * (his own line, his sites only). `execution:write` is what the supervisor already holds for the phone.
    */
   @Put(':updateId/lines/:lineNo/correction')
   @SyncRateLimit('sync')
@@ -103,7 +103,14 @@ export class ExecutionUpdatesController {
       scope: scopeOf(request, 'execution:write'),
       updateId: canonical(updateId),
       lineNo,
-      request: body,
+      request: {
+        ...body,
+        materials:
+          body.materials?.map((material) => ({
+            ...material,
+            id: material.id === null ? null : canonical(material.id),
+          })) ?? null,
+      },
     });
   }
 

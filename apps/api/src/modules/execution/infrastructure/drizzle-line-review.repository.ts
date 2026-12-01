@@ -6,6 +6,8 @@ import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
+import { DrizzleLineMaterialsStore } from '../../materials/infrastructure/drizzle-line-materials.store.js';
+import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type {
   LineFacts,
   LineReviewTx,
@@ -35,6 +37,7 @@ function keyArray(refs: readonly UpdateLineRef[]): SQL {
 const LINE_KEY_SQL = sql`(ls.update_id::text || ':' || ls.line_no::text)`;
 
 export class DrizzleLineReviewTx implements LineReviewTx {
+  readonly materials: DrizzleLineMaterialsStore;
   private readonly events: DrizzleEventLog;
 
   constructor(
@@ -42,6 +45,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     private readonly lockTimeoutMs: number,
   ) {
     this.events = new DrizzleEventLog(db);
+    this.materials = new DrizzleLineMaterialsStore(db, DrizzleContractItemGroups.perRequest(db));
   }
 
   lockProject(projectId: string): Promise<void> {
