@@ -1,11 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLogoutMutation, useMeQuery } from '@/features/auth/api/queries';
+import { useMeQuery } from '@/features/auth/api/queries';
+import { useSignOut } from '@/features/auth/hooks/use-sign-out';
 import { errorCodeOf } from '@/shared/api/bff-client';
-import { useI18n } from '@/shared/i18n/locale-provider';
-import { loginPath } from '@/shared/i18n/paths';
 import { useContractorPortal } from '../api/queries';
 import {
   NO_FILTERS,
@@ -17,11 +15,9 @@ import {
 
 /** The contractor's read-only data, the work-list filters and logout. */
 export function useContractorPortalPage() {
-  const { locale } = useI18n();
-  const router = useRouter();
   const me = useMeQuery();
   const portal = useContractorPortal();
-  const logout = useLogoutMutation();
+  const signOut = useSignOut();
   const [filters, setFilters] = useState<PortalFilters>(NO_FILTERS);
   const data = portal.data;
 
@@ -40,9 +36,9 @@ export function useContractorPortalPage() {
       setFilters((current) => ({ ...current, registrationId })),
     onStatusFilter: (status: string) =>
       setFilters((current) => ({ ...current, status: isStatusFilter(status) ? status : 'all' })),
-    loggingOut: logout.isPending,
-    onLogout: () =>
-      logout.mutate(undefined, { onSettled: () => router.replace(loginPath(locale)) }),
+    loggingOut: signOut.loggingOut,
+    onLogout: signOut.request,
+    signOutConfirm: signOut.confirm,
   };
 }
 

@@ -1,7 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { ResolveProjectAccessUseCase } from '../application/resolve-project-access.use-case.js';
-import { InMemoryMemberships } from '../testing/in-memory.js';
+import { InMemoryMemberships, InMemoryUsers } from '../testing/in-memory.js';
 import type { AuthenticatedRequest } from './auth-request.js';
 import { ProjectScopeGuard } from './project-scope.guard.js';
 
@@ -15,8 +15,23 @@ function contextFor(request: Partial<AuthenticatedRequest>): ExecutionContext {
   return { switchToHttp: () => ({ getRequest: () => request }) } as unknown as ExecutionContext;
 }
 
-function guardWith(rows: ConstructorParameters<typeof InMemoryMemberships>[0]) {
-  return new ProjectScopeGuard(new ResolveProjectAccessUseCase(new InMemoryMemberships(rows)));
+const ADMIN_USER = {
+  id: USER,
+  email: 'a@x.test',
+  displayName: 'A',
+  passwordHash: 'x',
+  locale: 'ar' as const,
+  isAdmin: true,
+  isActive: true,
+};
+
+function guardWith(
+  rows: ConstructorParameters<typeof InMemoryMemberships>[0],
+  users: ConstructorParameters<typeof InMemoryUsers>[0] = [ADMIN_USER],
+) {
+  return new ProjectScopeGuard(
+    new ResolveProjectAccessUseCase(new InMemoryMemberships(rows), new InMemoryUsers(users)),
+  );
 }
 
 function requestFor(projectId: string, isAdmin = false): Partial<AuthenticatedRequest> {
@@ -147,5 +162,29 @@ describe('ProjectScopeGuard', () => {
     await expect(
       guard.canActivate(contextFor({ params: { projectId: PROJECT_A } })),
     ).rejects.toMatchObject({ code: 'TOKEN_INVALID' });
+  });
+
+  it('follows the live standing, not the token: a demoted admin is no admin on the request', async () => {
+    const guard = guardWith(
+      [{ userId: USER, projectId: PROJECT_A, projectName: 'A', role: 'qc', siteIds: [] }],
+      [{ ...ADMIN_USER, isAdmin: false }],
+    );
+    const request = requestFor(PROJECT_A, true);
+    await guard.canActivate(contextFor(request));
+    expect(request.auth?.isAdmin).toBe(false);
+    expect(request.projectAccess?.roles).toEqual(['qc']);
+  });
+
+  it('refuses a deactivated admin with a live token', async () => {
+    const guard = guardWith([], [{ ...ADMIN_USER, isActive: false }]);
+    await expect(guard.canActivate(contextFor(requestFor(PROJECT_A, true)))).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  });
+
+  it('keeps a live admin an admin on the request', async () => {
+    const request = requestFor(PROJECT_A, true);
+    await guardWith([]).canActivate(contextFor(request));
+    expect(request.auth?.isAdmin).toBe(true);
   });
 });

@@ -496,6 +496,8 @@ describe('conflicts of a review', () => {
     ['REASON_REQUIRED', /needs a reason/],
     ['SAME_DECISION', /already has this decision/],
     ['LINE_IN_CERTIFICATE', /decision is locked/],
+    ['CONTRACTOR_QUANTITY_EXCEEDED', /less than what is recorded on them/],
+    ['CABINET_RECORDED_IN_OTHER_DRAWING', /other drawing/],
   ])('maps %s to its own message', async (reason, message) => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(conflict(reason));

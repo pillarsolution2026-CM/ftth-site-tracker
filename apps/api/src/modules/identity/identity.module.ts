@@ -238,9 +238,9 @@ const adminProviders: Provider[] = [
     },
     {
       provide: RESOLVE_PROJECT_ACCESS_USE_CASE,
-      inject: [MEMBERSHIP_REPOSITORY],
-      useFactory: (memberships: MembershipRepository) =>
-        new ResolveProjectAccessUseCase(memberships),
+      inject: [MEMBERSHIP_REPOSITORY, USER_REPOSITORY],
+      useFactory: (memberships: MembershipRepository, users: UserRepository) =>
+        new ResolveProjectAccessUseCase(memberships, users),
     },
   ],
   exports: [

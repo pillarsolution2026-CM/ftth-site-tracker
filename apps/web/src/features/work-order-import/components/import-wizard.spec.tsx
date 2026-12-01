@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type {
-  ImportPreviewRow,
-  WorkOrderDetail,
-  WorkOrderImportPreviewResponse,
+import {
+  XLSX_IMPORT_MAX_BYTES,
+  type ImportPreviewRow,
+  type WorkOrderDetail,
+  type WorkOrderImportPreviewResponse,
 } from '@ftth/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/shared/api/bff-client';
@@ -403,6 +404,27 @@ describe('ImportWizard', () => {
     renderScreen(<ImportWizard projectId={PROJECT_ID} />);
     await user.upload(await screen.findByLabelText('Excel file (.xlsx)'), new File(['x'], 'a.xls'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported file type');
+  });
+
+  it('refuses a file over the Excel import limit without sending it (ADR-069)', async () => {
+    const user = userEvent.setup();
+    renderScreen(<ImportWizard projectId={PROJECT_ID} />);
+    const big = new File(['x'], 'big.xlsx');
+    Object.defineProperty(big, 'size', { value: XLSX_IMPORT_MAX_BYTES + 1 });
+    await user.upload(await screen.findByLabelText('Excel file (.xlsx)'), big);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 10');
+    expect(previewImport).not.toHaveBeenCalled();
+  });
+
+  it('shows the words of a file refused as too complex (ADR-069)', async () => {
+    previewImport.mockRejectedValue(new ApiClientError('FILE_TOO_COMPLEX', 422));
+    const user = userEvent.setup();
+    renderScreen(<ImportWizard projectId={PROJECT_ID} />);
+    await user.upload(
+      await screen.findByLabelText('Excel file (.xlsx)'),
+      new File(['PK'], 'a.xlsx'),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('too complex or too large');
   });
 
   it('is not available without the write permission', () => {

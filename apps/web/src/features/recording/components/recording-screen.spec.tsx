@@ -253,12 +253,12 @@ describe('the recording screen (ADR-067)', () => {
     const ctx = setup();
     let failing = true;
     const push = ctx.services.api.push;
-    ctx.services.api.push = async (project, request) => {
+    ctx.services.api.push = async (project, request, expectedUser) => {
       if (failing) {
         ctx.calls.push.push(request);
         throw new ApiClientError('NETWORK', 0);
       }
-      return push(project, request);
+      return push(project, request, expectedUser);
     };
     await fillPipe(ctx);
     await acknowledgeAll(ctx);

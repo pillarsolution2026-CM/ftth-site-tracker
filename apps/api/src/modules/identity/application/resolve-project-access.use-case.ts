@@ -1,5 +1,6 @@
 import { PROJECT_WIDE_ROLES } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
+import type { UserRepository } from '../domain/user.js';
 import {
   grantsAccess,
   type MembershipRepository,
@@ -7,10 +8,40 @@ import {
 } from '../domain/membership.js';
 
 export class ResolveProjectAccessUseCase {
-  constructor(private readonly memberships: MembershipRepository) {}
+  constructor(
+    private readonly memberships: MembershipRepository,
+    private readonly users: UserRepository,
+  ) {}
 
   /** Throws FORBIDDEN unless the user is a platform admin or assigned to the project. */
   async execute(input: {
+    userId: string;
+    isAdmin: boolean;
+    projectId: string;
+  }): Promise<ProjectAccess> {
+    return (await this.resolve(input)).access;
+  }
+
+  /**
+   * Like `execute`, with the user's admin standing as it is NOW (ADR-069): a token that says
+   * `isAdmin` is not trusted, the user is re-read and must be active and still an admin. A
+   * stopped user is refused; a demoted one keeps just his memberships (`isAdmin` false).
+   */
+  async resolve(input: {
+    userId: string;
+    isAdmin: boolean;
+    projectId: string;
+  }): Promise<{ access: ProjectAccess; isAdmin: boolean }> {
+    let isAdmin = false;
+    if (input.isAdmin) {
+      const user = await this.users.findById(input.userId);
+      if (!user || !user.isActive) throw new AppError('FORBIDDEN', 'No access to this project');
+      isAdmin = user.isAdmin;
+    }
+    return { access: await this.resolveAccess({ ...input, isAdmin }), isAdmin };
+  }
+
+  private async resolveAccess(input: {
     userId: string;
     isAdmin: boolean;
     projectId: string;
