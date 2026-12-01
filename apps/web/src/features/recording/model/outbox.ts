@@ -107,7 +107,7 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
  * contiguous key range: a read never loads the photos of anybody else. (`|` and U+FFFF never
  * occur inside a UUID, so a user whose id starts like another one is not in the range.)
  */
-const prefixRange = (prefix: string): IDBKeyRange => IDBKeyRange.bound(prefix, `${prefix}￿`);
+const prefixRange = (prefix: string): IDBKeyRange => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
 
 /** The outbox over IndexedDB; `factory` is injectable for tests. */
 export function createIndexedDbOutbox(factory: IDBFactory): OutboxStore {

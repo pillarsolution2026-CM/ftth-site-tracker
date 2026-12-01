@@ -45,7 +45,7 @@ export function projectApiPath(projectId: string, suffix: string): string {
 export function toClientError(status: number, body: unknown): ApiClientError {
   const parsed = ApiErrorSchema.safeParse(body);
   if (!parsed.success) return new ApiClientError('INTERNAL', status);
-  const unsafe = status === 415 || status === 422 ? unsafeFileReason(parsed.data.details) : null;
+  const unsafe = status < 500 ? unsafeFileReason(parsed.data.details) : null;
   return new ApiClientError(unsafe ?? parsed.data.code, status, parsed.data.details);
 }
 
