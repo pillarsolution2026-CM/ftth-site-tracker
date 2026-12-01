@@ -481,6 +481,114 @@ describe('createApiProxy', () => {
     expect(await attempt('DELETE', [C])).toBe(200);
   });
 
+  describe('sync routes of the recording screen (ADR-067)', () => {
+    const PHOTO = '7a000000-0000-4000-8000-000000000009';
+    const bootstrap = [PROJECT, 'sync', 'bootstrap'];
+    const push = [PROJECT, 'sync', 'push'];
+    const status = [PROJECT, 'sync', 'photos', PHOTO];
+    const content = [PROJECT, 'sync', 'photos', PHOTO, 'content'];
+    const proxy = () => createApiProxy({ apiUrl, session: session('access-1') });
+    const octet = { 'content-type': 'application/octet-stream', origin: ORIGIN };
+
+    it('exposes exactly four routes', () => {
+      expect(upstreamPath(bootstrap)).toBe(`/projects/${PROJECT}/sync/bootstrap`);
+      expect(upstreamPath(push)).toBe(`/projects/${PROJECT}/sync/push`);
+      expect(upstreamPath(status)).toBe(`/projects/${PROJECT}/sync/photos/${PHOTO}`);
+      expect(upstreamPath(content)).toBe(`/projects/${PROJECT}/sync/photos/${PHOTO}/content`);
+    });
+
+    it('does not expose anything else (changes, traversal, bad ids, extra segments)', () => {
+      expect(upstreamPath([PROJECT, 'sync'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'changes'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'bootstrap', 'x'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'push', 'x'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'photos'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'photos', 'abc'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'photos', '..'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'photos', PHOTO, 'other'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'photos', PHOTO, 'content', 'x'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', '..', 'push'])).toBeNull();
+    });
+
+    it('answers 405 to the wrong method of each route', async () => {
+      const attempt = async (method: string, segments: string[], body = '{}') =>
+        (
+          await proxy()(
+            request(method, segments.join('/'), {
+              headers: method === 'PUT' ? octet : jsonHeaders,
+              ...(method === 'GET' ? {} : { body }),
+            }),
+            segments,
+          )
+        ).status;
+      expect(await attempt('POST', bootstrap)).toBe(405);
+      expect(await attempt('GET', push)).toBe(405);
+      expect(await attempt('PUT', push)).toBe(405);
+      expect(await attempt('POST', status)).toBe(405);
+      expect(await attempt('DELETE', status)).toBe(405);
+      expect(await attempt('GET', content)).toBe(405);
+      expect(await attempt('POST', content)).toBe(405);
+      expect(await attempt('PATCH', bootstrap)).toBe(405);
+    });
+
+    it('forwards GET bootstrap with its query, and POST push', async () => {
+      const drawingId = '7a000000-0000-4000-8000-00000000000a';
+      const first = await proxy()(request('GET', `${bootstrap.join('/')}?drawingId=${drawingId}`), [
+        ...bootstrap,
+      ]);
+      expect(first.status).toBe(200);
+      expect(seen[0]?.url).toBe(`/projects/${PROJECT}/sync/bootstrap?drawingId=${drawingId}`);
+      const second = await proxy()(
+        request('POST', push.join('/'), { headers: jsonHeaders, body: '{"a":1}' }),
+        push,
+      );
+      expect(second.status).toBe(200);
+      expect(seen[1]?.method).toBe('POST');
+      expect(seen[1]?.bytes).toBe(7);
+    });
+
+    it('forwards a raw chunk with its Upload-Offset header', async () => {
+      const response = await proxy()(
+        request('PUT', content.join('/'), {
+          headers: { ...octet, 'upload-offset': '1048576' },
+          body: new Uint8Array(1000),
+        }),
+        content,
+      );
+      expect(response.status).toBe(200);
+      expect(seen[0]?.method).toBe('PUT');
+      expect(seen[0]?.headers['upload-offset']).toBe('1048576');
+      expect(seen[0]?.headers['content-type']).toBe('application/octet-stream');
+      expect(seen[0]?.bytes).toBe(1000);
+    });
+
+    it('refuses a chunk from another origin or with another media type', async () => {
+      const foreign = await proxy()(
+        request('PUT', content.join('/'), {
+          headers: { ...octet, origin: 'http://evil.test' },
+          body: new Uint8Array(10),
+        }),
+        content,
+      );
+      expect(foreign.status).toBe(403);
+      const text = await proxy()(
+        request('PUT', content.join('/'), {
+          headers: { 'content-type': 'text/plain', origin: ORIGIN },
+          body: 'x',
+        }),
+        content,
+      );
+      expect(text.status).toBe(403);
+      // Octet-stream is not accepted on any other mutation.
+      const other = await proxy()(
+        request('POST', push.join('/'), { headers: octet, body: new Uint8Array(3) }),
+        push,
+      );
+      expect(other.status).toBe(403);
+      expect(seen).toHaveLength(0);
+    });
+  });
+
   it('allows only the review decisions and the line correction routes (ADR-063)', () => {
     const U = '7a000000-0000-4000-8000-000000000001';
     expect(upstreamPath([PROJECT, 'execution-review', 'decisions'])).toBe(

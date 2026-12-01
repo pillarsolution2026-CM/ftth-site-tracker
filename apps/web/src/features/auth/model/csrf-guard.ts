@@ -48,7 +48,10 @@ export function isTrustedSessionRequest(request: Request): boolean {
  * Guard for mutating requests through the BFF proxy: JSON or multipart upload, same origin.
  * (A plain HTML form can post multipart cross-site, which is why the Origin header must match.)
  */
-export function isTrustedProxyMutation(request: Request): boolean {
+export function isTrustedProxyMutation(
+  request: Request,
+  extraMediaTypes: readonly string[] = [],
+): boolean {
   return isSameOriginRequest(
     {
       contentType: request.headers.get('content-type'),
@@ -56,6 +59,6 @@ export function isTrustedProxyMutation(request: Request): boolean {
       requestOrigin: new URL(request.url).origin,
       appOrigin: process.env.APP_ORIGIN,
     },
-    ['application/json', 'multipart/form-data'],
+    ['application/json', 'multipart/form-data', ...extraMediaTypes],
   );
 }

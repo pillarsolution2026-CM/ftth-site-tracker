@@ -1,4 +1,9 @@
-import { ApiErrorSchema, TokenPairSchema, type TokenPair } from '@ftth/shared';
+import {
+  ApiErrorSchema,
+  TokenPairSchema,
+  UPLOAD_OFFSET_HEADER,
+  type TokenPair,
+} from '@ftth/shared';
 import { isTrustedProxyMutation } from '@/features/auth/model/csrf-guard';
 
 /**
@@ -48,6 +53,8 @@ const REVIEW_RESOURCE = 'execution-review';
 const CABINET_MATERIALS = 'cabinet-materials';
 // ADR-063 part 6: contractor certificates are a strict allow-list of routes (see below).
 const CONTRACTOR_CERTIFICATES = 'contractor-certificates';
+// ADR-067: the recording screen of the web uses the same sync contract as the phone.
+const SYNC_RESOURCE = 'sync';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 // `range` lets PMTiles clients read byte ranges of `…/tiles.pmtiles` (the API answers 206).
@@ -57,6 +64,8 @@ const FORWARDED_REQUEST_HEADERS = [
   'accept',
   'accept-language',
   'range',
+  // ADR-067: the resumable photo upload tells the server where a chunk goes.
+  UPLOAD_OFFSET_HEADER,
 ];
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
@@ -161,6 +170,34 @@ function contractorCertificateMethodOk(segments: readonly string[], method: stri
   return contractorCertificateMethods(segments)?.includes(method) ?? false;
 }
 
+/**
+ * ADR-067: the exact routes of the web recording screen and their method; anything else under
+ * `sync` (the pull `changes`, As-Built edits…) is not exposed.
+ */
+function syncMethod(segments: readonly string[]): string | null {
+  const [, , area, photoId, tail] = segments;
+  if (area === 'bootstrap' && segments.length === 3) return 'GET';
+  if (area === 'push' && segments.length === 3) return 'POST';
+  if (area !== 'photos' || photoId === undefined || !UUID.test(photoId)) return null;
+  if (segments.length === 4) return 'GET';
+  return segments.length === 5 && tail === 'content' ? 'PUT' : null;
+}
+
+function syncPath(segments: readonly string[]): string | null {
+  return syncMethod(segments) ? `/projects/${segments.map(encodeURIComponent).join('/')}` : null;
+}
+
+function syncMethodOk(segments: readonly string[], method: string): boolean {
+  return segments[1] !== SYNC_RESOURCE || syncMethod(segments) === method;
+}
+
+/** A photo chunk is raw bytes: the only mutation that is neither JSON nor multipart. */
+function mutationMediaTypes(segments: readonly string[]): readonly string[] {
+  return segments[1] === SYNC_RESOURCE && syncMethod(segments) === 'PUT'
+    ? ['application/octet-stream']
+    : [];
+}
+
 /** `[projectId, resource, ...rest]` → upstream path, or null when it is not allowed. */
 export function upstreamPath(segments: readonly string[]): string | null {
   const [projectId, resource, ...rest] = segments;
@@ -171,6 +208,7 @@ export function upstreamPath(segments: readonly string[]): string | null {
   if (resource === REVIEW_RESOURCE) return reviewPath(segments);
   if (resource === CABINET_MATERIALS) return cabinetMaterialsPath(segments);
   if (resource === CONTRACTOR_CERTIFICATES) return contractorCertificatePath(segments);
+  if (resource === SYNC_RESOURCE) return syncPath(segments);
   if (!resource || !ALLOWED_RESOURCES.has(resource)) return null;
   const all = [projectId, resource, ...rest];
   // "." and ".." match the safe pattern but would climb out of the prefix.
@@ -287,12 +325,16 @@ export function createApiProxy(deps: ProxyDeps) {
       !(
         supervisorSitesMethodOk(segments, request.method) &&
         reviewMethodOk(segments, request.method) &&
-        contractorCertificateMethodOk(segments, request.method)
+        contractorCertificateMethodOk(segments, request.method) &&
+        syncMethodOk(segments, request.method)
       )
     ) {
       return errorResponse(405, 'FORBIDDEN', 'Method not allowed');
     }
-    if (request.method !== 'GET' && !isTrustedProxyMutation(request)) {
+    if (
+      request.method !== 'GET' &&
+      !isTrustedProxyMutation(request, mutationMediaTypes(segments))
+    ) {
       return errorResponse(403, 'FORBIDDEN', 'Forbidden');
     }
 

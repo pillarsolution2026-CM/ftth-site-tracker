@@ -38,6 +38,7 @@ export interface NavItem {
     | 'contract'
     | 'contractors'
     | 'asbuilt'
+    | 'record'
     | 'updates'
     | 'supervisorSites';
   labelKey: MessageKey;
@@ -70,7 +71,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     segment: 'contractors',
     permission: 'contractors:read',
   },
-  // ADR-059: read-only list of the work recorded on the phones (a supervisor: his sites only).
+  // ADR-067: recording work on the web, the same system as the phone (supervisor, pm, admin).
+  {
+    id: 'record',
+    labelKey: 'nav.record',
+    segment: 'record',
+    permission: 'execution:write',
+  },
+  // ADR-059: read-only list of the recorded work (a supervisor: his sites only).
   {
     id: 'updates',
     labelKey: 'nav.updates',

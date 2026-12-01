@@ -293,7 +293,8 @@
     "contract": "Contrat",
     "contractors": "Sous-traitants",
     "supervisorSites": "Sites des superviseurs",
-    "updates": "Travaux enregistrés"
+    "updates": "Travaux enregistrés",
+    "record": "Enregistrer des travaux"
   },
   "supervisorSites": {
     "title": "Sites des superviseurs",
@@ -3866,7 +3867,7 @@
     "showMore": "Afficher plus"
   },
   "updatesList": {
-    "title": "Travaux enregistrés sur les téléphones",
+    "title": "Travaux enregistrés",
     "hint": "Lecture seule : ce que les superviseurs ont enregistré, tel que reçu par le serveur.",
     "filter": {
       "status": "Statut",
@@ -3889,7 +3890,7 @@
       "supervisor": "Superviseur",
       "workDate": "Date des travaux",
       "received": "Reçu",
-      "captured": "Enregistré sur le téléphone",
+      "captured": "Enregistré sur l’appareil",
       "workType": "Type de travaux",
       "lines": "Lignes",
       "gps": "GPS",
@@ -3917,8 +3918,8 @@
     },
     "noDate": "Non renseignée",
     "flags": {
-      "CLOCK_AHEAD": "Horloge du téléphone en avance",
-      "CLOCK_BEHIND": "Horloge du téléphone en retard",
+      "CLOCK_AHEAD": "Horloge de l’appareil en avance",
+      "CLOCK_BEHIND": "Horloge de l’appareil en retard",
       "GPS_FAR": "Loin de l'élément",
       "GPS_MISSING": "Pas de GPS",
       "ITEM_OVERRUN": "Quantité au-delà du bon de travaux",
@@ -4415,5 +4416,170 @@
       "item": "Armoire {cabinet} ({site}) : il manque {missing} cordons de brassage"
     },
     "missing": "Cette ligne n’a aucun matériel saisi"
+  },
+  "recording": {
+    "title": "Enregistrer des travaux",
+    "intro": "Enregistrez les travaux faits sur site. C’est le même système que le téléphone : ce que vous enregistrez ici arrive à la revue de la même façon.",
+    "unsupported": "Ce navigateur ne peut pas garder un enregistrement en sécurité (pas de stockage local pour les envois en attente, ou page non sécurisée). Ouvrez le site en https dans un navigateur récent.",
+    "noPermission": "Vous ne pouvez pas enregistrer de travaux sur ce projet.",
+    "section": {
+      "drawing": "Site et plan",
+      "element": "Élément",
+      "activity": "Activité",
+      "lines": "Lignes de travaux",
+      "details": "Date et notes",
+      "photos": "Photos et position",
+      "review": "Revue et enregistrement"
+    },
+    "drawing": {
+      "revision": "révision {revNo}",
+      "switching": "Chargement du plan…"
+    },
+    "element": {
+      "mapLabel": "Carte des éléments du plan. Faites glisser pour déplacer, molette ou boutons pour zoomer, cliquez un élément pour le choisir, ou choisissez-le dans la liste.",
+      "mapHelp": "Flèches pour déplacer, + et − pour zoomer, 0 pour tout voir.",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "fit": "Tout afficher",
+      "search": "Rechercher par code ou type",
+      "list": "Éléments du plan",
+      "listCount": "{shown} affichés sur {total}",
+      "refine": "Seuls les {count} premiers sont listés : affinez la recherche.",
+      "none": "Ce plan n’a aucun élément sur lequel enregistrer.",
+      "noMatch": "Aucun élément ne correspond à la recherche.",
+      "selected": "Enregistrement sur : {name}",
+      "planningHint": "Les travaux de planification s’enregistrent sur le plan lui-même, sans élément.",
+      "asBuilt": "As-Built"
+    },
+    "activity": {
+      "label": "Activité",
+      "fixed": "La planification s’enregistre sous l’activité planification."
+    },
+    "lines": {
+      "contract": "Contrat {quantity} {unit}, enregistré {recorded}",
+      "added": "ajouté {count}",
+      "addTitle": "Ajouter {code}",
+      "add": "Ajouter",
+      "noItems": "Aucune ligne du contrat pour cette activité.",
+      "path": "Où vous êtes dans les groupes",
+      "addedTitle": "Lignes de cet enregistrement",
+      "none": "Aucune ligne ajoutée pour l’instant."
+    },
+    "line": {
+      "performer": "Exécuté par",
+      "quantity": "Quantité ({unit})",
+      "quantityInvalid": "Saisissez un nombre supérieur à zéro (4 décimales au plus)",
+      "remove": "Retirer",
+      "removeTitle": "Retirer {code}"
+    },
+    "photos": {
+      "camera": "Prendre une photo",
+      "file": "Choisir des photos",
+      "missing": "Photos encore nécessaires : {count}",
+      "taken": "{count} ajoutées sur {max} au plus",
+      "requirement": "{count} requises",
+      "none": "Aucune photo pour l’instant.",
+      "list": "Photos de cet enregistrement",
+      "preview": "Photo {n}",
+      "remove": "Retirer la photo {n}",
+      "errors": {
+        "NOT_IMAGE": "Ce fichier n’est pas une image.",
+        "DECODE_FAILED": "Le navigateur n’a pas pu lire cette image (format peut-être non pris en charge).",
+        "TOO_LARGE": "La photo est trop volumineuse même réduite.",
+        "ENCODE_FAILED": "La photo n’a pas pu être préparée.",
+        "TOO_MANY": "Impossible d’ajouter d’autres photos à un enregistrement."
+      }
+    },
+    "gps": {
+      "get": "Obtenir ma position",
+      "ok": "Position trouvée, précision ±{accuracy} m",
+      "denied": "L’autorisation de position est refusée. Autorisez-la dans le navigateur, ou enregistrez sans (avertissement).",
+      "unavailable": "La position n’est pas disponible sur cet appareil.",
+      "none": "Pas encore de position. Elle est demandée une fois avec la première photo.",
+      "distance": "{distance} m de l’élément"
+    },
+    "problems": {
+      "NO_TARGET": "Choisissez un élément, ou le bouton planification",
+      "NO_ACTIVITY": "Choisissez l’activité",
+      "NO_LINES": "Ajoutez au moins une ligne",
+      "QUANTITY_INVALID": "Saisissez une quantité supérieure à zéro (4 décimales au plus)",
+      "DIMENSIONS_INVALID": "Saisissez longueur, largeur et profondeur supérieures à zéro (4 décimales au plus)",
+      "CONTRACTOR_QUANTITY_EXCEEDED": "La quantité dépasse le reste du sous-traitant : réduisez-la, ou demandez au responsable d’augmenter sa quantité",
+      "MATERIALS": "Le matériel de cette ligne doit être corrigé",
+      "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd’hui : choisissez aujourd’hui ou un jour antérieur",
+      "LABEL_TOO_LONG": "Le libellé est trop long",
+      "NOTE_TOO_LONG": "La note est trop longue",
+      "PHOTOS_MISSING": "Les photos requises manquent",
+      "PHOTOS_TOO_MANY": "Il y a trop de photos",
+      "WARNINGS_NOT_ACCEPTED": "Acceptez d’abord les avertissements"
+    },
+    "review": {
+      "element": "Élément",
+      "activity": "Activité",
+      "counts": "Contenu",
+      "blocked": "Avant d’enregistrer :",
+      "warnings": "Avertissements",
+      "acknowledge": "Je comprends les avertissements et je veux enregistrer",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…"
+    },
+    "result": {
+      "sent": "Enregistré et envoyé.",
+      "viewUpdates": "Voir dans les travaux enregistrés",
+      "queued": "Gardé dans ce navigateur mais pas terminé : {reason} Il figure dans les envois inachevés, où vous pouvez réessayer.",
+      "rejected": "Le serveur n’a pas accepté l’enregistrement : {message} Corrigez et enregistrez de nouveau ; rien n’a été enregistré.",
+      "failed": "Le serveur n’a pas pu prendre l’enregistrement : {message} Rien n’a été enregistré ; le formulaire est conservé.",
+      "invalid": "L’enregistrement n’est pas valide. Vérifiez le formulaire et réessayez.",
+      "storage": "Ce navigateur n’a pas pu stocker l’enregistrement, donc rien n’a été envoyé."
+    },
+    "wait": {
+      "network": "Pas de connexion.",
+      "server": "Le serveur est occupé ou indisponible.",
+      "session": "La session est terminée : reconnectez-vous."
+    },
+    "failed": {
+      "photo": "Le serveur a refusé une photo."
+    },
+    "rejection": {
+      "OP_ID_REUSED": "Le numéro d’enregistrement entre en conflit avec un précédent.",
+      "PHOTO_ID_REUSED": "Un numéro de photo entre en conflit avec un autre enregistrement.",
+      "FEATURE_NOT_FOUND": "L’élément n’existe pas.",
+      "FEATURE_OUT_OF_SCOPE": "L’élément est hors de vos sites.",
+      "REVISION_NOT_PUBLISHED": "La révision du plan n’est pas publiée.",
+      "ITEM_NOT_FOUND": "Une ligne du contrat n’existe pas.",
+      "ITEM_WORK_TYPE_MISMATCH": "Une ligne du contrat n’appartient pas à cette activité.",
+      "FEATURE_ID_REUSED": "L’identifiant de l’élément est déjà utilisé.",
+      "GEOMETRY_KIND_MISMATCH": "La modification ne convient pas à l’élément.",
+      "GEOMETRY_INVALID": "La géométrie n’est pas valide.",
+      "FEATURE_TYPE_NOT_ALLOWED": "Cet élément n’est ni une armoire, ni une chambre, ni une jonction, ni un boîtier.",
+      "GPS_ACCURACY_TOO_LOW": "La position est moins précise que permis.",
+      "CONTRACTOR_LINE_NOT_FOUND": "Le sous-traitant n’est pas inscrit sur cette ligne.",
+      "CONTRACTOR_QUANTITY_EXCEEDED": "La quantité dépasse le reste du sous-traitant. Le responsable doit d’abord augmenter sa quantité ; les quantités de cette page sont actualisées.",
+      "DIMENSIONS_REQUIRED": "Une ligne de terrassement exige longueur, largeur et profondeur.",
+      "DIMENSIONS_NOT_ALLOWED": "Cette ligne ne prend pas de dimensions.",
+      "DRAWING_NOT_FOUND": "Le plan n’existe pas ou n’est pas publié.",
+      "DRAWING_OUT_OF_SCOPE": "Le plan est hors de vos sites.",
+      "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd’hui : enregistrez avec aujourd’hui ou un jour antérieur.",
+      "CONTRACTOR_NOT_REGISTERED_ON_DATE": "Le sous-traitant n’était pas inscrit à cette date : changez la date ou choisissez l’entreprise elle-même.",
+      "CABINET_RECORDED_IN_OTHER_DRAWING": "Des travaux sont déjà enregistrés sur cette armoire dans l’autre plan : enregistrez-les depuis ce plan."
+    },
+    "outbox": {
+      "title": "Enregistrements inachevés",
+      "hint": "Ces enregistrements sont gardés dans ce navigateur et ne sont pas terminés. Réessayez : ils ne sont envoyés qu’une seule fois.",
+      "when": "Enregistré {time}",
+      "photos": "Photos {stored}/{total}",
+      "applied": "Enregistré, photos en cours d’envoi",
+      "notSent": "Pas encore envoyé",
+      "retry": "Réessayer",
+      "retrying": "Envoi…",
+      "discard": "Abandonner",
+      "discardConfirm": "Abandonner cet enregistrement ? Il n’a pas été envoyé : le travail sera perdu.",
+      "discardYes": "Oui, l’abandonner",
+      "discardConfirmMaybe": "Abandonner cet enregistrement ? L’envoi n’est pas terminé : le serveur l’a peut-être déjà reçu. Si oui, les travaux restent enregistrés et seule cette copie est supprimée.",
+      "discardConfirmPhoto": "Abandonner cet enregistrement ? Les travaux sont déjà enregistrés ; la photo qui n’a pas pu être envoyée restera manquante.",
+      "refused": "Refusé par le serveur, gardé ici",
+      "openEdit": "Ouvrir pour modifier",
+      "openEditHint": "Enregistrez ou videz d’abord le formulaire : un enregistrement refusé s’ouvre seulement dans un formulaire vide."
+    }
   }
 }

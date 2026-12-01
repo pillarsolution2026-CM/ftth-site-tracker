@@ -293,7 +293,8 @@
     "contract": "Contract",
     "contractors": "Subcontractors",
     "supervisorSites": "Supervisor sites",
-    "updates": "Recorded work"
+    "updates": "Recorded work",
+    "record": "Record work"
   },
   "supervisorSites": {
     "title": "Sites of the supervisors",
@@ -3866,7 +3867,7 @@
     "showMore": "Show more"
   },
   "updatesList": {
-    "title": "Work recorded on the phones",
+    "title": "Recorded work",
     "hint": "Read only: what the supervisors recorded, as it reached the server.",
     "filter": {
       "status": "Status",
@@ -3889,7 +3890,7 @@
       "supervisor": "Supervisor",
       "workDate": "Work date",
       "received": "Received",
-      "captured": "Recorded on the phone",
+      "captured": "Recorded on the device",
       "workType": "Work type",
       "lines": "Lines",
       "gps": "GPS",
@@ -3917,8 +3918,8 @@
     },
     "noDate": "Not set",
     "flags": {
-      "CLOCK_AHEAD": "Phone clock ahead",
-      "CLOCK_BEHIND": "Phone clock behind",
+      "CLOCK_AHEAD": "Device clock ahead",
+      "CLOCK_BEHIND": "Device clock behind",
       "GPS_FAR": "Far from the element",
       "GPS_MISSING": "No GPS",
       "ITEM_OVERRUN": "Quantity over the work order",
@@ -4415,5 +4416,170 @@
       "item": "Cabinet {cabinet} ({site}): short of {missing} patch cords"
     },
     "missing": "This line has no materials recorded"
+  },
+  "recording": {
+    "title": "Record work",
+    "intro": "Record the work done on site. It is the same system as the phone: what you save here reaches review in the same way.",
+    "unsupported": "This browser cannot keep a recording safe (it has no local storage for unsent saves, or the page is not secure). Open the site over https in an up-to-date browser.",
+    "noPermission": "You cannot record work on this project.",
+    "section": {
+      "drawing": "Site and drawing",
+      "element": "Element",
+      "activity": "Activity",
+      "lines": "Work lines",
+      "details": "Date and notes",
+      "photos": "Photos and location",
+      "review": "Review and save"
+    },
+    "drawing": {
+      "revision": "revision {revNo}",
+      "switching": "Loading the drawing…"
+    },
+    "element": {
+      "mapLabel": "Map of the drawing elements. Drag to move, scroll or use the buttons to zoom, click an element to pick it, or pick it from the list.",
+      "mapHelp": "Arrow keys move, + and − zoom, 0 shows everything.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Show all",
+      "search": "Search by code or type",
+      "list": "Elements of the drawing",
+      "listCount": "Showing {shown} of {total}",
+      "refine": "Only the first {count} are listed: narrow the search.",
+      "none": "This drawing has no elements you can record on.",
+      "noMatch": "No element matches the search.",
+      "selected": "Recording on: {name}",
+      "planningHint": "Planning work is recorded on the drawing itself, without an element.",
+      "asBuilt": "As-Built"
+    },
+    "activity": {
+      "label": "Activity",
+      "fixed": "Planning is recorded under the planning activity."
+    },
+    "lines": {
+      "contract": "Contract {quantity} {unit}, recorded {recorded}",
+      "added": "added {count}",
+      "addTitle": "Add {code}",
+      "add": "Add",
+      "noItems": "No contract lines for this activity.",
+      "path": "Where you are in the groups",
+      "addedTitle": "Lines of this recording",
+      "none": "No lines added yet."
+    },
+    "line": {
+      "performer": "Performed by",
+      "quantity": "Quantity ({unit})",
+      "quantityInvalid": "Type a number above zero with up to 4 decimals",
+      "remove": "Remove",
+      "removeTitle": "Remove {code}"
+    },
+    "photos": {
+      "camera": "Take a photo",
+      "file": "Choose photos",
+      "missing": "Photos still needed: {count}",
+      "taken": "{count} of at most {max} added",
+      "requirement": "{count} needed",
+      "none": "No photos yet.",
+      "list": "Photos of this recording",
+      "preview": "Photo {n}",
+      "remove": "Remove photo {n}",
+      "errors": {
+        "NOT_IMAGE": "This file is not an image.",
+        "DECODE_FAILED": "The browser could not read this image (the format may not be supported).",
+        "TOO_LARGE": "The photo is too large even after shrinking it.",
+        "ENCODE_FAILED": "The photo could not be prepared.",
+        "TOO_MANY": "No more photos can be added to one recording."
+      }
+    },
+    "gps": {
+      "get": "Get my location",
+      "ok": "Location found, accuracy ±{accuracy} m",
+      "denied": "Location permission is off. Allow it in the browser, or save without it (a warning).",
+      "unavailable": "Location is not available on this device.",
+      "none": "No location yet. It is asked once with the first photo.",
+      "distance": "{distance} m from the element"
+    },
+    "problems": {
+      "NO_TARGET": "Pick an element, or the planning button",
+      "NO_ACTIVITY": "Choose the activity",
+      "NO_LINES": "Add at least one line",
+      "QUANTITY_INVALID": "Type a quantity above zero (up to 4 decimals)",
+      "DIMENSIONS_INVALID": "Type length, width and depth above zero (up to 4 decimals)",
+      "CONTRACTOR_QUANTITY_EXCEEDED": "The quantity is above what is left of the contractor: lower it, or ask the manager to raise the contractor's quantity",
+      "MATERIALS": "The materials of this line need correcting",
+      "WORK_DATE_IN_FUTURE": "The work date is after today: pick today or an earlier day",
+      "LABEL_TOO_LONG": "The label is too long",
+      "NOTE_TOO_LONG": "The note is too long",
+      "PHOTOS_MISSING": "The required photos are missing",
+      "PHOTOS_TOO_MANY": "There are too many photos",
+      "WARNINGS_NOT_ACCEPTED": "Accept the warnings first"
+    },
+    "review": {
+      "element": "Element",
+      "activity": "Activity",
+      "counts": "Content",
+      "blocked": "Before saving:",
+      "warnings": "Warnings",
+      "acknowledge": "I understand the warnings and want to save",
+      "save": "Save",
+      "saving": "Saving…"
+    },
+    "result": {
+      "sent": "Saved and sent.",
+      "viewUpdates": "See it in the recorded work",
+      "queued": "Saved in this browser but not finished: {reason} It is listed under unfinished saves, where you can retry it.",
+      "rejected": "The server did not accept the recording: {message} Correct it and save again; nothing was recorded.",
+      "failed": "The server could not take the recording: {message} Nothing was recorded; the form is kept.",
+      "invalid": "The recording is not valid. Check the form and try again.",
+      "storage": "This browser could not store the recording, so nothing was sent."
+    },
+    "wait": {
+      "network": "There is no connection.",
+      "server": "The server is busy or not available.",
+      "session": "The session ended: sign in again."
+    },
+    "failed": {
+      "photo": "The server refused a photo."
+    },
+    "rejection": {
+      "OP_ID_REUSED": "The recording number clashes with an earlier one.",
+      "PHOTO_ID_REUSED": "A photo number clashes with another recording.",
+      "FEATURE_NOT_FOUND": "The element does not exist.",
+      "FEATURE_OUT_OF_SCOPE": "The element is outside your sites.",
+      "REVISION_NOT_PUBLISHED": "The design revision is not published.",
+      "ITEM_NOT_FOUND": "A contract line does not exist.",
+      "ITEM_WORK_TYPE_MISMATCH": "A contract line does not belong to this activity.",
+      "FEATURE_ID_REUSED": "The element id is already used.",
+      "GEOMETRY_KIND_MISMATCH": "The edit does not fit the element.",
+      "GEOMETRY_INVALID": "The geometry is not valid.",
+      "FEATURE_TYPE_NOT_ALLOWED": "This element is not a cabinet, handhole, manhole, joint or box.",
+      "GPS_ACCURACY_TOO_LOW": "The location is less accurate than allowed.",
+      "CONTRACTOR_LINE_NOT_FOUND": "The contractor is not registered on this line.",
+      "CONTRACTOR_QUANTITY_EXCEEDED": "The quantity is above what is left of the contractor. The manager must raise the contractor's quantity first; the quantities on this page are now refreshed.",
+      "DIMENSIONS_REQUIRED": "A digging line needs length, width and depth.",
+      "DIMENSIONS_NOT_ALLOWED": "This line takes no dimensions.",
+      "DRAWING_NOT_FOUND": "The drawing does not exist or is not published.",
+      "DRAWING_OUT_OF_SCOPE": "The drawing is outside your sites.",
+      "WORK_DATE_IN_FUTURE": "The work date is after today: record it with today or an earlier day.",
+      "CONTRACTOR_NOT_REGISTERED_ON_DATE": "The contractor was not registered on that date: change the date or pick the company itself.",
+      "CABINET_RECORDED_IN_OTHER_DRAWING": "Work is already recorded on this cabinet in the other drawing: record its work from that drawing."
+    },
+    "outbox": {
+      "title": "Unfinished saves",
+      "hint": "These saves were kept in this browser and are not finished yet. Retry them; they are sent exactly once.",
+      "when": "Saved {time}",
+      "photos": "Photos {stored}/{total}",
+      "applied": "Recorded, photos still uploading",
+      "notSent": "Not sent yet",
+      "retry": "Retry",
+      "retrying": "Sending…",
+      "discard": "Discard",
+      "discardConfirm": "Discard this save? It was not sent, so the work is lost.",
+      "discardYes": "Yes, discard it",
+      "discardConfirmMaybe": "Discard this save? It did not finish sending, so the server may already have received it. If it did, the work stays recorded and only this copy is dropped.",
+      "discardConfirmPhoto": "Discard this save? The work is already recorded; the photo that could not be uploaded will stay missing.",
+      "refused": "Refused by the server, kept here",
+      "openEdit": "Open for editing",
+      "openEditHint": "Save or clear the form first: a refused save opens only into an empty form."
+    }
   }
 }
