@@ -43,6 +43,9 @@ export function usePhotos({ codec, now, uuid }: Deps) {
   const [processing, setProcessing] = useState(0);
   const held = useRef<FormPhoto[]>([]);
 
+  /** Moves on when the form is emptied: a photo still being processed then is dropped. */
+  const generation = useRef(0);
+
   const commit = useCallback((next: FormPhoto[]) => {
     held.current = next;
     setPhotos(next);
@@ -57,10 +60,17 @@ export function usePhotos({ codec, now, uuid }: Deps) {
   );
 
   const add = useCallback(
-    async (files: readonly File[], requirementKey: string | null, context: PhotoAddContext) => {
+    async (
+      files: readonly File[],
+      requirementKey: string | null,
+      asked: Promise<PhotoAddContext>,
+    ) => {
       if (!codec) return;
       setFailures([]);
+      const mine = generation.current;
+      const context = await asked;
       for (const file of files) {
+        if (mine !== generation.current) return;
         if (held.current.length >= EXECUTION_LIMITS.maxPhotosPerUpdate) {
           setFailures((current) => [...current, { name: file.name, code: 'TOO_MANY' }]);
           continue;
@@ -79,6 +89,7 @@ export function usePhotos({ codec, now, uuid }: Deps) {
             },
             codec,
           );
+          if (mine !== generation.current) return;
           const previewUrl = URL.createObjectURL(processed.blob);
           commit([...held.current, { ...processed, id: uuid(), requirementKey, previewUrl }]);
         } catch (error) {
@@ -119,6 +130,7 @@ export function usePhotos({ codec, now, uuid }: Deps) {
   );
 
   const clear = useCallback(() => {
+    generation.current += 1;
     for (const photo of held.current) URL.revokeObjectURL(photo.previewUrl);
     commit([]);
     setFailures([]);

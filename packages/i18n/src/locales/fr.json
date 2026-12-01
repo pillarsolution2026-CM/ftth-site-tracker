@@ -4420,6 +4420,7 @@
   "recording": {
     "title": "Enregistrer des travaux",
     "intro": "Enregistrez les travaux faits sur site. C’est le même système que le téléphone : ce que vous enregistrez ici arrive à la revue de la même façon.",
+    "confirmLoss": "Les lignes et photos ajoutées seront effacées. Continuer ?",
     "unsupported": "Ce navigateur ne peut pas garder un enregistrement en sécurité (pas de stockage local pour les envois en attente, ou page non sécurisée). Ouvrez le site en https dans un navigateur récent.",
     "noPermission": "Vous ne pouvez pas enregistrer de travaux sur ce projet.",
     "section": {

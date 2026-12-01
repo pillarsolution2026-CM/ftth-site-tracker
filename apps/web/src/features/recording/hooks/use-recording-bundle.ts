@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { errorCodeOf } from '@/shared/api/bff-client';
 import { useRecordingBundleQuery, useRefreshBundle } from '../api/queries';
 import type { RecordingApi } from '../api/recording-api';
@@ -25,6 +25,14 @@ export function useRecordingBundle(api: RecordingApi, projectId: string) {
     () => (bundle ? mapFeatures(bundle.features, bundle.asBuilt) : []),
     [bundle],
   );
+
+  // The server found no General to open: take the first drawing, as the phone does.
+  const fallback = sites[0] ? defaultDrawingOfSite(sites[0]) : null;
+  const opening =
+    picked === null && bundle?.revision === null ? (fallback?.drawingId ?? null) : null;
+  useEffect(() => {
+    if (opening !== null) setPicked(opening);
+  }, [opening]);
 
   return {
     bundle,

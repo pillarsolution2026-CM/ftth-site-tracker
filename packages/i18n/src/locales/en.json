@@ -4420,6 +4420,7 @@
   "recording": {
     "title": "Record work",
     "intro": "Record the work done on site. It is the same system as the phone: what you save here reaches review in the same way.",
+    "confirmLoss": "The lines and photos you added will be cleared. Continue?",
     "unsupported": "This browser cannot keep a recording safe (it has no local storage for unsent saves, or the page is not secure). Open the site over https in an up-to-date browser.",
     "noPermission": "You cannot record work on this project.",
     "section": {

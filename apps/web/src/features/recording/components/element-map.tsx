@@ -155,7 +155,7 @@ export function ElementMap({ features, selectedId, onPick }: Props) {
               paintOrder="stroke"
               direction="ltr"
             >
-              {selected.code ?? selected.type}
+              {selected.code ?? t(`featureType.${selected.type}`)}
             </text>
           ) : null}
         </svg>

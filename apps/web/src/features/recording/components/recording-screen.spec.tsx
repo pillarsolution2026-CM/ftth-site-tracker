@@ -431,6 +431,31 @@ describe('the recording screen (ADR-067)', () => {
     expect(await screen.findByText(/No drawings are published/i)).toBeInTheDocument();
   });
 
+  it('opens the first drawing when the server found no General to open', async () => {
+    const ctx = setup({ bundle: makeBundle({ revision: null, features: [] }) });
+    await waitFor(() => expect(ctx.calls.bootstrap).toHaveLength(2));
+    expect(ctx.calls.bootstrap[0]).toBeNull();
+    expect(ctx.calls.bootstrap[1]).not.toBeNull();
+  });
+
+  it('asks before another element drops the lines and photos, and asks for a new GPS fix', async () => {
+    const position = vi.fn(async () => FIX);
+    const ctx = setup({ position });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fillPipe(ctx);
+    await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByAltText('Photo 1')).toBeInTheDocument();
+    expect(screen.getByText(/Recording on: Route R-100/)).toBeInTheDocument();
+    confirm.mockReturnValue(true);
+    await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
+    expect(screen.getByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
+    expect(screen.queryByAltText('Photo 1')).not.toBeInTheDocument();
+    await addPhoto(ctx);
+    expect(position).toHaveBeenCalledTimes(2);
+    confirm.mockRestore();
+  });
+
   it('lists the elements in a searchable list that picks like the map', async () => {
     const ctx = setup();
     const search = await screen.findByLabelText('Search by code or type');

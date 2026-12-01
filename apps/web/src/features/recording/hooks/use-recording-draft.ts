@@ -60,7 +60,7 @@ export function useRecordingDraft(catalog: readonly CatalogItem[], today: string
       setDropped(next.dropped);
       setDraft(next.draft);
     },
-    setLabel: (label: string) => update((current) => ({ ...current, label, acknowledged: [] })),
+    setLabel: (label: string) => update((current) => ({ ...current, label })),
     setNote: (note: string) => update((current) => ({ ...current, note })),
     acknowledge: (warnings: readonly ClientWarning[]) =>
       update((current) => acknowledge(current, warnings)),

@@ -44,7 +44,13 @@ interface Props {
 /** One page: site › drawing › element › activity › lines (with materials) › date › photos › save. */
 export function RecordingScreen({ projectId, services, identity }: Props) {
   const { t, locale } = useI18n();
-  const m = useRecordingScreen({ projectId, services, identity });
+  const m = useRecordingScreen({
+    projectId,
+    services,
+    identity,
+    confirmLoss: () => window.confirm(t('recording.confirmLoss')),
+    typeName: (type) => t(`featureType.${type}`),
+  });
   const { bundle, draft, form } = m;
 
   const header = (
@@ -124,8 +130,8 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
           features={m.source.features}
           selectedId={m.feature?.id ?? null}
           planningSelected={planning}
-          onPick={form.pickFeature}
-          onPlanning={form.pickPlanning}
+          onPick={m.pickFeature}
+          onPlanning={m.pickPlanning}
         />
         {draft.target ? (
           <p className="mt-2 mb-0 font-semibold" data-selected-element>

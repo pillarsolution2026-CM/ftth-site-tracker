@@ -925,3 +925,16 @@ Today they are typed by hand in Word.
 **Contracts:** `materials/installed-materials.ts`, `UpdateLineInput.materials`, `OfflineBundle.materials`, the correction's `materials`. Migration 0041.
 
 **Consequences:** the phone screen follows when Android is reopened; the server needs no change for it.
+
+## ADR-067: the web recording screen — Accepted (owner «نفذ», 2026-11-30)
+**Context:** ADR-066 made recording one operation for the phone and the web; the web needs its screen.
+
+**Decision:**
+- The web uses the phone's contract unchanged (`sync/bootstrap`, `sync/push`, `sync/photos`), with the phone's rules: the same steps, `execution:write`, a supervisor in his sites, at least one photo, GPS warnings accepted before saving. Lines carry their materials; the old `material` lines are never sent from the web.
+- The BFF exposes exactly those routes; a raw body is accepted only on the photo chunk, same origin.
+- **Outbox in the browser:** the operation and its photos are stored (IndexedDB, per user and project) before the push and removed when it is applied and every photo stored. A retry keeps its `clientOpId`; a refused save is corrected under new ids. A browser without storage or over plain http cannot record.
+- **Photos:** resized and watermarked as on the phone. A picked file keeps its own time; the GPS fix is put on a photo only when the file is at most 5 minutes old.
+- Another element or drawing starts a new recording (after a confirmation): the photos carry the old element in their watermark, and the GPS fix is asked again.
+- GPS distance on the screen is measured to the approved As-Built geometry when there is one; the server's own flag is unchanged.
+
+**Consequences:** no migration, no API change.

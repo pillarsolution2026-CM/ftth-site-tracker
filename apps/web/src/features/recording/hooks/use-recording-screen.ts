@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { workDayOf, type PhotoRequirement } from '@ftth/shared';
+import { workDayOf, type FeatureType, type PhotoRequirement } from '@ftth/shared';
 import type { RecordingServices } from '../api/browser-services';
 import { elementOfTarget, groupedLinesFor, itemsForActivity, usesGroups } from '../model/group-nav';
 import { draftOfEntry, photosOfEntry } from '../model/entry-edit';
@@ -31,12 +31,15 @@ interface Args {
   projectId: string;
   services: RecordingServices;
   identity: RecordingIdentity;
+  /** Asks before lines or photos of the form are dropped. */
+  confirmLoss: () => boolean;
+  typeName: (type: FeatureType) => string;
 }
 
 const NO_REQUIREMENTS: PhotoRequirement[] = [{ key: 'general', minCount: 1 }];
 
 /** The whole recording screen as one view model: the bundle, the form, the photos, the outbox. */
-export function useRecordingScreen({ projectId, services, identity }: Args) {
+export function useRecordingScreen({ projectId, services, identity, confirmLoss, typeName }: Args) {
   const source = useRecordingBundle(services.api, projectId);
   const { bundle, features } = source;
   const today = workDayOf(services.now());
@@ -114,6 +117,7 @@ export function useRecordingScreen({ projectId, services, identity }: Args) {
   const clearForm = () => {
     form.reset();
     photos.clear();
+    gps.reset();
     setAttempted(false);
     setReplacingId(null);
   };
@@ -125,7 +129,7 @@ export function useRecordingScreen({ projectId, services, identity }: Args) {
     bundle,
     drawingId: source.drawing?.drawingId ?? bundle?.revision?.drawingId ?? null,
     feature,
-    elementLabel: feature ? `${feature.type} ${feature.code ?? ''}`.trim() : null,
+    elementLabel: feature ? (feature.code ?? typeName(feature.type)) : null,
     draft,
     photos: photos.photos,
     requirements,
@@ -150,18 +154,24 @@ export function useRecordingScreen({ projectId, services, identity }: Args) {
 
   const addPhotos = async (files: readonly File[], requirementKey: string | null) => {
     // The first photo asks for the position once, so it can go into the watermark.
-    const fix = gps.fix ?? (gps.status === 'idle' ? await gps.request() : null);
-    await photos.add(files, requirementKey, {
-      gps: fix,
+    const context = async () => ({
+      gps: gps.fix ?? (gps.status === 'idle' ? await gps.request() : null),
       featureType: feature?.type ?? 'planning',
       featureCode: feature?.code ?? null,
       author: identity.displayName,
     });
+    await photos.add(files, requirementKey, context());
   };
 
-  const switchDrawing = (action: () => void) => {
-    action();
+  /**
+   * Another drawing or element starts a new recording: the lines go, and so do the photos (their
+   * watermark names the old element) and the fix. Asked first when there is something to lose.
+   */
+  const startOver = (action: () => void) => {
+    const work = draft.lines.length + photos.photos.length + photos.processing > 0;
+    if (submit.saving || (work && !confirmLoss())) return;
     clearForm();
+    action();
   };
 
   return {
@@ -196,6 +206,12 @@ export function useRecordingScreen({ projectId, services, identity }: Args) {
       if (!blocked) void submit.save();
     },
     addPhotos,
+    pickFeature: (picked: { id: string; code: string | null }) => {
+      if (!source.switching && picked.id !== feature?.id) startOver(() => form.pickFeature(picked));
+    },
+    pickPlanning: () => {
+      if (!source.switching && target?.kind !== 'planning') startOver(form.pickPlanning);
+    },
     /**
      * A refused entry back into an EMPTY form (right drawing picked): a save then carries a new
      * clientOpId and new photo ids, and the entry goes only once the new one is stored.
@@ -211,8 +227,8 @@ export function useRecordingScreen({ projectId, services, identity }: Args) {
       setReplacingId(entry.id);
     },
     canOpenForEdit: !dirty,
-    selectDrawing: (id: string) => switchDrawing(() => source.selectDrawing(id)),
-    selectSite: (id: string | null) => switchDrawing(() => source.selectSite(id)),
+    selectDrawing: (id: string) => startOver(() => source.selectDrawing(id)),
+    selectSite: (id: string | null) => startOver(() => source.selectSite(id)),
   };
 }
 
