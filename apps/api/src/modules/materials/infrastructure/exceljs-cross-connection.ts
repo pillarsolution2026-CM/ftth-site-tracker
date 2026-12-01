@@ -284,7 +284,7 @@ const fillOf = (argb: string): ExcelJS.Fill => ({
 export const FIELD_LABELS: Readonly<Record<CrossConnectionField, string>> = {
   cabinet_gps: 'موقع الكابينة (GPS)',
   feeder_cable: 'كابل التغذية',
-  feeder_bundle: 'باندل التغذية',
+  feeder_bundle: 'الباندل الرئيسي للكابينة',
   odf1: 'ODF1',
   odf2: 'ODF2',
   lgx: 'مقسم الكابينة LGX',
@@ -310,7 +310,7 @@ export const REASON_LABELS: Readonly<Record<CrossConnectionReason, string>> = {
   too_many_cores: 'شعيرات الكابل أكثر من بورتات الكاسيت',
   no_tube_colour: 'لون الأنبوب غير مُسجَّل على البوكس',
   no_bundle_number: 'رقم الباندل غير مُسجَّل على البوكس',
-  bundle_not_recorded: 'لا يوجد باندل مُسجَّل بهذا الرقم في الكابينة',
+  bundle_not_recorded: 'لا يوجد باندل معتمد بهذا الرقم في الكابينة',
 };
 
 const MISSING_COLUMNS = [

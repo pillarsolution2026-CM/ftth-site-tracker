@@ -676,6 +676,16 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **One recording, part 2 not checked:** a real camera and a real GPS fix, EXIF rotation, staging.
 - **One recording, part 2 limit:** an element added by As-Built (not in the design) cannot be picked; a retry is a button, not automatic.
 - **Build warning (for the security review):** `next build` warned in an agent's run that Next 16.4.3 has a known vulnerability; not upgraded.
-- **Next:** 7-D.
+- **One recording, part 2 merged:** PR #94 (merge c4a7905), on staging, 2026-12-01.
+- **Done (part 7-D, the cross-connection sheet; ADR-068; branch `feat/phase5-cross-connection`):**
+  - Contracts and port rules in `materials/cross-connection.ts`; no migration.
+  - API: the list of cabinets with what is missing, and the Excel sheet of a cabinet, read live from the accepted lines; a supervisor only his sites. The takeoff sheets share the route-end reading (`db/route-ends.ts`).
+  - Web: «الكروس كونكشن» page (cabinets, missing list with the reviewer's comment, search and reason filter, download); ar / en / fr.
+- **Part 7-D checked locally:** the page as a supervisor at phone width, the download through the BFF, the file opened in real Excel.
+- **Part 7-D not checked:** staging, a real published drawing.
+- **Part 7-D limit:** the phone does not record materials yet, so their columns come from web recordings only; boxes added by As-Built are not in the sheet.
+- **Part 7-D tests:** shared, API unit and web suites; `cross-connection.int-spec.ts` 12 passed.
+- **Found (for the security review):** Next 16.4.3 has 7 published advisories (medium), fixed in 16.4.5; `next build` and `next dev` stop once with this message in an agent's run. Not upgraded.
+- **Next:** staging trials, then the security review.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

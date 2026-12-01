@@ -170,7 +170,7 @@ export function CrossConnectionView({
           <p className="m-0 text-sm">{t('crossConnection.hint')}</p>
         </div>
         {state.loaded && state.total > 0 ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="flex max-w-full flex-wrap gap-3">
             <Input
               id="cc-search"
               type="search"
@@ -180,6 +180,7 @@ export function CrossConnectionView({
             />
             <Select
               id="cc-reason"
+              className="w-full max-w-[calc(100vw-2rem)]"
               label={t('crossConnection.reasonFilter')}
               value={state.reason}
               onChange={(event) => {
