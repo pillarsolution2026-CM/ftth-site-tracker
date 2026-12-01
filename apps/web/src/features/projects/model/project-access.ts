@@ -40,6 +40,7 @@ export interface NavItem {
     | 'asbuilt'
     | 'record'
     | 'updates'
+    | 'crossConnection'
     | 'supervisorSites';
   labelKey: MessageKey;
   /** Path below `/{locale}/projects/{projectId}`. */
@@ -83,6 +84,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'updates',
     labelKey: 'nav.updates',
     segment: 'updates',
+    permission: 'execution:read',
+  },
+  // ADR-068: the cross-connection sheet of each cabinet, read live (a supervisor: his sites only).
+  {
+    id: 'crossConnection',
+    labelKey: 'nav.crossConnection',
+    segment: 'cross-connection',
     permission: 'execution:read',
   },
   // Phase 4: review of the As-Built edits recorded on the phones (and the DXF export).
