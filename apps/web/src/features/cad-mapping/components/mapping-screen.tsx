@@ -104,6 +104,7 @@ export function MappingScreen({
             view={screen.view}
             drawingKind={cadFile.data?.drawingKind ?? null}
             drawing={drawing.data ?? null}
+            extents={cadFile.data?.extents ?? null}
             canWrite={screen.canWrite}
             canBuild={screen.canBuild && !superseded}
             saving={screen.saving}

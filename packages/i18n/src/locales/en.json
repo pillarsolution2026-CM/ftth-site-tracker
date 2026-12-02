@@ -1023,6 +1023,7 @@
         "hint": "Check the drawing against the map. The tools adjust the placement by hand, on top of the points.",
         "unavailable": "The map cannot be shown in this browser (WebGL is off). The points and errors above still apply.",
         "truncated": "Only the first {count} route lines are shown.",
+        "zoomToDrawing": "Zoom to drawing",
         "tool": "Hand tool",
         "tools": {
           "none": "Pan the map",

@@ -27,6 +27,12 @@ import type { PlacementPreview } from '../model/placement-preview';
 
 const WORKER_URL = '/maplibre-gl-worker.mjs';
 
+/** Four corners around a frame: the «وصّلني للرسمة» control's icon. */
+const ZOOM_TO_DRAWING_ICON =
+  '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="margin:auto">' +
+  '<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="#333" stroke-width="2"/>' +
+  '<rect x="7" y="7" width="6" height="6" fill="#333"/></svg>';
+
 export type HandTool = 'none' | 'move' | 'rotate' | 'scale';
 const TOOLS: readonly HandTool[] = ['none', 'move', 'rotate', 'scale'];
 
@@ -230,6 +236,7 @@ function MapView({
   const { t } = useI18n();
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<MapLibreMap | null>(null);
+  const toDrawing = useRef<HTMLButtonElement | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   // Fit the view again whenever the set of control points changes (a placed drawing moves far).
   const fittedFor = useRef<string | null>(null);
@@ -262,6 +269,27 @@ function MapView({
           zoom: 5,
         });
         instance.addControl(new maplibre.NavigationControl({ showCompass: false }));
+        // «وصّلني للرسمة»: under + / −, fits the view to the drawing's extents as placed now.
+        instance.addControl({
+          onAdd: (target) => {
+            const group = document.createElement('div');
+            group.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.innerHTML = ZOOM_TO_DRAWING_ICON;
+            button.addEventListener('click', () => {
+              const bounds = live.current.preview.drawingBounds;
+              if (bounds) target.fitBounds(bounds, { padding: 40, maxZoom: 18 });
+            });
+            group.appendChild(button);
+            toDrawing.current = button;
+            return group;
+          },
+          onRemove: () => {
+            toDrawing.current?.parentElement?.remove();
+            toDrawing.current = null;
+          },
+        });
         instance.on('load', () => {
           if (!instance) return;
           const colours = themeColours();
@@ -345,6 +373,16 @@ function MapView({
       instance.fitBounds(preview.bounds, { padding: 40, duration: 0, maxZoom: 18 });
     }
   }, [preview, state, fitKey]);
+
+  const drawingLabel = t('mapping.placement.map.zoomToDrawing');
+  const hasDrawing = preview.drawingBounds !== null;
+  useEffect(() => {
+    const button = toDrawing.current;
+    if (!button) return;
+    button.title = drawingLabel;
+    button.setAttribute('aria-label', drawingLabel);
+    button.disabled = !hasDrawing;
+  }, [drawingLabel, hasDrawing, state]);
 
   useEffect(() => {
     const instance = map.current;

@@ -1023,6 +1023,7 @@
         "hint": "Vérifiez le dessin sur la carte. Les outils ajustent le placement à la main, après les points.",
         "unavailable": "La carte ne peut pas s'afficher dans ce navigateur (WebGL désactivé). Les points et écarts ci-dessus restent valables.",
         "truncated": "Seules les {count} premières lignes de parcours sont affichées.",
+        "zoomToDrawing": "Aller au dessin",
         "tool": "Outil manuel",
         "tools": {
           "none": "Déplacer la carte",

@@ -24,6 +24,42 @@ export interface PlacementPreview {
   bounds: [number, number, number, number] | null;
   /** Centre of the placed drawing in the project CRS: the pivot of the Rotate / Scale tools. */
   centre: Point | null;
+  /** [west, south, east, north] of the CAD file's extents as placed now; null without extents. */
+  drawingBounds: [number, number, number, number] | null;
+}
+
+/** Drawing extents in drawing units (the CAD file's `extents`). */
+export interface DrawingExtents {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * The CAD file's extents as currently placed, in Lon/Lat: the four corners go through the same
+ * solution as the preview (scale, turn, move), then to WGS84. Null without usable extents.
+ */
+export function extentBounds(
+  extents: DrawingExtents | null | undefined,
+  solution: PlacementSolution,
+  projectEpsg: number,
+): [number, number, number, number] | null {
+  if (!extents) return null;
+  const { minX, minY, maxX, maxY } = extents;
+  if (![minX, minY, maxX, maxY].every(Number.isFinite) || minX > maxX || minY > maxY) return null;
+  const toLonLat = projectToLonLat(projectEpsg);
+  const box = new Bounds();
+  for (const [x, y] of [
+    [minX, minY],
+    [maxX, minY],
+    [maxX, maxY],
+    [minX, maxY],
+  ] as const) {
+    const [lon, lat] = toLonLat(solution.toProject({ x, y }));
+    if (Number.isFinite(lon) && Number.isFinite(lat)) box.add(lon, lat);
+  }
+  return box.value();
 }
 
 /**
@@ -35,6 +71,7 @@ export function placementPreview(
   points: readonly ControlPoint[],
   solution: PlacementSolution,
   projectEpsg: number,
+  extents: DrawingExtents | null = null,
 ): PlacementPreview {
   const toLonLat = projectToLonLat(projectEpsg);
   const box = new Bounds();
@@ -96,6 +133,7 @@ export function placementPreview(
     points: { type: 'FeatureCollection', features: pointFeatures },
     bounds: box.value(),
     centre: placedBox.centre(),
+    drawingBounds: extentBounds(extents, solution, projectEpsg),
   };
 }
 

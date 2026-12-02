@@ -2,7 +2,7 @@ import type { PlacementDrawing } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import { mappingView } from './mapping-fixtures';
 import { initialPlacementState, solveState } from './placement-form';
-import { placementPreview } from './placement-preview';
+import { extentBounds, placementPreview } from './placement-preview';
 
 const EPSG = 32636;
 const drawing: PlacementDrawing = {
@@ -69,5 +69,51 @@ describe('placementPreview', () => {
     const preview = placementPreview(null, [], solved.solution, EPSG);
     expect(preview.bounds).toBeNull();
     expect(preview.centre).toBeNull();
+  });
+});
+
+describe('extentBounds', () => {
+  const point = {
+    id: 'P1',
+    drawing: { x: 100, y: 200 },
+    handle: 'C1',
+    label: '1-7',
+    lat: 30.984506906326853,
+    lon: 32.78324905782938,
+    source: 'typed' as const,
+    excluded: false,
+  };
+  const solve = () => {
+    const state = { ...initialPlacementState(mappingView()), points: [point] };
+    const solved = solveState(state, EPSG, 1);
+    if (!solved.ok) throw new Error('expected a solution');
+    return solved.solution;
+  };
+
+  it('puts the extents where the placement puts the drawing, in Lon/Lat', () => {
+    const solution = solve();
+    const bounds = extentBounds({ minX: 100, minY: 200, maxX: 300, maxY: 400 }, solution, EPSG);
+    if (!bounds) throw new Error('expected bounds');
+    const [west, south, east, north] = bounds;
+    // A pure shift: the lower-left corner sits on the point (within ~1 m of grid convergence).
+    expect(west).toBeCloseTo(point.lon, 4);
+    expect(south).toBeCloseTo(point.lat, 4);
+    expect(east).toBeGreaterThan(west);
+    expect(north).toBeGreaterThan(south);
+    const preview = placementPreview(null, [point], solution, EPSG, {
+      minX: 100,
+      minY: 200,
+      maxX: 300,
+      maxY: 400,
+    });
+    expect(preview.drawingBounds).toEqual(bounds);
+  });
+
+  it('is null without usable extents', () => {
+    const solution = solve();
+    expect(extentBounds(null, solution, EPSG)).toBeNull();
+    expect(extentBounds({ minX: 5, minY: 0, maxX: 1, maxY: 1 }, solution, EPSG)).toBeNull();
+    expect(extentBounds({ minX: NaN, minY: 0, maxX: 1, maxY: 1 }, solution, EPSG)).toBeNull();
+    expect(placementPreview(null, [], solution, EPSG).drawingBounds).toBeNull();
   });
 });

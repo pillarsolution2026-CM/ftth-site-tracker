@@ -14,7 +14,7 @@ import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import type { GeneralCabinetsState } from '../hooks/use-general-cabinets';
 import { useMappingForm } from '../hooks/use-mapping-form';
-import { placementPreview } from '../model/placement-preview';
+import { placementPreview, type DrawingExtents } from '../model/placement-preview';
 import { CrsPanel } from './crs-panel';
 import { PlacementMap } from './placement-map';
 import { PlacementPanel } from './placement-panel';
@@ -26,6 +26,8 @@ export interface MappingEditorProps {
   drawingKind?: DrawingKind | null;
   /** Items and route lines in drawing units for placing the drawing (ADR-035); null while loading. */
   drawing: PlacementDrawing | null;
+  /** The CAD file's extents in drawing units: «وصّلني للرسمة» on the preview map. */
+  extents?: DrawingExtents | null;
   /** `cad_files:write` */
   canWrite: boolean;
   /** `design:write` */
@@ -57,6 +59,7 @@ export function MappingEditor({
   onReload,
   drawingKind = null,
   cabinets = null,
+  extents = null,
 }: MappingEditorProps) {
   const { t } = useI18n();
   const form = useMappingForm(view, drawingKind);
@@ -70,9 +73,10 @@ export function MappingEditor({
             form.state.placement.points,
             form.solved.solution,
             form.projectEpsg,
+            extents,
           )
         : null,
-    [drawing, form.state.placement.points, form.solved, form.projectEpsg],
+    [drawing, form.state.placement.points, form.solved, form.projectEpsg, extents],
   );
 
   // The suggested points go into the form once; the PM saves as usual.
