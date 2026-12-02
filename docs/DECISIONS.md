@@ -999,3 +999,29 @@ Today they are typed by hand in Word.
 **Contracts:** `execution.schemas.ts` (`UpdateLineReviewSchema`, `SyncLineMaterialSchema`), `sync.schemas.ts` (`CorrectLineOpSchema`, op kind, refusal codes). Migration 0043.
 
 **Consequences:** a returned line is listed on the phone only under an update saved on that phone (the list is the phone's outbox); an update recorded on the web or another phone is corrected on the web. The web endpoint is unchanged.
+
+## ADR-072: the supervisor app also runs as a web app (PWA) for iPhone, the Android app stays — Accepted (owner «نفذ ولكن مع الاحتفاظ برضه بلينك تطبيق الاندرويد والمستخدم يبقى ليه الحرية فى الاختيار», 2026-12-02)
+**Context:** some supervisors use iPhones. A native iOS build needs an Apple Developer account (99 $ a year) and TestFlight. The web «سجّل شغل» screen (ADR-067) records work but has no As-Built tools, and the owner said an iPhone supervisor **must edit routes**. The phone app (`apps/mobile`) is Expo + react-native-web, its database already runs on LokiJS in the tests, and its drawing and As-Built tools are `react-native-svg` over `@ftth/geo`.
+
+**Decision:**
+- **The same app, built for the web.** `expo export --platform web` of `apps/mobile` is the PWA. No second code base: every screen, rule, sync op and As-Built tool is the phone's own. Only the pieces a browser lacks get a web twin next to them (`*.web.ts`, picked by Metro for web only; Android is unchanged):
+  - database: WatermelonDB on LokiJS with incremental IndexedDB, same schema and migrations;
+  - files and photos: IndexedDB (`files.web.ts`), still sealed with the device key (ADR-025);
+  - secure storage (tokens, language, device id, data key): IndexedDB. **Weaker than the OS keystore**: the key sits in the same browser profile as the data it seals, so on the web the seal protects against a copied export, not against someone who holds the unlocked phone;
+  - photo: the browser's camera through a file input with `capture`, resized and watermarked on a canvas (`usePhotoCapture.web.tsx`), the same lines, size and JPEG quality; hash over the exact bytes sent;
+  - API URL: `EXPO_PUBLIC_API_URL` when set at build, else `https://api.<host>` of the page (staging → `api.staging.ftthtracker.projectflow.site`, production → `api.ftthtracker.projectflow.site`), so one image serves both.
+- **Where it lives:** `https://<web domain>/field/` (Expo `experiments.baseUrl`). The web image builds it into `apps/web/public/field`; Next.js serves its files and sends every other `/field/…` path to its `index.html`. Same origin as the web, so the API's CORS already allows it; no DNS, no Caddy change.
+- **PWA:** a manifest (standalone, portrait, RTL, Arabic name), icons, iOS meta tags (`apple-mobile-web-app-capable`, touch icon), and a service worker that keeps the app shell and its hashed files so the app opens with no network. The drawing and the work are in IndexedDB (as on the phone).
+- **The choice stays with the user:** the login page offers both: «تطبيق أندرويد» (the APK, ADR as before) and «نسخة الويب (آيفون أو أي جهاز)» with the steps to add it to the home screen. Neither is pushed on anyone.
+
+**Limits (iOS, not ours):** sync runs only while the app is open (no background sync in Safari); the supervisor opens it when the network is back, and the pending count is shown. Data is kept only when the app is **added to the home screen** (Safari may clear a site's storage after days without a visit). GPS and camera work while the app is open. Performance on a large drawing is to be measured.
+
+**Found while trying it in a browser, fixed for the phone too (same code):**
+- The drawing re-fitted ("عرض الكل") whenever its area changed size — the element card showing under it is enough — so the element slipped from under the crosshair and the pan was lost. Now it fits once per drawing; a size change keeps the point under the crosshair and the scale.
+- Moves arriving faster than renders lost part of a drag (drawing and As-Built). Each step now builds on the last one emitted.
+- The drawing's top buttons were one row: on a phone-width screen «عرض الكل» was cut and «وضع As-Built» fell off the screen. The row wraps.
+- **A supervisor who opened the app with no network was sent to the sign-in screen** (only a contractor's saved answer opened offline, ADR-053). The profile of the last online start is now kept sealed with the device key for 7 days (TUNABLE, like the contractor's) and opens the app offline only for the user of the stored session; it is wiped on sign-out and when the server ends the session. This is also Phase 3's "restart in airplane mode" step.
+- A screen opened straight from its address (a reload on the web) went nowhere on save or back: it now returns to the project's drawing.
+- On the web the language direction applies at once; no "restart the app" message.
+
+**Consequences:** the Android app and its EAS builds are unchanged except for the fixes above (they ship as an EAS Update, JS only). The web image build installs and exports the mobile app (slower build). A native iOS build (TestFlight) stays possible later on the same code. The As-Built panel is at most 35 % of the screen height on short screens.

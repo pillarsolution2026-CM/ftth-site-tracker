@@ -1,9 +1,9 @@
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../../../shared/config/env';
 import { deviceVault } from '../../../shared/crypto/device-key';
+import { getSecureValue, setSecureValue } from '../../../shared/storage/secure-kv';
 import { deleteText, readFileBytes, readText, writeText } from '../../../shared/device/files';
 import { authApi } from '../../auth/api/default-api';
 import { nativeDatabase } from '../db/native-database';
@@ -12,10 +12,10 @@ import type { FieldDeps } from './FieldProvider';
 const DEVICE_ID_KEY = 'ftth.device_id';
 
 async function deviceId(): Promise<string> {
-  const stored = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+  const stored = await getSecureValue(DEVICE_ID_KEY);
   if (stored) return stored;
   const created = Crypto.randomUUID();
-  await SecureStore.setItemAsync(DEVICE_ID_KEY, created);
+  await setSecureValue(DEVICE_ID_KEY, created);
   return created;
 }
 

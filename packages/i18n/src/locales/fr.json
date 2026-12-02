@@ -31,10 +31,15 @@
     "projects": "Vos projets",
     "signingIn": "Connexion…",
     "mobileApp": {
-      "title": "Application superviseur (Android)",
-      "body": "Installez l'application sur votre téléphone et connectez-vous avec le même e-mail et mot de passe. Elle fonctionne hors ligne et se met à jour toute seule.",
-      "download": "Télécharger l'application",
-      "version": "Version {version}"
+      "title": "Application superviseur",
+      "body": "Choisissez ce qui vous convient. Les deux utilisent le même e-mail et mot de passe et fonctionnent hors ligne.",
+      "androidTitle": "Application Android",
+      "download": "Télécharger l'application Android",
+      "version": "Version {version}",
+      "webTitle": "Version web (iPhone ou tout appareil)",
+      "openWeb": "Ouvrir la version web",
+      "iosSteps": "Sur iPhone : ouvrez-la dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Ajoutez-la pour que votre travail reste enregistré sur le téléphone.",
+      "webSync": "La version web n'envoie votre travail que lorsqu'elle est ouverte : ouvrez-la quand le réseau revient."
     },
     "signOutConfirm": {
       "title": "Du travail n'est pas encore envoyé",

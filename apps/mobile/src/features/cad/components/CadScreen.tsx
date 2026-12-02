@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType } from '@ftth/shared';
@@ -76,8 +76,24 @@ export function CadScreen({
     const bounds = boundsOf(features);
     if (bounds && size) setViewport(fitBounds(bounds, size.width, size.height));
   };
-  // Re-fit when the drawing or the screen size changes.
-  useEffect(fit, [features, size]);
+  // Fit once per drawing. Later size changes (the element card showing under the drawing, the
+  // web's address bar) keep the point under the crosshair and the scale: re-fitting there threw
+  // the supervisor's pan away and the element slipped from under the crosshair (ADR-072).
+  const fittedFor = useRef<readonly unknown[] | null>(null);
+  useEffect(() => {
+    if (!size) return;
+    if (fittedFor.current !== features) {
+      fittedFor.current = features;
+      fit();
+      return;
+    }
+    setViewport((vp) =>
+      vp && (vp.widthPx !== size.width || vp.heightPx !== size.height)
+        ? { ...vp, widthPx: size.width, heightPx: size.height }
+        : vp,
+    );
+    // `fit` reads the same features and size.
+  }, [features, size]);
 
   const gestures = useViewportGestures(viewport, setViewport, origin);
   const picked = viewport ? pickAtCrosshair(features, viewport, visible) : null;
@@ -102,8 +118,12 @@ export function CadScreen({
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height, x, y } = event.nativeEvent.layout;
-    setSize({ width, height });
-    setOrigin({ x, y });
+    // The web reports a layout after every render (ADR-072): keep the same objects when nothing
+    // moved, or the re-fit below would throw away the supervisor's pan and zoom.
+    setSize((prev) =>
+      prev && prev.width === width && prev.height === height ? prev : { width, height },
+    );
+    setOrigin((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
   };
 
   if (!bundle) {
@@ -337,8 +357,15 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   empty: { flex: 1 },
   emptyBody: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
-  revision: { flex: 1, fontSize: typography.size.sm },
+  // Wraps: on a phone-width screen the buttons did not fit one row and «As-Built» fell off it.
+  toolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+  },
+  revision: { flexBasis: '100%', fontSize: typography.size.sm },
   tool: {
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,

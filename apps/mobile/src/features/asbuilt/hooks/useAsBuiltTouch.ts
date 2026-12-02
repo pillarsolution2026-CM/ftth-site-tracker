@@ -57,7 +57,12 @@ export function useAsBuiltTouch(
         };
       },
       onResponderMove: (event: GestureResponderEvent) => {
-        const { viewport: vp, origin: o, setViewport: emit } = latest.current;
+        const { viewport: vp, origin: o, setViewport: change } = latest.current;
+        // Build each step on the last viewport emitted, not the last drawn (see useViewportGestures).
+        const emit = (next: Viewport) => {
+          latest.current.viewport = next;
+          change(next);
+        };
         const [a, b] = event.nativeEvent.touches;
         const state = touch.current;
         if (a && b) {

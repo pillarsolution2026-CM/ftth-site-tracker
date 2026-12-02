@@ -10,3 +10,4 @@ docs
 *.md
 **/.env
 workers/**/.venv
+apps/web/public/field

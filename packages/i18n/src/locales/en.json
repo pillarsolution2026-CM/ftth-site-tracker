@@ -31,10 +31,15 @@
     "projects": "Your projects",
     "signingIn": "Signing in…",
     "mobileApp": {
-      "title": "Supervisor app (Android)",
-      "body": "Install the app on your phone and sign in with the same email and password. It works offline and updates itself.",
-      "download": "Download the app",
-      "version": "Version {version}"
+      "title": "Supervisor app",
+      "body": "Choose what suits you. Both use the same email and password and work offline.",
+      "androidTitle": "Android app",
+      "download": "Download the Android app",
+      "version": "Version {version}",
+      "webTitle": "Web version (iPhone or any device)",
+      "openWeb": "Open the web version",
+      "iosSteps": "On iPhone: open it in Safari, tap Share and choose “Add to Home Screen”. Add it so your work stays saved on the phone.",
+      "webSync": "The web version sends your work only while it is open: open it when the network is back."
     },
     "signOutConfirm": {
       "title": "Some work has not been sent yet",

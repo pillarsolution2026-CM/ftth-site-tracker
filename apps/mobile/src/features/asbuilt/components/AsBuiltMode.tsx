@@ -6,6 +6,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import { ltr } from '@ftth/i18n';
@@ -61,6 +62,11 @@ export function AsBuiltMode({
 }: Props) {
   const { t } = useI18n();
   const theme = useTheme();
+  // A short screen (a browser tab with its bars, ADR-072) keeps most of its height for the drawing.
+  const panelMaxHeight = Math.min(
+    PANEL_MAX_HEIGHT,
+    Math.round(useWindowDimensions().height * 0.35),
+  );
   const editor = useAsBuiltEditor(deps);
   const touch = useAsBuiltTouch(editor.handlers, viewport, setViewport, origin);
   const { ui, ctx } = editor;
@@ -116,7 +122,7 @@ export function AsBuiltMode({
         ) : null}
       </View>
       <ScrollView
-        style={[styles.panel, { backgroundColor: theme.background }]}
+        style={[styles.panel, { backgroundColor: theme.background, maxHeight: panelMaxHeight }]}
         contentContainerStyle={styles.panelBody}
       >
         <Text style={{ color: theme.text }}>{t(`asbuilt.hints.${ui.tool}`)}</Text>
@@ -274,6 +280,8 @@ export function AsBuiltMode({
   );
 }
 
+const PANEL_MAX_HEIGHT = 280;
+
 const styles = StyleSheet.create({
   tools: { paddingVertical: spacing.xs },
   toolsRow: { gap: spacing.sm, paddingHorizontal: spacing.sm },
@@ -286,7 +294,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   canvas: { flex: 1, overflow: 'hidden' },
-  panel: { maxHeight: 280 },
+  panel: { maxHeight: PANEL_MAX_HEIGHT },
   panelBody: { padding: spacing.md, gap: spacing.sm },
   legend: { gap: spacing.xs },
   length: {

@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Web build of the supervisor app (ADR-072), served under /field/ of the web domain. -->
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>%WEB_TITLE%</title>
+    <meta name="theme-color" content="#0B5FA5" />
+    <link rel="manifest" href="/field/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/field/icons/favicon-48.png" />
+    <!-- iPhone: opens full screen from the home screen, with its own icon and name. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="FTTH" />
+    <link rel="apple-touch-icon" href="/field/icons/apple-touch-icon.png" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      html {
+        overflow: hidden;
+      }
+      body {
+        overflow: hidden;
+        margin: 0;
+        /* No pull-to-refresh, double-tap zoom or text callout on the drawing. */
+        overscroll-behavior: none;
+        touch-action: manipulation;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+        overflow: hidden;
+      }
+      /* The drawing (and its As-Built mode) takes every finger itself: no page scroll or zoom. */
+      [data-testid='cad-area'] {
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+    </style>
+    <script>
+      // Safari ignores user-scalable=no: stop its page pinch-zoom so two fingers move the drawing.
+      document.addEventListener('gesturestart', function (event) {
+        event.preventDefault();
+      });
+      // The offline copy of the app (scripts/pwa.js writes sw.js at export). https, or a local machine.
+      if (
+        'serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.hostname === 'localhost')
+      ) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker
+            .register('/field/sw.js', { scope: '/field/' })
+            .catch(function () {});
+        });
+      }
+      // Ask the browser to keep the saved work and drawing even when the disk fills up.
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+    </script>
+  </head>
+
+  <body>
+    <noscript>شغّل JavaScript علشان التطبيق يفتح. / Enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

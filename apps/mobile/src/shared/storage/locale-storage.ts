@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { getSecureValue, setSecureValue } from './secure-kv';
 import { isLocale, type Locale } from '@ftth/i18n';
 
 export interface LocaleStorage {
@@ -10,12 +10,12 @@ const LOCALE_KEY = 'ftth.locale';
 
 export class SecureLocaleStorage implements LocaleStorage {
   async read(): Promise<Locale | null> {
-    const value = await SecureStore.getItemAsync(LOCALE_KEY);
+    const value = await getSecureValue(LOCALE_KEY);
     return isLocale(value) ? value : null;
   }
 
   async write(locale: Locale): Promise<void> {
-    await SecureStore.setItemAsync(LOCALE_KEY, locale);
+    await setSecureValue(LOCALE_KEY, locale);
   }
 }
 
