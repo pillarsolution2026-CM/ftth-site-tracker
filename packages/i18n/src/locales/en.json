@@ -29,7 +29,13 @@
     "passwordTooShort": "Password must be at least 8 characters",
     "noMemberships": "You are not assigned to any project yet",
     "projects": "Your projects",
-    "signingIn": "Signing in…"
+    "signingIn": "Signing in…",
+    "mobileApp": {
+      "title": "Supervisor app (Android)",
+      "body": "Install the app on your phone and sign in with the same email and password. It works offline and updates itself.",
+      "download": "Download the app",
+      "version": "Version {version}"
+    }
   },
   "roles": {
     "admin": "Administrator",

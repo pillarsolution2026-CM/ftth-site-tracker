@@ -29,7 +29,13 @@
     "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
     "noMemberships": "Vous n'êtes affecté à aucun projet pour le moment",
     "projects": "Vos projets",
-    "signingIn": "Connexion…"
+    "signingIn": "Connexion…",
+    "mobileApp": {
+      "title": "Application superviseur (Android)",
+      "body": "Installez l'application sur votre téléphone et connectez-vous avec le même e-mail et mot de passe. Elle fonctionne hors ligne et se met à jour toute seule.",
+      "download": "Télécharger l'application",
+      "version": "Version {version}"
+    }
   },
   "roles": {
     "admin": "Administrateur",
