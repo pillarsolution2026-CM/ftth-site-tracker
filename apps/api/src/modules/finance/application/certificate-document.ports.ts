@@ -46,6 +46,12 @@ export interface DocumentTemplateRepository {
     contractId: string,
     type: CertificateDocumentType,
   ): Promise<DocumentTemplateRecord | null>;
+  /** ADR-069: the template pinned to a frozen version at its issue / revision, or null. */
+  ofVersion(
+    certificateId: string,
+    version: number,
+    type: CertificateDocumentType,
+  ): Promise<DocumentTemplateRecord | null>;
   byId(templateId: string): Promise<DocumentTemplateRecord | null>;
 }
 

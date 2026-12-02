@@ -14,7 +14,7 @@ export interface ScannedTemplate {
   missing: InvoiceTemplateLabel[];
 }
 
-/** What the invoice file shows, all from the frozen certificate version and its work order. */
+/** What the invoice file shows, all from the frozen certificate version. */
 export interface InvoiceFill {
   invoiceNumber: string;
   workOrderNumber: string;
@@ -58,15 +58,6 @@ export interface InvoiceTemplateRecord {
   uploadedAt: Date;
 }
 
-/** The work-order facts of the invoice header. */
-export interface InvoiceHeaderFacts {
-  workOrderNumber: string;
-  central: string | null;
-  governorate: string | null;
-  /** Names of the given sites, in the work order's order. */
-  siteNames: string[];
-}
-
 export interface InvoiceTemplateRepository {
   contractExists(contractId: string): Promise<boolean>;
   /** Inserts the row and its event in one transaction. */
@@ -76,5 +67,4 @@ export interface InvoiceTemplateRepository {
   byId(templateId: string): Promise<InvoiceTemplateRecord | null>;
   /** The template a frozen version was issued with (null: none recorded); undefined: no such version. */
   versionTemplateId(certificateId: string, version: number): Promise<string | null | undefined>;
-  headerFacts(projectId: string, siteIds: readonly string[]): Promise<InvoiceHeaderFacts | null>;
 }

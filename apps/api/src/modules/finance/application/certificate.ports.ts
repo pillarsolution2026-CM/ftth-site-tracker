@@ -37,10 +37,22 @@ export interface CertificateRecord {
   clientApprovedOn: string | null;
 }
 
+/** The printed facts of a certificate version, frozen with it (ADR-069). */
+export interface CertificateHeader {
+  contractNumber: string;
+  contractName: string;
+  workOrderNumber: string;
+  central: string | null;
+  governorate: string | null;
+  /** The scope's sites, in the work order's order. */
+  sites: { id: string; name: string }[];
+}
+
 /** One frozen version (issue or revision) with its lines. */
 export interface FrozenVersion {
   version: number;
   number: number;
+  header: CertificateHeader;
   scope: CertificateScope;
   issueDate: string;
   reason: string | null;
@@ -103,6 +115,8 @@ export interface CertificateTx {
   ): Promise<TakenMaterial[]>;
   /** The material lines a frozen version took, in its order. */
   frozenMaterials(certificateId: string, version: number): Promise<TakenMaterial[]>;
+  /** The live facts a version issued / revised now prints. */
+  versionHeader(projectId: string, siteIds: readonly string[]): Promise<CertificateHeader>;
   latestVersion(certificateId: string, version: number): Promise<FrozenVersion>;
   /** Draft entries (create and scope edits) from the events, oldest first. */
   draftHistory(certificateId: string): Promise<CertificateVersionEntry[]>;
@@ -113,6 +127,7 @@ export interface CertificateTx {
   deleteDraft(certificateId: string): Promise<void>;
   /** Next number of the contract, gap-free (the counter row stays locked until commit). */
   takeNextNumber(contractId: string): Promise<number>;
+  /** Also pins the contract's current usable invoice and Word templates (none: not pinned). */
   insertVersion(input: {
     certificate: CertificateRecord;
     version: FrozenVersion;

@@ -8,7 +8,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { TokenPair } from '@ftth/shared';
+import { EXPECTED_USER_HEADER, type TokenPair } from '@ftth/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiProxy, upstreamPath, type SessionStore } from './api-proxy';
 import { adminUpstreamPath } from './admin-proxy-path';
@@ -560,6 +560,37 @@ describe('createApiProxy', () => {
       expect(seen[0]?.headers['upload-offset']).toBe('1048576');
       expect(seen[0]?.headers['content-type']).toBe('application/octet-stream');
       expect(seen[0]?.bytes).toBe(1000);
+    });
+
+    it('forwards x-expected-user on the sync routes only (ADR-069)', async () => {
+      const USER = '7a000000-0000-4000-8000-0000000000aa';
+      const mine = { [EXPECTED_USER_HEADER]: USER };
+      await proxy()(
+        request('POST', push.join('/'), { headers: { ...jsonHeaders, ...mine }, body: '{}' }),
+        push,
+      );
+      await proxy()(request('GET', status.join('/'), { headers: mine }), status);
+      await proxy()(
+        request('PUT', content.join('/'), {
+          headers: { ...octet, ...mine, 'upload-offset': '0' },
+          body: new Uint8Array(4),
+        }),
+        content,
+      );
+      expect(seen.map((entry) => entry.headers[EXPECTED_USER_HEADER])).toEqual([USER, USER, USER]);
+
+      seen.length = 0;
+      const other = [PROJECT, 'work-orders'];
+      await proxy()(request('GET', other.join('/'), { headers: mine }), other);
+      const review = [PROJECT, 'execution-review', 'decisions'];
+      await proxy()(
+        request('POST', review.join('/'), { headers: { ...jsonHeaders, ...mine }, body: '{}' }),
+        review,
+      );
+      expect(seen.map((entry) => entry.headers[EXPECTED_USER_HEADER])).toEqual([
+        undefined,
+        undefined,
+      ]);
     });
 
     it('refuses a chunk from another origin or with another media type', async () => {

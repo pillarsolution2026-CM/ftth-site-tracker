@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import {
   ContractorCertificateSchema,
@@ -424,7 +425,8 @@ describe('files', () => {
       const chunks: Buffer[] = [];
       for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
       this.objects.set(key, Buffer.concat(chunks));
-      return { sizeBytes: Buffer.concat(chunks).length, sha256: 'a'.repeat(64) };
+      const bytes = Buffer.concat(chunks);
+      return { sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
     }
     async get(key: string) {
       const object = this.objects.get(key);
@@ -439,12 +441,14 @@ describe('files', () => {
   let rows: Map<string, ContractorPdfRecord>;
   let conversions: string[];
   let beforeInsert: () => void;
+  let inserts: unknown[][];
   let files: ContractorCertificateFileUseCase;
 
   beforeEach(() => {
     storage = new FakeStorage();
     rows = new Map();
     conversions = [];
+    inserts = [];
     beforeInsert = () => undefined;
     files = new ContractorCertificateFileUseCase(
       uow,
@@ -457,7 +461,8 @@ describe('files', () => {
       },
       {
         find: async (id, version) => rows.get(`${id}:${version}`) ?? null,
-        insert: async (record) => {
+        insert: async (record, context) => {
+          inserts.push([context.projectId, context.number, record.createdById]);
           beforeInsert();
           const key = `${record.certificateId}:${record.version}`;
           if (rows.has(key)) return false;
@@ -471,7 +476,7 @@ describe('files', () => {
     );
   });
   const ask = (certificateId: string, format: 'xlsx' | 'pdf', version?: number) =>
-    files.forProject({ projectId: P, certificateId, version, format });
+    files.forProject({ projectId: P, certificateId, version, format, actorId: 'reader' });
   const text = async (file: { stream: Readable }) => {
     let all = '';
     for await (const chunk of file.stream) all += String(chunk);
@@ -496,6 +501,7 @@ describe('files', () => {
     expect(await Promise.all(both.map(text))).toEqual(['%PDF xlsx v1', '%PDF xlsx v1']);
     await ask(draft.id, 'pdf');
     expect(conversions).toEqual(['xlsx']);
+    expect(inserts).toEqual([[P, 1, 'reader']]);
     expect(storage.objects.size).toBe(1);
   });
 
@@ -509,7 +515,8 @@ describe('files', () => {
         version: 1,
         storageKey: 'winner',
         sizeBytes: 6,
-        sha256: 'b'.repeat(64),
+        sha256: createHash('sha256').update('winner').digest('hex'),
+        createdById: null,
         createdAt: clock.now(),
       });
     expect(await text(await ask(draft.id, 'pdf'))).toBe('winner');
@@ -531,7 +538,7 @@ describe('files', () => {
   it('gives the contractor his issued latest version only', async () => {
     const draft = await create();
     const mine = (contractorId: string) =>
-      files.forContractor({ contractorId, certificateId: draft.id, format: 'xlsx' });
+      files.forContractor({ contractorId, certificateId: draft.id, format: 'xlsx', actorId: 'me' });
     await expect(mine(ALPHA)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await issue(draft.id);
     expect(await text(await mine(ALPHA))).toBe('xlsx v1');

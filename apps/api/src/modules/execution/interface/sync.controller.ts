@@ -55,6 +55,7 @@ import {
   GetSyncChangesUseCase,
 } from '../application/sync-queries.use-cases.js';
 import { EXECUTION_CLOCK } from '../execution.tokens.js';
+import { ExpectedUserGuard } from './expected-user.guard.js';
 import { SyncRateLimit, SyncRateLimitGuard } from './sync-rate-limit.guard.js';
 
 /** The caller's reach for `permission` (per assignment: a read-only role never widens writes). */
@@ -101,7 +102,7 @@ const OFFSET_PATTERN = /^(0|[1-9]\d{0,9})$/;
 @ApiTags('sync')
 @ApiBearerAuth()
 @Controller('projects/:projectId/sync')
-@UseGuards(JwtAuthGuard, SyncRateLimitGuard, ProjectScopeGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, ExpectedUserGuard, SyncRateLimitGuard, ProjectScopeGuard, PermissionGuard)
 export class SyncController {
   constructor(
     @Inject(PushSyncUseCase) private readonly push: PushSyncUseCase,

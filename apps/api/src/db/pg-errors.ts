@@ -51,6 +51,11 @@ export function triggerViolationMessage(error: unknown): string | null {
   return pgError?.code === '23514' || pgError?.code === '23001' ? (pgError.message ?? '') : null;
 }
 
+/** True for a data exception (SQLSTATE class 22): a value the database cannot store or compute. */
+export function dataException(error: unknown): boolean {
+  return pgErrorOf(error)?.code?.startsWith('22') === true;
+}
+
 /** True when a lock wait hit `lock_timeout` (55P03 lock_not_available). */
 export function lockNotAvailable(error: unknown): boolean {
   return pgErrorOf(error)?.code === '55P03';

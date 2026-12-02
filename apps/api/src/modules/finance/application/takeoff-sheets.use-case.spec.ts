@@ -5,6 +5,14 @@ import { GetTakeoffSheetsUseCase } from './takeoff-sheets.use-case.js';
 
 const frozen: FrozenVersion = {
   version: 1,
+  header: {
+    contractNumber: 'c',
+    contractName: 'C',
+    workOrderNumber: '13',
+    central: null,
+    governorate: 'G',
+    sites: [{ id: 's', name: 'Site' }],
+  },
   number: 4,
   scope: { siteIds: ['s'], cabinets: [], mainElements: [], addClientCuts: [] },
   issueDate: '2026-11-29',
@@ -48,19 +56,13 @@ function useCase(status: 'draft' | 'issued') {
   const queries: TakeoffSheetQueries = {
     sources: async () => [],
     networks: async () => [],
-    header: async () => ({
-      contractNumber: 'c',
-      contractTitle: 'C',
-      workOrderNumber: '13',
-      central: null,
-      governorate: null,
-      sites: [],
-    }),
   };
   let written = 0;
   const workbook: TakeoffSheetWorkbook = {
-    write: async () => {
+    write: async (_book, header) => {
       written += 1;
+      expect(header).toMatchObject({ workOrderNumber: '13', central: '—', governorate: 'G' });
+      expect([header.siteName('s'), header.siteName('x')]).toEqual(['Site', '—']);
       return Buffer.from('x');
     },
   };

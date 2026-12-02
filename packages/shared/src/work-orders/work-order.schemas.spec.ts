@@ -167,3 +167,27 @@ describe('WorkOrderSummarySchema', () => {
     expect(WorkOrderSummarySchema.safeParse({ ...summary, total: 4247.625 }).success).toBe(false);
   });
 });
+
+describe('one-line header facts refuse control characters (ADR-069)', () => {
+  const create = (patch: Record<string, unknown>) =>
+    CreateWorkOrderRequestSchema.safeParse({ number: 'WO-1', lines: [], ...patch });
+  const controls = [0x07, 0x0a, 0x09, 0x85].map((code) => `a${String.fromCharCode(code)}b`);
+
+  it.each(['number', 'central', 'governorate'])('refuses a control character in %s', (field) => {
+    for (const bad of controls) {
+      expect(create({ [field]: bad }).success).toBe(false);
+      expect(
+        UpdateWorkOrderRequestSchema.safeParse({ expectedVersion: 1, [field]: bad }).success,
+      ).toBe(false);
+    }
+  });
+
+  it('accepts normal Arabic and Latin text and bidi marks', () => {
+    const ok = create({
+      number: 'WO-‎12‏',
+      central: 'سنترال قليوب ‫1‬',
+      governorate: 'القليوبية',
+    });
+    expect(ok.success).toBe(true);
+  });
+});

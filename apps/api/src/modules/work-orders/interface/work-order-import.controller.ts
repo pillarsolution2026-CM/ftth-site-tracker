@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,6 +15,7 @@ import {
   type ApiEnv,
   type WorkOrderDetail,
   type WorkOrderImportPreviewResponse,
+  XLSX_IMPORT_MAX_BYTES,
 } from '@ftth/shared';
 import { receiveBufferedFile } from '../../../common/http/multipart.js';
 import { maxUploadBytes, parsePayloadField } from '../../../common/http/multipart-payload.js';
@@ -47,6 +49,7 @@ export class WorkOrderImportController {
   ) {}
 
   @Post('preview')
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @RequirePermission('work_orders:write')
   @ApiOkResponse({ schema: openApiSchema(WorkOrderImportPreviewResponseSchema) })
@@ -54,19 +57,26 @@ export class WorkOrderImportController {
     @ProjectIdParam() projectId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<WorkOrderImportPreviewResponse> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const options = parsePayloadField(upload.fields, WorkOrderImportPreviewOptionsSchema, {});
     return this.preview.execute({ projectId, file: upload.file, options });
   }
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('work_orders:write')
   @ApiCreatedResponse({ schema: openApiSchema(WorkOrderDetailSchema) })
   async commitImport(
     @ProjectIdParam() projectId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<WorkOrderDetail> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const payload = parsePayloadField(upload.fields, WorkOrderImportCommitPayloadSchema);
     const view = await this.commit.execute({
       projectId,

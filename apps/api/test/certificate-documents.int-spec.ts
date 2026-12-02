@@ -576,6 +576,55 @@ describe('documents of an issued certificate version', () => {
     expect(rows.rowCount).toBe(0);
   });
 
+  it('keeps the header and the template of the version (ADR-069)', async () => {
+    await newWorld();
+    await uploadAllTemplates();
+    const cert = await issuedWithWork();
+    const base = documentsPath(cert.id);
+    const { rows } = await ctx.pool.query<{ pinned: boolean }>(
+      `SELECT warranty_template_id IS NOT NULL AND sector_letter_template_id IS NOT NULL
+              AND handover_template_id IS NOT NULL AS pinned
+       FROM client_certificate_versions WHERE certificate_id = $1`,
+      [cert.id],
+    );
+    expect(rows).toEqual([{ pinned: true }]);
+    // Everything live changes after the issue.
+    await ctx.pool.query(
+      `UPDATE work_orders SET number = number || '-x', central = 'x', governorate = 'x' WHERE id = $1`,
+      [w.workOrderId],
+    );
+    await ctx.pool.query(`UPDATE work_order_sites SET name = 'x', name_key = 'x' WHERE id = $1`, [
+      w.siteId,
+    ]);
+    await uploadTemplate('warranty', await buildDocx(WARRANTY_WITHOUT_GOVERNORATE));
+    const texts = async (type: string) => {
+      const res = await binary(as(tokens.pm)(http().get(`${base}/${type}.docx`)));
+      expect(res.status).toBe(200);
+      return paragraphTexts(await readPart(res.body as Buffer, 'word/document.xml'));
+    };
+    expect((await texts('warranty'))[1]).toBe(
+      `نشهد بأن الاعمال الخاصة بأمر تكليف رقم (${w.workOrderNumber}) محافظة (محافظة تجريبية)`,
+    );
+    expect((await texts('sectorLetter'))[1]).toContain(
+      `(سنترال تجريبي) لمواقع (موقع تجريبي ${tag})`,
+    );
+    // A revision takes what is there now; the incomplete warranty template is not pinned.
+    const revised = await as(tokens.pm)(http().post(`${certificates()}/${cert.id}/revisions`)).send(
+      {
+        scope: cert.scope,
+        reason: 'r',
+        confirmNoPlanning: true,
+        expectedVersion: 1,
+      },
+    );
+    expect(revised.status, JSON.stringify(revised.body)).toBe(200);
+    expect((await texts('sectorLetter'))[1]).toContain('(x) لمواقع (x)');
+    const incomplete = await as(tokens.pm)(http().get(`${base}/warranty.docx`));
+    expect(reasonOf(incomplete)).toBe('DOCUMENT_TEMPLATE_LABELS_MISSING');
+    await uploadTemplate('warranty', await buildDocx(FIXTURES.warranty));
+    expect((await as(tokens.pm)(http().get(`${base}/warranty.docx`))).status).toBe(200);
+  });
+
   it('needs the certificates permissions and the project', async () => {
     await newWorld();
     await uploadAllTemplates();
@@ -610,7 +659,7 @@ describe.skipIf(!hasSoffice)('real LibreOffice converter', () => {
 describe('converter without a binary', () => {
   it('is 503 CONVERTER_UNAVAILABLE', async () => {
     const converter = new SofficePdfConverter('definitely-not-a-soffice-binary');
-    await expect(converter.toPdf(Buffer.from('x'))).rejects.toMatchObject({
+    await expect(converter.toPdf(await buildDocx(FIXTURES.warranty))).rejects.toMatchObject({
       code: 'INTERNAL',
       details: { reason: 'CONVERTER_UNAVAILABLE' },
     });

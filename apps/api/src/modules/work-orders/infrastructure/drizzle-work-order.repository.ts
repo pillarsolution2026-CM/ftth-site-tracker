@@ -8,6 +8,7 @@ import {
   uniqueViolation,
 } from '../../../db/pg-errors.js';
 import { workOrderAttachments, workOrderItems, workOrders } from '../../../db/schema.js';
+import { belowInvoiced } from '../application/invoiced-floor.js';
 import { Decimal } from '../domain/decimal.js';
 import {
   WorkOrder,
@@ -106,6 +107,11 @@ function translateConflict(error: unknown, item?: WorkOrderItem): never {
       contractorsQuantity: numbers?.[1] ? Decimal.parse(numbers[1]).toString() : null,
       requestedQuantity: item.quantity.toString(),
     });
+  }
+  if (triggerMessage !== null && item && triggerMessage.includes('below the invoiced')) {
+    // Migration 0042: "(invoiced 10.0000, requested 5.0000)".
+    const invoiced = /invoiced ([\d.]+), requested/.exec(triggerMessage)?.[1];
+    throw belowInvoiced(item, invoiced ? Decimal.parse(invoiced).toString() : null, item.quantity);
   }
   if (triggerMessage !== null) {
     const reason = triggerReason(triggerMessage);

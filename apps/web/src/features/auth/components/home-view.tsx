@@ -7,6 +7,8 @@ import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useHomeSession } from '../hooks/use-home-session';
+import type { SignOutConfirmState } from '../hooks/use-sign-out';
+import { SignOutConfirm } from './sign-out-confirm';
 
 interface HomeViewProps {
   me: MeResponse | null;
@@ -14,6 +16,8 @@ interface HomeViewProps {
   failureCode: ErrorCode | null;
   loggingOut: boolean;
   onLogout: () => void;
+  /** Asked before signing out with unsent recordings (ADR-069). */
+  signOutConfirm?: SignOutConfirmState;
   /** Platform admins: every project. Null for non-admins, or if it failed (memberships are shown). */
   allProjects: Project[] | null;
   allProjectsLoading: boolean;
@@ -44,6 +48,7 @@ export function HomeView({
   failureCode,
   loggingOut,
   onLogout,
+  signOutConfirm = null,
   allProjects,
   allProjectsLoading,
 }: HomeViewProps) {
@@ -62,6 +67,7 @@ export function HomeView({
 
   return (
     <Card className="w-full max-w-2xl">
+      {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">{t('auth.welcome', { name: me.displayName })}</h1>
         <Button variant="outline" onClick={onLogout} disabled={loggingOut}>

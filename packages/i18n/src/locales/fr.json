@@ -29,7 +29,13 @@
     "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
     "noMemberships": "Vous n'êtes affecté à aucun projet pour le moment",
     "projects": "Vos projets",
-    "signingIn": "Connexion…"
+    "signingIn": "Connexion…",
+    "signOutConfirm": {
+      "title": "Du travail n'est pas encore envoyé",
+      "body": "{count} enregistrement(s) de votre compte ne sont pas encore envoyés depuis ce navigateur. Si vous vous déconnectez maintenant, ils restent conservés dans ce navigateur et sont envoyés à votre prochaine connexion avec le même compte, mais ils ne sont pas chiffrés sur l'appareil.",
+      "stay": "Rester connecté",
+      "anyway": "Se déconnecter quand même"
+    }
   },
   "roles": {
     "admin": "Administrateur",
@@ -52,7 +58,9 @@
     "NETWORK": "Serveur injoignable, vérifiez votre connexion",
     "UNSUPPORTED_FILE": "Type de fichier non pris en charge, ou contenu différent du type déclaré",
     "FILE_TOO_LARGE": "Le fichier dépasse la taille autorisée",
-    "IMPORT_INVALID": "L'import a été refusé"
+    "IMPORT_INVALID": "L'import a été refusé",
+    "FILE_TOO_COMPLEX": "Le fichier est trop complexe ou trop volumineux pour être lu. Simplifiez-le ou découpez-le, puis envoyez-le de nouveau.",
+    "ACTIVE_CONTENT": "Le fichier contient du contenu actif (macro, lien externe ou objet incorporé), ce qui n'est pas permis. Enregistrez-le comme fichier simple, sans cela, puis envoyez-le de nouveau."
   },
   "status": {
     "notStarted": "Non commencé",
@@ -358,7 +366,8 @@
       "LEGACY_ITEM": "Ligne ancienne sans article de contrat : elle ne peut pas être modifiée.",
       "QUANTITY_BELOW_CONTRACTORS": "La quantité du poste {code} ne peut pas descendre sous celle des sous-traitants : demandé {requestedQuantity}, détenu par les sous-traitants {contractorsQuantity}.",
       "LINE_HAS_CONTRACTORS": "Cette ligne est confiée à un sous-traitant et ne peut pas être supprimée.",
-      "WORK_ORDER_HAS_CONTRACTORS": "Des sous-traitants sont enregistrés sur cet ordre de travail. Retirez-les d’abord."
+      "WORK_ORDER_HAS_CONTRACTORS": "Des sous-traitants sont enregistrés sur cet ordre de travail. Retirez-les d’abord.",
+      "QUANTITY_BELOW_INVOICED": "La quantité du poste {code} ne peut pas descendre sous ce qui est déjà facturé : demandé {requestedQuantity}, facturé {invoicedQuantity}."
     },
     "central": "Central",
     "governorate": "Gouvernorat",
@@ -452,7 +461,8 @@
       "title": "1. Choisir le fichier",
       "explain": "Envoyez un fichier .xlsx. Rien n'est enregistré avant votre vérification et confirmation.",
       "choose": "Fichier Excel (.xlsx)",
-      "reading": "Lecture de {name}…"
+      "reading": "Lecture de {name}…",
+      "tooBig": "Le fichier dépasse {max}."
     },
     "mapping": {
       "title": "2. Feuille et colonnes",
@@ -3982,7 +3992,9 @@
         "ABOVE_WORK_ORDER": "La quantité acceptée dépasserait celle de l'ordre de travail.",
         "LINE_NOT_RETURNED": "Cette ligne n'est pas renvoyée pour correction de quantité.",
         "NOT_OWN_LINE": "Seul le superviseur qui a enregistré la ligne peut la corriger.",
-        "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur."
+        "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur.",
+        "CONTRACTOR_QUANTITY_EXCEEDED": "Renvoyer cette ligne laisserait au sous-traitant moins que ce qui est enregistré à son nom. Demandez d'abord au responsable d'augmenter sa quantité.",
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "Cette armoire a du travail enregistré sur son autre plan : cette ligne ne peut pas être rétablie."
       }
     }
   },
@@ -4537,7 +4549,8 @@
     "wait": {
       "network": "Pas de connexion.",
       "server": "Le serveur est occupé ou indisponible.",
-      "session": "La session est terminée : reconnectez-vous."
+      "session": "La session est terminée : reconnectez-vous.",
+      "otherUser": "Un autre utilisateur s'est connecté sur ce navigateur. Le travail est conservé et attend son auteur : connectez-vous avec votre compte et il sera envoyé."
     },
     "failed": {
       "photo": "Le serveur a refusé une photo."

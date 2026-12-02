@@ -28,6 +28,7 @@ function facts(over: Partial<LineFacts> = {}): LineFacts {
     recordedBy: SUPERVISOR,
     dimensions: null,
     contractorLineId: null,
+    update: { status: 'pending', featureType: 'box', featureId: 'f', designRevisionId: 'r' },
     ...over,
   };
 }
@@ -38,11 +39,14 @@ function fake(
   opts: {
     above?: string;
     contractorOver?: boolean;
+    exceededLines?: string[];
+    cabinetTaken?: boolean;
     materials?: Parameters<typeof fakeStore>[0];
   } = {},
 ) {
   const store = fakeStore(opts.materials);
   const written: string[] = [];
+  const checks: string[] = [];
   const tx: LineReviewTx = {
     materials: store,
     lockProject: async () => undefined,
@@ -57,6 +61,14 @@ function fake(
       },
     ],
     contractorWouldExceed: async () => opts.contractorOver === true,
+    contractorLinesExceeded: async (_p, ids) => {
+      checks.push(`contractors:${ids.join(',')}:after ${written.length}`);
+      return new Set(opts.exceededLines ?? []);
+    },
+    cabinetTakenByOtherDrawing: async (_p, revisionId, featureId) => {
+      checks.push(`cabinet:${revisionId}:${featureId}`);
+      return opts.cabinetTaken === true;
+    },
     insertDecision: async (input) => void written.push(`decision:${input.input.decision}`),
     insertCorrection: async (input) => void written.push(`correction:${input.quantityAfter}`),
     refreshUpdateStatus: async () => void written.push('refresh'),
@@ -64,7 +76,7 @@ function fake(
     appendEvent: async (event) => void written.push(`event:${event.type}`),
   };
   const uow: LineReviewUnitOfWork = { run: (work) => work(tx) };
-  return { uow, written, store };
+  return { uow, written, store, checks };
 }
 
 const request = (over: Record<string, unknown> = {}): ReviewLinesRequest => ({
@@ -146,6 +158,56 @@ describe('ReviewLinesUseCase', () => {
     const back = fake([facts()], { materials });
     await run(back, request({ decision: 'return', reason: 'r' }));
     expect(back.written[0]).toBe('decision:return');
+  });
+
+  const rejected = (over: Partial<LineFacts> = {}) =>
+    facts({ status: 'rejected', decisionCount: 1, ...over });
+  const again = (decision: 'approve' | 'return') =>
+    request({ decision, reason: 'again', expectedDecisionCount: 1 });
+
+  it('checks the contractor of a rejected line that counts again, with every decision written', async () => {
+    for (const decision of ['approve', 'return'] as const) {
+      const f = fake([rejected({ contractorLineId: 'cl' })]);
+      await run(f, again(decision));
+      expect(f.checks).toEqual(['contractors:cl:after 3']);
+      const over = fake([rejected({ contractorLineId: 'cl' })], { exceededLines: ['cl'] });
+      expect(await reasonOf(run(over, again(decision)))).toBe('CONTRACTOR_QUANTITY_EXCEEDED');
+    }
+    // Own crew has no cap, and a line that counted already is not checked.
+    const own = fake([rejected()], { exceededLines: ['cl'] });
+    await run(own, again('approve'));
+    const pending = fake([facts({ contractorLineId: 'cl' })], { exceededLines: ['cl'] });
+    await run(pending, request());
+    expect([own.checks, pending.checks]).toEqual([[], []]);
+  });
+
+  it('checks a rejected record of a cabinet that counts again against its other drawing', async () => {
+    const update = {
+      status: 'rejected',
+      featureType: 'cabinet',
+      featureId: 'cab',
+      designRevisionId: 'rev',
+    } as const;
+    const ok = fake([rejected({ update })]);
+    await run(ok, again('approve'));
+    expect(ok.checks).toEqual(['cabinet:rev:cab']);
+    const taken = fake([rejected({ update })], { cabinetTaken: true });
+    expect(await reasonOf(run(taken, again('return')))).toBe('CABINET_RECORDED_IN_OTHER_DRAWING');
+    // The update counts already (another line of it does), or is not on a cabinet.
+    const counting = fake([rejected({ update: { ...update, status: 'approved' } })]);
+    await run(counting, again('approve'));
+    const box = fake([rejected({ update: { ...update, featureType: 'box' } })]);
+    await run(box, again('approve'));
+    expect([counting.checks, box.checks]).toEqual([[], []]);
+  });
+
+  it('refuses one line sent twice in two cases', async () => {
+    const f = fake([facts()]);
+    const req = request();
+    const other = req.decisions.map((d) => ({ ...d, updateId: UPDATE.toUpperCase() }));
+    const twice = { ...req, decisions: [...req.decisions, ...other] };
+    expect(await reasonOf(run(f, twice))).toBe('DUPLICATE_LINE');
+    expect(f.written).toEqual([]);
   });
 
   it('refuses the whole request when any line is refused', async () => {

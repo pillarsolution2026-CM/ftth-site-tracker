@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 type Variant = 'primary' | 'outline';
 
@@ -7,7 +7,7 @@ const VARIANTS: Record<Variant, string> = {
   outline: 'bg-transparent text-(--color-brand) border-(--color-brand)',
 };
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: Variant;
 }
 

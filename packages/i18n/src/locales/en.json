@@ -29,7 +29,13 @@
     "passwordTooShort": "Password must be at least 8 characters",
     "noMemberships": "You are not assigned to any project yet",
     "projects": "Your projects",
-    "signingIn": "Signing in…"
+    "signingIn": "Signing in…",
+    "signOutConfirm": {
+      "title": "Some work has not been sent yet",
+      "body": "You have {count} recording(s) not sent yet from your account on this browser. If you sign out now they stay saved in this browser and are sent when you sign in with the same account, but they are not encrypted on the device.",
+      "stay": "Stay signed in",
+      "anyway": "Sign out anyway"
+    }
   },
   "roles": {
     "admin": "Administrator",
@@ -52,7 +58,9 @@
     "NETWORK": "Cannot reach the server, check your connection",
     "UNSUPPORTED_FILE": "Unsupported file type, or the content does not match the file type",
     "FILE_TOO_LARGE": "The file is larger than the allowed size",
-    "IMPORT_INVALID": "The import was rejected"
+    "IMPORT_INVALID": "The import was rejected",
+    "FILE_TOO_COMPLEX": "The file is too complex or too large to be read. Simplify or split it and upload it again.",
+    "ACTIVE_CONTENT": "The file has active content (a macro, an external link or an embedded object), which is not allowed. Save it as a plain file without it and upload it again."
   },
   "status": {
     "notStarted": "Not started",
@@ -358,7 +366,8 @@
       "LEGACY_ITEM": "This is a legacy line without a contract item and cannot be edited.",
       "QUANTITY_BELOW_CONTRACTORS": "The quantity of item {code} cannot go below what subcontractors hold: requested {requestedQuantity}, held by subcontractors {contractorsQuantity}.",
       "LINE_HAS_CONTRACTORS": "This line is given to a subcontractor and cannot be removed.",
-      "WORK_ORDER_HAS_CONTRACTORS": "Subcontractors are registered on this work order. Remove them first."
+      "WORK_ORDER_HAS_CONTRACTORS": "Subcontractors are registered on this work order. Remove them first.",
+      "QUANTITY_BELOW_INVOICED": "The quantity of item {code} cannot go below what is already invoiced: requested {requestedQuantity}, invoiced {invoicedQuantity}."
     },
     "central": "Central",
     "governorate": "Governorate",
@@ -452,7 +461,8 @@
       "title": "1. Choose the file",
       "explain": "Upload an .xlsx file. Nothing is saved until you review the data and confirm.",
       "choose": "Excel file (.xlsx)",
-      "reading": "Reading {name}…"
+      "reading": "Reading {name}…",
+      "tooBig": "The file is larger than {max}."
     },
     "mapping": {
       "title": "2. Sheet and columns",
@@ -3982,7 +3992,9 @@
         "ABOVE_WORK_ORDER": "The accepted quantity would go above the work-order quantity.",
         "LINE_NOT_RETURNED": "This line is not returned for a quantity correction.",
         "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it.",
-        "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth."
+        "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth.",
+        "CONTRACTOR_QUANTITY_EXCEEDED": "Returning this line would leave the contractor with less than what is recorded on them. Ask the manager to raise the contractor quantity first.",
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "This cabinet has work recorded on its other drawing, so this line cannot be brought back."
       }
     }
   },
@@ -4537,7 +4549,8 @@
     "wait": {
       "network": "There is no connection.",
       "server": "The server is busy or not available.",
-      "session": "The session ended: sign in again."
+      "session": "The session ended: sign in again.",
+      "otherUser": "Another user signed in on this browser. The work is saved and waits for its owner: sign in with your account and it will be sent."
     },
     "failed": {
       "photo": "The server refused a photo."

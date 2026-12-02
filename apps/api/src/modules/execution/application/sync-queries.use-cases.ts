@@ -75,7 +75,11 @@ export class GetOfflineBundleUseCase {
       features,
       catalog: await this.queries.catalog(input.projectId, input.scope),
       elementGroups: await this.queries.elementGroups(),
-      materials: await this.queries.materials(input.projectId),
+      // A supervisor without sites sees nothing of the work, and no list of materials either.
+      materials:
+        input.scope.kind === 'sites' && input.scope.siteIds.length === 0
+          ? []
+          : await this.queries.materials(input.projectId),
       asBuilt: input.asBuiltScope
         ? await this.asBuilt.stateInScope(input.projectId, input.asBuiltScope)
         : [],

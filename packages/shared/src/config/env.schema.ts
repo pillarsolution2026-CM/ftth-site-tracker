@@ -45,6 +45,8 @@ export const ApiEnvSchema = z
     SYNC_RATE_LIMIT: z.coerce.number().int().positive().default(120),
     /** Photo chunk requests per user per minute (1 MiB chunks: ≈ 10 MB/s). */
     SYNC_UPLOAD_RATE_LIMIT: z.coerce.number().int().positive().default(600),
+    /** Uploads parsed on the server, exports and PDF conversions, per user and minute (ADR-069). */
+    FILE_RATE_LIMIT: z.coerce.number().int().positive().default(60),
     /** Bytes one user may hold in unfinished photo uploads, all projects (MiB). */
     SYNC_UPLOAD_BACKLOG_MB: z.coerce.number().int().positive().max(1024).default(64),
     /** Unfinished uploads with no new chunk for this long are discarded (the device restarts them). */

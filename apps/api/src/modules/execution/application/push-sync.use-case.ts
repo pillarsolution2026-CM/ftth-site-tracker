@@ -22,6 +22,7 @@ import {
 } from '../../materials/application/line-materials.js';
 import { Decimal } from '../../work-orders/domain/decimal.js';
 import {
+  dataException,
   foreignKeyViolation,
   triggerViolationMessage,
   uniqueViolation,
@@ -57,6 +58,18 @@ class Rejection extends Error {
   ) {
     super(code);
   }
+}
+
+/**
+ * The published code nearest to "a value of this op cannot be stored" (the contract has no code of
+ * its own); `details.reason` says what it is.
+ */
+function invalidDataCode(op: SyncOp): OpRejectionCode {
+  if (op.kind === 'asbuilt_edit.record') return 'GEOMETRY_INVALID';
+  if (op.kind === 'placement_point.propose') return 'FEATURE_NOT_FOUND';
+  return op.payload.lines.some((line) => (line.materials ?? []).length > 0)
+    ? 'MATERIAL_DETAIL_INVALID'
+    : 'ITEM_NOT_FOUND';
 }
 
 /** The event's lines: every material with the id it was stored under. */
@@ -136,6 +149,15 @@ export class PushSyncUseCase {
           code: 'CONTRACTOR_LINE_NOT_FOUND',
         };
       }
+      // ADR-069: a value the database cannot store would fail again on every resend.
+      if (dataException(error)) {
+        return {
+          clientOpId: op.clientOpId,
+          outcome: 'rejected',
+          code: invalidDataCode(op),
+          details: { reason: 'INVALID_DATA' },
+        };
+      }
       const violated = uniqueViolation(error);
       // The same photo id raced in from a push to another project (per-project locks).
       if (violated === 'execution_photos_pkey') {
@@ -213,10 +235,11 @@ export class PushSyncUseCase {
 
     // ADR-057: the day the work was done (Africa/Cairo). Today or earlier, by the server's clock
     // with the usual clock tolerance (a phone a few minutes fast at midnight is not refused for
-    // good); an op from a phone built before ADR-057 carries none and keeps the day it was saved on.
+    // good); an op from a phone built before ADR-057 carries none and keeps the day it was saved on
+    // (ADR-069: never a future one either).
     const workDate = payload.workDate ?? workDayOf(new Date(op.capturedAt));
     const latestDay = workDayOf(new Date(this.clock.now().getTime() + CLOCK_SKEW_TOLERANCE_MS));
-    if (payload.workDate !== null && payload.workDate > latestDay) {
+    if (workDate > latestDay) {
       throw new Rejection('WORK_DATE_IN_FUTURE');
     }
 

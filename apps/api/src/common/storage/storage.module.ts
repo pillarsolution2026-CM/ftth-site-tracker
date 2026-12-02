@@ -6,7 +6,11 @@ import { FsObjectStorage } from './fs-object-storage.js';
 
 /** Picks the adapter from STORAGE_DRIVER. The S3 SDK is only loaded when it is selected. */
 export async function createObjectStorage(env: ApiEnv): Promise<ObjectStorage> {
-  if (env.STORAGE_DRIVER === 'fs') return new FsObjectStorage(env.STORAGE_FS_ROOT);
+  if (env.STORAGE_DRIVER === 'fs') {
+    const storage = new FsObjectStorage(env.STORAGE_FS_ROOT);
+    await storage.sweepStaleTemp();
+    return storage;
+  }
 
   const { S3ObjectStorage, createS3Client } = await import('./s3-object-storage.js');
   // ApiEnvSchema guarantees these four for STORAGE_DRIVER=s3.

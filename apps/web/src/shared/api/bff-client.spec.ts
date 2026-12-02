@@ -13,6 +13,28 @@ function mockFetch(...responses: Response[]) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('a file refused before it is read (ADR-069)', () => {
+  it.each([
+    ['FILE_TOO_COMPLEX', 422, 'IMPORT_INVALID'],
+    ['ACTIVE_CONTENT', 415, 'UNSUPPORTED_FILE'],
+  ])('takes %s as the error code, with the status kept', async (reason, status, code) => {
+    mockFetch(Response.json({ code, message: 'x', details: { reason } }, { status }));
+    const error = await bffJson('/api/projects/x', schema).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: reason, status, details: { reason } });
+  });
+
+  it('keeps the HTTP code for any other reason', async () => {
+    mockFetch(
+      Response.json(
+        { code: 'IMPORT_INVALID', message: 'x', details: { reason: 'FILE_CHANGED' } },
+        { status: 422 },
+      ),
+    );
+    const error = await bffJson('/api/projects/x', schema).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'IMPORT_INVALID' });
+  });
+});
+
 describe('bffJson', () => {
   it('parses the response with the shared schema', async () => {
     mockFetch(Response.json({ ok: true }));

@@ -6,6 +6,8 @@ import {
   type InvoiceTemplateLabel,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
+import { prepareXlsx, unsafeFileAppError } from '../../../common/xlsx/safe-xlsx.js';
+import { UnsafeFileError } from '../../../common/xlsx/safe-zip.js';
 import { readZipEntries } from '../../../common/xlsx/zip-entries.js';
 import { hasZipSignature } from '../../work-orders/domain/file-signatures.js';
 import type {
@@ -20,6 +22,8 @@ import {
   decimalOfNumber,
   evaluateFormula,
   exactNumberOrNull,
+  FORMULA_STEP_BUDGET,
+  MAX_FORMULA_CHARS,
   rowPlan,
   shiftFormulaRows,
   withFormulaPercent,
@@ -159,16 +163,49 @@ function repairTables(workbook: ExcelJS.Workbook, file: Buffer): void {
   }
 }
 
+/** A template this large is not an invoice: refused before any row is walked (ADR-069). */
+const TEMPLATE_MAX_ROWS = 5_000;
+const TEMPLATE_MAX_COLUMNS = 200;
+
+function assertTemplateSize(workbook: ExcelJS.Workbook): void {
+  const tooComplex = (message: string) =>
+    new AppError('UNSUPPORTED_FILE', message, { reason: 'FILE_TOO_COMPLEX' }, 422);
+  for (const sheet of workbook.worksheets) {
+    if (sheet.rowCount > TEMPLATE_MAX_ROWS) {
+      throw tooComplex('The invoice template has too many rows');
+    }
+    if (sheet.columnCount > TEMPLATE_MAX_COLUMNS) {
+      throw tooComplex('The invoice template has too many columns');
+    }
+    sheet.eachRow({ includeEmpty: false }, (row) => {
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        const value = cell.value;
+        const text =
+          typeof value === 'object' && value !== null && 'formula' in value
+            ? (value as { formula?: string }).formula
+            : undefined;
+        if (text !== undefined && text.length > MAX_FORMULA_CHARS) {
+          throw tooComplex('The invoice template has a formula that is too long');
+        }
+      });
+    });
+  }
+}
+
 async function load(file: Buffer): Promise<ExcelJS.Workbook> {
   if (!hasZipSignature(file)) throw notXlsx();
   const workbook = new ExcelJS.Workbook();
+  let checked: Buffer;
   try {
-    await workbook.xlsx.load(file as unknown as ArrayBuffer);
-  } catch {
+    checked = await prepareXlsx(file);
+    await workbook.xlsx.load(checked as unknown as ArrayBuffer);
+  } catch (error) {
+    if (error instanceof UnsafeFileError) throw unsafeFileAppError(error);
     throw notXlsx();
   }
   if (workbook.worksheets.length === 0) throw notXlsx();
-  repairTables(workbook, file);
+  assertTemplateSize(workbook);
+  repairTables(workbook, checked);
   return workbook;
 }
 
@@ -799,6 +836,7 @@ function cacheResults(
   exact: ReadonlyMap<string, string>,
 ): void {
   const memo = new Map<string, FormulaValue>();
+  const budget = { steps: FORMULA_STEP_BUDGET * 3 }; // one budget for the whole sheet (ADR-069)
   const visiting = new Set<string>();
   const UNKNOWN: FormulaValue = { kind: 'unknown' };
   const valueOf = (value: ExcelJS.CellValue): FormulaValue => {
@@ -832,7 +870,7 @@ function cacheResults(
       if (!value) return valueOf(cell.value);
       if (visiting.has(address)) return UNKNOWN;
       visiting.add(address);
-      const result = evaluateFormula(value.formula, resolver);
+      const result = evaluateFormula(value.formula, resolver, budget);
       visiting.delete(address);
       const evaluated: FormulaValue = result === null ? UNKNOWN : { kind: 'number', value: result };
       memo.set(address, evaluated);

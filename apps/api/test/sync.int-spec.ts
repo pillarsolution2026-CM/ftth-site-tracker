@@ -227,6 +227,22 @@ describe('POST /projects/:projectId/sync/push', () => {
     );
   });
 
+  it('rejects an op the database cannot store and goes on with the batch (ADR-069)', async () => {
+    const bad = op({ capturedAt: '0000-01-01T00:00:00Z' });
+    const good = op();
+    const res = await push(fx.tokens.supervisorA, [bad, good]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.results).toEqual([
+      {
+        clientOpId: bad.clientOpId,
+        outcome: 'rejected',
+        code: 'ITEM_NOT_FOUND',
+        details: { reason: 'INVALID_DATA' },
+      },
+      expect.objectContaining({ outcome: 'applied' }),
+    ]);
+  });
+
   it('rejects unknown features, foreign or mismatched items, unpublished revisions and reused photo ids', async () => {
     const reject = async (operation: unknown, code: string) => {
       const result = await pushOne(fx.tokens.supervisorA, operation);
@@ -280,7 +296,11 @@ describe('POST /projects/:projectId/sync/push', () => {
     expect(await applied(op({ gps: far }))).toEqual(['GPS_FAR']);
     expect(await applied(op({ gps: null }))).toEqual(['GPS_MISSING']);
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
-    expect(await applied(op({ capturedAt: tomorrow }))).toEqual(['CLOCK_AHEAD']);
+    // ADR-069: a future day that only comes from the device clock is refused like a chosen one.
+    expect(await pushOne(fx.tokens.supervisorA, op({ capturedAt: tomorrow }))).toMatchObject({
+      outcome: 'rejected',
+      code: 'WORK_DATE_IN_FUTURE',
+    });
     expect(await applied(op({ capturedAt: '1970-01-01T00:00:00Z' }))).toEqual(['CLOCK_BEHIND']);
     const overrun = op({
       featureId: fx.routeA,

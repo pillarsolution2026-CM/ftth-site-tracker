@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, Get, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -9,6 +10,7 @@ import {
 import type { Response } from 'express';
 import { AppError } from '../../../common/app-error.js';
 import { sendDownload } from '../../../common/http/download.js';
+import { actorIdOf } from '../../../common/http/request-actor.js';
 import { UuidParamPipe } from '../../../common/http/uuid-param.pipe.js';
 import { openApiSchema } from '../../../common/openapi.js';
 import {
@@ -58,6 +60,7 @@ export class ContractorOwnCertificatesController {
   }
 
   @Get(':certificateId/certificate.xlsx')
+  @UseGuards(FileRateLimitGuard)
   async xlsx(
     @Param('certificateId', UuidParamPipe) certificateId: string,
     @Req() request: ContractorPortalRequest,
@@ -67,11 +70,13 @@ export class ContractorOwnCertificatesController {
       contractorId: contractorIdOf(request),
       certificateId: certificateId.toLowerCase(),
       format: 'xlsx',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }
 
   @Get(':certificateId/certificate.pdf')
+  @UseGuards(FileRateLimitGuard)
   async pdf(
     @Param('certificateId', UuidParamPipe) certificateId: string,
     @Req() request: ContractorPortalRequest,
@@ -81,6 +86,7 @@ export class ContractorOwnCertificatesController {
       contractorId: contractorIdOf(request),
       certificateId: certificateId.toLowerCase(),
       format: 'pdf',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }

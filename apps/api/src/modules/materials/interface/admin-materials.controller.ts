@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Body, Controller, Delete, Get, Inject, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -78,6 +79,7 @@ export class AdminMaterialsController {
   }
 
   @Put('contracts/:contractId/materials/sheet')
+  @UseGuards(FileRateLimitGuard)
   @ApiConsumes('multipart/form-data')
   @ApiOkResponse({ schema: openApiSchema(ContractMaterialsResponseSchema) })
   async putSheet(

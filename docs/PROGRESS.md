@@ -686,6 +686,16 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-D limit:** the phone does not record materials yet, so their columns come from web recordings only; boxes added by As-Built are not in the sheet.
 - **Part 7-D tests:** shared, API unit and web suites; `cross-connection.int-spec.ts` 12 passed.
 - **Found (for the security review):** Next 16.4.3 has 7 published advisories (medium), fixed in 16.4.5; `next build` and `next dev` stop once with this message in an agent's run. Not upgraded.
-- **Next:** staging trials, then the security review.
+- **Part 7-D merged:** PR #95 (merge e66f71f), on staging, 2026-12-01.
+- **Done (security review and fixes of Phase 5; ADR-069; branch `fix/phase5-security-review`):**
+  - Review of PR #81 to #95: 5 High, 11 Medium, 8 Low; every one fixed except the two left to the owner (below).
+  - Migration `0042_phase5_security_fixes.sql`: cap of a revived line, invoiced floor, frozen header and templates of a client version, seals, counters.
+  - Files: one guard before every xlsx / docx is read, plain XML only, bounded Word scanner and formulas, LibreOffice without links, secrets or an endless queue, rate limits, uploads cut short.
+  - Sessions: cleared browser data, `x-expected-user`, the admin re-read; web messages ar / en / fr.
+- **Security fixes checked:** 185 real Excel / Word files on this machine (read only): the project's own files are read; a conversion in Docker made no request to an outside server.
+- **Security fixes not checked:** staging; a real client Word template; the converter's timeout kill in the API image; the recording screens in a browser.
+- **Security fixes tests:** shared 686, API unit 1133, web and int suites (730 passed, 2 skipped; the 1 failure is the known Windows-only photo upload test).
+- **Left to the owner:** QC reads the work order's prices (ADR-011 assumption); Next 16.4.3 is not upgraded (owner); unsent recordings are unencrypted in the browser (a warning at sign-out).
+- **Next:** staging trials.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

@@ -954,3 +954,20 @@ Today they are typed by hand in Word.
 **Contracts:** `materials/cross-connection.ts`.
 
 **Consequences:** no migration, no phone change; materials are recorded on the web only for now.
+
+## ADR-069: security fixes of Phase 5 — Accepted (owner «نفذ الكل», 2026-12-01)
+**Context:** the security review of Phase 5 (PR #81 to #95) found 5 High, 11 Medium and 8 Low issues. Next.js is not upgraded (owner).
+
+**Decision:**
+- **Files:** every xlsx / docx is checked before it is read (entries, real inflated size, references and ranges, active content); Excel imports take 10 MB. A broken or aborted upload is a 400 and leaves nothing behind. The Word scanner and the template formulas run in bounded time.
+- **Word to PDF:** no external links, embedded objects or other formats; the converter runs without the API's secrets, with a hardened profile, killed with its whole process group, behind a short queue.
+- **Limits:** uploads, exports and conversions have a per-user rate (`FILE_RATE_LIMIT`).
+- **Review:** a rejected line that counts again is checked again: the contractor's quantity, and one drawing per cabinet.
+- **Certificates:** ids are read in one case; added-back cuts stay inside the work-order quantity; a work-order line never goes below what is invoiced (assumption told to the owner). The header and the document templates are frozen with each client version. The database seals client versions as it does the contractor's.
+- **Work date:** the future is refused also when the day comes from the device time (ADR-057).
+- **Sessions:** signing out clears the browser's data; a queued recording is only sent as the user who recorded it (`x-expected-user`); a stopped or demoted platform admin loses the projects at once.
+- **Other:** sheets print corrected dimensions; a contractor PDF has its event; photos over 4096 px on a side are refused (EXIF is not: the sha256 of the sent file is kept, and both apps send none); frozen files are checked against their sha256; a supervisor without sites gets no materials.
+
+**Open for the owner:** QC reads the work order's prices (ADR-011 assumption). Unsent recordings stay unencrypted in the browser (a warning at sign-out).
+
+**Migration:** 0042.
