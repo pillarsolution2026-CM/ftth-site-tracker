@@ -37,6 +37,7 @@
         }
       ],
       "@morrowdigital/watermelondb-expo-plugin",
+      "./plugins/with-watermelondb-buildconfig",
       [
         "expo-build-properties",
         {
