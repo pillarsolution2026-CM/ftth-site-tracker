@@ -39,3 +39,4 @@ cd apps/mobile && eas build --profile preview --platform android
 ```
 
 3. EAS بيدي لينك وQR للتحميل؛ الناس تسطّب النسخة الجديدة مرة، وبعدها التحديثات ترجع توصل لوحدها.
+4. حط لينك الـAPK الجديد ورقم النسخة في `apps/web/src/shared/config/mobile-app.ts`: ده زرار «تحميل التطبيق» في صفحة الدخول على الموقع.
