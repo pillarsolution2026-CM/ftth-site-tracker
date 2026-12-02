@@ -41,7 +41,7 @@ export const RecordUpdateOpSchema = z.object({
 export type RecordUpdateOp = z.infer<typeof RecordUpdateOpSchema>;
 
 /**
- * ADR-070 (mobile M2): the supervisor answers a returned line from the phone, offline, exactly as
+ * ADR-071 (mobile M2): the supervisor answers a returned line from the phone, offline, exactly as
  * the web does (`PUT …/lines/:lineNo/correction`): own line, his sites only, same checks. The
  * result's `updateId` is the update of the line.
  */
@@ -62,7 +62,7 @@ export type CorrectLineOp = z.infer<typeof CorrectLineOpSchema>;
 
 /**
  * Union of every operation a device may send (Phase 4 adds As-Built edits, ADR-030; ADR-037 adds
- * supervisor GPS point proposals; ADR-070 corrections of returned lines).
+ * supervisor GPS point proposals; ADR-071 corrections of returned lines).
  */
 export const SyncOpSchema = z.discriminatedUnion('kind', [
   RecordUpdateOpSchema,
@@ -144,7 +144,7 @@ export const OP_REJECTION_CODES = [
   'CABINET_RECORDED_IN_OTHER_DRAWING',
   // ---- Materials of a works line (ADR-066) ----
   ...LINE_MATERIAL_PROBLEMS,
-  // ---- Correction of a returned line from the phone (ADR-070) ----
+  // ---- Correction of a returned line from the phone (ADR-071) ----
   /** The line is unknown, of another project, or outside the caller's sites (ADR-054). */
   'LINE_NOT_FOUND',
   /** Only the supervisor who recorded the line corrects it. */

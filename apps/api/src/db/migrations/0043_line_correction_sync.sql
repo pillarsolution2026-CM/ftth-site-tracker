@@ -1,4 +1,4 @@
--- 0042 ADR-070 (mobile M2): the phone corrects a returned line offline.
+-- 0043 ADR-071 (mobile M2): the phone corrects a returned line offline.
 --
 -- A correction travels through the sync path (`sync_operations`, same idempotency) as the new op
 -- kind `execution_line.correct`.

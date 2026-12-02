@@ -1,5 +1,6 @@
 import {
   ApiErrorSchema,
+  EXPECTED_USER_HEADER,
   TokenPairSchema,
   UPLOAD_OFFSET_HEADER,
   type TokenPair,
@@ -270,12 +271,15 @@ async function refreshOnce(deps: ProxyDeps, fetchImpl: typeof fetch): Promise<To
   return pair;
 }
 
-function upstreamHeaders(request: Request, accessToken: string): Headers {
+function upstreamHeaders(request: Request, accessToken: string, forwardUser: boolean): Headers {
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // ADR-069: who recorded a queued operation; only the sync routes take it (allow-list).
+  const expectedUser = forwardUser ? request.headers.get(EXPECTED_USER_HEADER) : null;
+  if (expectedUser !== null) headers.set(EXPECTED_USER_HEADER, expectedUser);
   headers.set('authorization', `Bearer ${accessToken}`);
   return headers;
 }
@@ -317,10 +321,11 @@ export function createApiProxy(deps: ProxyDeps) {
     path: string,
     accessToken: string,
     body: ReadableStream | null,
+    forwardUser: boolean,
   ): Promise<Response> {
     const init: RequestInit & { duplex?: 'half' } = {
       method: request.method,
-      headers: upstreamHeaders(request, accessToken),
+      headers: upstreamHeaders(request, accessToken, forwardUser),
       redirect: 'manual',
       cache: 'no-store',
     };
@@ -364,12 +369,13 @@ export function createApiProxy(deps: ProxyDeps) {
       accessToken = pair.accessToken;
     }
 
+    const forwardUser = !deps.resolvePath && segments[1] === SYNC_RESOURCE;
     // A request body is a one-shot stream, so it cannot be replayed after a 401.
     const hasBody =
       request.method !== 'GET' && request.method !== 'DELETE' && request.body !== null;
     let upstream: Response;
     try {
-      upstream = await call(request, path, accessToken, hasBody ? request.body : null);
+      upstream = await call(request, path, accessToken, hasBody ? request.body : null, forwardUser);
     } catch {
       return errorResponse(502, 'INTERNAL', 'Upstream unavailable');
     }
@@ -382,7 +388,7 @@ export function createApiProxy(deps: ProxyDeps) {
         return toClientResponse(upstream);
       }
       try {
-        upstream = await call(request, path, pair.accessToken, null);
+        upstream = await call(request, path, pair.accessToken, null, forwardUser);
       } catch {
         return errorResponse(502, 'INTERNAL', 'Upstream unavailable');
       }

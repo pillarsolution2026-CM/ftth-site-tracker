@@ -36,7 +36,7 @@ const asBuiltStubs: Pick<
   | 'lineReview'
 > = {
   materials: fakeStore(),
-  // ADR-070: corrections are covered by push-correct.use-case.spec.ts.
+  // ADR-071: corrections are covered by push-correct.use-case.spec.ts.
   lineReview: {} as LineReviewTx,
   proposalTarget: async () => null,
   insertGpsProposal: async () => undefined,
@@ -148,6 +148,47 @@ describe('PushSyncUseCase races', () => {
     });
     expect(results).toEqual([
       { clientOpId: op.clientOpId, outcome: 'rejected', code: 'PHOTO_ID_REUSED' },
+    ]);
+  });
+
+  const withMaterials = {
+    ...op,
+    payload: {
+      ...op.payload,
+      lines: op.payload.lines.map((line) => ({ ...line, materials: [{}] })),
+    },
+  } as unknown as RecordUpdateOp;
+
+  it.each([
+    ['22003', op, 'ITEM_NOT_FOUND'],
+    ['22008', op, 'ITEM_NOT_FOUND'],
+    ['22P05', withMaterials, 'MATERIAL_DETAIL_INVALID'],
+  ])('rejects an op the database cannot store (%s) and goes on', async (sqlState, bad, code) => {
+    const cause = Object.assign(new Error('x'), { code: sqlState });
+    let call = 0;
+    const uow: ExecutionUnitOfWork = {
+      run: async () => {
+        call += 1;
+        if (call === 1) throw new Error('Failed query', { cause });
+        return { clientOpId: id(40), outcome: 'applied', updateId: id(41) } as never;
+      },
+    };
+    const useCase = new PushSyncUseCase(
+      uow,
+      new Phase2UnavailableCapabilities(),
+      { now: () => new Date() },
+      { next: () => id(9) },
+    );
+    const results = await useCase.execute({
+      projectId: id(10),
+      userId: id(11),
+      deviceId: id(12),
+      scope: { kind: 'project' },
+      ops: [bad, { ...op, clientOpId: id(40) }],
+    });
+    expect(results).toEqual([
+      { clientOpId: op.clientOpId, outcome: 'rejected', code, details: { reason: 'INVALID_DATA' } },
+      { clientOpId: id(40), outcome: 'applied', updateId: id(41) },
     ]);
   });
 
@@ -646,6 +687,21 @@ describe('PushSyncUseCase work date (ADR-057)', () => {
     const [result] = await push(null);
     expect(result?.outcome).toBe('applied');
     expect(inserted[0]?.workDate).toBe('2026-11-11');
+  });
+
+  it('refuses a future day that comes from capturedAt too; today and the past stay', async () => {
+    const { push, inserted } = setup();
+    const [result] = await push(null, { kind: 'self' }, '2026-11-13T10:00:00Z');
+    expect(result).toMatchObject({ outcome: 'rejected', code: 'WORK_DATE_IN_FUTURE' });
+    expect(inserted).toHaveLength(0);
+    // Later the same Cairo day: kept (flagged only).
+    const ahead = setup();
+    const [sameDay] = await ahead.push(null, { kind: 'self' }, '2026-11-11T21:54:00Z');
+    expect(sameDay?.outcome).toBe('applied');
+    const old = setup();
+    expect((await old.push(null, { kind: 'self' }, '1970-01-01T00:00:00Z'))[0]?.outcome).toBe(
+      'applied',
+    );
   });
 
   it('refuses a contractor registered after the work date', async () => {

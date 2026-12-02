@@ -204,6 +204,47 @@ describe('recording on a Secondary drawing (ADR-058)', () => {
     });
   });
 
+  it('checks the other drawing when a rejected record of a cabinet counts again (ADR-069)', async () => {
+    const { rows: general } = await ctx.pool.query<{ id: string }>(
+      'SELECT id FROM execution_updates WHERE project_id = $1 AND feature_id = $2 ORDER BY id',
+      [fx.projectId, ids.generalCab17],
+    );
+    const [g1, g2] = general.map((row) => row.id) as [string, string];
+    const counts = new Map<string, number>();
+    const review = async (...decisions: [string, 'approve' | 'reject' | 'return'][]) => {
+      const res = await http()
+        .post(`/projects/${fx.projectId}/execution-review/decisions`)
+        .set('Authorization', `Bearer ${fx.tokens.qc}`)
+        .send({
+          decisions: decisions.map(([updateId, decision]) => ({
+            updateId,
+            lineNo: 1,
+            decision,
+            reason: 'test',
+            expectedDecisionCount: counts.get(updateId) ?? 0,
+            expectedCorrectionCount: 0,
+          })),
+          confirmAboveWorkOrder: true,
+        });
+      if (res.status !== 200) return res.body.details?.reason as string;
+      for (const [id] of decisions) counts.set(id, (counts.get(id) ?? 0) + 1);
+      return 'ok';
+    };
+    const other = 'CABINET_RECORDED_IN_OTHER_DRAWING';
+    expect(await review([g1, 'reject'], [g2, 'reject'])).toBe('ok');
+    const recorded = await pushOne(supervisorC, op(ids.secondaryCab17, revSecondary));
+    if (recorded.outcome !== 'applied') throw new Error(JSON.stringify(recorded));
+    const s1 = recorded.updateId;
+    expect(await review([g1, 'approve'])).toBe(other);
+    expect(await review([g1, 'return'])).toBe(other);
+    expect(await review([g1, 'approve'], [s1, 'reject'])).toBe('ok');
+    expect(await review([s1, 'approve'])).toBe(other);
+    // All rejected: two of one request that conflict are refused, the same drawing is not.
+    expect(await review([g1, 'reject'])).toBe('ok');
+    expect(await review([g1, 'approve'], [s1, 'approve'])).toBe(other);
+    expect(await review([g1, 'approve'], [g2, 'return'])).toBe('ok');
+  });
+
   it('frees the cabinet when all the work on it in the other drawing is rejected', async () => {
     await ctx.pool.query(
       `UPDATE execution_updates SET status = 'rejected', review_reason = 'test'

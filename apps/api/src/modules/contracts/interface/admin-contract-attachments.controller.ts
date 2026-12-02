@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Controller,
   Delete,
@@ -45,6 +46,7 @@ export class AdminContractAttachmentsController {
   ) {}
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @ApiConsumes('multipart/form-data')
   @ApiCreatedResponse({ schema: openApiSchema(ContractAttachmentSchema) })
   async upload(

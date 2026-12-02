@@ -4,6 +4,7 @@ import {
   sameQuantity,
   volumeOf,
   type CorrectReturnedLineRequest,
+  type LineDecisionInput,
   type LineReviewConflictReason,
   type LineReviewState,
   type ReviewLinesRequest,
@@ -29,6 +30,8 @@ const MESSAGES: Record<LineReviewConflictReason, string> = {
   LINE_NOT_RETURNED: 'Only a returned line can be corrected',
   NOT_OWN_LINE: 'Only the supervisor who recorded the line can correct it',
   QUANTITY_NOT_VOLUME: 'The quantity must equal length × width × depth',
+  CONTRACTOR_QUANTITY_EXCEEDED: 'The contractor quantity would be exceeded',
+  CABINET_RECORDED_IN_OTHER_DRAWING: 'The cabinet is recorded on its other drawing',
   MATERIAL_NOT_OFFERED: 'A material is not offered under the line',
   MATERIAL_DETAIL_INVALID: 'A detail is missing or does not belong to the material',
   DRUM_MISMATCH: 'The drum difference is not the quantity of the material',
@@ -55,13 +58,14 @@ export class ReviewLinesUseCase {
     private readonly clock: Clock,
   ) {}
 
-  execute(input: {
+  async execute(input: {
     projectId: string;
     reviewerId: string;
     scope: ExecutionScope;
     request: ReviewLinesRequest;
   }): Promise<ReviewLinesResponse> {
-    const { projectId, request } = input;
+    const { projectId } = input;
+    const request = canonicalRequest(input.request);
     return this.uow.run(async (tx) => {
       await tx.lockProject(projectId);
       const refs = request.decisions.map((d) => ({ updateId: d.updateId, lineNo: d.lineNo }));
@@ -142,8 +146,50 @@ export class ReviewLinesUseCase {
       for (const updateId of new Set(pairs.map((p) => p.line.updateId))) {
         await tx.refreshUpdateStatus(projectId, updateId, at);
       }
+      await refuseRevived(tx, projectId, pairs);
       return { lines: await tx.readStates(projectId, refs) };
     });
+  }
+}
+
+/** One case for every update id: the same line may not come twice in two cases. */
+function canonicalRequest(request: ReviewLinesRequest): ReviewLinesRequest {
+  const decisions = request.decisions.map((d) => ({ ...d, updateId: d.updateId.toLowerCase() }));
+  const keys = new Set(decisions.map((d) => `${d.updateId}:${d.lineNo}`));
+  if (keys.size !== decisions.length) {
+    throw new AppError('VALIDATION_FAILED', 'A line appears twice', { reason: 'DUPLICATE_LINE' });
+  }
+  return { ...request, decisions };
+}
+
+/**
+ * ADR-069: rejected lines that count again (approved or returned) pass the checks a new recording
+ * passes. They run on what the whole request wrote (the transaction rolls back on a refusal), so a
+ * rejection in the same request makes room and two lines that do not fit together are refused.
+ */
+async function refuseRevived(
+  tx: LineReviewTx,
+  projectId: string,
+  pairs: readonly { decision: LineDecisionInput; line: LineFacts }[],
+): Promise<void> {
+  const revived = pairs
+    .filter(({ decision, line }) => line.status === 'rejected' && decision.decision !== 'reject')
+    .map(({ line }) => line);
+  const held = new Set(revived.flatMap((line) => line.contractorLineId ?? []));
+  if (held.size > 0) {
+    const exceeded = await tx.contractorLinesExceeded(projectId, [...held]);
+    const line = revived.find((l) => l.contractorLineId && exceeded.has(l.contractorLineId));
+    if (line) throw conflict('CONTRACTOR_QUANTITY_EXCEEDED', refOf(line));
+  }
+  const checked = new Set<string>();
+  for (const line of revived) {
+    const { status, featureType, featureId, designRevisionId } = line.update;
+    if (status !== 'rejected' || featureType !== 'cabinet' || featureId === null) continue;
+    if (checked.has(line.updateId)) continue;
+    checked.add(line.updateId);
+    if (await tx.cabinetTakenByOtherDrawing(projectId, designRevisionId, featureId)) {
+      throw conflict('CABINET_RECORDED_IN_OTHER_DRAWING', refOf(line));
+    }
   }
 }
 
@@ -159,7 +205,7 @@ export interface CorrectLineInput {
 /**
  * ADR-063: the supervisor who recorded a returned line answers it with the right quantity, with
  * its materials (ADR-066). Own line, his sites only; the line goes back to pending. Runs inside
- * the caller's transaction: the web endpoint's own one, or the phone's push (ADR-070), whose op
+ * the caller's transaction: the web endpoint's own one, or the phone's push (ADR-071), whose op
  * record must commit or roll back with it. Throws `AppError` (409 reasons as on the web).
  */
 export async function correctReturnedLine(

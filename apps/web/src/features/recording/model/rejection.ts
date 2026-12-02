@@ -73,7 +73,12 @@ export function refusedMessage(refused: {
 /** What the panel shows for the last failure of an entry, or null. */
 export function lastErrorMessage(lastError: string | null): Message | null {
   if (lastError === null) return null;
-  if (lastError === 'network' || lastError === 'server' || lastError === 'session') {
+  if (
+    lastError === 'network' ||
+    lastError === 'server' ||
+    lastError === 'session' ||
+    lastError === 'otherUser'
+  ) {
     return waitMessage(lastError);
   }
   return failedMessage(lastError);

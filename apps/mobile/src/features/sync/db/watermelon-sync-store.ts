@@ -152,7 +152,7 @@ export class WatermelonSyncStore implements SyncStore, PhotoSource {
           record._setRaw('seq', seq);
           record._setRaw('project_id', this.projectId);
           record._setRaw('user_id', this.userId);
-          // A «التخطيط» update (ADR-056) and a line correction (ADR-070) have no element: the
+          // A «التخطيط» update (ADR-056) and a line correction (ADR-071) have no element: the
           // column keeps the empty string.
           record._setRaw(
             'feature_id',

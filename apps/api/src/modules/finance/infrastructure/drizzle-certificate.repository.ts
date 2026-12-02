@@ -3,12 +3,14 @@ import {
   CertificateTotalsSchema,
   MaterialKindSchema,
   subtractExact,
+  type CertificateDocumentType,
   type CertificateLine,
   type CertificateScope,
   type CertificateVersionEntry,
   type WorkType,
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
@@ -17,6 +19,7 @@ import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type {
+  CertificateHeader,
   CertificateRecord,
   CertificateTx,
   CertificateUnitOfWork,
@@ -40,6 +43,15 @@ function invoicedSql(projectId: string, excludeCertificateId: string | null): SQ
                     OR f.certificate_id <> ${excludeCertificateId}::uuid)
              GROUP BY f.work_order_item_id`;
 }
+
+const HeaderSchema: z.ZodType<CertificateHeader> = z.object({
+  contractNumber: z.string(),
+  contractName: z.string(),
+  workOrderNumber: z.string(),
+  central: z.string().nullable(),
+  governorate: z.string().nullable(),
+  sites: z.array(z.object({ id: z.string(), name: z.string() })),
+});
 
 interface LineRow {
   update_id: string;
@@ -429,10 +441,46 @@ export class DrizzleCertificateTx implements CertificateTx {
     };
   }
 
+  async versionHeader(projectId: string, siteIds: readonly string[]): Promise<CertificateHeader> {
+    const [order] = await rowsOf<{
+      id: string;
+      number: string;
+      central: string | null;
+      governorate: string | null;
+      contract_number: string;
+      contract_name: string;
+    }>(
+      this.db,
+      sql`SELECT o.id, o.number, o.central, o.governorate, c.number AS contract_number,
+                 c.name AS contract_name
+          FROM work_orders o
+          JOIN projects p ON p.id = o.project_id
+          JOIN contracts c ON c.id = p.contract_id
+          WHERE o.project_id = ${projectId}`,
+    );
+    if (!order) throw new Error(`project ${projectId} has no work order`);
+    const sites = await rowsOf<{ id: string; name: string }>(
+      this.db,
+      sql`SELECT id, name FROM work_order_sites
+          WHERE project_id = ${projectId} AND work_order_id = ${order.id}
+            AND id = ANY(${uuidArray(siteIds)})
+          ORDER BY position, id`,
+    );
+    return {
+      contractNumber: order.contract_number,
+      contractName: order.contract_name,
+      workOrderNumber: order.number,
+      central: order.central,
+      governorate: order.governorate,
+      sites,
+    };
+  }
+
   async latestVersion(certificateId: string, version: number): Promise<FrozenVersion> {
     const [row] = await rowsOf<{
       version: number;
       number: number;
+      header: unknown;
       scope: unknown;
       issue_date: string;
       reason: string | null;
@@ -442,7 +490,7 @@ export class DrizzleCertificateTx implements CertificateTx {
       totals: unknown;
     }>(
       this.db,
-      sql`SELECT version, number, scope, to_char(issue_date, 'YYYY-MM-DD') AS issue_date, reason,
+      sql`SELECT version, number, header, scope, to_char(issue_date, 'YYYY-MM-DD') AS issue_date, reason,
                  vat_percent::text AS vat_percent, allowance_percent::text AS allowance_percent,
                  currency, totals
           FROM client_certificate_versions
@@ -472,6 +520,7 @@ export class DrizzleCertificateTx implements CertificateTx {
     return {
       version: row.version,
       number: row.number,
+      header: HeaderSchema.parse(row.header),
       scope: CertificateScopeSchema.parse(row.scope),
       issueDate: row.issue_date,
       reason: row.reason,
@@ -581,12 +630,21 @@ export class DrizzleCertificateTx implements CertificateTx {
 
   async insertVersion(input: Parameters<CertificateTx['insertVersion']>[0]): Promise<void> {
     const { certificate, version } = input;
+    // ADR-069: the contract's current Word template of the type, when it is usable.
+    const wordTemplate = (type: CertificateDocumentType): SQL =>
+      sql`(SELECT t.id FROM contract_document_templates t
+           WHERE t.contract_id = ${certificate.contractId} AND t.type = ${type}
+             AND cardinality(t.missing) = 0
+             AND t.seq = (SELECT max(seq) FROM contract_document_templates
+                          WHERE contract_id = ${certificate.contractId} AND type = ${type}))`;
     await this.db.execute(
       sql`INSERT INTO client_certificate_versions
-            (certificate_id, project_id, version, number, scope, issue_date, reason, vat_percent,
-             currency, totals, created_by, created_at, invoice_template_id, allowance_percent)
+            (certificate_id, project_id, version, number, header, scope, issue_date, reason,
+             vat_percent, currency, totals, created_by, created_at, invoice_template_id,
+             warranty_template_id, sector_letter_template_id, handover_template_id,
+             allowance_percent)
           VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${version.number},
-                  ${JSON.stringify(version.scope)}::jsonb, ${version.issueDate}::date,
+                  ${JSON.stringify(version.header)}::jsonb, ${JSON.stringify(version.scope)}::jsonb, ${version.issueDate}::date,
                   ${version.reason}, ${version.vatPercent}::numeric, ${version.currency},
                   ${JSON.stringify(version.totals)}::jsonb, ${input.userId}, ${input.at},
                   -- ADR-063 part 5-A: the version keeps the contract's current usable template.
@@ -594,7 +652,8 @@ export class DrizzleCertificateTx implements CertificateTx {
                    WHERE t.contract_id = ${certificate.contractId} AND cardinality(t.missing) = 0
                      AND t.seq = (SELECT max(seq) FROM contract_invoice_templates
                                   WHERE contract_id = ${certificate.contractId})),
-                  ${version.allowancePercent}::numeric)`,
+                  ${wordTemplate('warranty')}, ${wordTemplate('sectorLetter')},
+                  ${wordTemplate('handover')}, ${version.allowancePercent}::numeric)`,
     );
     let position = 0;
     for (const line of version.lines) {

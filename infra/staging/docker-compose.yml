@@ -50,6 +50,8 @@ services:
   api:
     image: ${IMAGE_REGISTRY:?}/api:${IMAGE_TAG:?}
     restart: unless-stopped
+    # A reaper as PID 1: a LibreOffice helper that outlives a conversion is collected (ADR-069).
+    init: true
     depends_on:
       postgis:
         condition: service_healthy

@@ -342,7 +342,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,
                        'depthM', l.depth_m::text) END,
-                     -- ADR-070: the line's review and materials in force, for the phone.
+                     -- ADR-071: the line's review and materials in force, for the phone.
                      'review', json_build_object(
                        'lineNo', l.line_no,
                        'status', ls.status,

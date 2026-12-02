@@ -180,6 +180,52 @@ describe('computeCertificate', () => {
     expect(result.sources).toEqual([]);
   });
 
+  it('compares the sum of the cuts of an item, and keeps them inside the work order', () => {
+    const cuts = (...quantities: string[]) =>
+      quantities.map((quantity) => ({ workOrderItemId: ITEM.civil, quantity }));
+    const open = item(ITEM.civil, { clientCutOpen: '3' });
+    const twice = computeCertificate({
+      scope: scope({ addClientCuts: cuts('2', '2') }),
+      lines: [],
+      items: [open],
+    });
+    expect(twice.cutsNotAvailable).toEqual([
+      { workOrderItemId: ITEM.civil, requested: '4', open: '3' },
+    ]);
+    const exact = computeCertificate({
+      scope: scope({ addClientCuts: cuts('2', '1') }),
+      lines: [],
+      items: [open],
+    });
+    expect(exact.cutsNotAvailable).toEqual([]);
+    expect(exact.lines[0]).toMatchObject({ quantity: '3', addedBackCut: '3' });
+    // Work order 10, invoiced 8, cut 3 open: 2 are left for them (nothing for new work).
+    const lowered = item(ITEM.civil, {
+      workOrderQuantity: '10',
+      invoiced: '8',
+      clientCutOpen: '3',
+    });
+    const at = (quantity: string) =>
+      computeCertificate({
+        scope: { ...cabinet('both'), addClientCuts: cuts(quantity) },
+        lines: [line({ open: '5' })],
+        items: [lowered],
+      });
+    expect(at('2').cutsNotAvailable).toEqual([]);
+    expect(at('2').lines[0]?.quantity).toBe('2');
+    expect(at('2.0001').cutsNotAvailable).toEqual([
+      { workOrderItemId: ITEM.civil, requested: '2.0001', open: '2' },
+    ]);
+    // What the certificate takes counts too: 10 − 4 − 5 taken leaves 1.
+    const taking = computeCertificate({
+      scope: { ...cabinet('both'), addClientCuts: cuts('1') },
+      lines: [line({ open: '9' })],
+      items: [item(ITEM.civil, { workOrderQuantity: '10', invoiced: '4', clientCutOpen: '1' })],
+    });
+    expect(taking.cutsNotAvailable).toEqual([]);
+    expect(taking.lines[0]).toMatchObject({ quantity: '6', addedBackCut: '1' });
+  });
+
   it('keeps every digit of quantity × price', () => {
     const items = [item(ITEM.civil, { unitPrice: '3.123456' })];
     const result = computeCertificate({

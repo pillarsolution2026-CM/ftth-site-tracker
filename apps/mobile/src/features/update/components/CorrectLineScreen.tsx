@@ -32,7 +32,7 @@ const DIMENSIONS = [
 ] as const;
 
 /**
- * ADR-070 (mobile M2): the supervisor answers a returned line offline — the right quantity (or
+ * ADR-071 (mobile M2): the supervisor answers a returned line offline — the right quantity (or
  * L × W × D of a digging line), a note, and the line's materials as they should be. Saved in the
  * outbox like an update and sent when the network returns; the server applies the web's rules.
  */

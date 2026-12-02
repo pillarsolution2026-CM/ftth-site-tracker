@@ -14,7 +14,7 @@ const correction = (payload: Record<string, unknown> = {}) => ({
   payload: { updateId: UPDATE, lineNo: 2, quantity: '12.5', expectedDecisionCount: 1, ...payload },
 });
 
-describe('correction of a returned line from the phone (ADR-070)', () => {
+describe('correction of a returned line from the phone (ADR-071)', () => {
   it('is a sync op with the same request as the web, defaults filled', () => {
     const op = SyncOpSchema.parse(correction());
     expect(op).toMatchObject({
@@ -70,7 +70,7 @@ describe('correction of a returned line from the phone (ADR-070)', () => {
   });
 });
 
-describe('a pulled line with its review (ADR-070)', () => {
+describe('a pulled line with its review (ADR-071)', () => {
   const line = { workOrderItemId: ITEM, quantity: '10', role: 'work', performer: { kind: 'self' } };
 
   it('reads an older line without review', () => {

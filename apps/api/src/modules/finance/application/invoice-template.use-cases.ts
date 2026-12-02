@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { readVerified } from '../../../common/storage/read-verified.js';
 import {
   EVENT_TYPES,
   INVOICE_TEMPLATE_MAX_BYTES,
@@ -44,12 +45,6 @@ export function toInvoiceTemplateDto(record: InvoiceTemplateRecord): InvoiceTemp
     found: record.found,
     missing: record.missing,
   };
-}
-
-async function readAll(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
-  return Buffer.concat(chunks);
 }
 
 /** ADR-063 part 5-A: the admin uploads the client's empty invoice template of a contract. */
@@ -159,18 +154,17 @@ export class GetInvoiceFileUseCase {
     if (template.missing.length > 0) {
       throw conflict('TEMPLATE_LABELS_MISSING', { missing: template.missing });
     }
-    const facts = await this.templates.headerFacts(record.projectId, frozen.scope.siteIds);
-    if (!facts) throw new AppError('NOT_FOUND', 'The project has no work order');
-    const central = [facts.central ?? '', facts.governorate ? `محافظة ${facts.governorate}` : '']
+    const { header } = frozen;
+    const central = [header.central ?? '', header.governorate ? `محافظة ${header.governorate}` : '']
       .filter((part) => part !== '')
       .join(' - ');
     const { file, textCells } = await this.workbook.fill(
-      await readAll(await this.storage.get(template.storageKey)),
+      await readVerified(this.storage, template),
       {
         invoiceNumber: String(frozen.number),
-        workOrderNumber: facts.workOrderNumber,
+        workOrderNumber: header.workOrderNumber,
         issueDate: invoiceDate(frozen.issueDate),
-        site: facts.siteNames.join('، '),
+        site: header.sites.map((site) => site.name).join('، '),
         central,
         lines: frozen.lines,
         totals: frozen.totals,

@@ -179,6 +179,13 @@ export function itemCap(item: ItemFacts): string {
   );
 }
 
+/** What may be added back of an item: its open cut, up to work order − invoiced − taken here. */
+function availableCut(item: ItemFacts | undefined, taken: string): string {
+  if (!item) return '0';
+  const room = subtractExact(item.workOrderQuantity, addExact(item.invoiced, taken));
+  return clampAtZero(minExact(item.clientCutOpen, room));
+}
+
 /**
  * Secondary elements of the certificate's sites outside every zone that hold accepted, not
  * invoiced work (OUTSIDE_ZONE_WORK). A box with no reading cabinet counts too.
@@ -265,17 +272,15 @@ export function computeCertificate(input: {
   }
   const cutsNotAvailable: CutNotAvailable[] = [];
   for (const cut of scope.addClientCuts) {
-    const open = items.get(cut.workOrderItemId)?.clientCutOpen ?? '0';
-    if (compareExact(cut.quantity, open) > 0) {
-      cutsNotAvailable.push({
-        workOrderItemId: cut.workOrderItemId,
-        requested: addExact(cut.quantity),
-        open,
-      });
+    const entry = quantities.get(cut.workOrderItemId) ?? { taken: '0', addedBack: '0' };
+    const open = availableCut(items.get(cut.workOrderItemId), entry.taken);
+    // The sum of the item's cuts so far, not this one alone (ADR-069).
+    const requested = addExact(entry.addedBack, cut.quantity);
+    if (compareExact(requested, open) > 0) {
+      cutsNotAvailable.push({ workOrderItemId: cut.workOrderItemId, requested, open });
       continue;
     }
-    const entry = quantities.get(cut.workOrderItemId) ?? { taken: '0', addedBack: '0' };
-    entry.addedBack = addExact(entry.addedBack, cut.quantity);
+    entry.addedBack = requested;
     quantities.set(cut.workOrderItemId, entry);
   }
 

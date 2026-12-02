@@ -145,7 +145,7 @@ class FakeApi {
   drawings: OfflineBundle['drawings'] = [];
   /** Scope the server reports (ADR-054); null keeps the bundle's own. */
   scope: OfflineBundle['scope'] | null = null;
-  /** Updates the pull returns (ADR-070: with their line reviews). */
+  /** Updates the pull returns (ADR-071: with their line reviews). */
   changes: ExecutionUpdate[] = [];
 
   bundleFor(asked: string | null): OfflineBundle {
@@ -626,7 +626,7 @@ describe('supervisor field flow', () => {
       expect(await screen.findByText(t('field.pending.rejections.CABLE_MISMATCH'))).toBeTruthy();
     });
 
-    it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-070)', async () => {
+    it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-071)', async () => {
       const UPDATE_ID = '00000000-0000-4000-8000-0000000000aa';
       const { api, goOnline } = await openWork();
       await press('work-C-01-self-+1');

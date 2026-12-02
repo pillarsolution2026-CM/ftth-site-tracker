@@ -955,7 +955,24 @@ Today they are typed by hand in Word.
 
 **Consequences:** no migration, no phone change; materials are recorded on the web only for now.
 
-## ADR-069: the phone records materials under their works line (mobile M1) — Accepted (owner «شيلها وابدأ في M1», 2026-12-01); completes ADR-066 on the phone
+## ADR-069: security fixes of Phase 5 — Accepted (owner «نفذ الكل», 2026-12-01)
+**Context:** the security review of Phase 5 (PR #81 to #95) found 5 High, 11 Medium and 8 Low issues. Next.js is not upgraded (owner).
+
+**Decision:**
+- **Files:** every xlsx / docx is checked before it is read (entries, real inflated size, references and ranges, active content); Excel imports take 10 MB. A broken or aborted upload is a 400 and leaves nothing behind. The Word scanner and the template formulas run in bounded time.
+- **Word to PDF:** no external links, embedded objects or other formats; the converter runs without the API's secrets, with a hardened profile, killed with its whole process group, behind a short queue.
+- **Limits:** uploads, exports and conversions have a per-user rate (`FILE_RATE_LIMIT`).
+- **Review:** a rejected line that counts again is checked again: the contractor's quantity, and one drawing per cabinet.
+- **Certificates:** ids are read in one case; added-back cuts stay inside the work-order quantity; a work-order line never goes below what is invoiced (assumption told to the owner). The header and the document templates are frozen with each client version. The database seals client versions as it does the contractor's.
+- **Work date:** the future is refused also when the day comes from the device time (ADR-057).
+- **Sessions:** signing out clears the browser's data; a queued recording is only sent as the user who recorded it (`x-expected-user`); a stopped or demoted platform admin loses the projects at once.
+- **Other:** sheets print corrected dimensions; a contractor PDF has its event; photos over 4096 px on a side are refused (EXIF is not: the sha256 of the sent file is kept, and both apps send none); frozen files are checked against their sha256; a supervisor without sites gets no materials.
+
+**Open for the owner:** QC reads the work order's prices (ADR-011 assumption). Unsent recordings stay unencrypted in the browser (a warning at sign-out).
+
+**Migration:** 0042.
+
+## ADR-070: the phone records materials under their works line (mobile M1) — Accepted (owner «شيلها وابدأ في M1», 2026-12-01); completes ADR-066 on the phone
 **Context:** ADR-066 made a works line carry its materials and the web screen (ADR-067) follows it. The phone still had a separate «المهمات» step that sent BOQ `material` lines, so its materials reached neither the certificate's materials sheet nor the cross-connection sheet. The server needed no change: the bundle already carries the contract's list (`OfflineBundle.materials`) and `hasCabinet`.
 
 **Decision:**
@@ -970,15 +987,15 @@ Today they are typed by hand in Word.
 
 **Consequences:** correcting a returned line from the phone is still not possible (mobile M2, owner to choose); the phone was not run on a device.
 
-## ADR-070: the phone corrects a returned line offline (mobile M2, option B) — Accepted (owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01); builds on ADR-063 part 2, ADR-024 and ADR-066
+## ADR-071: the phone corrects a returned line offline (mobile M2, option B) — Accepted (owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01); builds on ADR-063 part 2, ADR-024 and ADR-066
 **Context:** a reviewer may return a line for a quantity correction (ADR-063). Only the web could answer it, and the phone never learnt that a line was returned: the pull carried the update's status only, and the update's `sync_seq` moved only when that status changed (one line returned among pending ones changed nothing). A correction from the phone must carry a `client_op_id` (CLAUDE.md rule 4); the web endpoint has none.
 
 **Decision:**
 - **Pull:** every line of a pulled update carries `review` — its number, status, quantity in force, decision and correction counts, the reason of a reject / return, and its materials in force (ids kept). Optional, so older servers and a phone's older copies still read.
-- **Every decision and correction bumps the update's `sync_seq`** (the API updates the row even when the update's own status stays the same; its review columns still change only with the status). Migration 0042 bumps once the updates that already hold a returned line.
-- **Push:** a new op `execution_line.correct` (`updateId`, `lineNo` and the web's correction request: quantity, dimensions, note, materials as they should be, `expectedDecisionCount`). The server runs the web's own function (`correctReturnedLine`) in the op's transaction, so the op record and the correction commit together; a resend is a duplicate. Refusals: `LINE_NOT_FOUND` (unknown or outside his sites), `NOT_OWN_LINE`, `LINE_NOT_RETURNED`, `DECISION_CHANGED`, `QUANTITY_NOT_VOLUME`, `MATERIAL_NOT_FOUND`, plus the existing dimension, contractor-cap and materials codes, with their numbers as text details. A busy project fails the push (the phone retries) instead of refusing the op. Migration 0042 allows the op kind in `sync_operations`.
+- **Every decision and correction bumps the update's `sync_seq`** (the API updates the row even when the update's own status stays the same; its review columns still change only with the status). Migration 0043 bumps once the updates that already hold a returned line.
+- **Push:** a new op `execution_line.correct` (`updateId`, `lineNo` and the web's correction request: quantity, dimensions, note, materials as they should be, `expectedDecisionCount`). The server runs the web's own function (`correctReturnedLine`) in the op's transaction, so the op record and the correction commit together; a resend is a duplicate. Refusals: `LINE_NOT_FOUND` (unknown or outside his sites), `NOT_OWN_LINE`, `LINE_NOT_RETURNED`, `DECISION_CHANGED`, `QUANTITY_NOT_VOLUME`, `MATERIAL_NOT_FOUND`, plus the existing dimension, contractor-cap and materials codes, with their numbers as text details. A busy project fails the push (the phone retries) instead of refusing the op. Migration 0043 allows the op kind in `sync_operations`.
 - **Phone:** «في الانتظار» shows each line of an update with its state and reason; on his own returned line the supervisor presses «صحّح البند»: the right quantity (or L × W × D), a note, the materials (same editor and checks as recording, ADR-069). The correction is saved in the outbox and sent with the next sync; a correction of the same return is not offered twice. No local database migration (pulled updates are stored as JSON).
 
-**Contracts:** `execution.schemas.ts` (`UpdateLineReviewSchema`, `SyncLineMaterialSchema`), `sync.schemas.ts` (`CorrectLineOpSchema`, op kind, refusal codes). Migration 0042.
+**Contracts:** `execution.schemas.ts` (`UpdateLineReviewSchema`, `SyncLineMaterialSchema`), `sync.schemas.ts` (`CorrectLineOpSchema`, op kind, refusal codes). Migration 0043.
 
 **Consequences:** a returned line is listed on the phone only under an update saved on that phone (the list is the phone's outbox); an update recorded on the web or another phone is corrected on the web. The web endpoint is unchanged.

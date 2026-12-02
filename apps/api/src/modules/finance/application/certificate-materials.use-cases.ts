@@ -13,7 +13,6 @@ import type {
 } from './certificate.ports.js';
 import { compute, contextOf } from './certificate.use-cases.js';
 import type { MaterialsSheetWorkbook } from './certificate-materials.ports.js';
-import type { TakeoffSheetQueries } from './takeoff-sheets.ports.js';
 
 const conflict = (
   reason: CertificateMaterialsConflictReason,
@@ -68,7 +67,6 @@ export class GetCertificateMaterialsUseCase {
 export class GetCertificateMaterialsFileUseCase {
   constructor(
     private readonly certificates: CertificateUnitOfWork,
-    private readonly queries: Pick<TakeoffSheetQueries, 'header'>,
     private readonly workbook: MaterialsSheetWorkbook,
   ) {}
 
@@ -83,20 +81,16 @@ export class GetCertificateMaterialsFileUseCase {
       };
     });
     if (materials.length === 0) throw conflict('NOTHING_OF_KIND');
-    const header = await this.queries.header(input.projectId);
-    if (!header) throw new AppError('NOT_FOUND', 'The project has no work order');
+    const { header } = frozen;
     const file = await this.workbook.write(certificateMaterialRows(materials), {
       contractNumber: header.contractNumber,
-      contractTitle: header.contractTitle,
+      contractTitle: header.contractName,
       workOrderNumber: header.workOrderNumber,
       certificateNumber: frozen.number,
       version: frozen.version,
       central: header.central ?? '—',
       cabinets: scopeText(frozen.scope),
-      sites: header.sites
-        .filter((site) => frozen.scope.siteIds.includes(site.id))
-        .map((site) => site.name)
-        .join('، '),
+      sites: header.sites.map((site) => site.name).join('، '),
       issueDate: frozen.issueDate,
     });
     return { file, fileName: certificateMaterialsFileName(frozen.number, frozen.version) };

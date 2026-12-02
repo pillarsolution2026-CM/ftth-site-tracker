@@ -89,8 +89,9 @@ const providers: Provider[] = [
   },
   {
     provide: WORK_ORDER_UNIT_OF_WORK,
-    inject: [DB],
-    useFactory: (db: Database) => new DrizzleWorkOrderUnitOfWork(db),
+    inject: [DB, APP_ENV],
+    useFactory: (db: Database, env: ApiEnv) =>
+      new DrizzleWorkOrderUnitOfWork(db, env.SYNC_LOCK_TIMEOUT_MS),
   },
   {
     provide: PROJECT_CURRENCY_LOOKUP,

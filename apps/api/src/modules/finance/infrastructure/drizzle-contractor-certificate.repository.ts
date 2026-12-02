@@ -1,4 +1,6 @@
 import {
+  EVENT_ENTITIES,
+  EVENT_TYPES,
   ContractorCertificateHeaderSchema,
   ContractorCertificateScopeSchema,
   type CertificateVersionEntry,
@@ -700,10 +702,11 @@ export class DrizzleContractorPdfRepository implements ContractorPdfRepository {
       storage_key: string;
       size_bytes: string | number;
       sha256: string;
+      created_by: string | null;
       created_at: Date;
     }>(
       this.db,
-      sql`SELECT storage_key, size_bytes, sha256, created_at FROM contractor_certificate_pdfs
+      sql`SELECT storage_key, size_bytes, sha256, created_by, created_at FROM contractor_certificate_pdfs
           WHERE certificate_id = ${certificateId} AND version = ${version}`,
     );
     if (!row) return null;
@@ -713,20 +716,41 @@ export class DrizzleContractorPdfRepository implements ContractorPdfRepository {
       storageKey: row.storage_key,
       sizeBytes: Number(row.size_bytes),
       sha256: row.sha256,
+      createdById: row.created_by,
       createdAt: new Date(row.created_at),
     };
   }
 
-  async insert(record: ContractorPdfRecord): Promise<boolean> {
-    const rows = await rowsOf(
-      this.db,
-      sql`INSERT INTO contractor_certificate_pdfs
-            (certificate_id, version, storage_key, size_bytes, sha256, created_at)
-          VALUES (${record.certificateId}, ${record.version}, ${record.storageKey},
-                  ${record.sizeBytes}, ${record.sha256}, ${record.createdAt})
-          ON CONFLICT (certificate_id, version) DO NOTHING
-          RETURNING version`,
-    );
-    return rows.length > 0;
+  insert(
+    record: ContractorPdfRecord,
+    context: { projectId: string; number: number },
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const rows = await rowsOf(
+        tx,
+        sql`INSERT INTO contractor_certificate_pdfs
+              (certificate_id, version, storage_key, size_bytes, sha256, created_by, created_at)
+            VALUES (${record.certificateId}, ${record.version}, ${record.storageKey},
+                    ${record.sizeBytes}, ${record.sha256}, ${record.createdById},
+                    ${record.createdAt})
+            ON CONFLICT (certificate_id, version) DO NOTHING
+            RETURNING version`,
+      );
+      if (rows.length === 0) return false;
+      await new DrizzleEventLog(tx).append({
+        projectId: context.projectId,
+        entity: EVENT_ENTITIES.contractorCertificate,
+        entityId: record.certificateId,
+        type: EVENT_TYPES.contractorCertificatePdfFrozen,
+        actorId: record.createdById,
+        payload: {
+          number: context.number,
+          version: record.version,
+          sizeBytes: record.sizeBytes,
+          sha256: record.sha256,
+        },
+      });
+      return true;
+    });
   }
 }

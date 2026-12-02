@@ -128,7 +128,7 @@ export interface NewUpdate {
 export interface ExecutionTx {
   /** ADR-066: the materials of the works lines, in this transaction. */
   readonly materials: LineMaterialsStore;
-  /** ADR-070: the line review writes, in this transaction (a correction pushed by the phone). */
+  /** ADR-071: the line review writes, in this transaction (a correction pushed by the phone). */
   readonly lineReview: LineReviewTx;
   /** Serialises writes per project so `sync_seq` order equals commit order (pull cursor safety). */
   lockProject(projectId: string): Promise<void>;

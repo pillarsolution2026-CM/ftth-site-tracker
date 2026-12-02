@@ -21,11 +21,14 @@ export class ProjectScopeGuard implements CanActivate {
     if (!projectId.success) {
       throw new AppError('VALIDATION_FAILED', 'projectId must be a UUID');
     }
-    request.projectAccess = await this.resolveAccess.execute({
+    const { access, isAdmin } = await this.resolveAccess.resolve({
       userId: request.auth.sub,
       isAdmin: request.auth.isAdmin,
       projectId: projectId.data,
     });
+    request.projectAccess = access;
+    // Permission, role and scope checks after this guard follow the live standing, not the token.
+    request.auth = { ...request.auth, isAdmin };
     return true;
   }
 }

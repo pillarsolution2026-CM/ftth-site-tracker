@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Controller,
   Get,
@@ -72,6 +73,7 @@ export class CertificateDocumentsController {
   }
 
   @Get(':type.docx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async word(
     @ProjectIdParam() projectId: string,
@@ -95,6 +97,7 @@ export class CertificateDocumentsController {
   }
 
   @Put(':type.docx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:write')
   @ApiConsumes('multipart/form-data')
   @ApiOkResponse({ schema: openApiSchema(CertificateDocumentStatusSchema) })
@@ -117,6 +120,7 @@ export class CertificateDocumentsController {
   }
 
   @Post(':type/pdf')
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @RequirePermission('certificates:write')
   @ApiOkResponse({ schema: openApiSchema(CertificateDocumentStatusSchema) })
@@ -137,6 +141,7 @@ export class CertificateDocumentsController {
   }
 
   @Get(':type.pdf')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async pdf(
     @ProjectIdParam() projectId: string,

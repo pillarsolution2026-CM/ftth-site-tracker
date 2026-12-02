@@ -34,14 +34,14 @@ const STATE_TOKEN = {
 
 /**
  * «في الانتظار»: every update saved on this device, its sync state and the server's review, line
- * by line (ADR-070); a returned line of his own is corrected from here, offline.
+ * by line (ADR-071); a returned line of his own is corrected from here, offline.
  */
 export function PendingScreen({
   onBack,
   correctionDeps,
 }: {
   onBack: () => void;
-  /** Ids and clock of a correction (ADR-070); without them no correction is offered. */
+  /** Ids and clock of a correction (ADR-071); without them no correction is offered. */
   correctionDeps?: CorrectLineDeps;
 }) {
   const { t } = useI18n();

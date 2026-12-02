@@ -1,4 +1,9 @@
-import { ApiErrorSchema, type ErrorCode } from '@ftth/shared';
+import {
+  ApiErrorSchema,
+  UNSAFE_FILE_REASONS,
+  type ErrorCode,
+  type UnsafeFileReason,
+} from '@ftth/shared';
 import type { z } from 'zod';
 
 /**
@@ -6,7 +11,21 @@ import type { z } from 'zod';
  * the proxy adds them from httpOnly cookies. Every response is parsed with a shared schema.
  */
 
-export type ClientErrorCode = ErrorCode | 'NETWORK';
+/**
+ * A file the server refuses before reading it (ADR-069) is told apart by its `details.reason`
+ * (FILE_TOO_COMPLEX, ACTIVE_CONTENT): it becomes the error's own code, so every screen shows its
+ * own words (`errors.<code>`) instead of the generic text of the HTTP code.
+ */
+export type ClientErrorCode = ErrorCode | 'NETWORK' | UnsafeFileReason;
+
+const UNSAFE_REASONS: readonly string[] = UNSAFE_FILE_REASONS;
+function unsafeFileReason(details: unknown): UnsafeFileReason | null {
+  if (typeof details !== 'object' || details === null || !('reason' in details)) return null;
+  const reason = details.reason;
+  return typeof reason === 'string' && UNSAFE_REASONS.includes(reason)
+    ? (reason as UnsafeFileReason)
+    : null;
+}
 
 export class ApiClientError extends Error {
   constructor(
@@ -25,9 +44,9 @@ export function projectApiPath(projectId: string, suffix: string): string {
 
 export function toClientError(status: number, body: unknown): ApiClientError {
   const parsed = ApiErrorSchema.safeParse(body);
-  return parsed.success
-    ? new ApiClientError(parsed.data.code, status, parsed.data.details)
-    : new ApiClientError('INTERNAL', status);
+  if (!parsed.success) return new ApiClientError('INTERNAL', status);
+  const unsafe = status < 500 ? unsafeFileReason(parsed.data.details) : null;
+  return new ApiClientError(unsafe ?? parsed.data.code, status, parsed.data.details);
 }
 
 export function errorCodeOf(error: unknown): ClientErrorCode {
@@ -46,6 +65,8 @@ interface JsonOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal | undefined;
+  /** Extra request headers (e.g. `x-expected-user`, ADR-069). */
+  headers?: Record<string, string>;
 }
 
 async function send(path: string, options: JsonOptions): Promise<Response> {
@@ -59,10 +80,12 @@ async function send(path: string, options: JsonOptions): Promise<Response> {
       signal: options.signal ?? null,
       ...(mutating
         ? {
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', ...options.headers },
             ...(method === 'DELETE' ? {} : { body: JSON.stringify(body ?? {}) }),
           }
-        : {}),
+        : options.headers
+          ? { headers: options.headers }
+          : {}),
     });
   } catch {
     throw new ApiClientError('NETWORK', 0);

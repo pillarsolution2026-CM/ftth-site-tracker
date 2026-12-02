@@ -3,6 +3,7 @@ import type {
   LineDimensions,
   LineReviewState,
   UpdateLineRef,
+  UpdateStatus,
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { LineMaterialsStore } from '../../materials/application/line-materials.ports.js';
@@ -17,6 +18,13 @@ export interface LineFacts extends LineSnapshot {
   /** Dimensions the line was recorded with (null: not a dimensioned line). */
   dimensions: LineDimensions | null;
   contractorLineId: string | null;
+  /** The update of the line, as it stands before the request. */
+  update: {
+    status: UpdateStatus;
+    featureType: string | null;
+    featureId: string | null;
+    designRevisionId: string;
+  };
 }
 
 /** One write transaction of the line review (ADR-063). */
@@ -40,6 +48,17 @@ export interface LineReviewTx {
   acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]>;
   /** True when `quantity` instead of the line's own would take the contractor line over its cap. */
   contractorWouldExceed(projectId: string, line: LineFacts, newQuantity: string): Promise<boolean>;
+  /**
+   * ADR-069: locks the contractor lines (id order) and gives those whose non-rejected recorded
+   * quantity, with everything written so far in this transaction, is above their quantity.
+   */
+  contractorLinesExceeded(projectId: string, ids: readonly string[]): Promise<Set<string>>;
+  /** ADR-058: the cabinet counts on another drawing (as written so far in this transaction). */
+  cabinetTakenByOtherDrawing(
+    projectId: string,
+    revisionId: string,
+    featureId: string,
+  ): Promise<boolean>;
   insertDecision(input: {
     projectId: string;
     line: LineFacts;
@@ -58,7 +77,7 @@ export interface LineReviewTx {
   }): Promise<void>;
   /**
    * Sets `execution_updates.status` (and the review fields) from the states of its lines, and
-   * always bumps its `sync_seq` so the phone pulls the new line states (ADR-070).
+   * always bumps its `sync_seq` so the phone pulls the new line states (ADR-071).
    */
   refreshUpdateStatus(projectId: string, updateId: string, at: Date): Promise<void>;
   readStates(projectId: string, refs: readonly UpdateLineRef[]): Promise<LineReviewState[]>;

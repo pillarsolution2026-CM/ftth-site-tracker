@@ -2,6 +2,7 @@ import {
   OfflineBundleSchema,
   PhotoUploadStatusSchema,
   SyncPushResponseSchema,
+  EXPECTED_USER_HEADER,
   UPLOAD_OFFSET_HEADER,
   type OfflineBundle,
   type PhotoUploadStatus,
@@ -19,7 +20,12 @@ export interface RecordingApi extends RecordingTransport {
 const syncPath = (projectId: string, suffix: string) => projectApiPath(projectId, `/sync${suffix}`);
 const UPLOAD_TIMEOUT_MS = 60_000;
 
-async function sendChunk(path: string, offset: number, bytes: Uint8Array): Promise<Response> {
+async function sendChunk(
+  path: string,
+  offset: number,
+  bytes: Uint8Array,
+  expectedUser: string,
+): Promise<Response> {
   try {
     return await fetch(path, {
       method: 'PUT',
@@ -27,6 +33,7 @@ async function sendChunk(path: string, offset: number, bytes: Uint8Array): Promi
       headers: {
         'content-type': 'application/octet-stream',
         [UPLOAD_OFFSET_HEADER]: String(offset),
+        [EXPECTED_USER_HEADER]: expectedUser,
       },
       body: bytes as unknown as BodyInit,
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
@@ -42,16 +49,17 @@ async function putChunk(
   photoId: string,
   offset: number,
   bytes: Uint8Array,
+  expectedUser: string,
 ): Promise<PhotoUploadStatus> {
   const path = syncPath(projectId, `/photos/${encodeURIComponent(photoId)}/content`);
-  let response = await sendChunk(path, offset, bytes);
+  let response = await sendChunk(path, offset, bytes, expectedUser);
   if (response.status === 401) {
     const body: unknown = await response
       .clone()
       .json()
       .catch(() => null);
     if (toClientError(401, body).code === 'TOKEN_EXPIRED') {
-      response = await sendChunk(path, offset, bytes);
+      response = await sendChunk(path, offset, bytes, expectedUser);
     }
   }
   const body: unknown = await response.json().catch(() => null);
@@ -70,12 +78,19 @@ export const recordingApi: RecordingApi = {
       ),
       OfflineBundleSchema,
     ),
-  push: (projectId, request: SyncPushRequest): Promise<SyncPushResponse> =>
+  push: (projectId, request: SyncPushRequest, expectedUser): Promise<SyncPushResponse> =>
     bffJson(syncPath(projectId, '/push'), SyncPushResponseSchema, {
       method: 'POST',
       body: request,
+      headers: { [EXPECTED_USER_HEADER]: expectedUser },
     }),
-  photoStatus: (projectId, photoId) =>
-    bffJson(syncPath(projectId, `/photos/${encodeURIComponent(photoId)}`), PhotoUploadStatusSchema),
+  photoStatus: (projectId, photoId, expectedUser) =>
+    bffJson(
+      syncPath(projectId, `/photos/${encodeURIComponent(photoId)}`),
+      PhotoUploadStatusSchema,
+      {
+        headers: { [EXPECTED_USER_HEADER]: expectedUser },
+      },
+    ),
   putChunk,
 };

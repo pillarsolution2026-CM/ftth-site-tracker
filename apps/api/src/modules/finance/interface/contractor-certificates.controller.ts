@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -99,11 +100,13 @@ export class ContractorCertificatesController {
   }
 
   @Get(':certificateId/certificate.xlsx')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async xlsx(
     @ProjectIdParam() projectId: string,
     @CertificateIdParam() certificateId: string,
     @FileQuery() query: ContractorCertificateFileQuery,
+    @Req() request: AuthenticatedRequest,
     @Res() response: Response,
   ): Promise<void> {
     const file = await this.files.forProject({
@@ -111,17 +114,20 @@ export class ContractorCertificatesController {
       certificateId: canonical(certificateId),
       version: query.version,
       format: 'xlsx',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }
 
   /** Made once per version, then served as stored. */
   @Get(':certificateId/certificate.pdf')
+  @UseGuards(FileRateLimitGuard)
   @RequirePermission('certificates:read')
   async pdf(
     @ProjectIdParam() projectId: string,
     @CertificateIdParam() certificateId: string,
     @FileQuery() query: ContractorCertificateFileQuery,
+    @Req() request: AuthenticatedRequest,
     @Res() response: Response,
   ): Promise<void> {
     const file = await this.files.forProject({
@@ -129,6 +135,7 @@ export class ContractorCertificatesController {
       certificateId: canonical(certificateId),
       version: query.version,
       format: 'pdf',
+      actorId: actorIdOf(request),
     });
     sendDownload(response, file);
   }

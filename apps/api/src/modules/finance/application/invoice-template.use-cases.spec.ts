@@ -9,7 +9,6 @@ import type {
 } from './certificate.ports.js';
 import type {
   InvoiceFill,
-  InvoiceHeaderFacts,
   InvoiceTemplateRecord,
   InvoiceTemplateRepository,
   InvoiceWorkbook,
@@ -46,9 +45,6 @@ class FakeTemplates implements InvoiceTemplateRepository {
   async versionTemplateId(_certificateId: string, version: number) {
     return this.versionTemplates.has(version) ? this.versionTemplates.get(version) : undefined;
   }
-  async headerFacts(): Promise<InvoiceHeaderFacts> {
-    return { workOrderNumber: 'WO-1', central: 'C', governorate: 'G', siteNames: ['S1', 'S2'] };
-  }
 }
 
 class FakeWorkbook implements InvoiceWorkbook {
@@ -77,9 +73,22 @@ const line: CertificateLine = {
   clientCut: null,
 };
 
+const HEADER: FrozenVersion['header'] = {
+  contractNumber: 'C-1',
+  contractName: 'Contract',
+  workOrderNumber: 'WO-1',
+  central: 'C',
+  governorate: 'G',
+  sites: [
+    { id: 's1', name: 'S1' },
+    { id: 's2', name: 'S2' },
+  ],
+};
+
 function frozen(version: number): FrozenVersion {
   return {
     version,
+    header: HEADER,
     number: 4,
     scope: { siteIds: [SITE], cabinets: [], mainElements: [], addClientCuts: [] },
     issueDate: '2026-11-29',
@@ -220,7 +229,7 @@ describe('GetInvoiceFileUseCase', () => {
       (error: { details?: { reason?: string } }) => error.details?.reason,
     );
 
-  it('writes the version on its own template, the header from the work order', async () => {
+  it('writes the version on its own template, the header frozen with it', async () => {
     const first = await add('first');
     await add('second');
     templates.versionTemplates.set(1, first.id).set(2, null);

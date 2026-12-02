@@ -22,7 +22,7 @@ import {
 import type { OutboxEntry } from '@ftth/sync';
 
 /**
- * ADR-070 (mobile M2): the supervisor answers a returned line from the phone, offline, with the
+ * ADR-071 (mobile M2): the supervisor answers a returned line from the phone, offline, with the
  * same rules as the web (`PUT …/lines/:lineNo/correction`): the right quantity (or L × W × D of a
  * digging line), an optional note, and the line's materials as they should be. The phone sends an
  * `execution_line.correct` op through the outbox; the server is idempotent on its `clientOpId`.
@@ -30,7 +30,7 @@ import type { OutboxEntry } from '@ftth/sync';
 
 type Line = ExecutionUpdate['lines'][number];
 
-/** A line of a pulled update with its review (a server older than ADR-070 sends none). */
+/** A line of a pulled update with its review (a server older than ADR-071 sends none). */
 export interface ReviewedLine {
   line: Line;
   review: UpdateLineReview;

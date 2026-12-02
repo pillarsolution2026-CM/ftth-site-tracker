@@ -1,3 +1,4 @@
+import { FileRateLimitGuard } from '../../identity/interface/file-rate-limit.guard.js';
 import { Controller, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -8,6 +9,7 @@ import {
   type ApiEnv,
   type ContractDetail,
   type ContractImportPreviewResponse,
+  XLSX_IMPORT_MAX_BYTES,
 } from '@ftth/shared';
 import { receiveBufferedFile } from '../../../common/http/multipart.js';
 import { maxUploadBytes, parsePayloadField } from '../../../common/http/multipart-payload.js';
@@ -38,25 +40,33 @@ export class AdminContractImportController {
   ) {}
 
   @Post('preview')
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @ApiOkResponse({ schema: openApiSchema(ContractImportPreviewResponseSchema) })
   async previewImport(
     @Param('contractId', UuidParamPipe) contractId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<ContractImportPreviewResponse> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const options = parsePayloadField(upload.fields, ContractImportPreviewOptionsSchema, {});
     return this.preview.execute({ contractId, file: upload.file, options });
   }
 
   @Post()
+  @UseGuards(FileRateLimitGuard)
   @HttpCode(200)
   @ApiOkResponse({ schema: openApiSchema(ContractDetailSchema) })
   async commitImport(
     @Param('contractId', UuidParamPipe) contractId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<ContractDetail> {
-    const upload = await receiveBufferedFile(request, maxUploadBytes(this.env.MAX_UPLOAD_MB));
+    const upload = await receiveBufferedFile(
+      request,
+      Math.min(maxUploadBytes(this.env.MAX_UPLOAD_MB), XLSX_IMPORT_MAX_BYTES),
+    );
     const payload = parsePayloadField(upload.fields, ContractImportCommitPayloadSchema);
     return toDetailDto(
       await this.commit.execute({

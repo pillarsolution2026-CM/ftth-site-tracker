@@ -6,13 +6,20 @@ import {
 } from '@ftth/shared';
 import { ApiClientError } from '@/shared/api/bff-client';
 
-const ALL_REASONS: readonly (WorkOrderConflictReason | WorkOrderContractorConflictReason)[] = [
+/** ADR-069: a line never goes below what is invoiced (details: code, invoicedQuantity, requestedQuantity). */
+const INVOICED_REASONS = ['QUANTITY_BELOW_INVOICED'] as const;
+type WorkOrderInvoicedReason = (typeof INVOICED_REASONS)[number];
+
+type AnyReason =
+  WorkOrderConflictReason | WorkOrderContractorConflictReason | WorkOrderInvoicedReason;
+const ALL_REASONS: readonly AnyReason[] = [
   ...WORK_ORDER_CONFLICT_REASONS,
   ...WORK_ORDER_CONTRACTOR_CONFLICT_REASONS,
+  ...INVOICED_REASONS,
 ];
 
 export interface WorkOrderConflict {
-  reason: WorkOrderConflictReason | WorkOrderContractorConflictReason;
+  reason: AnyReason;
   /** Message params: only the strings the API sent (code and the quantity figures). */
   params: Record<string, string>;
 }
@@ -24,6 +31,7 @@ const PARAM_KEYS = [
   'requestedQuantity',
   'availableQuantity',
   'contractorsQuantity',
+  'invoicedQuantity',
 ] as const;
 
 /**

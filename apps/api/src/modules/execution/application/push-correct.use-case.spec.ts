@@ -27,6 +27,12 @@ function facts(over: Partial<LineFacts> = {}): LineFacts {
     recordedBy: SUPERVISOR,
     dimensions: null,
     contractorLineId: null,
+    update: {
+      status: 'pending',
+      featureType: 'box',
+      featureId: null,
+      designRevisionId: 'revision',
+    },
     ...over,
   };
 }
@@ -45,6 +51,8 @@ function setup(lines: LineFacts[], opts: { busy?: boolean } = {}) {
     linesInCertificate: async () => new Set(),
     acceptanceOf: async () => [],
     contractorWouldExceed: async () => false,
+    contractorLinesExceeded: async () => new Set(),
+    cabinetTakenByOtherDrawing: async () => false,
     insertDecision: async () => undefined,
     insertCorrection: async (input) => void written.push(`correction:${input.quantityAfter}`),
     refreshUpdateStatus: async () => void written.push('refresh'),
@@ -99,7 +107,7 @@ const correction = (payload: Partial<CorrectLineOp['payload']> = {}): CorrectLin
   },
 });
 
-describe('PushSyncUseCase: a returned line corrected from the phone (ADR-070)', () => {
+describe('PushSyncUseCase: a returned line corrected from the phone (ADR-071)', () => {
   it('applies the correction with the web rules and stores the op in the same transaction', async () => {
     const { push, written } = setup([facts()]);
     const [result] = await push(correction());

@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAdminProjects } from '@/features/admin/api/queries';
-import { useLogoutMutation, useMeQuery } from '@/features/auth/api/queries';
+import { useMeQuery } from '@/features/auth/api/queries';
+import { useSignOut } from '@/features/auth/hooks/use-sign-out';
+import { useUnauthorizedRedirect } from '@/features/auth/hooks/use-unauthorized-redirect';
 import { SessionApiError } from '@/features/auth/api/session-client';
 import { useI18n } from '@/shared/i18n/locale-provider';
-import { loginPath } from '@/shared/i18n/paths';
 import {
   projectBasePath,
   resolveProjectAccess,
@@ -20,14 +21,12 @@ export function useProjectShell(projectId: string) {
   const router = useRouter();
   const pathname = usePathname();
   const me = useMeQuery();
-  const logout = useLogoutMutation();
+  const signOut = useSignOut();
   // Platform admins may open any project, so the switcher lists every project for them.
   const allProjects = useAdminProjects(me.data?.isAdmin === true);
 
   const unauthorized = me.error instanceof SessionApiError && me.error.status === 401;
-  useEffect(() => {
-    if (unauthorized) router.replace(loginPath(locale));
-  }, [unauthorized, router, locale]);
+  useUnauthorizedRedirect(unauthorized);
 
   const access: ProjectAccess | null = useMemo(
     () => (me.data ? resolveProjectAccess(me.data, projectId) : null),
@@ -67,10 +66,6 @@ export function useProjectShell(projectId: string) {
     router.push(`${projectBasePath(locale, nextId)}${section ? `/${section}` : ''}`);
   };
 
-  const onLogout = () => {
-    logout.mutate(undefined, { onSettled: () => router.replace(loginPath(locale)) });
-  };
-
   const failed = me.error && !unauthorized;
   return {
     state: failed
@@ -88,8 +83,9 @@ export function useProjectShell(projectId: string) {
     projects,
     navItems,
     switchProject,
-    onLogout,
-    loggingOut: logout.isPending,
+    onLogout: signOut.request,
+    signOutConfirm: signOut.confirm,
+    loggingOut: signOut.loggingOut,
     displayName: me.data?.displayName ?? '',
   };
 }

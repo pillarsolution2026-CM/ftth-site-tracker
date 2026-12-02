@@ -11,7 +11,7 @@ import { createExecutionFixture, type ExecutionFixture } from './support/executi
 import { createTestContext, type TestContext } from './support/test-app.js';
 
 /**
- * ADR-070 (mobile M2): the phone pulls the review of every line and corrects a returned line
+ * ADR-071 (mobile M2): the phone pulls the review of every line and corrects a returned line
  * offline through the sync push (`execution_line.correct`), with the web's rules. Real PostGIS.
  */
 
@@ -125,7 +125,7 @@ afterAll(async () => {
   await ctx?.close();
 });
 
-describe('the pull carries the review of every line (ADR-070)', () => {
+describe('the pull carries the review of every line (ADR-071)', () => {
   it('pulls a line returned among pending ones, though the update stays pending', async () => {
     const updateId = await makeUpdate(['3', '4']);
     const { cursor } = await pull(fx.tokens.supervisorA);
@@ -156,7 +156,7 @@ describe('the pull carries the review of every line (ADR-070)', () => {
   });
 });
 
-describe('a returned line corrected through the sync push (ADR-070)', () => {
+describe('a returned line corrected through the sync push (ADR-071)', () => {
   it('applies once with the web rules; a resend is a duplicate; the phone pulls the new state', async () => {
     const updateId = await makeUpdate(['5']);
     await returnLine(updateId, 1);

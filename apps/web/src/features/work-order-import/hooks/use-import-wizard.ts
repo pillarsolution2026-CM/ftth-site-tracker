@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ImportInvalidDetailsSchema,
+  XLSX_IMPORT_MAX_BYTES,
   type ContractDetail,
   type ContractorImportTarget,
   type ProjectContractorsResponse,
@@ -63,6 +64,7 @@ export function useImportWizard(target: ImportTarget) {
   const [state, dispatch] = useReducer(wizardReducer, INITIAL_WIZARD_STATE);
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [fileTooBig, setFileTooBig] = useState(false);
 
   const preview = useMutation({
     mutationFn: (input: { file: File; options: WorkOrderImportPreviewOptions }) => {
@@ -132,9 +134,13 @@ export function useImportWizard(target: ImportTarget) {
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0] ?? null;
     commit.reset();
+    preview.reset();
     dispatch({ type: 'reset' });
-    setFile(selected);
-    if (selected) preview.mutate({ file: selected, options: {} });
+    // ADR-069: the server takes 10 MB; a bigger file is told so here and never sent.
+    const tooBig = selected !== null && selected.size > XLSX_IMPORT_MAX_BYTES;
+    setFileTooBig(tooBig);
+    setFile(tooBig ? null : selected);
+    if (selected && !tooBig) preview.mutate({ file: selected, options: {} });
   };
 
   const rereadWithDraft = () => {
@@ -176,6 +182,7 @@ export function useImportWizard(target: ImportTarget) {
     state,
     dispatch,
     file,
+    fileTooBig,
     progress,
     selection,
     blockers,

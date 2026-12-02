@@ -15,6 +15,7 @@ import type {
 } from '../application/line-review.ports.js';
 import type { ExecutionScope } from '../application/ports.js';
 import type { ItemAcceptance } from '../domain/line-review.js';
+import { cabinetTakenByOtherDrawing } from './cabinet-drawings.js';
 import {
   IN_CERTIFICATE_SQL,
   mapReviewState,
@@ -74,6 +75,10 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       work_order_item_id: string;
       contractor_line_id: string | null;
       recorded_by: string;
+      update_status: LineFacts['update']['status'];
+      feature_type: string | null;
+      feature_id: string | null;
+      design_revision_id: string;
       length_m: string | null;
       width_m: string | null;
       depth_m: string | null;
@@ -81,7 +86,8 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       this.db,
       sql`SELECT ls.update_id, ls.line_no, ls.status, ls.quantity::text AS quantity,
                  ls.decision_count, ls.correction_count, ls.work_order_item_id,
-                 ls.contractor_line_id, u.user_id AS recorded_by,
+                 ls.contractor_line_id, u.user_id AS recorded_by, u.status AS update_status,
+                 u.feature_type, u.feature_id, u.design_revision_id,
                  l.length_m::text AS length_m, l.width_m::text AS width_m, l.depth_m::text AS depth_m
           FROM execution_updates u
           JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
@@ -104,6 +110,12 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       workOrderItemId: row.work_order_item_id,
       contractorLineId: row.contractor_line_id,
       recordedBy: row.recorded_by,
+      update: {
+        status: row.update_status,
+        featureType: row.feature_type,
+        featureId: row.feature_id,
+        designRevisionId: row.design_revision_id,
+      },
       dimensions:
         row.length_m === null || row.width_m === null || row.depth_m === null
           ? null
@@ -169,6 +181,31 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     return row?.exceeded === true;
   }
 
+  async contractorLinesExceeded(projectId: string, ids: readonly string[]): Promise<Set<string>> {
+    // Locked first, summed after: the sum sees what a writer this one waited for committed.
+    await this.db.execute(
+      sql`SELECT 1 FROM contractor_lines
+          WHERE project_id = ${projectId} AND id = ANY(${uuidArray(ids)})
+          ORDER BY id FOR UPDATE`,
+    );
+    const rows = await rowsOf<{ id: string }>(
+      this.db,
+      sql`SELECT cl.id FROM contractor_lines cl
+          WHERE cl.project_id = ${projectId} AND cl.id = ANY(${uuidArray(ids)})
+            AND cl.quantity < (SELECT COALESCE(sum(s.quantity), 0) FROM execution_line_state s
+                               WHERE s.contractor_line_id = cl.id AND s.status <> 'rejected')`,
+    );
+    return new Set(rows.map((row) => row.id));
+  }
+
+  cabinetTakenByOtherDrawing(
+    projectId: string,
+    revisionId: string,
+    featureId: string,
+  ): Promise<boolean> {
+    return cabinetTakenByOtherDrawing(this.db, projectId, revisionId, featureId);
+  }
+
   async insertDecision(input: Parameters<LineReviewTx['insertDecision']>[0]): Promise<void> {
     const { line, input: decision } = input;
     await this.db.execute(
@@ -210,7 +247,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
           ORDER BY decided_at DESC, line_no DESC, decision_no DESC LIMIT 1`,
     );
     const decided = status !== 'pending' && latest !== undefined;
-    // ADR-070: the row is updated on EVERY decision and correction, even when the update's own
+    // ADR-071: the row is updated on EVERY decision and correction, even when the update's own
     // status stays the same (one line returned among pending ones), so the guard bumps `sync_seq`
     // and the phone pulls the new line states. The review columns change only with the status, as
     // before.

@@ -44,6 +44,7 @@ const ACTOR = '00000000-0000-4000-8000-0000000000d1';
 
 class FakeTemplates implements DocumentTemplateRepository {
   rows: DocumentTemplateRecord[] = [];
+  pinned = new Map<string, string>();
   failInsert = false;
   async contractExists(contractId: string) {
     return contractId === CONTRACT;
@@ -54,6 +55,9 @@ class FakeTemplates implements DocumentTemplateRepository {
   }
   async current(contractId: string, type: CertificateDocumentType) {
     return this.rows.filter((r) => r.contractId === contractId && r.type === type).at(-1) ?? null;
+  }
+  async ofVersion(_c: string, version: number, type: CertificateDocumentType) {
+    return this.byId(this.pinned.get(`${version}:${type}`) ?? '');
   }
   async byId(id: string) {
     return this.rows.find((r) => r.id === id) ?? null;
@@ -119,9 +123,22 @@ const line: CertificateLine = {
   clientCut: null,
 };
 
+const HEADER: FrozenVersion['header'] = {
+  contractNumber: 'C-1',
+  contractName: 'Contract',
+  workOrderNumber: 'WO-1',
+  central: 'سنترال-س',
+  governorate: 'محافظة-ص',
+  sites: [
+    { id: 's1', name: 'موقع أ' },
+    { id: 's2', name: 'موقع ب' },
+  ],
+};
+
 function frozen(version: number): FrozenVersion {
   return {
     version,
+    header: HEADER,
     number: 72,
     scope: { siteIds: [SITE], cabinets: [], mainElements: [], addClientCuts: [] },
     issueDate: '2026-11-29',
@@ -173,14 +190,6 @@ const documents = (record: CertificateRecord | null = issued) =>
     certificates(record),
     templates,
     files,
-    {
-      headerFacts: async () => ({
-        workOrderNumber: 'WO-1',
-        central: 'سنترال-س',
-        governorate: 'محافظة-ص',
-        siteNames: ['موقع أ', 'موقع ب'],
-      }),
-    },
     words,
     converter,
     storage,
@@ -306,6 +315,19 @@ describe('CertificateDocumentUseCases', () => {
     await expect(documents(null).word({ ...base, type: 'warranty' })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+  });
+
+  it('keeps the template pinned to the version; a version with none uses the current one', async () => {
+    const pinned = await uploadTemplate('warranty');
+    templates.pinned.set('2:warranty', pinned.id);
+    await uploadTemplate('warranty', WARRANTY_WITHOUT_GOVERNORATE);
+    const listed = await documents().list(base);
+    expect(listed.documents[0]).toMatchObject({ templateReady: true, templateMissing: [] });
+    await documents().freezePdf({ ...base, type: 'warranty', actorId: ACTOR });
+    expect(files.rows[0]?.templateId).toBe(pinned.id);
+    await expect(documents().word({ ...base, type: 'warranty', version: 1 })).rejects.toMatchObject(
+      { details: { reason: 'DOCUMENT_TEMPLATE_LABELS_MISSING' } },
+    );
   });
 
   it('reports the status of the three documents', async () => {

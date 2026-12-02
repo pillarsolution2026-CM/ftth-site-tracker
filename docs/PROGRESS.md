@@ -301,7 +301,7 @@ Started 2026-10-30 at the owner's request, before Phase 2 (contract, BOQ, `type_
 - **Decisions waiting for the owner:** who may record updates (assumed supervisor, pm, admin; qc read-only; contractor nothing); one photo minimum per update until Phase 2 rules (from the plan's "every quantity with its photos"); feature-in-zone by polygon intersection; the 5-minute clock tolerance and the 50 m GPS distance (plan default); whether supervisors may see work-order quantities of the whole project; the open 1b questions (route count, permissions, B/P/U codes, tuning values, publishing with unreviewed items) are unchanged.
 - **Infrastructure note:** commits from the build sandbox are pushed unsigned; signed pushes were refused by GitHub ("fatal error in commit_refs_rules"). The API Dockerfile now copies `packages/sync` (dev dependency of the API tests). No change to `infra/staging` or the deploy workflows.
 
-#### Mobile M1 — materials under each works line (ADR-069; owner «شيلها وابدأ في M1», 2026-12-01)
+#### Mobile M1 — materials under each works line (ADR-070; owner «شيلها وابدأ في M1», 2026-12-01)
 The phone catches up with the server (ADR-066): mobile plan M1 of 3 (M2 returned lines on the phone — owner to choose; M3 first run on a real phone).
 - **Done:**
   - Shared: the draft rules of a line's materials moved from the web to `packages/shared/src/materials/material-drafts.ts` (and `normalizeDecimalInput` to `common/decimal.ts`); the web model is a thin adapter with the same exports, its screens unchanged.
@@ -313,10 +313,10 @@ The phone catches up with the server (ADR-066): mobile plan M1 of 3 (M2 returned
   - A returned line cannot be corrected on the phone yet (M2).
 - **Test report (local, Linux):** `turbo run typecheck lint test` for shared, i18n, mobile, web and API: shared 686, i18n 4, mobile 188, web 1711, API unit 1020, all passed; lint and Prettier clean. API integration tests not run (no API change).
 
-#### Mobile M2 — a returned line corrected on the phone, offline (ADR-070; owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01)
+#### Mobile M2 — a returned line corrected on the phone, offline (ADR-071; owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01)
 - **Done:**
   - Shared: each pulled line carries its review (status, quantity in force, counts, reason, materials); new sync op `execution_line.correct` and its refusal codes.
-  - API: the correction rules extracted to `correctReturnedLine` (web endpoint unchanged) and run inside the push transaction; every decision and correction bumps the update's `sync_seq`; the pull reads each line's review and materials. Migration `0042_line_correction_sync.sql` (op kind; one bump of updates that already hold a returned line).
+  - API: the correction rules extracted to `correctReturnedLine` (web endpoint unchanged) and run inside the push transaction; every decision and correction bumps the update's `sync_seq`; the pull reads each line's review and materials. Migration `0043_line_correction_sync.sql` (op kind; one bump of updates that already hold a returned line).
   - Phone: «في الانتظار» lists each line's state and reason; «صحّح البند» opens the correction (quantity or L × W × D, note, materials with the same checks as recording); saved in the outbox, sent on the next sync, not offered twice for the same return.
   - i18n ar / en / fr: the correction screen, line states, 6 refusal codes (phone and web).
 - **Not done / limits:**
@@ -324,7 +324,7 @@ The phone catches up with the server (ADR-066): mobile plan M1 of 3 (M2 returned
   - Only returned lines of updates saved on this phone are listed; others are corrected on the web.
 - **Test report (local, Linux, PostgreSQL 16 + PostGIS 3 + Redis 7 installed in the build container):**
   - `turbo run typecheck lint test` for shared, i18n, sync, mobile, web and API: shared 692, i18n 4, sync 20, mobile 196, web 1711, API unit 1030, all passed; lint and Prettier clean.
-  - API integration, full suite on real PostGIS: 45 files, 710 tests passed (new `line-correction-sync.int-spec.ts` 3; migration 0042 applied).
+  - API integration, full suite on real PostGIS: 45 files, 710 tests passed (new `line-correction-sync.int-spec.ts` 3; migration 0043 applied).
 
 #### Mobile M3 — first run on a real phone: build ready, device test pending (owner «ابدأ في M3», 2026-12-01)
 - **Done (in the build container, no device):**
@@ -728,6 +728,16 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Part 7-D limit:** the phone does not record materials yet, so their columns come from web recordings only; boxes added by As-Built are not in the sheet.
 - **Part 7-D tests:** shared, API unit and web suites; `cross-connection.int-spec.ts` 12 passed.
 - **Found (for the security review):** Next 16.4.3 has 7 published advisories (medium), fixed in 16.4.5; `next build` and `next dev` stop once with this message in an agent's run. Not upgraded.
-- **Next:** staging trials, then the security review.
+- **Part 7-D merged:** PR #95 (merge e66f71f), on staging, 2026-12-01.
+- **Done (security review and fixes of Phase 5; ADR-069; branch `fix/phase5-security-review`):**
+  - Review of PR #81 to #95: 5 High, 11 Medium, 8 Low; every one fixed except the two left to the owner (below).
+  - Migration `0042_phase5_security_fixes.sql`: cap of a revived line, invoiced floor, frozen header and templates of a client version, seals, counters.
+  - Files: one guard before every xlsx / docx is read, plain XML only, bounded Word scanner and formulas, LibreOffice without links, secrets or an endless queue, rate limits, uploads cut short.
+  - Sessions: cleared browser data, `x-expected-user`, the admin re-read; web messages ar / en / fr.
+- **Security fixes checked:** 185 real Excel / Word files on this machine (read only): the project's own files are read; a conversion in Docker made no request to an outside server.
+- **Security fixes not checked:** staging; a real client Word template; the converter's timeout kill in the API image; the recording screens in a browser.
+- **Security fixes tests:** shared 686, API unit 1133, web and int suites (730 passed, 2 skipped; the 1 failure is the known Windows-only photo upload test).
+- **Left to the owner:** QC reads the work order's prices (ADR-011 assumption); Next 16.4.3 is not upgraded (owner); unsent recordings are unencrypted in the browser (a warning at sign-out).
+- **Next:** staging trials.
 
 - **Part 4 assumptions:** material lines are not priced; a draft's version counts its edits and issue restarts at version 1; DELETE takes `?expectedVersion=`; approving an item not in the certificate → 422 ITEM_NOT_IN_CERTIFICATE; PLANNING_MISSING also when that drawing's planning was invoiced earlier; the zone snap stays 0.05 m.

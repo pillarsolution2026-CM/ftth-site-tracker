@@ -156,7 +156,7 @@ class FakeServer implements SyncTransport {
       }
       const updateId = randomUUID();
       this.applied.set(op.clientOpId, { updateId, json });
-      // ADR-070: a correction answers with the update of its line.
+      // ADR-071: a correction answers with the update of its line.
       if (op.kind === 'execution_line.correct') {
         return { clientOpId: op.clientOpId, outcome: 'applied', updateId: op.payload.updateId };
       }

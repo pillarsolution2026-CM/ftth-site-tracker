@@ -100,7 +100,7 @@ const outboxCorrection = (expectedDecisionCount: number, state: OutboxEntry['sta
     rejection: null,
   }) as OutboxEntry;
 
-describe('lines of a pulled update (ADR-070)', () => {
+describe('lines of a pulled update (ADR-071)', () => {
   it('reads only the lines that carry a review (an older server sends none)', () => {
     const bare = { ...line(), review: undefined };
     expect(reviewedLines(update([line(), bare]))).toHaveLength(1);
@@ -124,7 +124,7 @@ describe('lines of a pulled update (ADR-070)', () => {
   });
 });
 
-describe('the correction draft (ADR-070)', () => {
+describe('the correction draft (ADR-071)', () => {
   const start = (over: Partial<ExecutionUpdate['lines'][number]> = {}): CorrectionDraft => {
     const u = update([line(over)]);
     const [reviewed] = reviewedLines(u);

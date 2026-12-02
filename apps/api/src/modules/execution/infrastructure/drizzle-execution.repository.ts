@@ -7,6 +7,7 @@ import { DrizzleLineReviewTx } from './drizzle-line-review.repository.js';
 import { DrizzleLineMaterialsStore } from '../../materials/infrastructure/drizzle-line-materials.store.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
+import { cabinetTakenByOtherDrawing } from './cabinet-drawings.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
@@ -151,36 +152,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
     revisionId: string,
     featureId: string,
   ): Promise<boolean> {
-    // Name key = `cabinetNameKey` of @ftth/shared: trimmed, upper case, no whitespace. A cabinet
-    // without a name matches nothing (publishing already refuses unnamed shared cabinets).
-    const [row] = await rowsOf<{ taken: boolean }>(
-      this.db,
-      sql`WITH mine AS (
-            SELECT upper(regexp_replace(df.code, '[[:space:]]', '', 'g')) AS name_key,
-                   r.drawing_id, d.site_id
-            FROM design_features df
-            JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
-            JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
-            WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
-              AND df.feature_id = ${featureId} AND df.feature_type = 'cabinet'
-              AND df.code IS NOT NULL
-          )
-          SELECT EXISTS (
-            SELECT 1
-            FROM mine
-            JOIN execution_updates u ON u.project_id = ${projectId}
-            JOIN design_revisions ur ON ur.project_id = u.project_id AND ur.id = u.design_revision_id
-            JOIN site_drawings ud ON ud.project_id = ur.project_id AND ud.id = ur.drawing_id
-            JOIN design_features uf ON uf.project_id = u.project_id
-              AND uf.revision_id = u.design_revision_id AND uf.feature_id = u.feature_id
-            WHERE u.feature_type = 'cabinet' AND u.status <> 'rejected'
-              AND ur.drawing_id <> mine.drawing_id
-              AND ud.site_id IS NOT DISTINCT FROM mine.site_id
-              AND uf.code IS NOT NULL
-              AND upper(regexp_replace(uf.code, '[[:space:]]', '', 'g')) = mine.name_key
-          ) AS taken`,
-    );
-    return row?.taken === true;
+    return cabinetTakenByOtherDrawing(this.db, projectId, revisionId, featureId);
   }
 
   async featureInScope(

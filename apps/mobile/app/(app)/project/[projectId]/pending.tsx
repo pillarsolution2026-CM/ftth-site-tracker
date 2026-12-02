@@ -5,7 +5,7 @@ import { PendingScreen } from '../../../../src/features/sync/components/PendingS
 
 export default function Pending() {
   const router = useRouter();
-  // ADR-070: a returned line is corrected from «في الانتظار», offline.
+  // ADR-071: a returned line is corrected from «في الانتظار», offline.
   const correctionDeps = useMemo(
     () => ({ newId: () => Crypto.randomUUID(), now: () => new Date() }),
     [],

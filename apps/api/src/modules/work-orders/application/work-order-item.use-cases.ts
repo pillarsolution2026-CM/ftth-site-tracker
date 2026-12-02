@@ -16,6 +16,7 @@ import {
 import { Decimal } from '../domain/decimal.js';
 import type { WorkOrder, WorkOrderItem } from '../domain/work-order.js';
 import type { WorkOrderTx, WorkOrderUnitOfWork } from '../domain/work-order.repository.js';
+import { assertNotBelowInvoiced } from './invoiced-floor.js';
 import { diffFields, itemSnapshot } from './snapshots.js';
 
 interface ItemScope {
@@ -76,6 +77,7 @@ export class UpdateWorkOrderItemUseCase {
   ): Promise<WorkOrderItem> {
     const { request } = input;
     return this.uow.run(async (tx) => {
+      await tx.lockProject(input.projectId);
       const order = await lockOrder(tx, input);
       const { before, after } = order.changeQuantity(
         input.itemId,
@@ -93,6 +95,7 @@ export class UpdateWorkOrderItemUseCase {
           requestedQuantity: after.quantity.toString(),
         });
       }
+      await assertNotBelowInvoiced(tx, input.projectId, [after], after.quantity);
       const contract = await tx.contracts.loadApproved(input.projectId, { lock: true });
       const contractItem = findContractItem(contract, after.contractItemId ?? '');
       const reservations = await tx.contracts.reservations(contract.id);
@@ -122,6 +125,7 @@ export class RemoveWorkOrderItemUseCase {
 
   execute(input: ItemScope & { itemId: string }): Promise<void> {
     return this.uow.run(async (tx) => {
+      await tx.lockProject(input.projectId);
       const order = await lockOrder(tx, input);
       const item = order.findItem(input.itemId);
       if ((await tx.contractors.lineCount(item.id)) > 0) {
@@ -131,6 +135,7 @@ export class RemoveWorkOrderItemUseCase {
           code: item.code,
         });
       }
+      await assertNotBelowInvoiced(tx, input.projectId, [item], Decimal.zero);
       await tx.orders.deleteItem(input.projectId, input.workOrderId, item.id);
       await tx.events.append({
         projectId: input.projectId,

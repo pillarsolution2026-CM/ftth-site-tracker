@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js';
+import { DateInputSchema, freeText } from '../common/safe-input.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
@@ -116,8 +117,8 @@ export const RecordUpdatePayloadSchema = z
     /** Step 1, activity: the work type of ADR-016 until Phase 2 adds activity categories. */
     workType: WorkTypeSchema,
     lines: z.array(UpdateLineInputSchema).min(1).max(EXECUTION_LIMITS.maxLinesPerUpdate),
-    label: z.string().trim().min(1).max(EXECUTION_LIMITS.labelMaxLength).nullable(),
-    note: z.string().trim().min(1).max(EXECUTION_LIMITS.noteMaxLength).nullable(),
+    label: freeText(EXECUTION_LIMITS.labelMaxLength).nullable(),
+    note: freeText(EXECUTION_LIMITS.noteMaxLength).nullable(),
     gps: GpsFixSchema.nullable(),
     photos: z.array(PhotoMetaSchema).min(1).max(EXECUTION_LIMITS.maxPhotosPerUpdate),
     acknowledgedWarnings: z.array(ClientWarningSchema).max(CLIENT_WARNINGS.length),
@@ -125,7 +126,7 @@ export const RecordUpdatePayloadSchema = z
      * ADR-057: the day the work was done (Africa/Cairo), chosen by the supervisor: today or any
      * earlier day. Null only from phones built before ADR-057 (then the Cairo day of `capturedAt`).
      */
-    workDate: z.iso.date().nullable().default(null),
+    workDate: DateInputSchema.nullable().default(null),
   })
   .superRefine((payload, ctx) => {
     const photoIds = new Set(payload.photos.map((photo) => photo.photoId));
@@ -225,7 +226,7 @@ export const UpdateFlagSchema = z.enum(UPDATE_FLAGS);
 export type UpdateFlag = z.infer<typeof UpdateFlagSchema>;
 
 /**
- * ADR-070 (mobile M2): a material of a works line as the phone reads it in the pull, to correct a
+ * ADR-071 (mobile M2): a material of a works line as the phone reads it in the pull, to correct a
  * returned line (`id` keeps it, a material left out is removed).
  */
 export const SyncLineMaterialSchema = InstalledMaterialSchema.pick({
@@ -240,7 +241,7 @@ export const SyncLineMaterialSchema = InstalledMaterialSchema.pick({
 export type SyncLineMaterial = z.infer<typeof SyncLineMaterialSchema>;
 
 /**
- * ADR-070 (mobile M2): the review of one line as the phone reads it in the pull. Every decision
+ * ADR-071 (mobile M2): the review of one line as the phone reads it in the pull. Every decision
  * and correction bumps the update's `sync_seq`, so the phone pulls it again.
  */
 export const UpdateLineReviewSchema = z.object({
@@ -267,7 +268,7 @@ export const UpdateLineSchema = z.object({
   performer: LinePerformerSchema.nullable().default(null),
   /** ADR-056: the typed dimensions of a digging m3 line; null elsewhere. */
   dimensions: LineDimensionsSchema.nullable().default(null),
-  /** ADR-070: the line's review; absent from older servers and in a phone's older copies. */
+  /** ADR-071: the line's review; absent from older servers and in a phone's older copies. */
   review: UpdateLineReviewSchema.optional(),
 });
 

@@ -83,7 +83,7 @@ export interface MaterialDraft {
 
 let newCounter = 0;
 
-/** A recorded material as the web reads it, or as the phone pulls it (ADR-070). */
+/** A recorded material as the web reads it, or as the phone pulls it (ADR-071). */
 export type RecordedMaterialFacts = Pick<
   InstalledMaterial,
   'id' | 'name' | 'unit' | 'kind' | 'main' | 'quantity' | 'details'

@@ -1,6 +1,6 @@
 import Busboy from 'busboy';
 import type { IncomingMessage } from 'node:http';
-import type { Readable } from 'node:stream';
+import { PassThrough, type Readable } from 'node:stream';
 import { AppError } from '../app-error.js';
 
 const MAX_FIELDS = 10;
@@ -50,6 +50,29 @@ function openParser(request: IncomingMessage, maxFileBytes: number): Busboy.Busb
   }
 }
 
+const MALFORMED = 'Malformed multipart request';
+
+/**
+ * An aborted or failed request never ends the parser by itself: destroy it so the promise settles
+ * and any file stream errors out (which lets storage remove its temp file).
+ */
+function watchRequest(
+  request: IncomingMessage,
+  parser: Busboy.Busboy,
+  onFailure: () => void,
+): void {
+  const fail = (): void => {
+    onFailure();
+    request.unpipe(parser);
+    parser.destroy();
+  };
+  request.once('error', fail);
+  request.once('aborted', fail);
+  request.once('close', () => {
+    if (!request.complete) fail();
+  });
+}
+
 /**
  * Hands the `file` part over as a stream while the request is still arriving. The caller must
  * consume it (the use case streams it into ObjectStorage). Text fields are available only if they
@@ -74,22 +97,38 @@ export function receiveStreamedFile(
       fields[name] = value;
     });
     parser.on('file', (name, stream, info) => {
+      // First of all: an unhandled 'error' on any file stream (ignored parts included) would
+      // crash the process when the body is cut short.
+      stream.on('error', () => undefined);
       if (name !== 'file' || current) {
         stream.resume();
         return;
       }
-      current = stream;
+      // The consumer gets a stream of its own that carries the failure, even when the parser
+      // broke before the consumer looked at it.
+      const out = new PassThrough();
+      out.on('error', () => undefined); // a consumer that comes late still sees it as destroyed
+      current = out;
+      stream.on('error', () => out.destroy(new AppError('VALIDATION_FAILED', MALFORMED)));
+      stream.on('close', () => {
+        if (!stream.readableEnded) out.destroy(new AppError('VALIDATION_FAILED', MALFORMED));
+      });
+      stream.pipe(out);
       resolve({
         fields,
-        file: { fileName: safeFileName(info.filename), mimeType: info.mimeType, stream },
+        file: { fileName: safeFileName(info.filename), mimeType: info.mimeType, stream: out },
       });
     });
-    parser.on('error', (error) => {
-      current?.destroy(error instanceof Error ? error : new Error(String(error)));
-      reject(new AppError('VALIDATION_FAILED', 'Malformed multipart request'));
+    parser.on('error', () => {
+      current?.destroy(new AppError('VALIDATION_FAILED', MALFORMED));
+      reject(new AppError('VALIDATION_FAILED', MALFORMED));
     });
     parser.on('close', () => {
       if (!current) reject(new AppError('VALIDATION_FAILED', 'Multipart field "file" is required'));
+    });
+    watchRequest(request, parser, () => {
+      current?.destroy(new AppError('VALIDATION_FAILED', MALFORMED));
+      reject(new AppError('VALIDATION_FAILED', MALFORMED));
     });
     request.pipe(parser);
   });
@@ -116,6 +155,7 @@ export function receiveBufferedFile(
       fields[name] = value;
     });
     parser.on('file', (name, stream, info) => {
+      stream.on('error', () => undefined);
       if (name !== 'file' || file) {
         stream.resume();
         return;
@@ -139,9 +179,7 @@ export function receiveBufferedFile(
         };
       });
     });
-    parser.on('error', () =>
-      reject(new AppError('VALIDATION_FAILED', 'Malformed multipart request')),
-    );
+    parser.on('error', () => reject(new AppError('VALIDATION_FAILED', MALFORMED)));
     parser.on('close', () => {
       if (tooLarge) {
         reject(new AppError('FILE_TOO_LARGE', `Upload exceeds ${maxFileBytes} bytes`));
@@ -151,6 +189,7 @@ export function receiveBufferedFile(
         resolve({ fields, file });
       }
     });
+    watchRequest(request, parser, () => reject(new AppError('VALIDATION_FAILED', MALFORMED)));
     request.pipe(parser);
   });
 }

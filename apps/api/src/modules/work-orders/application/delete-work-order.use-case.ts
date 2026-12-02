@@ -3,6 +3,8 @@ import { AppError } from '../../../common/app-error.js';
 import type { ObjectStorage } from '../../../common/object-storage.port.js';
 import { discardObject } from '../../../common/storage/discard-object.js';
 import type { WorkOrderUnitOfWork } from '../domain/work-order.repository.js';
+import { Decimal } from '../domain/decimal.js';
+import { assertNotBelowInvoiced } from './invoiced-floor.js';
 import { orderSnapshot } from './snapshots.js';
 
 export class DeleteWorkOrderUseCase {
@@ -14,6 +16,7 @@ export class DeleteWorkOrderUseCase {
   async execute(input: { projectId: string; workOrderId: string; actorId: string }): Promise<void> {
     const { projectId, workOrderId, actorId } = input;
     const storageKeys = await this.uow.run(async (tx) => {
+      await tx.lockProject(projectId);
       const order = await tx.orders.findById(projectId, workOrderId, { lock: true });
       if (!order) throw new AppError('NOT_FOUND', 'Work order not found');
       if ((await tx.contractors.registrationCount(workOrderId)) > 0) {
@@ -21,6 +24,7 @@ export class DeleteWorkOrderUseCase {
           reason: 'WORK_ORDER_HAS_CONTRACTORS',
         });
       }
+      await assertNotBelowInvoiced(tx, projectId, order.items, Decimal.zero);
       const attachments = await tx.attachments.listByWorkOrder(projectId, workOrderId);
 
       await tx.events.append({

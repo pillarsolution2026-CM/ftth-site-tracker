@@ -9,7 +9,7 @@ import type { OutboxEntry } from '@ftth/sync';
 export type PendingRow =
   | { type: 'update'; entry: OutboxEntry; op: RecordUpdateOp }
   | { type: 'gps_point'; entry: OutboxEntry; op: ProposePlacementPointOp }
-  /** ADR-070: a correction of a returned line, saved on this phone. */
+  /** ADR-071: a correction of a returned line, saved on this phone. */
   | { type: 'correction'; entry: OutboxEntry; op: CorrectLineOp };
 
 /**
