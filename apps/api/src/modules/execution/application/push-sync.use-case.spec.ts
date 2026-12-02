@@ -14,6 +14,7 @@ import {
   NO_DETAILS,
   type FakeStore,
 } from '../../materials/testing/fake-line-materials.js';
+import type { LineReviewTx } from './line-review.ports.js';
 import { Phase2UnavailableCapabilities } from './phase2-capabilities.js';
 import { PushSyncUseCase } from './push-sync.use-case.js';
 
@@ -32,8 +33,11 @@ const asBuiltStubs: Pick<
   | 'proposalTarget'
   | 'insertGpsProposal'
   | 'materials'
+  | 'lineReview'
 > = {
   materials: fakeStore(),
+  // ADR-071: corrections are covered by push-correct.use-case.spec.ts.
+  lineReview: {} as LineReviewTx,
   proposalTarget: async () => null,
   insertGpsProposal: async () => undefined,
   publishedRevision: async () => null,

@@ -1,7 +1,14 @@
+import { useMemo } from 'react';
+import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { PendingScreen } from '../../../../src/features/sync/components/PendingScreen';
 
 export default function Pending() {
   const router = useRouter();
-  return <PendingScreen onBack={() => router.back()} />;
+  // ADR-071: a returned line is corrected from «في الانتظار», offline.
+  const correctionDeps = useMemo(
+    () => ({ newId: () => Crypto.randomUUID(), now: () => new Date() }),
+    [],
+  );
+  return <PendingScreen onBack={() => router.back()} correctionDeps={correctionDeps} />;
 }

@@ -30,6 +30,12 @@
     "noMemberships": "You are not assigned to any project yet",
     "projects": "Your projects",
     "signingIn": "Signing in…",
+    "mobileApp": {
+      "title": "Supervisor app (Android)",
+      "body": "Install the app on your phone and sign in with the same email and password. It works offline and updates itself.",
+      "download": "Download the app",
+      "version": "Version {version}"
+    },
     "signOutConfirm": {
       "title": "Some work has not been sent yet",
       "body": "You have {count} recording(s) not sent yet from your account on this browser. If you sign out now they stay saved in this browser and are sent when you sign in with the same account, but they are not encrypted on the device.",
@@ -3080,7 +3086,6 @@
     "steps": {
       "activity": "Activity",
       "work": "Work items",
-      "materials": "Materials",
       "location": "Label & location",
       "photos": "Photos",
       "review": "Review"
@@ -3146,7 +3151,11 @@
         "today": "Today",
         "invalid": "Type a valid date such as 2026-11-10, today or earlier",
         "dropped": "Quantities of contractors not registered on that date were removed"
-      }
+      },
+      "summaryMaterials": "{count} materials",
+      "materialsUnder": "Materials installed with this line",
+      "materialsShow": "Materials ({count})",
+      "materialsHide": "Hide materials"
     },
     "warnings": {
       "GPS_FAR": "You are more than {distance} m from the feature",
@@ -3160,7 +3169,8 @@
       "NOTE_TOO_LONG": "The notes are too long",
       "PHOTOS_MISSING": "Mandatory photos are missing",
       "CONTRACTOR_QUANTITY_EXCEEDED": "A contractor quantity is above what is left for them: lower it or ask the admin to raise the contractor quantity",
-      "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day"
+      "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day",
+      "MATERIALS": "A material under a line is missing a field or is wrong — correct or remove it"
     },
     "pending": {
       "title": "Pending",
@@ -3190,7 +3200,18 @@
         "DRAWING_OUT_OF_SCOPE": "The drawing is outside your sites",
         "WORK_DATE_IN_FUTURE": "The work date is after today — record it on today or an earlier day",
         "CONTRACTOR_NOT_REGISTERED_ON_DATE": "The contractor was not registered on that date — change the date or pick «own company»",
-        "CABINET_RECORDED_IN_OTHER_DRAWING": "Work on this cabinet is already recorded in the other drawing — record it there"
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "Work on this cabinet is already recorded in the other drawing — record it there",
+        "MATERIAL_NOT_OFFERED": "A material is not offered for this works line — record the update again and pick from the list",
+        "MATERIAL_DETAIL_INVALID": "A material detail is missing or not allowed — record the update again and correct it",
+        "DRUM_MISMATCH": "The drum difference is not the material quantity — record the update again and correct it",
+        "CABLE_MISMATCH": "The blown cable is not the blowing quantity — record the update again and correct it",
+        "PATCH_CORDS_BELOW_MIN": "Patch cords below the cabinet minimum — record the update again with the right number",
+        "LINE_NOT_FOUND": "The line does not exist or is outside your sites",
+        "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it",
+        "LINE_NOT_RETURNED": "The line is no longer returned — decided again or already corrected",
+        "DECISION_CHANGED": "The reviewer changed the decision — sync and correct again",
+        "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
+        "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again"
       },
       "updateStatus": {
         "pending": "Awaiting review",
@@ -3199,8 +3220,18 @@
       },
       "reviewReason": "Reason: {reason}",
       "kinds": {
-        "placementPoint": "GPS point"
-      }
+        "placementPoint": "GPS point",
+        "correction": "Correction of line {lineNo}"
+      },
+      "line": "Line {lineNo} · {code} · {quantity}",
+      "lineStatus": {
+        "pending": "Awaiting review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "returned": "Returned for correction"
+      },
+      "correctionSaved": "Correction saved — {state}",
+      "correct": "Correct the line"
     },
     "placement": {
       "title": "Send my point",
@@ -3219,6 +3250,21 @@
       "note": "Note (optional)",
       "send": "Send the point",
       "cancel": "Cancel"
+    },
+    "correct": {
+      "title": "Correct line {lineNo}",
+      "reason": "Returned because: {reason}",
+      "recorded": "Recorded quantity: {quantity} {unit}",
+      "quantity": "Right quantity ({unit})",
+      "note": "Note (optional)",
+      "save": "Save the correction",
+      "offlineHint": "The correction is kept on the phone and sent when the network returns.",
+      "problems": {
+        "QUANTITY_INVALID": "Enter a quantity above zero (up to 4 decimals)",
+        "DIMENSIONS_INVALID": "Enter a length, width and depth above zero",
+        "NOTE_TOO_LONG": "The note is too long",
+        "MATERIALS": "A material is missing a field or is wrong — correct or remove it"
+      }
     }
   },
   "asbuiltReview": {
@@ -4576,7 +4622,13 @@
       "DRAWING_OUT_OF_SCOPE": "The drawing is outside your sites.",
       "WORK_DATE_IN_FUTURE": "The work date is after today: record it with today or an earlier day.",
       "CONTRACTOR_NOT_REGISTERED_ON_DATE": "The contractor was not registered on that date: change the date or pick the company itself.",
-      "CABINET_RECORDED_IN_OTHER_DRAWING": "Work is already recorded on this cabinet in the other drawing: record its work from that drawing."
+      "CABINET_RECORDED_IN_OTHER_DRAWING": "Work is already recorded on this cabinet in the other drawing: record its work from that drawing.",
+      "LINE_NOT_FOUND": "The line does not exist or is outside your sites",
+      "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it",
+      "LINE_NOT_RETURNED": "The line is no longer returned — decided again or already corrected",
+      "DECISION_CHANGED": "The reviewer changed the decision — sync and correct again",
+      "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
+      "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again"
     },
     "outbox": {
       "title": "Unfinished saves",

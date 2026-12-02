@@ -247,14 +247,23 @@ export class DrizzleLineReviewTx implements LineReviewTx {
           ORDER BY decided_at DESC, line_no DESC, decision_no DESC LIMIT 1`,
     );
     const decided = status !== 'pending' && latest !== undefined;
+    // ADR-071: the row is updated on EVERY decision and correction, even when the update's own
+    // status stays the same (one line returned among pending ones), so the guard bumps `sync_seq`
+    // and the phone pulls the new line states. The review columns change only with the status, as
+    // before.
     await this.db.execute(
       sql`UPDATE execution_updates
           SET status = ${status},
-              review_reason = ${decided && status === 'rejected' ? latest.reason : null},
-              reviewed_by = ${decided ? latest.decided_by : null},
-              reviewed_at = ${decided ? at : null}
-          WHERE project_id = ${projectId} AND id = ${updateId}
-            AND (status IS DISTINCT FROM ${status})`,
+              review_reason = CASE WHEN status IS DISTINCT FROM ${status}
+                THEN ${decided && status === 'rejected' ? latest.reason : null}::text
+                ELSE review_reason END,
+              reviewed_by = CASE WHEN status IS DISTINCT FROM ${status}
+                THEN ${decided ? latest.decided_by : null}::uuid
+                ELSE reviewed_by END,
+              reviewed_at = CASE WHEN status IS DISTINCT FROM ${status}
+                THEN ${decided ? at : null}::timestamptz
+                ELSE reviewed_at END
+          WHERE project_id = ${projectId} AND id = ${updateId}`,
     );
   }
 

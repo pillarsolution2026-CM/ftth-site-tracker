@@ -3,7 +3,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import LokiJSAdapter from '@nozbe/watermelondb/adapters/lokijs';
 import { createProjectCrs } from '@ftth/geo';
 import { ltr, translate } from '@ftth/i18n';
-import type { OfflineBundle, OpRejectionCode, SyncPushRequest } from '@ftth/shared';
+import {
+  BOX_MAIN_GROUP,
+  LINE_MATERIAL_PROBLEMS,
+  type ExecutionUpdate,
+  type OfflineBundle,
+  type OpRejectionCode,
+  type SyncPushRequest,
+} from '@ftth/shared';
 import { testRandom } from '../../../shared/crypto/test-random';
 import { createVault } from '../../../shared/crypto/vault';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
@@ -19,7 +26,7 @@ import { UpdateWizardScreen, type UpdateWizardDeps } from './UpdateWizardScreen'
 /**
  * The supervisor's flow on the real components and the real local database (LokiJS adapter of
  * WatermelonDB), against a fake API: download the drawing, pick the box under the crosshair, go
- * through the 6 steps, save offline, then sync when the network returns.
+ * through the 5 steps, save offline, then sync when the network returns.
  */
 
 const t = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
@@ -74,7 +81,8 @@ const bundle: OfflineBundle = {
       quantity: '10',
       workType: 'civil',
       recordedQuantity: '0',
-      group: null,
+      // ADR-066: the contract's materials are offered under a works line by its main group.
+      group: { main: BOX_MAIN_GROUP, sub: null },
       needsDimensions: false,
       contractors: [
         {
@@ -108,6 +116,13 @@ const bundle: OfflineBundle = {
       fallback: [{ key: 'general', minCount: 1 }],
     },
   },
+  materials: [
+    {
+      name: 'بوكس 8',
+      unit: 'عدد',
+      state: { kind: 'box', specs: {}, main: BOX_MAIN_GROUP, place: null, source: 'rule' },
+    },
+  ],
 };
 
 function json(status: number, body: unknown): Response {
@@ -130,6 +145,8 @@ class FakeApi {
   drawings: OfflineBundle['drawings'] = [];
   /** Scope the server reports (ADR-054); null keeps the bundle's own. */
   scope: OfflineBundle['scope'] | null = null;
+  /** Updates the pull returns (ADR-071: with their line reviews). */
+  changes: ExecutionUpdate[] = [];
 
   bundleFor(asked: string | null): OfflineBundle {
     if (this.scope) return { ...bundle, scope: this.scope, drawings: this.drawings };
@@ -173,7 +190,7 @@ class FakeApi {
         serverTime: '2026-10-30T09:00:00.000Z',
         cursor: '1',
         hasMore: false,
-        updates: [],
+        updates: this.changes,
         asBuiltEdits: [],
       });
     }
@@ -288,7 +305,7 @@ describe('supervisor field flow', () => {
     await fireEvent.press(screen.getByTestId('mode-toggle'));
   });
 
-  it('records an update through the 6 steps offline and syncs it when the network returns', async () => {
+  it('records an update through the 5 steps offline and syncs it when the network returns', async () => {
     const { api, deps, files, goOnline } = setup();
     files.set(`bundle-${USER}-${PROJECT}.json`, await vault.sealText(JSON.stringify(bundle)));
     api.online = false;
@@ -318,20 +335,18 @@ describe('supervisor field flow', () => {
     await fireEvent.press(screen.getByTestId('work-C-01-self-+1'));
     expect(screen.getByTestId('work-C-01-self-qty').props.children).toContain('2');
     await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 3 materials (may stay empty because step 2 has a line)
-    await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 4 label & location
+    // 3 label & location
     expect(await screen.findByTestId('label-input')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('note-input'), 'حفر يدوي');
     await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 5 photos: mandatory
+    // 4 photos: mandatory
     expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId('take-photo-general'));
     await waitFor(() =>
       expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(false),
     );
     await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 6 review: GPS is 120 m away → warning that must be acknowledged before saving
+    // 5 review: GPS is 120 m away → warning that must be acknowledged before saving
     expect(await screen.findByTestId('warning-GPS_FAR')).toBeTruthy();
     expect(screen.getByTestId('wizard-save').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId('acknowledge'));
@@ -395,7 +410,13 @@ describe('supervisor field flow', () => {
         <I18nProvider storage={new InMemoryLocaleStorage()}>
           <FieldProvider projectId={PROJECT} userId={USER} deps={ctx.deps}>
             <Harness wizard={wizardDeps()} />
-            <PendingScreen onBack={() => undefined} />
+            <PendingScreen
+              onBack={() => undefined}
+              correctionDeps={{
+                newId: () => '00000000-0000-4000-8000-0000000000c9',
+                now: () => new Date('2026-10-30T10:00:00.000Z'),
+              }}
+            />
           </FieldProvider>
         </I18nProvider>,
       );
@@ -407,7 +428,6 @@ describe('supervisor field flow', () => {
 
     /** From the work step to the saved update. */
     async function finish() {
-      await press('wizard-next'); // materials (may stay empty)
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
       await press('take-photo-general');
@@ -539,11 +559,25 @@ describe('supervisor field flow', () => {
       expect(disabled('wizard-next')).toBe(true);
     });
 
-    it('records material lines without a performer', async () => {
+    it('records the materials under their works line, never as material lines (ADR-066)', async () => {
       const { api, goOnline } = await openWork();
+      // No materials before the line has a quantity.
+      expect(screen.queryByTestId('work-C-01-self-add-material')).toBeNull();
       await press('work-C-01-self-+1');
-      await press('wizard-next');
-      await press('material-C-01-+1');
+      await press('work-C-01-self-add-material');
+      await press('work-C-01-self-offer-0');
+      // A box needs its quantity, bundle number and tube colour: the step is blocked until then.
+      expect(await screen.findByTestId('work-C-01-self-material-0-bundleNo-error')).toBeTruthy();
+      expect(screen.getByTestId('problem-MATERIALS')).toBeTruthy();
+      expect(disabled('wizard-next')).toBe(true);
+      await fireEvent.changeText(screen.getByTestId('work-C-01-self-material-0-quantity'), '١');
+      await fireEvent.changeText(screen.getByTestId('work-C-01-self-material-0-bundleNo'), '٣');
+      await fireEvent.changeText(
+        screen.getByTestId('work-C-01-self-material-0-tubeColour'),
+        'أزرق',
+      );
+      await waitFor(() => expect(disabled('wizard-next')).toBe(false));
+      expect(screen.queryByTestId('problem-MATERIALS')).toBeNull();
       await finish();
       api.online = true;
       await act(async () => {
@@ -553,11 +587,137 @@ describe('supervisor field flow', () => {
       expect(api.pushes[0]?.ops[0]).toMatchObject({
         payload: {
           lines: [
-            { role: 'work', performer: { kind: 'self' } },
-            { role: 'material', performer: null },
+            {
+              role: 'work',
+              performer: { kind: 'self' },
+              materials: [
+                {
+                  name: 'بوكس 8',
+                  quantity: '1',
+                  details: { bundleNo: 3, tubeColour: 'أزرق', drumStart: null, address: null },
+                },
+              ],
+            },
           ],
         },
       });
+    });
+
+    it('removes a material from its line', async () => {
+      await openWork();
+      await press('work-C-01-self-+1');
+      await press('work-C-01-self-add-material');
+      await press('work-C-01-self-offer-0');
+      expect(await screen.findByTestId('work-C-01-self-material-0')).toBeTruthy();
+      await press('work-C-01-self-material-0-remove');
+      expect(screen.queryByTestId('work-C-01-self-material-0')).toBeNull();
+      expect(disabled('wizard-next')).toBe(false);
+    });
+
+    it('shows the translated reason when the server refuses the materials of a line', async () => {
+      const { api, goOnline } = await openWork();
+      api.rejectWith = 'CABLE_MISMATCH';
+      await press('work-C-01-self-+1');
+      await finish();
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      expect(await screen.findByText(t('field.pending.rejections.CABLE_MISMATCH'))).toBeTruthy();
+    });
+
+    it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-071)', async () => {
+      const UPDATE_ID = '00000000-0000-4000-8000-0000000000aa';
+      const { api, goOnline } = await openWork();
+      await press('work-C-01-self-+1');
+      await press('work-C-01-self-+1');
+      await finish();
+      // The server returned line 1 for a quantity correction; the pull brings its review.
+      api.changes = [
+        {
+          id: UPDATE_ID,
+          // The harness's first update.
+          clientOpId: '00000000-0000-4000-8000-0000000000c1',
+          featureId: BOX,
+          featureType: 'box',
+          drawingId: null,
+          designRevisionId: REVISION,
+          userId: USER,
+          deviceId: '00000000-0000-4000-8000-0000000000d1',
+          workType: 'civil',
+          status: 'pending',
+          lines: [
+            {
+              workOrderItemId: ITEM,
+              quantity: '2',
+              role: 'work',
+              performer: { kind: 'self' },
+              dimensions: null,
+              review: {
+                lineNo: 1,
+                status: 'returned',
+                quantity: '2',
+                decisionCount: 1,
+                correctionCount: 0,
+                reason: 'المنفذ صندوق واحد',
+                materials: [],
+              },
+            },
+          ],
+          label: null,
+          note: null,
+          capturedAt: '2026-10-30T08:31:00.000Z',
+          workDate: '2026-10-30',
+          receivedAt: '2026-10-30T09:00:00.000Z',
+          gpsDistanceM: '120',
+          flags: [],
+          reviewReason: null,
+          photos: [],
+        },
+      ];
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      await waitFor(() => expect(api.pushes).toHaveLength(1));
+      const button = await screen.findByTestId(`correct-${UPDATE_ID}-1`);
+      expect(screen.getByText(new RegExp(t('field.pending.lineStatus.returned')))).toBeTruthy();
+
+      // Offline: the correction is kept on the phone.
+      api.online = false;
+      await fireEvent.press(button);
+      expect(await screen.findByTestId('correct-reason')).toBeTruthy();
+      await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '0');
+      expect(screen.getByTestId('correct-problem-QUANTITY_INVALID')).toBeTruthy();
+      expect(disabled('correct-save')).toBe(true);
+      await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '١');
+      await waitFor(() => expect(disabled('correct-save')).toBe(false));
+      await press('correct-save');
+      // Back on the list: saved once, not offered again for the same return.
+      expect(await screen.findByTestId('saved-1')).toBeTruthy();
+      expect(screen.queryByTestId(`correct-${UPDATE_ID}-1`)).toBeNull();
+
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      await waitFor(() => expect(api.pushes).toHaveLength(2));
+      expect(api.pushes[1]?.ops).toEqual([
+        {
+          kind: 'execution_line.correct',
+          clientOpId: '00000000-0000-4000-8000-0000000000c9',
+          capturedAt: '2026-10-30T10:00:00.000Z',
+          payload: {
+            updateId: UPDATE_ID,
+            lineNo: 1,
+            quantity: '1',
+            dimensions: null,
+            note: null,
+            materials: [],
+            expectedDecisionCount: 1,
+          },
+        },
+      ]);
     });
 
     it('shows the translated reason when the server refuses a contractor quantity', async () => {
@@ -574,9 +734,21 @@ describe('supervisor field flow', () => {
       ).toBeTruthy();
     });
 
-    it('translates both refusal codes in Arabic, English and French', () => {
+    it('translates the contractor, cabinet and materials refusal codes in Arabic, English and French', () => {
+      const codes = [
+        'CONTRACTOR_LINE_NOT_FOUND',
+        'CONTRACTOR_QUANTITY_EXCEEDED',
+        'CABINET_RECORDED_IN_OTHER_DRAWING',
+        ...LINE_MATERIAL_PROBLEMS,
+        'LINE_NOT_FOUND',
+        'NOT_OWN_LINE',
+        'LINE_NOT_RETURNED',
+        'DECISION_CHANGED',
+        'QUANTITY_NOT_VOLUME',
+        'MATERIAL_NOT_FOUND',
+      ] as const;
       for (const locale of ['ar', 'en', 'fr'] as const) {
-        for (const code of ['CONTRACTOR_LINE_NOT_FOUND', 'CONTRACTOR_QUANTITY_EXCEEDED'] as const) {
+        for (const code of codes) {
           const key = `field.pending.rejections.${code}` as const;
           expect(translate(locale, key)).not.toBe(key);
         }
@@ -739,9 +911,8 @@ describe('supervisor field flow', () => {
     }
     const boxTarget: UpdateTarget = { kind: 'feature', feature: bundle.features[0] as never };
 
-    /** From the work step to the saved update (materials and location stay empty). */
+    /** From the work step to the saved update (location stays empty). */
     async function finish() {
-      await press('wizard-next'); // materials
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
       await press('take-photo-general');

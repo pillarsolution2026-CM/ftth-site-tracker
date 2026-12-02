@@ -84,9 +84,13 @@ export function CadScreen({
   const updatedIds = useMemo(
     () =>
       new Set(
-        entries
-          .filter((e) => e.state !== 'rejected' && e.op.kind === 'execution_update.record')
-          .flatMap((e) => (e.op.payload.featureId === null ? [] : [e.op.payload.featureId])),
+        entries.flatMap((e) =>
+          e.state !== 'rejected' &&
+          e.op.kind === 'execution_update.record' &&
+          e.op.payload.featureId !== null
+            ? [e.op.payload.featureId]
+            : [],
+        ),
       ),
     [entries],
   );

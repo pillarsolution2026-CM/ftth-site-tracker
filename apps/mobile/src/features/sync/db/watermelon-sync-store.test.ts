@@ -1,5 +1,5 @@
 import LokiJSAdapter from '@nozbe/watermelondb/adapters/lokijs';
-import type { ExecutionUpdate, SyncOp } from '@ftth/shared';
+import type { ExecutionUpdate, RecordUpdateOp } from '@ftth/shared';
 import { SyncEngine, type SyncTransport } from '@ftth/sync';
 import { testRandom } from '../../../shared/crypto/test-random';
 import { createVault } from '../../../shared/crypto/vault';
@@ -34,7 +34,7 @@ function makeStore(files = new Map<string, Uint8Array>()) {
   return { db, store, files, storeOf };
 }
 
-function op(photoId: string, size = 4): SyncOp {
+function op(photoId: string, size = 4): RecordUpdateOp {
   return {
     kind: 'execution_update.record',
     clientOpId: uuid(),

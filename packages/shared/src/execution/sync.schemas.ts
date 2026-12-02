@@ -13,6 +13,7 @@ import { LINE_MATERIAL_PROBLEMS, OfferedMaterialSchema } from '../materials/inst
 import { EXECUTION_LIMITS } from './execution.constants.js';
 import { ElementGroupsSchema } from './element-groups.js';
 import { ExecutionUpdateSchema, RecordUpdatePayloadSchema } from './execution.schemas.js';
+import { CorrectReturnedLineRequestSchema } from './line-review.schemas.js';
 
 /**
  * Sync protocol (ADR-024). Mobile → server: `POST /projects/:projectId/sync/push` with an outbox
@@ -25,6 +26,7 @@ export const OP_KINDS = [
   'execution_update.record',
   'asbuilt_edit.record',
   'placement_point.propose',
+  'execution_line.correct',
 ] as const;
 export const OpKindSchema = z.enum(OP_KINDS);
 export type OpKind = z.infer<typeof OpKindSchema>;
@@ -39,13 +41,34 @@ export const RecordUpdateOpSchema = z.object({
 export type RecordUpdateOp = z.infer<typeof RecordUpdateOpSchema>;
 
 /**
+ * ADR-071 (mobile M2): the supervisor answers a returned line from the phone, offline, exactly as
+ * the web does (`PUT …/lines/:lineNo/correction`): own line, his sites only, same checks. The
+ * result's `updateId` is the update of the line.
+ */
+export const CorrectLinePayloadSchema = CorrectReturnedLineRequestSchema.extend({
+  updateId: z.uuid(),
+  lineNo: z.number().int().min(1),
+});
+export type CorrectLinePayload = z.infer<typeof CorrectLinePayloadSchema>;
+
+export const CorrectLineOpSchema = z.object({
+  kind: z.literal('execution_line.correct'),
+  clientOpId: z.uuid(),
+  /** Device clock when the supervisor saved; evidence only. */
+  capturedAt: z.iso.datetime({ offset: true }),
+  payload: CorrectLinePayloadSchema,
+});
+export type CorrectLineOp = z.infer<typeof CorrectLineOpSchema>;
+
+/**
  * Union of every operation a device may send (Phase 4 adds As-Built edits, ADR-030; ADR-037 adds
- * supervisor GPS point proposals).
+ * supervisor GPS point proposals; ADR-071 corrections of returned lines).
  */
 export const SyncOpSchema = z.discriminatedUnion('kind', [
   RecordUpdateOpSchema,
   RecordAsBuiltEditOpSchema,
   ProposePlacementPointOpSchema,
+  CorrectLineOpSchema,
 ]);
 export type SyncOp = z.infer<typeof SyncOpSchema>;
 
@@ -121,6 +144,19 @@ export const OP_REJECTION_CODES = [
   'CABINET_RECORDED_IN_OTHER_DRAWING',
   // ---- Materials of a works line (ADR-066) ----
   ...LINE_MATERIAL_PROBLEMS,
+  // ---- Correction of a returned line from the phone (ADR-071) ----
+  /** The line is unknown, of another project, or outside the caller's sites (ADR-054). */
+  'LINE_NOT_FOUND',
+  /** Only the supervisor who recorded the line corrects it. */
+  'NOT_OWN_LINE',
+  /** The line is not returned (anymore): decided again, or already corrected. */
+  'LINE_NOT_RETURNED',
+  /** The line was decided again since the phone read it (`expectedDecisionCount`). */
+  'DECISION_CHANGED',
+  /** The quantity of a dimensioned line is not length × width × depth. */
+  'QUANTITY_NOT_VOLUME',
+  /** A material id is not a material of this line. */
+  'MATERIAL_NOT_FOUND',
 ] as const;
 export const OpRejectionCodeSchema = z.enum(OP_REJECTION_CODES);
 export type OpRejectionCode = z.infer<typeof OpRejectionCodeSchema>;

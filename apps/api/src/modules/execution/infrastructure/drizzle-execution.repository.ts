@@ -3,6 +3,7 @@ import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import { sql, type SQL } from 'drizzle-orm';
+import { DrizzleLineReviewTx } from './drizzle-line-review.repository.js';
 import { DrizzleLineMaterialsStore } from '../../materials/infrastructure/drizzle-line-materials.store.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
@@ -58,6 +59,7 @@ function enumArray(values: readonly string[]): SQL {
 
 export class DrizzleExecutionTx implements ExecutionTx {
   readonly materials: DrizzleLineMaterialsStore;
+  readonly lineReview: DrizzleLineReviewTx;
   private readonly events: DrizzleEventLog;
   private readonly groups: DrizzleContractItemGroups;
 
@@ -68,6 +70,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
     this.events = new DrizzleEventLog(db);
     this.groups = DrizzleContractItemGroups.perRequest(db);
     this.materials = new DrizzleLineMaterialsStore(db, this.groups);
+    this.lineReview = new DrizzleLineReviewTx(db, lockTimeoutMs);
   }
 
   async lockProject(projectId: string): Promise<void> {

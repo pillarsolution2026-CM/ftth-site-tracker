@@ -971,3 +971,31 @@ Today they are typed by hand in Word.
 **Open for the owner:** QC reads the work order's prices (ADR-011 assumption). Unsent recordings stay unencrypted in the browser (a warning at sign-out).
 
 **Migration:** 0042.
+
+## ADR-070: the phone records materials under their works line (mobile M1) — Accepted (owner «شيلها وابدأ في M1», 2026-12-01); completes ADR-066 on the phone
+**Context:** ADR-066 made a works line carry its materials and the web screen (ADR-067) follows it. The phone still had a separate «المهمات» step that sent BOQ `material` lines, so its materials reached neither the certificate's materials sheet nor the cross-connection sheet. The server needed no change: the bundle already carries the contract's list (`OfflineBundle.materials`) and `hasCabinet`.
+
+**Decision:**
+- The separate materials step is removed (owner 2026-12-01). The update tool has 5 steps: activity › works lines with their materials › label & location › photos › review. The phone never sends `material` lines; old ones still waiting in a phone's outbox stay valid for the server.
+- Under a works line that has a quantity, the supervisor adds materials from the contract's list of the line's main group and the element's type (`offeredForLine`); nothing on «التخطيط». Each material takes only the fields its kind allows; the required ones are marked from the start.
+- The draft rules (typed texts, checks, the request, refusal messages) moved from the web to `packages/shared/src/materials/material-drafts.ts`, so the phone, the web and the server check the same way; the web keeps a thin adapter. `normalizeDecimalInput` moved to `@ftth/shared` too.
+- The work step is blocked while a material is incomplete or the shared line check fails (drum, blown cable against the blowing quantity, a detail): `MATERIALS`. An update records at least one works line (`NO_LINES` moved to the work step).
+- The materials of a line are kept apart from the line itself, so stepping a quantity down to zero and back (or retyping dimensions) does not lose them; only the materials of lines still in the update are checked and sent.
+- A refusal of the materials by the server shows its own message in «في الانتظار» (ar / en / fr). The phone keeps the refusal code only, not its numbers, so the message is general; the supervisor records the update again.
+
+**Contracts:** `materials/material-drafts.ts`, `common/decimal.ts` (`normalizeDecimalInput`). No migration, no API change.
+
+**Consequences:** correcting a returned line from the phone is still not possible (mobile M2, owner to choose); the phone was not run on a device.
+
+## ADR-071: the phone corrects a returned line offline (mobile M2, option B) — Accepted (owner «ابدأ في M2 بالاختيار (ب)», 2026-12-01); builds on ADR-063 part 2, ADR-024 and ADR-066
+**Context:** a reviewer may return a line for a quantity correction (ADR-063). Only the web could answer it, and the phone never learnt that a line was returned: the pull carried the update's status only, and the update's `sync_seq` moved only when that status changed (one line returned among pending ones changed nothing). A correction from the phone must carry a `client_op_id` (CLAUDE.md rule 4); the web endpoint has none.
+
+**Decision:**
+- **Pull:** every line of a pulled update carries `review` — its number, status, quantity in force, decision and correction counts, the reason of a reject / return, and its materials in force (ids kept). Optional, so older servers and a phone's older copies still read.
+- **Every decision and correction bumps the update's `sync_seq`** (the API updates the row even when the update's own status stays the same; its review columns still change only with the status). Migration 0043 bumps once the updates that already hold a returned line.
+- **Push:** a new op `execution_line.correct` (`updateId`, `lineNo` and the web's correction request: quantity, dimensions, note, materials as they should be, `expectedDecisionCount`). The server runs the web's own function (`correctReturnedLine`) in the op's transaction, so the op record and the correction commit together; a resend is a duplicate. Refusals: `LINE_NOT_FOUND` (unknown or outside his sites), `NOT_OWN_LINE`, `LINE_NOT_RETURNED`, `DECISION_CHANGED`, `QUANTITY_NOT_VOLUME`, `MATERIAL_NOT_FOUND`, plus the existing dimension, contractor-cap and materials codes, with their numbers as text details. A busy project fails the push (the phone retries) instead of refusing the op. Migration 0043 allows the op kind in `sync_operations`.
+- **Phone:** «في الانتظار» shows each line of an update with its state and reason; on his own returned line the supervisor presses «صحّح البند»: the right quantity (or L × W × D), a note, the materials (same editor and checks as recording, ADR-069). The correction is saved in the outbox and sent with the next sync; a correction of the same return is not offered twice. No local database migration (pulled updates are stored as JSON).
+
+**Contracts:** `execution.schemas.ts` (`UpdateLineReviewSchema`, `SyncLineMaterialSchema`), `sync.schemas.ts` (`CorrectLineOpSchema`, op kind, refusal codes). Migration 0043.
+
+**Consequences:** a returned line is listed on the phone only under an update saved on that phone (the list is the phone's outbox); an update recorded on the web or another phone is corrected on the web. The web endpoint is unchanged.
