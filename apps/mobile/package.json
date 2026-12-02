@@ -7,7 +7,8 @@
     "start": "expo start --dev-client",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "update:staging": "eas update --channel staging --environment preview --non-interactive"
   },
   "dependencies": {
     "@ftth/geo": "workspace:*",
@@ -33,6 +34,7 @@
     "expo-secure-store": "58.0.2",
     "expo-status-bar": "58.0.4",
     "expo-system-ui": "58.0.7",
+    "expo-updates": "58.0.23",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.0",
