@@ -37,7 +37,7 @@
         }
       ],
       "@morrowdigital/watermelondb-expo-plugin",
-      "./plugins/with-watermelondb-buildconfig",
+      "./plugins/with-watermelondb-android",
       [
         "expo-build-properties",
         {
