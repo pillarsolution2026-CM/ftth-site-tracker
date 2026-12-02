@@ -41,8 +41,11 @@ export default async function LocaleLayout({
         <Providers locale={locale}>
           <header className="sticky top-0 z-30 border-b border-(--color-border) bg-(--color-surface)/90 backdrop-blur">
             <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+              {/* No prefetch: signed out, `/` redirects to sign-in, and a cached redirect would
+                  send the user back there right after signing in. */}
               <Link
                 href={`/${locale}`}
+                prefetch={false}
                 className="flex items-center gap-2.5 text-(--color-text) no-underline"
               >
                 <span className="flex size-9 items-center justify-center rounded-xl bg-(--color-brand) text-(--color-brandContrast) shadow-sm">
