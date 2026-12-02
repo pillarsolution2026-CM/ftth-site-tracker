@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
-import { minTouchTarget, spacing, statusTokens, typography } from '@ftth/ui-tokens';
+import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { useField } from '../hooks/FieldProvider';
 
@@ -35,14 +36,29 @@ export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) 
                 : t('field.sync.never');
   const attention =
     summary.rejected > 0 || syncState === 'forbidden' || syncState === 'unauthorized';
-  const status = attention
-    ? statusTokens.rejected
-    : summary.pending > 0
-      ? statusTokens.inProgress
-      : statusTokens.approved;
+  const tone: 'danger' | 'warning' | 'success' = attention
+    ? 'danger'
+    : summary.pending > 0 || syncState === 'offline'
+      ? 'warning'
+      : 'success';
+  const toneColor = { danger: theme.danger, warning: theme.warning, success: theme.success }[tone];
+  const toneSoft = {
+    danger: theme.dangerSoft,
+    warning: theme.warningSoft,
+    success: theme.successSoft,
+  }[tone];
+  const icon: IconName = attention
+    ? 'alert'
+    : syncState === 'offline'
+      ? 'wifiOff'
+      : summary.pending > 0
+        ? 'upload'
+        : 'checkCircle';
 
   return (
-    <View style={[styles.bar, { borderColor: status.color, backgroundColor: theme.background }]}>
+    <View
+      style={[styles.bar, { borderColor: toneColor, backgroundColor: theme.surface }, theme.shadow]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('field.pending.title')}
@@ -50,13 +66,17 @@ export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) 
         style={styles.info}
         testID="sync-status"
       >
-        {/* Icon-like marker + text: status is never colour alone. */}
-        <Text style={[styles.marker, { color: status.color }]}>
-          {attention ? '!' : summary.pending > 0 ? '↑' : '✓'}
-        </Text>
+        {/* Icon + text: status is never colour alone. */}
+        <View style={[styles.marker, { backgroundColor: toneSoft }]}>
+          <Icon name={icon} size={20} color={toneColor} />
+        </View>
         <View style={styles.texts}>
-          <Text style={[styles.main, { color: theme.text }]}>{lines.join(' · ')}</Text>
-          <Text style={[styles.sub, { color: theme.text }]}>{stateText}</Text>
+          <Text style={[styles.main, { color: theme.text }]} numberOfLines={2}>
+            {lines.join(' · ')}
+          </Text>
+          <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
+            {stateText}
+          </Text>
         </View>
       </Pressable>
       <Pressable
@@ -64,10 +84,16 @@ export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) 
         accessibilityLabel={t('field.sync.syncNow')}
         onPress={syncNow}
         disabled={syncState === 'syncing'}
-        style={[styles.syncButton, { borderColor: theme.text }]}
+        style={({ pressed }) => [
+          styles.syncButton,
+          { backgroundColor: theme.brandSoft, opacity: pressed ? 0.8 : 1 },
+        ]}
         testID="sync-now"
       >
-        <Text style={{ color: theme.text, fontWeight: '600' }}>{t('field.sync.syncNow')}</Text>
+        <Icon name="refresh" size={18} color={theme.dark ? theme.text : theme.brand} />
+        <Text style={{ color: theme.dark ? theme.text : theme.brand, fontWeight: '700' }}>
+          {t('field.sync.syncNow')}
+        </Text>
       </Pressable>
     </View>
   );
@@ -80,25 +106,33 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderBottomWidth: 3,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm,
   },
   info: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
     minHeight: minTouchTarget,
   },
-  marker: { fontSize: typography.size.xl, fontWeight: '800', width: 24, textAlign: 'center' },
+  marker: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   texts: { flex: 1 },
-  main: { fontSize: typography.size.md, fontWeight: '600' },
+  main: { fontSize: typography.size.md, fontWeight: '700' },
   sub: { fontSize: typography.size.sm },
   syncButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     paddingHorizontal: spacing.md,
-    borderWidth: 2,
-    borderRadius: 8,
+    borderRadius: 12,
     justifyContent: 'center',
   },
 });
