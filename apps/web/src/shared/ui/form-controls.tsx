@@ -6,7 +6,8 @@ import type {
 } from 'react';
 
 const CONTROL =
-  'min-h-11 rounded-md border border-(--color-border) bg-transparent px-3 text-base ' +
+  'min-h-11 rounded-lg border border-(--color-border) bg-(--color-surface) px-3 text-base ' +
+  'transition-colors hover:border-(--color-muted) focus:border-(--color-brand) ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 interface FieldShellProps {
@@ -20,12 +21,12 @@ interface FieldShellProps {
 function FieldShell({ id, label, error, hint, children }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {children}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-sm opacity-80">
+        <p id={`${id}-hint`} className="text-sm text-(--color-muted)">
           {hint}
         </p>
       ) : null}
@@ -103,7 +104,7 @@ export function Checkbox({ id, label, className = '', ...rest }: CheckboxProps) 
       <input
         id={id}
         type="checkbox"
-        className="size-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+        className="size-5 accent-(--color-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
         {...rest}
       />
       <span>{label}</span>

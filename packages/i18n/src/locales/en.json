@@ -46,6 +46,12 @@
       "body": "You have {count} recording(s) not sent yet from your account on this browser. If you sign out now they stay saved in this browser and are sent when you sign in with the same account, but they are not encrypted on the device.",
       "stay": "Stay signed in",
       "anyway": "Sign out anyway"
+    },
+    "hero": {
+      "tagline": "From drawing to payment certificate, in one place",
+      "point1": "Drawings, work orders and contracts linked together",
+      "point2": "Supervisors' work arrives from site with photos and GPS",
+      "point3": "Takeoff and certificates with exact figures"
     }
   },
   "roles": {
