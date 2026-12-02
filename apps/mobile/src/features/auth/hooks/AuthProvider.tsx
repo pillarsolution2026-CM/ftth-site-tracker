@@ -21,9 +21,11 @@ interface AuthProviderProps {
   onSignedOut?: () => Promise<void>;
   /**
    * The profile kept from the last online session, used only when /auth/me cannot be reached
-   * (phone offline) so a contractor can still read the saved answer.
+   * (phone offline): a contractor reads the saved answer, a supervisor keeps working (ADR-072).
    */
   offlineMe?: () => Promise<MeResponse | null>;
+  /** Keeps the profile of each online sign-in for the next offline start (ADR-072). */
+  rememberMe?: (me: MeResponse) => Promise<void>;
 }
 
 async function quietly(task: (() => Promise<unknown>) | undefined): Promise<void> {
@@ -34,7 +36,13 @@ async function quietly(task: (() => Promise<unknown>) | undefined): Promise<void
   }
 }
 
-export function AuthProvider({ api, children, onSignedOut, offlineMe }: AuthProviderProps) {
+export function AuthProvider({
+  api,
+  children,
+  onSignedOut,
+  offlineMe,
+  rememberMe,
+}: AuthProviderProps) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [me, setMe] = useState<MeResponse | null>(null);
 
@@ -46,13 +54,14 @@ export function AuthProvider({ api, children, onSignedOut, offlineMe }: AuthProv
         if (!(await api.hasSession())) throw new Error('no session');
         const profile = await api.me();
         if (!active) return;
+        await quietly(() => rememberMe?.(profile) ?? Promise.resolve());
         setMe(profile);
         setStatus('signedIn');
       } catch (error) {
         const offline = error instanceof ApiError && error.code === 'NETWORK';
         const kept = offline ? await offlineMe?.().catch(() => null) : null;
         if (!active) return;
-        if (kept?.contractor) {
+        if (kept) {
           setMe(kept);
           setStatus('signedIn');
           return;
@@ -67,16 +76,17 @@ export function AuthProvider({ api, children, onSignedOut, offlineMe }: AuthProv
     return () => {
       active = false;
     };
-  }, [api, onSignedOut, offlineMe]);
+  }, [api, onSignedOut, offlineMe, rememberMe]);
 
   const login = useCallback(
     async (credentials: LoginRequest) => {
       await api.login(credentials);
       const profile = await api.me();
+      await quietly(() => rememberMe?.(profile) ?? Promise.resolve());
       setMe(profile);
       setStatus('signedIn');
     },
-    [api],
+    [api, rememberMe],
   );
 
   const logout = useCallback(async () => {

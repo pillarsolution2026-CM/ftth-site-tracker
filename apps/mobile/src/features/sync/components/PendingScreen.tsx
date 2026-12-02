@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
 import type { ExecutionUpdate } from '@ftth/shared';
-import { radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
+import { spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { Card, IconBadge } from '../../../shared/ui/Card';
+import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { useField } from '../hooks/FieldProvider';
 import { OwnEditsList } from '../../asbuilt/components/OwnEditsList';
@@ -94,14 +96,24 @@ export function PendingScreen({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.background }]}>
+    <View style={[styles.root, { backgroundColor: theme.canvas }]}>
       <SyncStatusBar onOpenPending={() => undefined} />
-      <Text style={[styles.title, { color: theme.text }]}>{t('field.pending.title')}</Text>
+      <View style={styles.titleRow}>
+        <Icon name="upload" size={24} color={theme.text} />
+        <Text style={[styles.title, { color: theme.text }]}>{t('field.pending.title')}</Text>
+      </View>
       <FlatList
         data={rows}
         keyExtractor={(row) => row.entry.clientOpId}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={{ color: theme.text }}>{t('field.pending.empty')}</Text>}
+        ListEmptyComponent={
+          <Card style={styles.empty}>
+            <IconBadge name="checkCircle" tone="success" size={56} />
+            <Text style={{ color: theme.muted, fontWeight: '600', textAlign: 'center' }}>
+              {t('field.pending.empty')}
+            </Text>
+          </Card>
+        }
         ListFooterComponent={<OwnEditsList />}
         renderItem={({ item: row }) => {
           const entry = row.entry;
@@ -116,15 +128,28 @@ export function PendingScreen({
           const featureId = row.type === 'correction' ? null : row.op.payload.featureId;
           return (
             <View
-              style={[styles.row, { borderColor: token.color }]}
+              style={[
+                styles.row,
+                {
+                  borderColor: theme.border,
+                  borderStartColor: token.color,
+                  backgroundColor: theme.surface,
+                },
+                theme.shadow,
+              ]}
               testID={`entry-${entry.clientOpId}`}
             >
               <Text style={[styles.rowTitle, { color: theme.text }]}>
                 {kindLabel}
-                {row.type === 'correction' ? '' : ` · ${ltr(codeOf(featureId))}`} ·{' '}
-                {ltr(new Date(row.op.capturedAt).toLocaleString())}
+                {row.type === 'correction' ? '' : ` · ${ltr(codeOf(featureId))}`}
               </Text>
-              <Text style={{ color: theme.text }}>
+              <View style={styles.metaRow}>
+                <Icon name="clock" size={14} color={theme.muted} />
+                <Text style={[styles.meta, { color: theme.muted }]}>
+                  {ltr(new Date(row.op.capturedAt).toLocaleString())}
+                </Text>
+              </View>
+              <Text style={[styles.state, { color: token.color }]}>
                 {t(`field.pending.states.${entry.state}`)}
                 {entry.attempts > 0
                   ? ` · ${t('field.pending.attempts', { count: ltr(entry.attempts) })}`
@@ -134,7 +159,7 @@ export function PendingScreen({
                 <Text style={{ color: theme.danger }}>{t(rejectionKey(entry.rejection))}</Text>
               ) : null}
               {review ? (
-                <Text style={{ color: theme.text }}>
+                <Text style={{ color: theme.text, fontWeight: '600' }}>
                   {t(`field.pending.updateStatus.${review.status}`)}
                   {review.reviewReason
                     ? ` · ${t('field.pending.reviewReason', { reason: review.reviewReason })}`
@@ -149,7 +174,10 @@ export function PendingScreen({
                     return (
                       <View
                         key={line.lineNo}
-                        style={[styles.line, { borderColor: lineToken.color }]}
+                        style={[
+                          styles.line,
+                          { borderColor: lineToken.color, backgroundColor: theme.surfaceAlt },
+                        ]}
                         testID={`line-${review.id}-${line.lineNo}`}
                       >
                         <Text style={{ color: theme.text }}>
@@ -188,8 +216,8 @@ export function PendingScreen({
           );
         }}
       />
-      <View style={styles.footer}>
-        <Button variant="secondary" label={t('field.update.back')} onPress={onBack} />
+      <View style={[styles.footer, { backgroundColor: theme.surface }, theme.shadow]}>
+        <Button variant="outline" label={t('field.update.back')} onPress={onBack} />
       </View>
     </View>
   );
@@ -197,10 +225,33 @@ export function PendingScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  title: { fontSize: typography.size.xl, fontWeight: '700', padding: spacing.lg },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  title: { fontSize: typography.size.xl, fontWeight: '800' },
   list: { padding: spacing.lg, gap: spacing.md },
-  row: { borderWidth: 2, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
-  rowTitle: { fontWeight: '600' },
-  line: { borderStartWidth: 4, paddingStart: spacing.sm, gap: spacing.xs },
-  footer: { padding: spacing.lg },
+  empty: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
+  row: {
+    borderWidth: 1,
+    borderStartWidth: 5,
+    borderRadius: 16,
+    padding: spacing.md,
+    gap: spacing.xs + 2,
+  },
+  rowTitle: { fontWeight: '800', fontSize: typography.size.md + 1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  meta: { fontSize: typography.size.sm },
+  state: { fontWeight: '700' },
+  line: {
+    borderStartWidth: 4,
+    borderRadius: 10,
+    padding: spacing.sm,
+    paddingStart: spacing.md,
+    gap: spacing.xs,
+  },
+  footer: { padding: spacing.lg, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
 });

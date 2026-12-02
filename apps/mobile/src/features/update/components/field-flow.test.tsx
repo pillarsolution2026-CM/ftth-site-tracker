@@ -384,6 +384,112 @@ describe('supervisor field flow', () => {
     expect(await screen.findAllByText(/وصل للخادم/)).toBeTruthy();
   });
 
+  describe('drawing gestures on a slow screen (ADR-072)', () => {
+    /** A one-finger touch for PanResponder, with the touch history it reads. */
+    const touchEvent = (pageX: number, pageY: number, timestamp: number) => {
+      const touch = { pageX, pageY, locationX: pageX, locationY: pageY, identifier: 0, timestamp };
+      return {
+        nativeEvent: { touches: [touch], changedTouches: [touch], pageX, pageY, timestamp },
+        touchHistory: {
+          numberActiveTouches: 1,
+          indexOfSingleActiveTouch: 0,
+          mostRecentTimeStamp: timestamp,
+          touchBank: [
+            {
+              touchActive: true,
+              startPageX: 100,
+              startPageY: 100,
+              startTimeStamp: 0,
+              currentPageX: pageX,
+              currentPageY: pageY,
+              currentTimeStamp: timestamp,
+              previousPageX: pageX,
+              previousPageY: pageY,
+              previousTimeStamp: timestamp,
+            },
+          ],
+        },
+      };
+    };
+
+    async function openDrawing() {
+      const { deps } = setup();
+      await render(
+        <I18nProvider storage={new InMemoryLocaleStorage()}>
+          <FieldProvider projectId={PROJECT} userId={USER} deps={deps}>
+            <CadScreen onUpdate={() => undefined} onOpenPending={() => undefined} />
+          </FieldProvider>
+        </I18nProvider>,
+      );
+      await fireEvent.press(await screen.findByTestId('download-bundle'));
+      const area = await screen.findByTestId('cad-area');
+      await fireEvent(area, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } },
+      });
+      await screen.findByTestId('cad-canvas');
+      return area;
+    }
+    const easting = () =>
+      Number(/E ([\d.]+)/.exec(String(screen.getByTestId('coordinates').props.children))?.[1]);
+
+    it('keeps every step of a drag when moves come faster than renders', async () => {
+      const area = await openDrawing();
+      const before = easting();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 1));
+        // Two moves before React draws again: the second must build on the first.
+        area.props.onResponderMove(touchEvent(200, 100, 2));
+        area.props.onResponderMove(touchEvent(300, 100, 3));
+      });
+      await act(async () => {
+        area.props.onResponderMove(touchEvent(400, 100, 4));
+        area.props.onResponderRelease(touchEvent(400, 100, 5));
+      });
+      const movedOnce = before - easting();
+      expect(movedOnce).toBeGreaterThan(0);
+      // 300 px in 3 steps of 100 px, then one step of 100 px: a third of it (E is shown to 1 cm).
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 6));
+        area.props.onResponderMove(touchEvent(200, 100, 7));
+        area.props.onResponderRelease(touchEvent(200, 100, 8));
+      });
+      const oneStep = before - movedOnce - easting();
+      expect(movedOnce).toBeCloseTo(oneStep * 3, 1);
+    });
+
+    it('keeps the pan when the screen reports the same size again', async () => {
+      const area = await openDrawing();
+      const before = easting();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 1));
+        area.props.onResponderMove(touchEvent(140, 100, 2));
+        area.props.onResponderRelease(touchEvent(140, 100, 3));
+      });
+      const panned = easting();
+      expect(panned).not.toBe(before);
+      // The web reports a layout after renders even when nothing moved.
+      await fireEvent(area, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } },
+      });
+      expect(easting()).toBe(panned);
+    });
+
+    it('keeps the point under the crosshair when the drawing area gets shorter', async () => {
+      const area = await openDrawing();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 1));
+        area.props.onResponderMove(touchEvent(160, 100, 2));
+        area.props.onResponderRelease(touchEvent(160, 100, 3));
+      });
+      const panned = easting();
+      // The element card shows under the drawing: the canvas is 80 px shorter.
+      await fireEvent(area, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 520 } },
+      });
+      expect(easting()).toBe(panned);
+    });
+  });
+
   describe('contractor of each work line (ADR-052)', () => {
     const press = (id: string) => fireEvent.press(screen.getByTestId(id));
     const disabled = (id: string) => screen.getByTestId(id).props.accessibilityState.disabled;

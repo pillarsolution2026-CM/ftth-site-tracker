@@ -32,8 +32,14 @@ export function useViewportGestures(
           state.current = { last: touch ?? null, pinch: null };
         },
         onPanResponderMove: (event: GestureResponderEvent) => {
-          const { viewport: vp, onChange: emit, origin: o } = latest.current;
+          const { viewport: vp, onChange: change, origin: o } = latest.current;
           if (!vp) return;
+          // Moves can arrive faster than renders (a slow phone, a browser): build each step on
+          // the last one emitted, not on the last one drawn, so no distance is lost.
+          const emit = (next: Viewport) => {
+            latest.current.viewport = next;
+            change(next);
+          };
           const touches = event.nativeEvent.touches;
           const [a, b] = touches;
           if (a && b) {

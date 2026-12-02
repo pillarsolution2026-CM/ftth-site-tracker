@@ -6,18 +6,12 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import { ltr } from '@ftth/i18n';
 import { POINT_FEATURE_TYPES, type FeatureType } from '@ftth/shared';
-import {
-  cadPalette,
-  minTouchTarget,
-  radius,
-  spacing,
-  typography,
-  type CadMode,
-} from '@ftth/ui-tokens';
+import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
@@ -61,6 +55,11 @@ export function AsBuiltMode({
 }: Props) {
   const { t } = useI18n();
   const theme = useTheme();
+  // A short screen (a browser tab with its bars, ADR-072) keeps most of its height for the drawing.
+  const panelMaxHeight = Math.min(
+    PANEL_MAX_HEIGHT,
+    Math.round(useWindowDimensions().height * 0.35),
+  );
   const editor = useAsBuiltEditor(deps);
   const touch = useAsBuiltTouch(editor.handlers, viewport, setViewport, origin);
   const { ui, ctx } = editor;
@@ -80,7 +79,7 @@ export function AsBuiltMode({
 
   return (
     <>
-      <View style={[styles.tools, { backgroundColor: theme.background }]} testID="asbuilt-toolbar">
+      <View style={[styles.tools, { backgroundColor: theme.surface }]} testID="asbuilt-toolbar">
         <ScrollView horizontal contentContainerStyle={styles.toolsRow}>
           {ASBUILT_TOOLS.map((tool) => {
             const active = ui.tool === tool;
@@ -95,8 +94,8 @@ export function AsBuiltMode({
                 style={[
                   styles.tool,
                   {
-                    borderColor: theme.text,
-                    backgroundColor: active ? palette.asbuilt : 'transparent',
+                    borderColor: active ? palette.asbuilt : theme.border,
+                    backgroundColor: active ? palette.asbuilt : theme.surfaceAlt,
                   },
                 ]}
               >
@@ -116,7 +115,11 @@ export function AsBuiltMode({
         ) : null}
       </View>
       <ScrollView
-        style={[styles.panel, { backgroundColor: theme.background }]}
+        style={[
+          styles.panel,
+          { backgroundColor: theme.surface, maxHeight: panelMaxHeight },
+          theme.shadow,
+        ]}
         contentContainerStyle={styles.panelBody}
       >
         <Text style={{ color: theme.text }}>{t(`asbuilt.hints.${ui.tool}`)}</Text>
@@ -176,8 +179,8 @@ export function AsBuiltMode({
                 style={[
                   styles.tool,
                   {
-                    borderColor: theme.text,
-                    backgroundColor: ui.symbolType === type ? palette.asbuilt : 'transparent',
+                    borderColor: ui.symbolType === type ? palette.asbuilt : theme.border,
+                    backgroundColor: ui.symbolType === type ? palette.asbuilt : theme.surfaceAlt,
                   },
                 ]}
               >
@@ -274,6 +277,8 @@ export function AsBuiltMode({
   );
 }
 
+const PANEL_MAX_HEIGHT = 280;
+
 const styles = StyleSheet.create({
   tools: { paddingVertical: spacing.xs },
   toolsRow: { gap: spacing.sm, paddingHorizontal: spacing.sm },
@@ -281,12 +286,12 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     paddingHorizontal: spacing.md,
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1,
+    borderRadius: 999,
     justifyContent: 'center',
   },
   canvas: { flex: 1, overflow: 'hidden' },
-  panel: { maxHeight: 280 },
+  panel: { maxHeight: PANEL_MAX_HEIGHT, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   panelBody: { padding: spacing.md, gap: spacing.sm },
   legend: { gap: spacing.xs },
   length: {
@@ -297,9 +302,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: minTouchTarget,
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderRadius: 14,
     paddingHorizontal: spacing.md,
     fontSize: typography.size.md,
   },

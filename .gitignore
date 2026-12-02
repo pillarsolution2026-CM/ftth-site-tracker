@@ -19,3 +19,4 @@ __pycache__/
 test-results/
 playwright-report/
 .claude/worktrees/
+apps/web/public/field/

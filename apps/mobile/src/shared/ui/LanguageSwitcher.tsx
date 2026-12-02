@@ -1,18 +1,25 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LOCALES, type Locale } from '@ftth/i18n';
-import { minTouchTarget, radius, spacing, typography } from '@ftth/ui-tokens';
+import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../i18n/I18nProvider';
+import { Icon } from './Icon';
 import { useTheme } from './theme';
 
 const LABELS: Record<Locale, string> = { ar: 'العربية', en: 'English', fr: 'Français' };
 
+/** The language as one segmented control. */
 export function LanguageSwitcher() {
   const { locale, setLocale, needsRestart, t } = useI18n();
   const theme = useTheme();
   return (
     <View style={styles.wrapper}>
-      <Text style={[styles.title, { color: theme.text }]}>{t('common.language')}</Text>
-      <View style={styles.row}>
+      <View style={styles.titleRow}>
+        <Icon name="globe" size={18} color={theme.muted} />
+        <Text style={[styles.title, { color: theme.muted }]}>{t('common.language')}</Text>
+      </View>
+      <View
+        style={[styles.track, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
+      >
         {LOCALES.map((code) => {
           const selected = code === locale;
           return (
@@ -23,15 +30,15 @@ export function LanguageSwitcher() {
               accessibilityState={{ selected }}
               onPress={() => void setLocale(code)}
               style={[
-                styles.chip,
-                {
-                  borderColor: selected ? theme.brand : theme.border,
-                  backgroundColor: selected ? theme.brand : 'transparent',
-                },
+                styles.segment,
+                selected && [{ backgroundColor: theme.surface }, theme.shadow],
               ]}
             >
               <Text
-                style={{ color: selected ? theme.brandContrast : theme.text, fontWeight: '600' }}
+                style={{
+                  color: selected ? (theme.dark ? theme.text : theme.brand) : theme.muted,
+                  fontWeight: selected ? '800' : '600',
+                }}
               >
                 {LABELS[code]}
               </Text>
@@ -40,7 +47,7 @@ export function LanguageSwitcher() {
         })}
       </View>
       {needsRestart ? (
-        <Text accessibilityRole="alert" style={[styles.notice, { color: theme.text }]}>
+        <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warning }]}>
           {t('common.restartToApplyDirection')}
         </Text>
       ) : null}
@@ -50,16 +57,15 @@ export function LanguageSwitcher() {
 
 const styles = StyleSheet.create({
   wrapper: { gap: spacing.sm },
-  title: { fontSize: typography.size.md, fontWeight: '600' },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  chip: {
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  title: { fontSize: typography.size.sm, fontWeight: '700' },
+  track: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, padding: 4, gap: 4 },
+  segment: {
+    flex: 1,
     minHeight: minTouchTarget,
-    minWidth: minTouchTarget,
-    paddingHorizontal: spacing.lg,
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  notice: { fontSize: typography.size.sm },
+  notice: { fontSize: typography.size.sm, fontWeight: '600' },
 });

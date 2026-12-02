@@ -1,65 +1,132 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { minTouchTarget, radius, spacing, typography } from '@ftth/ui-tokens';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { spacing, typography } from '@ftth/ui-tokens';
 import { useAuth } from '../../auth/hooks/AuthProvider';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { Card, IconBadge, Pill, SectionTitle } from '../../../shared/ui/Card';
+import { Icon } from '../../../shared/ui/Icon';
 import { LanguageSwitcher } from '../../../shared/ui/LanguageSwitcher';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 
+/** First letters of the name, for the round avatar. */
+function initialsOf(name: string): string {
+  const parts = name
+    .replace(/@.*/, '')
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
 /** Home: the projects the supervisor is assigned to; opening one goes to its CAD screen. */
 export function ProjectsScreen({ onOpen }: { onOpen: (projectId: string) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const { me, logout } = useAuth();
+  const name = me?.displayName ?? '';
+  const forward = locale === 'ar' ? 'chevronBack' : 'chevronForward';
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={[styles.title, { color: theme.text }]}>
-        {t('auth.welcome', { name: me?.displayName ?? '' })}
-      </Text>
-      <Text style={[styles.section, { color: theme.text }]}>{t('field.chooseProject')}</Text>
-      {me && me.memberships.length > 0 ? (
-        me.memberships.map((membership) => (
-          <Pressable
-            key={`${membership.projectId}-${membership.role}`}
-            accessibilityRole="button"
-            onPress={() => onOpen(membership.projectId)}
-            style={[styles.card, { borderColor: theme.border }]}
-            testID={`project-${membership.projectId}`}
-          >
-            <Text style={[styles.projectName, { color: theme.text }]}>
-              {membership.projectName}
-            </Text>
-            <Text style={{ color: theme.text }}>{t(`roles.${membership.role}`)}</Text>
-            {membershipHasNoSites(membership) ? (
-              <Text style={{ color: theme.text }} testID={`no-sites-${membership.projectId}`}>
-                {t('mobileSites.noSites')}
-              </Text>
-            ) : null}
-          </Pressable>
-        ))
-      ) : (
-        <Text style={{ color: theme.text }}>{t('auth.noMemberships')}</Text>
-      )}
-      <LanguageSwitcher />
-      <Button variant="secondary" label={t('common.logout')} onPress={() => void logout()} />
+    <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
+      <View style={[styles.header, { backgroundColor: theme.brand }]}>
+        <View style={[styles.avatar, { backgroundColor: theme.brandContrast }]}>
+          <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
+        </View>
+        <View style={styles.headerText}>
+          <Text style={[styles.title, { color: theme.brandContrast }]} numberOfLines={2}>
+            {t('auth.welcome', { name })}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.body}>
+        <SectionTitle>{t('field.chooseProject')}</SectionTitle>
+        {me && me.memberships.length > 0 ? (
+          me.memberships.map((membership) => (
+            <Card
+              key={`${membership.projectId}-${membership.role}`}
+              onPress={() => onOpen(membership.projectId)}
+              testID={`project-${membership.projectId}`}
+              accessibilityLabel={membership.projectName}
+            >
+              <View style={styles.projectRow}>
+                <IconBadge name="map" />
+                <View style={styles.projectText}>
+                  <Text style={[styles.projectName, { color: theme.text }]}>
+                    {membership.projectName}
+                  </Text>
+                  <Pill label={t(`roles.${membership.role}`)} tone="brand" icon="user" />
+                </View>
+                <Icon name={forward} size={22} color={theme.muted} />
+              </View>
+              {membershipHasNoSites(membership) ? (
+                <View style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
+                  <Icon name="alert" size={18} color={theme.warning} />
+                  <Text
+                    style={[styles.warningText, { color: theme.warning }]}
+                    testID={`no-sites-${membership.projectId}`}
+                  >
+                    {t('mobileSites.noSites')}
+                  </Text>
+                </View>
+              ) : null}
+            </Card>
+          ))
+        ) : (
+          <Card>
+            <Text style={{ color: theme.muted }}>{t('auth.noMemberships')}</Text>
+          </Card>
+        )}
+
+        <Card style={styles.settings}>
+          <LanguageSwitcher />
+        </Card>
+        <Button
+          variant="outline"
+          icon="logout"
+          label={t('common.logout')}
+          onPress={() => void logout()}
+        />
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.xl, gap: spacing.lg },
-  title: { fontSize: typography.size.xl, fontWeight: '700' },
-  section: { fontSize: typography.size.lg, fontWeight: '600' },
-  card: {
-    borderWidth: 2,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.xs,
-    minHeight: minTouchTarget,
+  content: { paddingBottom: spacing.xxl },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xl,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
-  projectName: { fontSize: typography.size.lg, fontWeight: '600' },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initials: { fontSize: typography.size.lg, fontWeight: '800', writingDirection: 'ltr' },
+  headerText: { flex: 1 },
+  title: { fontSize: typography.size.xl, fontWeight: '800' },
+  body: { padding: spacing.lg, gap: spacing.md },
+  projectRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  projectText: { flex: 1, gap: spacing.xs + 2 },
+  projectName: { fontSize: typography.size.lg, fontWeight: '800' },
+  warning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: 12,
+    padding: spacing.sm + 2,
+  },
+  warningText: { flex: 1, fontWeight: '600' },
+  settings: { marginTop: spacing.sm },
 });

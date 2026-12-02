@@ -13,15 +13,22 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/ui-tokens/package.json packages/ui-tokens/
 COPY packages/geo/package.json packages/geo/
+COPY packages/sync/package.json packages/sync/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter @ftth/web...
+# The supervisor app is built for the browser into the web app's public/field (ADR-072).
+COPY apps/mobile/package.json apps/mobile/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter @ftth/web... --filter @ftth/mobile...
 
 # Build the shared packages, then the Next.js standalone bundle.
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
-RUN pnpm --filter "@ftth/shared" --filter "@ftth/i18n" --filter "@ftth/ui-tokens" --filter "@ftth/geo" build \
+COPY apps/mobile apps/mobile
+# No EXPO_PUBLIC_API_URL: the web build finds the API next to the page (api.<host>), so one image
+# serves staging and production (ADR-072).
+RUN pnpm --filter "@ftth/shared" --filter "@ftth/i18n" --filter "@ftth/ui-tokens" --filter "@ftth/geo" --filter "@ftth/sync" build \
+ && pnpm --filter @ftth/mobile export:web \
  && pnpm --filter @ftth/web build
 
 # Minimal runtime image: the standalone output already contains the traced node_modules.

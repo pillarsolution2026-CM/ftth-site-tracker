@@ -1,17 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType } from '@ftth/shared';
-import {
-  cadPalette,
-  minTouchTarget,
-  radius,
-  spacing,
-  typography,
-  type CadMode,
-} from '@ftth/ui-tokens';
+import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { Card, IconBadge, Pill } from '../../../shared/ui/Card';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { SyncStatusBar } from '../../sync/components/SyncStatusBar';
 import { useField } from '../../sync/hooks/FieldProvider';
@@ -76,8 +71,24 @@ export function CadScreen({
     const bounds = boundsOf(features);
     if (bounds && size) setViewport(fitBounds(bounds, size.width, size.height));
   };
-  // Re-fit when the drawing or the screen size changes.
-  useEffect(fit, [features, size]);
+  // Fit once per drawing. Later size changes (the element card showing under the drawing, the
+  // web's address bar) keep the point under the crosshair and the scale: re-fitting there threw
+  // the supervisor's pan away and the element slipped from under the crosshair (ADR-072).
+  const fittedFor = useRef<readonly unknown[] | null>(null);
+  useEffect(() => {
+    if (!size) return;
+    if (fittedFor.current !== features) {
+      fittedFor.current = features;
+      fit();
+      return;
+    }
+    setViewport((vp) =>
+      vp && (vp.widthPx !== size.width || vp.heightPx !== size.height)
+        ? { ...vp, widthPx: size.width, heightPx: size.height }
+        : vp,
+    );
+    // `fit` reads the same features and size.
+  }, [features, size]);
 
   const gestures = useViewportGestures(viewport, setViewport, origin);
   const picked = viewport ? pickAtCrosshair(features, viewport, visible) : null;
@@ -102,24 +113,36 @@ export function CadScreen({
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height, x, y } = event.nativeEvent.layout;
-    setSize({ width, height });
-    setOrigin({ x, y });
+    // The web reports a layout after every render (ADR-072): keep the same objects when nothing
+    // moved, or the re-fit below would throw away the supervisor's pan and zoom.
+    setSize((prev) =>
+      prev && prev.width === width && prev.height === height ? prev : { width, height },
+    );
+    setOrigin((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
   };
 
   if (!bundle) {
     return (
-      <View style={[styles.empty, { backgroundColor: theme.background }]}>
+      <View style={[styles.empty, { backgroundColor: theme.canvas }]}>
         <SyncStatusBar onOpenPending={onOpenPending} />
         <View style={styles.emptyBody}>
-          <Text style={{ color: theme.text, fontSize: typography.size.lg }}>
-            {bundleStatus === 'error' ? t('field.downloadFailed') : t('field.title')}
-          </Text>
-          <Button
-            label={bundleStatus === 'downloading' ? t('field.downloading') : t('field.download')}
-            busy={bundleStatus === 'downloading' || bundleStatus === 'loading'}
-            onPress={() => void download()}
-            testID="download-bundle"
-          />
+          <Card style={styles.emptyCard}>
+            <IconBadge
+              name={bundleStatus === 'error' ? 'alert' : 'download'}
+              tone={bundleStatus === 'error' ? 'danger' : 'brand'}
+              size={64}
+            />
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>
+              {bundleStatus === 'error' ? t('field.downloadFailed') : t('field.title')}
+            </Text>
+            <Button
+              icon="download"
+              label={bundleStatus === 'downloading' ? t('field.downloading') : t('field.download')}
+              busy={bundleStatus === 'downloading' || bundleStatus === 'loading'}
+              onPress={() => void download()}
+              testID="download-bundle"
+            />
+          </Card>
         </View>
       </View>
     );
@@ -127,15 +150,15 @@ export function CadScreen({
 
   if (bundleHasNoSites(bundle)) {
     return (
-      <View style={[styles.empty, { backgroundColor: theme.background }]}>
+      <View style={[styles.empty, { backgroundColor: theme.canvas }]}>
         <SyncStatusBar onOpenPending={onOpenPending} />
         <View style={styles.emptyBody}>
-          <Text
-            style={{ color: theme.text, fontSize: typography.size.lg }}
-            testID="no-sites-message"
-          >
-            {t('mobileSites.noSites')}
-          </Text>
+          <Card style={styles.emptyCard}>
+            <IconBadge name="alert" tone="warning" size={64} />
+            <Text style={[styles.emptyTitle, { color: theme.text }]} testID="no-sites-message">
+              {t('mobileSites.noSites')}
+            </Text>
+          </Card>
         </View>
       </View>
     );
@@ -146,32 +169,45 @@ export function CadScreen({
   return (
     <View style={[styles.root, { backgroundColor: palette.background }]}>
       <SyncStatusBar onOpenPending={onOpenPending} />
-      <View style={[styles.toolbar, { backgroundColor: theme.background }]}>
-        <Text style={[styles.revision, { color: theme.text }]}>
-          {bundle.revision
-            ? t('field.revision', { revNo: ltr(bundle.revision.revNo) })
-            : t('field.noRevision')}
-        </Text>
+      <View style={[styles.toolbar, { backgroundColor: theme.surface }]}>
+        <View style={styles.revision}>
+          <Pill
+            icon="layers"
+            tone={bundle.revision ? 'neutral' : 'warning'}
+            label={
+              bundle.revision
+                ? t('field.revision', { revNo: ltr(bundle.revision.revNo) })
+                : t('field.noRevision')
+            }
+          />
+        </View>
         {drawings.length > 0 ? (
           <ToolButton
+            icon="map"
+            active={pickerOpen}
             label={t('mobileSites.pick')}
             onPress={() => setPickerOpen((open) => !open)}
             testID="drawing-picker-toggle"
           />
         ) : null}
         <ToolButton
+          icon="layers"
+          active={layersOpen}
           label={t('field.cad.layers')}
           onPress={() => setLayersOpen((open) => !open)}
           testID="layers-toggle"
         />
         <ToolButton
+          icon={mode === 'night' ? 'sun' : 'moon'}
           label={mode === 'night' ? t('field.cad.day') : t('field.cad.night')}
           onPress={() => setMode((m) => (m === 'night' ? 'day' : 'night'))}
           testID="mode-toggle"
         />
-        <ToolButton label={t('field.cad.fit')} onPress={fit} testID="fit" />
+        <ToolButton icon="fit" label={t('field.cad.fit')} onPress={fit} testID="fit" />
         {asBuilt && bundle.revision ? (
           <ToolButton
+            icon="pencil"
+            active={asBuiltOn}
             label={asBuiltOn ? t('asbuilt.exit') : t('asbuilt.enter')}
             onPress={() => setAsBuiltOn((on) => !on)}
             testID="asbuilt-toggle"
@@ -194,7 +230,7 @@ export function CadScreen({
         />
       ) : null}
       {layersOpen ? (
-        <View style={[styles.layers, { backgroundColor: theme.background }]} testID="layers-panel">
+        <View style={[styles.layers, { backgroundColor: theme.surface }]} testID="layers-panel">
           {FEATURE_TYPES.map((type) => {
             const on = visible.has(type);
             return (
@@ -210,13 +246,31 @@ export function CadScreen({
                     return next;
                   })
                 }
-                style={styles.layerRow}
+                style={[
+                  styles.layerRow,
+                  {
+                    backgroundColor: on ? theme.surfaceAlt : 'transparent',
+                    borderColor: theme.border,
+                  },
+                ]}
                 testID={`layer-${type}`}
               >
-                <Text style={{ color: palette[type], fontSize: typography.size.lg }}>
-                  {on ? '■' : '□'}
+                <View
+                  style={[
+                    styles.layerSwatch,
+                    {
+                      borderColor: palette[type],
+                      backgroundColor: on ? palette[type] : 'transparent',
+                    },
+                  ]}
+                >
+                  {on ? (
+                    <Icon name="check" size={14} color={palette.background} strokeWidth={3} />
+                  ) : null}
+                </View>
+                <Text style={{ color: on ? theme.text : theme.muted, fontWeight: '600' }}>
+                  {t(`featureType.${type}`)}
                 </Text>
-                <Text style={{ color: theme.text }}>{t(`featureType.${type}`)}</Text>
               </Pressable>
             );
           })}
@@ -257,53 +311,76 @@ export function CadScreen({
               />
             ) : null}
           </View>
-          <View style={[styles.bottom, { backgroundColor: theme.background }]}>
+          <View style={[styles.bottom, { backgroundColor: theme.surface }, theme.shadow]}>
+            <View style={[styles.handle, { backgroundColor: theme.border }]} />
+            {picked ? (
+              <View style={styles.card} testID="feature-card">
+                <IconBadge name={FEATURE_ICON[picked.type]} />
+                <View style={styles.cardText}>
+                  <Text style={[styles.cardTitle, { color: theme.text }]}>
+                    {t(`featureType.${picked.type}`)} {picked.code ? ltr(picked.code) : ''}
+                  </Text>
+                  <View style={styles.cardMeta}>
+                    {picked.lengthM ? (
+                      <Pill
+                        icon="ruler"
+                        label={t('field.cad.designLength', { length: ltr(picked.lengthM) })}
+                      />
+                    ) : null}
+                    {updatesOnPicked > 0 ? (
+                      <Pill
+                        icon="checkCircle"
+                        tone="success"
+                        label={t('field.cad.updatesOnFeature', { count: ltr(updatesOnPicked) })}
+                      />
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.card}>
+                <IconBadge name="fit" tone="warning" />
+                <Text style={[styles.cardHint, { color: theme.muted }]}>
+                  {t('field.cad.nothingUnderCrosshair')}
+                </Text>
+              </View>
+            )}
             {coords ? (
-              <Text style={[styles.coords, { color: theme.text }]} testID="coordinates">
+              <Text style={[styles.coords, { color: theme.muted }]} testID="coordinates">
                 {ltr(t('field.cad.coordinates', { e: coords.e, n: coords.n }))}
               </Text>
             ) : null}
-            {picked ? (
-              <View style={styles.card} testID="feature-card">
-                <Text style={[styles.cardTitle, { color: theme.text }]}>
-                  {t(`featureType.${picked.type}`)} {picked.code ? ltr(picked.code) : ''}
-                </Text>
-                {picked.lengthM ? (
-                  <Text style={{ color: theme.text }}>
-                    {t('field.cad.designLength', { length: ltr(picked.lengthM) })}
-                  </Text>
-                ) : null}
-                {updatesOnPicked > 0 ? (
-                  <Text style={{ color: theme.text }}>
-                    {t('field.cad.updatesOnFeature', { count: ltr(updatesOnPicked) })}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={{ color: theme.text }}>{t('field.cad.nothingUnderCrosshair')}</Text>
-            )}
             <Button
+              icon="pencil"
               label={t('field.cad.update')}
               onPress={() => picked && onUpdate(picked.id)}
               disabled={!picked}
               testID="update-button"
             />
-            {onPlanning && bundle.revision?.drawingId ? (
-              <Button
-                variant="secondary"
-                label={t('field.update.groups.planning')}
-                onPress={() => bundle.revision?.drawingId && onPlanning(bundle.revision.drawingId)}
-                testID="planning-button"
-              />
-            ) : null}
-            {picked && onProposePoint && canProposePoint(picked.type) ? (
-              <Button
-                variant="secondary"
-                label={t('field.cad.sendPoint')}
-                onPress={() => onProposePoint(picked.id)}
-                testID="propose-point-button"
-              />
-            ) : null}
+            <View style={styles.secondaryRow}>
+              {onPlanning && bundle.revision?.drawingId ? (
+                <Button
+                  grow
+                  variant="secondary"
+                  icon="list"
+                  label={t('field.update.groups.planning')}
+                  onPress={() =>
+                    bundle.revision?.drawingId && onPlanning(bundle.revision.drawingId)
+                  }
+                  testID="planning-button"
+                />
+              ) : null}
+              {picked && onProposePoint && canProposePoint(picked.type) ? (
+                <Button
+                  grow
+                  variant="secondary"
+                  icon="pin"
+                  label={t('field.cad.sendPoint')}
+                  onPress={() => onProposePoint(picked.id)}
+                  testID="propose-point-button"
+                />
+              ) : null}
+            </View>
           </View>
         </>
       )}
@@ -311,24 +388,48 @@ export function CadScreen({
   );
 }
 
+const FEATURE_ICON: Record<FeatureType, IconName> = {
+  route: 'route',
+  box: 'folder',
+  hhi: 'folder',
+  joint: 'checkCircle',
+  mh: 'folder',
+  cabinet: 'layers',
+  ring: 'refresh',
+};
+
 function ToolButton({
   label,
+  icon,
+  active = false,
   onPress,
   testID,
 }: {
   label: string;
+  icon: IconName;
+  active?: boolean;
   onPress: () => void;
   testID: string;
 }) {
   const theme = useTheme();
+  const fg = active ? theme.brandContrast : theme.text;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       onPress={onPress}
       testID={testID}
-      style={[styles.tool, { borderColor: theme.text }]}
+      style={({ pressed }) => [
+        styles.tool,
+        {
+          backgroundColor: active ? theme.brand : theme.surfaceAlt,
+          borderColor: active ? theme.brand : theme.border,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
     >
-      <Text style={{ color: theme.text, fontWeight: '600' }}>{label}</Text>
+      <Icon name={icon} size={18} color={fg} />
+      <Text style={{ color: fg, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -337,27 +438,68 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   empty: { flex: 1 },
   emptyBody: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
-  revision: { flex: 1, fontSize: typography.size.sm },
+  emptyCard: { alignItems: 'center', gap: spacing.lg, padding: spacing.xl },
+  emptyTitle: { fontSize: typography.size.lg, fontWeight: '700', textAlign: 'center' },
+  // Wraps: on a phone-width screen the buttons did not fit one row and «As-Built» fell off it.
+  toolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+  },
+  revision: { flexBasis: '100%' },
   tool: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     paddingHorizontal: spacing.md,
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1,
+    borderRadius: 999,
     justifyContent: 'center',
   },
-  layers: { padding: spacing.md, gap: spacing.xs },
+  layers: { padding: spacing.md, gap: spacing.xs, flexDirection: 'row', flexWrap: 'wrap' },
   layerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     minHeight: minTouchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  layerSwatch: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   hint: { padding: spacing.lg, textAlign: 'center' },
   canvas: { flex: 1, overflow: 'hidden' },
-  bottom: { padding: spacing.md, gap: spacing.sm },
-  coords: { fontFamily: 'monospace', fontSize: typography.size.sm, writingDirection: 'ltr' },
-  card: { gap: spacing.xs },
-  cardTitle: { fontSize: typography.size.lg, fontWeight: '700' },
+  bottom: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.md,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    marginTop: -16,
+  },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  coords: {
+    fontFamily: 'monospace',
+    fontSize: typography.size.sm,
+    writingDirection: 'ltr',
+    textAlign: 'center',
+  },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  cardText: { flex: 1, gap: spacing.xs + 2 },
+  cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  cardTitle: { fontSize: typography.size.lg + 1, fontWeight: '800' },
+  cardHint: { flex: 1, fontSize: typography.size.md, fontWeight: '600' },
+  secondaryRow: { flexDirection: 'row', gap: spacing.sm },
 });

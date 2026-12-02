@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { backToProject } from '../../../../../src/shared/navigation/back-to-project';
 import { useAuth } from '../../../../../src/features/auth/hooks/AuthProvider';
 import { usePhotoCapture } from '../../../../../src/features/camera/hooks/usePhotoCapture';
 import { ProposePointScreen } from '../../../../../src/features/placement/components/ProposePointScreen';
@@ -11,7 +12,7 @@ import { watchGpsFix } from '../../../../../src/shared/device/location';
 
 export default function ProposePoint() {
   const router = useRouter();
-  const { featureId } = useLocalSearchParams<{ featureId: string }>();
+  const { featureId, projectId } = useLocalSearchParams<{ featureId: string; projectId: string }>();
   const { bundle } = useField();
   const { me } = useAuth();
   const { composer, capture } = usePhotoCapture();
@@ -32,8 +33,8 @@ export default function ProposePoint() {
       <ProposePointScreen
         feature={feature}
         deps={deps}
-        onDone={() => router.back()}
-        onCancel={() => router.back()}
+        onDone={() => backToProject(router, projectId)}
+        onCancel={() => backToProject(router, projectId)}
       />
       {composer}
     </View>

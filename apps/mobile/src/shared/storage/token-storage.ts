@@ -1,7 +1,7 @@
-import * as SecureStore from 'expo-secure-store';
+import { deleteSecureValue, getSecureValue, setSecureValue } from './secure-kv';
 import { TokenPairSchema, type TokenPair } from '@ftth/shared';
 
-/** Where the session tokens live. Production uses the OS secure store; tests use the in-memory fake. */
+/** Where the session tokens live. Production uses the OS secure store (IndexedDB on the web, ADR-072); tests use the in-memory fake. */
 export interface TokenStorage {
   read(): Promise<TokenPair | null>;
   write(tokens: TokenPair): Promise<void>;
@@ -12,7 +12,7 @@ const TOKENS_KEY = 'ftth.tokens';
 
 export class SecureTokenStorage implements TokenStorage {
   async read(): Promise<TokenPair | null> {
-    const raw = await SecureStore.getItemAsync(TOKENS_KEY);
+    const raw = await getSecureValue(TOKENS_KEY);
     if (!raw) return null;
     try {
       const parsed = TokenPairSchema.safeParse(JSON.parse(raw));
@@ -23,11 +23,11 @@ export class SecureTokenStorage implements TokenStorage {
   }
 
   async write(tokens: TokenPair): Promise<void> {
-    await SecureStore.setItemAsync(TOKENS_KEY, JSON.stringify(tokens));
+    await setSecureValue(TOKENS_KEY, JSON.stringify(tokens));
   }
 
   async clear(): Promise<void> {
-    await SecureStore.deleteItemAsync(TOKENS_KEY);
+    await deleteSecureValue(TOKENS_KEY);
   }
 }
 

@@ -15,10 +15,12 @@ import {
   type MaterialDraft,
   type OfferedMaterial,
 } from '@ftth/shared';
-import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
+import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { isZeroQuantity } from '../../../shared/model/quantity';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { IconBadge, Pill } from '../../../shared/ui/Card';
+import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import type { CaptureRequest } from '../../camera/hooks/usePhotoCapture';
 import { useField } from '../../sync/hooks/FieldProvider';
@@ -232,30 +234,33 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     ));
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>
-          {feature
-            ? `${t(`featureType.${feature.type}`)} ${feature.code ? ltr(feature.code) : ''}`
-            : t('field.update.groups.planning')}
-        </Text>
-        <Text style={{ color: theme.text }} testID="step-indicator">
+    <View style={[styles.root, { backgroundColor: theme.canvas }]}>
+      <View style={[styles.header, { backgroundColor: theme.surface }, theme.shadow]}>
+        <View style={styles.titleRow}>
+          <IconBadge name={feature ? 'folder' : 'list'} />
+          <Text style={[styles.title, { color: theme.text }]}>
+            {feature
+              ? `${t(`featureType.${feature.type}`)} ${feature.code ? ltr(feature.code) : ''}`
+              : t('field.update.groups.planning')}
+          </Text>
+        </View>
+        <Text style={[styles.stepText, { color: theme.muted }]} testID="step-indicator">
           {t('field.update.stepOf', {
             current: ltr(stepIndex + 1),
             total: ltr(UPDATE_STEPS.length),
           })}{' '}
           — {t(`field.steps.${draft.step}`)}
         </Text>
-        <View style={[styles.progressTrack, { borderColor: theme.border }]}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                backgroundColor: theme.brand,
-                width: `${((stepIndex + 1) / UPDATE_STEPS.length) * 100}%`,
-              },
-            ]}
-          />
+        <View style={styles.progress}>
+          {UPDATE_STEPS.map((step, index) => (
+            <View
+              key={step}
+              style={[
+                styles.progressStep,
+                { backgroundColor: index <= stepIndex ? theme.brand : theme.border },
+              ]}
+            />
+          ))}
         </View>
       </View>
 
@@ -296,7 +301,10 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               value={draft.label}
               onChangeText={(label) => setDraft((d) => ({ ...d, label }))}
               maxLength={200}
-              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+              style={[
+                styles.input,
+                { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceAlt },
+              ]}
               testID="label-input"
             />
             <Text style={[styles.label, { color: theme.text }]}>{t('field.update.note')}</Text>
@@ -305,7 +313,11 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
               maxLength={2000}
               multiline
-              style={[styles.input, styles.note, { color: theme.text, borderColor: theme.border }]}
+              style={[
+                styles.input,
+                styles.note,
+                { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceAlt },
+              ]}
               testID="note-input"
             />
             <Text style={{ color: theme.text }} testID="gps-status">
@@ -343,8 +355,22 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             {requirements.map((requirement) => {
               const missing = missingPhotos(draft, [requirement])[0];
               return (
-                <View key={requirement.key} style={styles.photoRow}>
-                  <Text style={{ color: theme.text, flex: 1 }}>
+                <View
+                  key={requirement.key}
+                  style={[
+                    styles.photoRow,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: missing ? theme.border : theme.success,
+                    },
+                    theme.shadow,
+                  ]}
+                >
+                  <IconBadge
+                    name={missing ? 'camera' : 'checkCircle'}
+                    tone={missing ? 'warning' : 'success'}
+                  />
+                  <Text style={{ color: theme.text, flex: 1, fontWeight: '600' }}>
                     {missing
                       ? t('field.update.photoRequired', {
                           count: ltr(missing.minCount),
@@ -354,6 +380,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                   </Text>
                   <Button
                     variant="secondary"
+                    icon="camera"
                     label={t('field.update.takePhoto')}
                     onPress={() => void takePhoto(requirement.key)}
                     busy={busy}
@@ -362,14 +389,22 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                 </View>
               );
             })}
-            <Text style={{ color: theme.text }}>
-              {t('field.update.summaryPhotos', { count: ltr(draft.photos.length) })}
-            </Text>
+            <Pill
+              icon="camera"
+              tone={draft.photos.length > 0 ? 'success' : 'neutral'}
+              label={t('field.update.summaryPhotos', { count: ltr(draft.photos.length) })}
+            />
           </>
         ) : null}
         {draft.step === 'review' ? (
           <>
-            <Text style={{ color: theme.text }} testID="review-summary">
+            <Text
+              style={[
+                styles.review,
+                { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+              testID="review-summary"
+            >
               {t(`items.workTypes.${draft.workType ?? 'civil'}`)} ·{' '}
               {t('field.update.summaryLines', { count: ltr(draft.work.length) })} ·{' '}
               {t('field.update.summaryMaterials', { count: ltr(materialCount(draft)) })} ·{' '}
@@ -379,12 +414,12 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               {t('field.update.workDate.label')}: {ltr(workDate)}
             </Text>
             {warnings.warnings.map((warning) => (
-              <View
-                key={warning}
-                style={[styles.warning, { borderColor: statusTokens.inProgress.color }]}
-              >
-                <Text style={{ color: theme.text }} testID={`warning-${warning}`}>
-                  ⚠{' '}
+              <View key={warning} style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
+                <Icon name="alert" size={20} color={theme.warning} />
+                <Text
+                  style={[styles.warningText, { color: theme.text }]}
+                  testID={`warning-${warning}`}
+                >
                   {t(`field.warnings.${warning}`, {
                     distance: ltr(bundle.settings.gpsWarningDistanceM),
                   })}
@@ -394,6 +429,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             {warnings.warnings.some((w) => !draft.acknowledged.includes(w)) ? (
               <Button
                 variant="secondary"
+                icon="check"
                 label={t('field.update.acknowledge')}
                 onPress={() => setDraft((d) => acknowledge(d, warnings.warnings))}
                 testID="acknowledge"
@@ -402,9 +438,15 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           </>
         ) : null}
         {problems.map((problem) => (
-          <Text key={problem} style={{ color: theme.danger }} testID={`problem-${problem}`}>
-            {t(`field.problems.${problem}`)}
-          </Text>
+          <View key={problem} style={[styles.problem, { backgroundColor: theme.dangerSoft }]}>
+            <Icon name="alert" size={18} color={theme.danger} />
+            <Text
+              style={[styles.problemText, { color: theme.danger }]}
+              testID={`problem-${problem}`}
+            >
+              {t(`field.problems.${problem}`)}
+            </Text>
+          </View>
         ))}
         {draft.step === 'work'
           ? overruns.map((overrun) => (
@@ -423,15 +465,24 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           : null}
       </ScrollView>
 
-      <View style={[styles.footer, { borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.footer,
+          { borderColor: theme.border, backgroundColor: theme.surface },
+          theme.shadow,
+        ]}
+      >
         <Button
-          variant="secondary"
+          variant="outline"
+          grow
           label={stepIndex === 0 ? t('field.update.cancel') : t('field.update.back')}
           onPress={() => (stepIndex === 0 ? onCancel() : setDraft(goBack))}
           testID="wizard-back"
         />
         {draft.step === 'review' ? (
           <Button
+            grow
+            icon="check"
             label={t('field.update.save')}
             onPress={() => void save()}
             busy={busy}
@@ -440,6 +491,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           />
         ) : (
           <Button
+            grow
             label={t('field.update.next')}
             onPress={() => setDraft((d) => goNext(d, requirements, contractorContext))}
             disabled={problems.length > 0 || busy || (draft.step === 'work' && dateInvalid)}
@@ -467,7 +519,11 @@ function ItemCard({
   const theme = useTheme();
   return (
     <View
-      style={[styles.item, { borderColor: overrun ? statusTokens.inProgress.color : theme.border }]}
+      style={[
+        styles.item,
+        { borderColor: overrun ? theme.warning : theme.border, backgroundColor: theme.surface },
+        theme.shadow,
+      ]}
     >
       <Text style={[styles.itemTitle, { color: theme.text }]}>
         {ltr(item.code)} — {item.description}
@@ -646,6 +702,7 @@ function DimensionsEditor({
                 {
                   color: theme.text,
                   borderColor: invalid(texts[field]) ? theme.danger : theme.border,
+                  backgroundColor: theme.surfaceAlt,
                 },
               ]}
               testID={`${idPrefix}-${label}`}
@@ -705,11 +762,17 @@ function GroupedItems({
       onPress={() =>
         setPath((current) => (kind === 'main' ? openMain(name) : openSub(current, name)))
       }
-      style={[styles.choice, { borderColor: theme.border }]}
+      style={({ pressed }) => [
+        styles.choice,
+        { borderColor: theme.border, backgroundColor: theme.surface, opacity: pressed ? 0.85 : 1 },
+        theme.shadow,
+      ]}
       testID={`group-${kind}-${name}`}
     >
-      <Text style={{ color: theme.text, fontSize: typography.size.lg }}>{name}</Text>
-      <Text style={{ color: theme.text }}>
+      <Text style={{ color: theme.text, fontSize: typography.size.lg, fontWeight: '700' }}>
+        {name}
+      </Text>
+      <Text style={{ color: theme.muted }}>
         {t('field.update.groups.lineCount', { count: ltr(lines.length) })}
         {entered(lines) > 0
           ? ` · ${t('field.update.groups.enteredLines', { count: ltr(entered(lines)) })}`
@@ -794,10 +857,19 @@ function StepButton({
       accessibilityRole="button"
       accessibilityLabel={delta > 0 ? `+${delta}` : String(delta)}
       onPress={onPress}
-      style={[styles.stepButton, { borderColor: theme.text }]}
+      style={({ pressed }) => [
+        styles.stepButton,
+        {
+          borderColor: delta > 0 ? theme.brand : theme.border,
+          backgroundColor: delta > 0 ? theme.brandSoft : theme.surfaceAlt,
+          opacity: pressed ? 0.8 : 1,
+        },
+      ]}
       testID={testID}
     >
-      <Text style={{ color: theme.text, fontWeight: '700' }}>
+      <Text
+        style={{ color: delta > 0 && !theme.dark ? theme.brand : theme.text, fontWeight: '800' }}
+      >
         {ltr(delta > 0 ? `+${delta}` : String(delta))}
       </Text>
     </Pressable>
@@ -821,11 +893,29 @@ function Choice({
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.choice, { borderColor: selected ? theme.brand : theme.border }]}
+      style={({ pressed }) => [
+        styles.choice,
+        styles.choiceRow,
+        {
+          borderColor: selected ? theme.brand : theme.border,
+          backgroundColor: selected ? theme.brandSoft : theme.surface,
+          opacity: pressed ? 0.85 : 1,
+        },
+        theme.shadow,
+      ]}
       testID={testID}
     >
-      <Text style={{ color: theme.text, fontSize: typography.size.lg }}>
-        {selected ? '◉' : '○'} {label}
+      <View style={[styles.radio, { borderColor: selected ? theme.brand : theme.muted }]}>
+        {selected ? <View style={[styles.radioDot, { backgroundColor: theme.brand }]} /> : null}
+      </View>
+      <Text
+        style={{
+          color: theme.text,
+          fontSize: typography.size.lg,
+          fontWeight: selected ? '800' : '600',
+        }}
+      >
+        {label}
       </Text>
     </Pressable>
   );
@@ -834,7 +924,10 @@ function Choice({
 function Notice({ text }: { text: string }) {
   const theme = useTheme();
   return (
-    <Text style={[styles.notice, { color: theme.text, borderColor: theme.border }]}>{text}</Text>
+    <View style={[styles.notice, { backgroundColor: theme.brandSoft }]}>
+      <Icon name="alert" size={16} color={theme.dark ? theme.text : theme.brand} />
+      <Text style={[styles.noticeText, { color: theme.text }]}>{text}</Text>
+    </View>
   );
 }
 
@@ -871,25 +964,43 @@ function WorkDateBar({
     if (!bad && value !== workDate) onPick(value);
   };
   return (
-    <View style={[styles.item, { borderColor: theme.border }]} testID="work-date">
+    <View
+      style={[
+        styles.item,
+        { borderColor: theme.border, backgroundColor: theme.surface },
+        theme.shadow,
+      ]}
+      testID="work-date"
+    >
       <Text style={[styles.label, { color: theme.text }]}>{t('field.update.workDate.label')}</Text>
+      {/* The date on its own line, readable in full; the day buttons below it. */}
+      <TextInput
+        value={text}
+        onChangeText={typed}
+        autoCorrect={false}
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+        style={[
+          styles.input,
+          styles.dateInput,
+          {
+            color: theme.text,
+            borderColor: invalid ? theme.danger : theme.border,
+            backgroundColor: theme.surfaceAlt,
+          },
+        ]}
+        testID="work-date-input"
+      />
       <View style={styles.stepperRow}>
         <Button
+          grow
           variant="secondary"
           label={t('field.update.workDate.previous')}
           onPress={() => onPick(shiftDay(workDate, -1))}
           testID="work-date-previous"
         />
-        <TextInput
-          value={text}
-          onChangeText={typed}
-          autoCorrect={false}
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
-          style={[styles.input, styles.dateInput, { color: theme.text, borderColor: theme.border }]}
-          testID="work-date-input"
-        />
         <Button
+          grow
           variant="secondary"
           label={t('field.update.workDate.next')}
           onPress={() => onPick(shiftDay(workDate, 1))}
@@ -916,30 +1027,71 @@ function WorkDateBar({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { padding: spacing.lg, gap: spacing.xs },
-  title: { fontSize: typography.size.xl, fontWeight: '700' },
-  progressTrack: { height: 8, borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
-  progressFill: { height: '100%' },
+  header: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  title: { flex: 1, fontSize: typography.size.xl, fontWeight: '800' },
+  stepText: { fontWeight: '600' },
+  progress: { flexDirection: 'row', gap: 6 },
+  progressStep: { flex: 1, height: 6, borderRadius: 3 },
   body: { padding: spacing.lg, gap: spacing.md },
   label: { fontWeight: '600' },
   input: {
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    fontSize: typography.size.md,
     minHeight: minTouchTarget,
     paddingHorizontal: spacing.md,
   },
   note: { minHeight: 88, textAlignVertical: 'top' },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  warning: { borderWidth: 2, borderRadius: radius.md, padding: spacing.md },
+  photoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: spacing.md,
+    flexWrap: 'wrap',
+  },
+  review: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: spacing.lg,
+    fontSize: typography.size.md,
+    fontWeight: '700',
+    overflow: 'hidden',
+  },
+  warning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: 14,
+    padding: spacing.md,
+  },
+  warningText: { flex: 1, fontWeight: '600' },
+  problem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: 12,
+    padding: spacing.sm + 2,
+  },
+  problemText: { flex: 1, fontWeight: '700' },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: spacing.md,
     padding: spacing.lg,
     borderTopWidth: 1,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
   },
-  item: { borderWidth: 2, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
-  itemTitle: { fontWeight: '600' },
+  item: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
+  itemTitle: { fontWeight: '800' },
   performer: {
     borderTopWidth: 1,
     paddingTop: spacing.sm,
@@ -951,27 +1103,45 @@ const styles = StyleSheet.create({
   dimensionCell: { flex: 1, gap: spacing.xs },
   dimensionInput: { textAlign: 'center', writingDirection: 'ltr' },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dateInput: { flex: 1, textAlign: 'center', writingDirection: 'ltr' },
+  dateInput: {
+    textAlign: 'center',
+    writingDirection: 'ltr',
+    fontSize: typography.size.lg,
+    fontWeight: '700',
+  },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, writingDirection: 'ltr' },
   stepButton: {
     minWidth: minTouchTarget,
     minHeight: minTouchTarget,
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quantity: { minWidth: 72, textAlign: 'center', fontSize: typography.size.lg, fontWeight: '700' },
+  quantity: { minWidth: 72, textAlign: 'center', fontSize: typography.size.xl, fontWeight: '800' },
   choice: {
-    borderWidth: 2,
-    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderRadius: 16,
     padding: spacing.lg,
     minHeight: minTouchTarget,
+    gap: spacing.xs,
   },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
   notice: {
-    borderWidth: 1,
-    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    borderRadius: 12,
     padding: spacing.md,
-    fontSize: typography.size.sm,
   },
+  noticeText: { flex: 1, fontSize: typography.size.sm, lineHeight: 20 },
 });

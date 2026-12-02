@@ -27,6 +27,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Skip route handlers, Next internals and files with an extension.
-  matcher: ['/((?!api|_next|.*\\..*).*)'],
+  // Skip route handlers, Next internals, files with an extension and the supervisor app's web
+  // build under /field (ADR-072), which has its own sign-in.
+  matcher: ['/((?!api|_next|field(?:/|$)|.*\\..*).*)'],
 };
