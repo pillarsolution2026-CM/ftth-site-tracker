@@ -451,6 +451,9 @@ describe('uploading a drawing of a kind', () => {
 
   it('lets only one of two concurrent first uploads win', async () => {
     const project = await newProject();
+    // The site (and its work order) first: two `ensureSite` calls racing to create the same
+    // work order made this test fail on a duplicate WO-SITES, not on the uploads it is about.
+    await ensureSite(ctx.pool, project);
     const results = await Promise.all([
       upload(project, '?kind=general', 'a.dxf'),
       upload(project, '?kind=general', 'b.dxf'),

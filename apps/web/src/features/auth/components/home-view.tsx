@@ -5,6 +5,7 @@ import type { ErrorCode, MeResponse, Project } from '@ftth/shared';
 import { useAdminProjects } from '@/features/admin/api/queries';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
+import { Icon } from '@/shared/ui/icon';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useHomeSession } from '../hooks/use-home-session';
 import type { SignOutConfirmState } from '../hooks/use-sign-out';
@@ -23,8 +24,19 @@ interface HomeViewProps {
   allProjectsLoading: boolean;
 }
 
-const LINK =
-  'flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+const FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+
+/** First letters of a name, for the round avatar. */
+function initialsOf(name: string): string {
+  return name
+    .replace(/@.*/, '')
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
 
 /** One row per project; an admin sees every project, with their own roles where they have any. */
 function projectRows(me: MeResponse, allProjects: Project[] | null) {
@@ -66,52 +78,95 @@ export function HomeView({
   const rows = projectRows(me, allProjects);
 
   return (
-    <Card className="w-full max-w-2xl">
+    <div className="flex w-full max-w-6xl flex-col gap-6">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('auth.welcome', { name: me.displayName })}</h1>
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex min-w-0 items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-(--color-brand) text-lg font-extrabold text-(--color-brandContrast)"
+          >
+            {initialsOf(me.displayName) || '•'}
+          </span>
+          <div className="min-w-0">
+            <h1 className="m-0 truncate text-2xl font-extrabold">
+              {t('auth.welcome', { name: me.displayName })}
+            </h1>
+            {me.isAdmin ? (
+              <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-sm text-(--color-muted)">
+                <span className="rounded-full bg-(--color-brandSoft) px-2.5 py-0.5 font-semibold text-(--color-brand)">
+                  {t('roles.admin')}
+                </span>
+                <Link
+                  href={`/${locale}/admin/projects`}
+                  className={`inline-flex min-h-11 items-center gap-1 font-semibold ${FOCUS}`}
+                >
+                  <Icon name="settings" size={16} />
+                  {t('admin.openAdmin')}
+                </Link>
+              </p>
+            ) : null}
+          </div>
+        </div>
         <Button variant="outline" onClick={onLogout} disabled={loggingOut}>
+          <Icon name="logout" size={18} />
           {t('common.logout')}
         </Button>
-      </div>
+      </Card>
 
-      <h2 className="mt-6 mb-2 text-lg font-semibold">
-        {me.isAdmin ? t('admin.allProjects') : t('home.projects')}
-      </h2>
-      {me.isAdmin ? (
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
-          <span>{t('roles.admin')}</span>
-          <Link href={`/${locale}/admin/projects`} className={LINK}>
-            {t('admin.openAdmin')}
-          </Link>
-        </div>
-      ) : null}
-      {allProjectsLoading ? (
-        <p role="status">{t('common.loading')}</p>
-      ) : rows.length === 0 ? (
-        <p>{me.isAdmin ? t('admin.noProjects') : t('home.noProjects')}</p>
-      ) : (
-        <ul className="divide-y divide-(--color-border)">
-          {rows.map((project) => (
-            <li key={project.id} className="flex min-h-11 items-center justify-between gap-4 py-2">
-              <Link href={`/${locale}/projects/${project.id}`} className={LINK}>
-                {project.name}
-              </Link>
-              <span className="flex flex-wrap gap-1">
-                {project.roles.map((role) => (
-                  <span
-                    key={role}
-                    className="rounded-md border border-(--color-border) px-2 py-1 text-sm"
+      <section aria-labelledby="home-projects" className="flex flex-col gap-3">
+        <h2 id="home-projects" className="m-0 text-lg font-bold">
+          {me.isAdmin ? t('admin.allProjects') : t('home.projects')}
+        </h2>
+        {allProjectsLoading ? (
+          <p role="status">{t('common.loading')}</p>
+        ) : rows.length === 0 ? (
+          <Card>
+            <p className="m-0 text-(--color-muted)">
+              {me.isAdmin ? t('admin.noProjects') : t('home.noProjects')}
+            </p>
+          </Card>
+        ) : (
+          <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((project) => (
+              <li
+                key={project.id}
+                className="group relative flex items-start gap-3 rounded-2xl border border-(--color-border) bg-(--color-surface) p-4 shadow-(--shadow-card) transition hover:-translate-y-0.5 hover:border-(--color-brand) hover:shadow-(--shadow-raised)"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-(--color-brandSoft) text-(--color-brand)">
+                  <Icon name="map" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  {/* The whole card opens the project; the link keeps the project's name as its name. */}
+                  <Link
+                    href={`/${locale}/projects/${project.id}`}
+                    className={`min-h-6 font-bold text-(--color-text) no-underline after:absolute after:inset-0 after:rounded-2xl ${FOCUS}`}
                   >
-                    {t(`roles.${role}`)}
-                  </span>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+                    {project.name}
+                  </Link>
+                  {project.roles.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {project.roles.map((role) => (
+                        <span
+                          key={role}
+                          className="rounded-full bg-(--color-surfaceAlt) px-2.5 py-0.5 text-xs font-semibold text-(--color-muted)"
+                        >
+                          {t(`roles.${role}`)}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                </div>
+                <Icon
+                  name="chevron"
+                  className="mt-3 text-(--color-muted) transition group-hover:text-(--color-brand) rtl:rotate-180"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 

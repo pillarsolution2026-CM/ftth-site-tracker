@@ -32,13 +32,13 @@ export function LoginFormView({
   const passwordError = fieldErrors.password;
 
   return (
-    <Card className="w-full max-w-md">
-      <h1 className="mb-4 text-xl font-semibold">{t('auth.title')}</h1>
+    <Card className="w-full max-w-md p-7 lg:max-w-none">
+      <h1 className="mt-0 mb-5 text-2xl font-extrabold">{t('auth.title')}</h1>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {serverErrorKey ? (
           <p
             role="alert"
-            className="flex items-center gap-2 border-s-4 border-(--status-rejected) ps-3 text-sm"
+            className="flex items-center gap-2 rounded-xl border-s-4 border-(--status-rejected) bg-(--color-dangerSoft) px-3 py-2 text-sm"
           >
             <span aria-hidden="true">⚠</span>
             <span>{t(serverErrorKey)}</span>
@@ -66,7 +66,7 @@ export function LoginFormView({
           onChange={onChange('password')}
           error={passwordError ? t(passwordError) : undefined}
         />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="mt-1 min-h-12 text-lg">
           {pending ? t('common.loading') : t('auth.submit')}
         </Button>
       </form>

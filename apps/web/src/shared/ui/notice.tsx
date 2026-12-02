@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 type Kind = 'error' | 'warning' | 'info' | 'success';
 
 const STYLE: Record<Kind, { icon: string; border: string }> = {
-  error: { icon: '⚠', border: 'border-(--status-rejected)' },
-  warning: { icon: '▲', border: 'border-(--status-inProgress)' },
-  info: { icon: 'ℹ', border: 'border-(--status-executed)' },
-  success: { icon: '✓', border: 'border-(--status-approved)' },
+  error: { icon: '⚠', border: 'border-(--status-rejected) bg-(--color-dangerSoft)' },
+  warning: { icon: '▲', border: 'border-(--status-inProgress) bg-(--color-warningSoft)' },
+  info: { icon: 'ℹ', border: 'border-(--status-executed) bg-(--color-infoSoft)' },
+  success: { icon: '✓', border: 'border-(--status-approved) bg-(--color-successSoft)' },
 };
 
 interface NoticeProps {
@@ -23,7 +23,7 @@ export function Notice({ kind, children, className = '', live = true }: NoticePr
   return (
     <div
       role={live ? (kind === 'error' ? 'alert' : 'status') : undefined}
-      className={`flex items-start gap-2 rounded-md border border-s-4 border-(--color-border) ${border} px-3 py-2 text-sm ${className}`}
+      className={`flex items-start gap-2 rounded-xl border border-s-4 border-(--color-border) ${border} px-3.5 py-2.5 text-sm ${className}`}
     >
       <span aria-hidden="true">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>

@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LOCALES, directionOf, isLocale, translate } from '@ftth/i18n';
 import { toCssVariables } from '@ftth/ui-tokens';
 import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 import { Providers } from '@/shared/i18n/providers';
+import { Icon } from '@/shared/ui/icon';
 import '../globals.css';
 
 export function generateStaticParams() {
@@ -37,11 +39,26 @@ export default async function LocaleLayout({
       </head>
       <body>
         <Providers locale={locale}>
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-(--color-border) px-4 py-2">
-            <span className="font-semibold">{translate(locale, 'common.appName')}</span>
-            <LanguageSwitcher />
+          <header className="sticky top-0 z-30 border-b border-(--color-border) bg-(--color-surface)/90 backdrop-blur">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+              {/* No prefetch: signed out, `/` redirects to sign-in, and a cached redirect would
+                  send the user back there right after signing in. */}
+              <Link
+                href={`/${locale}`}
+                prefetch={false}
+                className="flex items-center gap-2.5 text-(--color-text) no-underline"
+              >
+                <span className="flex size-9 items-center justify-center rounded-xl bg-(--color-brand) text-(--color-brandContrast) shadow-sm">
+                  <Icon name="route" size={20} />
+                </span>
+                <span className="text-base font-extrabold">
+                  {translate(locale, 'common.appName')}
+                </span>
+              </Link>
+              <LanguageSwitcher />
+            </div>
           </header>
-          <main className="p-4">{children}</main>
+          <main className="mx-auto w-full max-w-[1440px] px-4 py-6 md:px-6">{children}</main>
         </Providers>
       </body>
     </html>

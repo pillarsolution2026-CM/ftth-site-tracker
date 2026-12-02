@@ -46,6 +46,12 @@
       "body": "{count} enregistrement(s) de votre compte ne sont pas encore envoyés depuis ce navigateur. Si vous vous déconnectez maintenant, ils restent conservés dans ce navigateur et sont envoyés à votre prochaine connexion avec le même compte, mais ils ne sont pas chiffrés sur l'appareil.",
       "stay": "Rester connecté",
       "anyway": "Se déconnecter quand même"
+    },
+    "hero": {
+      "tagline": "Du plan au décompte, en un seul endroit",
+      "point1": "Plans, ordres de travaux et contrats reliés",
+      "point2": "Le travail des superviseurs arrive du terrain avec photos et GPS",
+      "point3": "Métrés et décomptes aux chiffres exacts"
     }
   },
   "roles": {
