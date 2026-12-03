@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import type { AsBuiltEdit, AsBuiltReviewRefusal } from '@ftth/shared';
+import type { AsBuiltEdit, AsBuiltEditDetail, AsBuiltReviewRefusal } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
@@ -10,6 +10,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import { ApiError } from '../../auth/api/api-client';
 import type { AsBuiltReviewApi } from '../api/asbuilt-review-api';
 import { asBuiltRefusalOf, asBuiltReviewOptions } from '../model/asbuilt-review';
+import { ComparisonDrawing } from './ComparisonDrawing';
 
 type Problem =
   { kind: 'offline' } | { kind: 'failed' } | { kind: 'refused'; reason: AsBuiltReviewRefusal };
@@ -114,6 +115,7 @@ export function AsBuiltReviewList({
           edit={edit}
           reviewerId={reviewerId}
           busy={busy}
+          loadDetail={() => api.detail(projectId, edit.id)}
           onApprove={() => void act(() => api.approve(projectId, edit.id))}
           onReject={(reason) => void act(() => api.reject(projectId, edit.id, reason))}
         />
@@ -135,12 +137,14 @@ function EditCard({
   edit,
   reviewerId,
   busy,
+  loadDetail,
   onApprove,
   onReject,
 }: {
   edit: AsBuiltEdit;
   reviewerId: string;
   busy: boolean;
+  loadDetail: () => Promise<AsBuiltEditDetail>;
   onApprove: () => void;
   onReject: (reason: string) => void;
 }) {
@@ -151,6 +155,27 @@ function EditCard({
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const testID = `asbuilt-edit-${edit.id}`;
+  const [detail, setDetail] = useState<AsBuiltEditDetail | null>(null);
+  const [drawingState, setDrawingState] = useState<'closed' | 'loading' | 'open' | 'failed'>(
+    'closed',
+  );
+  const toggleDrawing = () => {
+    if (drawingState === 'open') {
+      setDrawingState('closed');
+      return;
+    }
+    if (detail) {
+      setDrawingState('open');
+      return;
+    }
+    setDrawingState('loading');
+    loadDetail()
+      .then((loaded) => {
+        setDetail(loaded);
+        setDrawingState('open');
+      })
+      .catch(() => setDrawingState('failed'));
+  };
   return (
     <Card testID={testID}>
       <Text style={[styles.title, { color: theme.text }]}>
@@ -181,6 +206,18 @@ function EditCard({
           <Text style={{ color: theme.muted }}>{t(`asbuiltReview.flagExplain.${flag}`)}</Text>
         </View>
       ))}
+      <Button
+        variant="outline"
+        icon="map"
+        label={t(drawingState === 'open' ? 'mobileReview.hideDrawing' : 'mobileReview.showDrawing')}
+        busy={drawingState === 'loading'}
+        onPress={toggleDrawing}
+        testID={`${testID}-drawing`}
+      />
+      {drawingState === 'failed' ? (
+        <Text style={{ color: theme.danger }}>{t('mobileReview.failed')}</Text>
+      ) : null}
+      {drawingState === 'open' && detail ? <ComparisonDrawing detail={detail} /> : null}
       {options.self ? (
         <Text style={{ color: theme.muted }} testID={`${testID}-self`}>
           {t('asbuiltReview.error.SELF_REVIEW')}

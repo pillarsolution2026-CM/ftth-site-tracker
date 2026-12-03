@@ -4725,6 +4725,8 @@
     "back": "Retour",
     "tabWork": "Travail enregistré",
     "tabAsBuilt": "Modifications As-Built",
-    "emptyAsBuilt": "Aucune modification As-Built n'attend de validation"
+    "emptyAsBuilt": "Aucune modification As-Built n'attend de validation",
+    "showDrawing": "Afficher le dessin",
+    "hideDrawing": "Masquer le dessin"
   }
 }
