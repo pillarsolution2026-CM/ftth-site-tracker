@@ -4752,5 +4752,15 @@
     "reasonRequired": "Write the reason for the change.",
     "reviseIssueDate": "Issue date (optional)",
     "saveRevision": "Save a new version"
+  },
+  "mobilePeople": {
+    "teamTitle": "Project team",
+    "tabSites": "Supervisor sites",
+    "search": "Search by name or email",
+    "pickUser": "Pick the user to give this role",
+    "noCandidates": "No user available for this role",
+    "noSitesYet": "No sites yet: sees nothing",
+    "editSites": "Edit sites",
+    "contractorAccount": "This is a contractor account: it cannot be assigned to a project"
   }
 }
