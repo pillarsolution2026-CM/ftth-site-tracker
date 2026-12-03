@@ -29,6 +29,7 @@ function api(me: () => Promise<MeResponse>): AuthApi {
     accessToken: async () => 'token',
     refreshSession: async () => true,
     call: jest.fn(),
+    download: jest.fn(),
   };
 }
 

@@ -23,12 +23,14 @@ import {
   type ApprovalLineError,
   type FinanceProblem,
 } from '../model/finance';
+import type { shareFile } from '../../../shared/device/share-file';
+import { CertificateFiles } from './CertificateFiles';
 import { ProblemCard } from './ProblemCard';
 
 /**
  * One client certificate on the phone (ADR-074 part 2): its totals, lines, checks and history; a
- * draft is issued or deleted, an issued one gets the client's approval. Revisions after issue and
- * the Excel / Word / PDF files stay on the web.
+ * draft is edited, issued or deleted; an issued one is revised (a new version, same number), gets
+ * the client's approval, and its Excel / Word / PDF files are shared (part 2-B).
  */
 export function CertificateScreen({
   projectId,
@@ -36,12 +38,18 @@ export function CertificateScreen({
   api,
   onBack,
   onDeleted,
+  onEditScope,
+  share,
 }: {
   projectId: string;
   certificateId: string;
   api: FinanceApi;
   onBack: () => void;
   onDeleted: () => void;
+  /** A draft's «تعديل المحتوى», or an issued certificate's «تعديل» (a new version). */
+  onEditScope: () => void;
+  /** technical: the share sheet (tests pass a fake). */
+  share?: typeof shareFile | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -152,6 +160,24 @@ export function CertificateScreen({
               }
             />
           ) : null}
+          {certificate.status === 'draft' ? (
+            <Button
+              variant="secondary"
+              icon="pencil"
+              label={t('certificates.editScope')}
+              onPress={onEditScope}
+              testID="certificate-edit-scope"
+            />
+          ) : null}
+          {certificate.status === 'issued' ? (
+            <Button
+              variant="secondary"
+              icon="pencil"
+              label={t('certificates.revise.open')}
+              onPress={onEditScope}
+              testID="certificate-revise"
+            />
+          ) : null}
           {certificate.status === 'issued' ? (
             <ApprovalSection
               certificate={certificate}
@@ -159,6 +185,14 @@ export function CertificateScreen({
               onSubmit={(request) =>
                 write(() => api.recordClientApproval(projectId, certificate.id, request))
               }
+            />
+          ) : null}
+          {certificate.status !== 'draft' ? (
+            <CertificateFiles
+              projectId={projectId}
+              certificate={certificate}
+              api={api}
+              share={share}
             />
           ) : null}
           <Lines certificate={certificate} />

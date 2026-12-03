@@ -53,6 +53,16 @@ export interface AuthApi {
     schema: { parse(value: unknown): T },
     init?: { method: HttpMethod; body?: unknown },
   ): Promise<T>;
+  /**
+   * An authenticated file (ADR-074 part 2-B: the certificates' Excel, Word and PDF). A refused
+   * file comes back as ApiError with the body's `details` (e.g. `{ reason }` of a 409).
+   */
+  download(path: string): Promise<DownloadedFile>;
+}
+
+export interface DownloadedFile {
+  bytes: Uint8Array;
+  contentType: string;
 }
 
 /** technical: the methods `call` sends (ADR-074: PUT and DELETE for the certificate drafts). */
@@ -130,24 +140,30 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
     return refreshing;
   }
 
-  /** Authenticated call. On 401 TOKEN_EXPIRED, rotates the refresh token and retries exactly once. */
-  async function authed<T>(
+  /** Authenticated request. On 401 TOKEN_EXPIRED, rotates the refresh token and retries exactly once. */
+  async function authedResponse(
     path: string,
-    schema: { parse(value: unknown): T },
-    init: { method: HttpMethod; body?: unknown } = { method: 'GET' },
-  ): Promise<T> {
+    init: { method: HttpMethod; body?: unknown },
+  ): Promise<Response> {
     const tokens = await storage.read();
     if (!tokens) throw new ApiError('TOKEN_INVALID', 401);
 
     const first = await send(path, { ...init, accessToken: tokens.accessToken });
-    if (first.status !== 401) return parse(first, schema);
+    if (first.status !== 401) return first;
 
     const firstError = await toError(first);
     if (firstError.code !== 'TOKEN_EXPIRED') throw firstError;
 
     const renewed = await refresh();
-    const second = await send(path, { ...init, accessToken: renewed.accessToken });
-    return parse(second, schema);
+    return send(path, { ...init, accessToken: renewed.accessToken });
+  }
+
+  async function authed<T>(
+    path: string,
+    schema: { parse(value: unknown): T },
+    init: { method: HttpMethod; body?: unknown } = { method: 'GET' },
+  ): Promise<T> {
+    return parse(await authedResponse(path, init), schema);
   }
 
   return {
@@ -188,6 +204,19 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
     },
 
     call: (path, schema, init) => authed(path, schema, init),
+
+    async download(path) {
+      const response = await authedResponse(path, { method: 'GET' });
+      if (!response.ok) throw await toError(response);
+      try {
+        return {
+          bytes: new Uint8Array(await response.arrayBuffer()),
+          contentType: response.headers.get('Content-Type') ?? 'application/octet-stream',
+        };
+      } catch {
+        throw new ApiError('NETWORK', 0);
+      }
+    },
 
     async refreshSession() {
       try {

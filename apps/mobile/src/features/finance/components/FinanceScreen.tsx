@@ -14,11 +14,12 @@ import {
   type FinanceProblem,
 } from '../model/finance';
 import { ProblemCard } from './ProblemCard';
+import { ContractorCertificateList } from './ContractorCertificateList';
 import { TakeoffView } from './TakeoffView';
 
 /**
- * «المستخلصات والحصر» on the phone (ADR-074 part 2): the client certificates of one project and
- * the takeoff of its work orders, with the web's rules (ADR-063). Online only.
+ * «المستخلصات والحصر» on the phone (ADR-074 part 2): the client and contractor certificates of one
+ * project and the takeoff of its work orders, with the web's rules (ADR-063). Online only.
  */
 export function FinanceScreen({
   projectId,
@@ -26,16 +27,20 @@ export function FinanceScreen({
   onBack,
   onOpenCertificate,
   onNewCertificate,
+  onOpenContractorCertificate,
+  onNewContractorCertificate,
 }: {
   projectId: string;
   api: FinanceApi;
   onBack: () => void;
   onOpenCertificate: (certificateId: string) => void;
   onNewCertificate: () => void;
+  onOpenContractorCertificate: (certificateId: string) => void;
+  onNewContractorCertificate: () => void;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'certificates' | 'takeoff'>('certificates');
+  const [tab, setTab] = useState<'certificates' | 'contractors' | 'takeoff'>('certificates');
   const [items, setItems] = useState<CertificateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<FinanceProblem | null>(null);
@@ -79,6 +84,13 @@ export function FinanceScreen({
         />
         <Button
           grow
+          variant={tab === 'contractors' ? 'primary' : 'outline'}
+          label={t('mobileFinance.tabContractors')}
+          onPress={() => setTab('contractors')}
+          testID="finance-tab-contractors"
+        />
+        <Button
+          grow
           variant={tab === 'takeoff' ? 'primary' : 'outline'}
           label={t('mobileFinance.tabTakeoff')}
           onPress={() => setTab('takeoff')}
@@ -88,6 +100,13 @@ export function FinanceScreen({
 
       {tab === 'takeoff' ? (
         <TakeoffView projectId={projectId} api={api} />
+      ) : tab === 'contractors' ? (
+        <ContractorCertificateList
+          projectId={projectId}
+          api={api}
+          onOpen={onOpenContractorCertificate}
+          onNew={onNewContractorCertificate}
+        />
       ) : (
         <>
           <Button

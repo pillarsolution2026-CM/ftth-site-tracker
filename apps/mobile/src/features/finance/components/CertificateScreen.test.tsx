@@ -5,9 +5,10 @@ import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
 import type { FinanceApi } from '../api/finance-api';
 import { C1, I1, I2, P1, S1, certificate, fakeFinanceApi } from '../model/test-fixtures';
+import { ShareUnavailableError, type shareFile } from '../../../shared/device/share-file';
 import { CertificateScreen } from './CertificateScreen';
 
-async function setup(api: FinanceApi) {
+async function setup(api: FinanceApi, share: typeof shareFile = jest.fn(async () => undefined)) {
   const onDeleted = jest.fn();
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
@@ -17,6 +18,8 @@ async function setup(api: FinanceApi) {
         api={api}
         onBack={jest.fn()}
         onDeleted={onDeleted}
+        onEditScope={jest.fn()}
+        share={share}
       />
     </I18nProvider>,
   );
@@ -125,5 +128,69 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
         expectedVersion: 3,
       }),
     );
+  });
+
+  it('shares the Excel invoice of the version shown', async () => {
+    const issued = certificate({ status: 'issued', number: 4, issueDate: '2026-12-01' });
+    const bytes = new Uint8Array([1, 2, 3]);
+    const share = jest.fn(async () => undefined);
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () => issued),
+      certificateFile: jest.fn(async () => ({ bytes, contentType: 'x' })),
+    });
+    await setup(api, share);
+    await fireEvent.press(await screen.findByTestId('file-invoice'));
+    await waitFor(() =>
+      expect(share).toHaveBeenCalledWith(
+        'invoice-4-v3.xlsx',
+        bytes,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ),
+    );
+    expect(api.certificateFile).toHaveBeenCalledWith(P1, C1, 3, { kind: 'invoice' });
+  });
+
+  it('asks for a newer app when the share module is missing', async () => {
+    const issued = certificate({ status: 'issued', number: 4 });
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () => issued),
+      certificateFile: jest.fn(async () => ({ bytes: new Uint8Array(), contentType: 'x' })),
+    });
+    await setup(
+      api,
+      jest.fn(async () => Promise.reject(new ShareUnavailableError())),
+    );
+    await fireEvent.press(await screen.findByTestId('file-sheet-civil'));
+    expect(await screen.findByTestId('files-error')).toBeTruthy();
+  });
+
+  it('makes a PDF only after the confirmation', async () => {
+    const issued = certificate({ status: 'issued', number: 4 });
+    const ready = {
+      type: 'warranty' as const,
+      templateReady: true,
+      templateMissing: [],
+      edited: null,
+      pdf: null,
+    };
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () => issued),
+      documents: jest.fn(async () => ({ version: 3, documents: [ready] })),
+      makePdf: jest.fn(async () => ({
+        ...ready,
+        pdf: {
+          createdAt: '2026-12-03T10:00:00+02:00',
+          createdByName: 'Mo',
+          fromEdited: false,
+          sha256: 'a'.repeat(64),
+        },
+      })),
+    });
+    await setup(api);
+    await fireEvent.press(await screen.findByTestId('file-make-pdf-warranty'));
+    expect(api.makePdf).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('file-make-pdf-yes-warranty'));
+    await waitFor(() => expect(api.makePdf).toHaveBeenCalledWith(P1, C1, 'warranty', 3));
+    expect(await screen.findByTestId('file-pdf-warranty')).toBeTruthy();
   });
 });

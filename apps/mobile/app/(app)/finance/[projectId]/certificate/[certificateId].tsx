@@ -20,6 +20,12 @@ export default function CertificateRoute() {
       api={api}
       onBack={toList}
       onDeleted={toList}
+      onEditScope={() =>
+        router.push({
+          pathname: '/finance/[projectId]/scope/[certificateId]',
+          params: { projectId, certificateId },
+        })
+      }
     />
   );
 }

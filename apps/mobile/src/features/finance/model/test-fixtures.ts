@@ -1,4 +1,9 @@
-import type { Certificate, CertificateOptionsResponse } from '@ftth/shared';
+import type {
+  Certificate,
+  CertificateOptionsResponse,
+  ContractorCertificate,
+  ContractorCertificateOptionsResponse,
+} from '@ftth/shared';
 import type { FinanceApi } from '../api/finance-api';
 
 /** technical: shared test data of the finance screens (ADR-074 part 2). */
@@ -11,6 +16,8 @@ export const I1 = '66666666-6666-4666-8666-666666666666';
 export const I2 = '77777777-7777-4777-8777-777777777777';
 export const W1 = '88888888-8888-4888-8888-888888888888';
 const K1 = '99999999-9999-4999-8999-999999999999';
+export const R1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+export const CC1 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 export function certificate(overrides: Partial<Certificate> = {}): Certificate {
   return {
@@ -94,9 +101,86 @@ export const OPTIONS: CertificateOptionsResponse = {
       installationOpen: true,
     },
   ],
-  clientCuts: [],
+  clientCuts: [{ workOrderItemId: I2, code: '1.2', description: 'ردم', unit: 'm', open: '2' }],
   vatPercent: '14',
 };
+
+export const CONTRACTOR_OPTIONS: ContractorCertificateOptionsResponse = {
+  contractors: [{ id: R1, name: 'شركة النور' }],
+  sites: [{ id: S1, name: 'Site A' }],
+  cabinets: [
+    {
+      siteId: S1,
+      cabinetName: '1-4',
+      civilOpen: true,
+      installationOpen: false,
+      planningOpen: true,
+    },
+  ],
+  mainElements: [
+    {
+      siteId: S1,
+      featureId: F1,
+      featureType: 'route',
+      featureCode: 'R-7',
+      civilOpen: false,
+      installationOpen: true,
+      planningOpen: false,
+    },
+  ],
+};
+
+export function contractorCertificate(
+  overrides: Partial<ContractorCertificate> = {},
+): ContractorCertificate {
+  return {
+    id: CC1,
+    contractId: K1,
+    projectId: P1,
+    contractorId: R1,
+    number: null,
+    status: 'draft',
+    version: 2,
+    issueDate: null,
+    scope: {
+      siteIds: [S1],
+      cabinets: [{ siteId: S1, cabinetName: '1-4' }],
+      mainElementFeatureIds: [],
+    },
+    currency: 'EGP',
+    header: {
+      contractNumber: 'K-1',
+      contractName: null,
+      contractorName: 'شركة النور',
+      workOrderNumber: 'WO-1',
+      central: null,
+      governorate: null,
+      siteNames: ['Site A'],
+      cabinetNames: ['1-4'],
+      supervisorNames: ['Sami'],
+    },
+    lines: [
+      {
+        workOrderItemId: I1,
+        code: '1.1',
+        description: 'حفر',
+        unit: 'm',
+        workType: 'civil',
+        quantity: '10',
+        unitPrice: '8',
+        lineTotal: '80',
+      },
+    ],
+    detail: [],
+    sections: [{ workType: 'civil', total: '80' }],
+    total: '80',
+    checks: { outsideZone: [] },
+    history: [],
+    createdAt: '2026-12-01T10:00:00+02:00',
+    issuedAt: null,
+    ...overrides,
+  };
+}
 
 /** A FinanceApi whose every method is a jest.fn; pass the answers a test needs. */
 export function fakeFinanceApi(overrides: Partial<FinanceApi> = {}): jest.Mocked<FinanceApi> {
@@ -109,6 +193,20 @@ export function fakeFinanceApi(overrides: Partial<FinanceApi> = {}): jest.Mocked
     deleteDraft: never(),
     issue: never(),
     recordClientApproval: never(),
+    updateScope: never(),
+    revise: never(),
+    documents: jest.fn(async () => ({ version: 1, documents: [] })),
+    makePdf: never(),
+    certificateFile: never(),
+    listContractorCertificates: never(),
+    getContractorCertificate: never(),
+    contractorOptions: never(),
+    createContractorCertificate: never(),
+    updateContractorScope: never(),
+    reviseContractorCertificate: never(),
+    deleteContractorDraft: never(),
+    issueContractorCertificate: never(),
+    contractorFile: never(),
     listWorkOrders: never(),
     takeoff: never(),
     ...overrides,

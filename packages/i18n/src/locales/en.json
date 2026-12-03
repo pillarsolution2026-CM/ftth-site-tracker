@@ -4732,9 +4732,9 @@
   "mobileFinance": {
     "open": "Certificates & takeoff",
     "title": "Certificates & takeoff",
-    "hint": "Client certificates and the work order's takeoff. Needs internet. Excel and PDF files and revising an issued certificate are on the web.",
+    "hint": "Client and contractor certificates and the work order's takeoff. Needs internet. Uploading an edited Word is done on the web.",
     "back": "Back",
-    "tabCertificates": "Certificates",
+    "tabCertificates": "Client certificates",
     "tabTakeoff": "Takeoff",
     "retry": "Try again",
     "offline": "No internet. This screen needs internet; connect and try again.",
@@ -4744,6 +4744,13 @@
     "noWorkOrders": "This project has no work orders.",
     "dateInvalid": "Write the date like this: 2026-12-03",
     "saveDraft": "Save the draft",
-    "cutsOnWeb": "Adding a client cut back to a new certificate is done on the web."
+    "tabContractors": "Contractor certificates",
+    "files": "Certificate files",
+    "filesHint": "Files of version {version}, downloaded and shared from the phone (WhatsApp, Drive, mail…).",
+    "fileFailed": "The file did not download. Try again.",
+    "updateApp": "Sharing needs a newer version of the app. Install the latest APK and try again.",
+    "reasonRequired": "Write the reason for the change.",
+    "reviseIssueDate": "Issue date (optional)",
+    "saveRevision": "Save a new version"
   }
 }

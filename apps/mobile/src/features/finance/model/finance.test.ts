@@ -8,7 +8,9 @@ import {
   financeProblemOf,
   issueBlocked,
   mayUseFinance,
+  optionsWithStored,
   partAvailable,
+  scopeToDraft,
   statusTone,
   todayInCairo,
 } from './finance';
@@ -78,10 +80,15 @@ describe('issueBlocked', () => {
 
 describe('buildScope', () => {
   it('needs a site, then something picked', () => {
-    expect(buildScope(OPTIONS, EMPTY_SCOPE_DRAFT)).toEqual({ ok: false, error: 'noSites' });
+    expect(buildScope(OPTIONS, EMPTY_SCOPE_DRAFT)).toEqual({
+      ok: false,
+      error: 'noSites',
+      cuts: {},
+    });
     expect(buildScope(OPTIONS, { ...EMPTY_SCOPE_DRAFT, siteIds: [S1] })).toEqual({
       ok: false,
       error: 'nothingPicked',
+      cuts: {},
     });
   });
 
@@ -90,6 +97,7 @@ describe('buildScope', () => {
       siteIds: [S1],
       cabinets: { [cabinetKey(S1, '1-4')]: 'civil', [cabinetKey(S2, '2-1')]: 'both' },
       elements: { [F1]: 'installation' },
+      cuts: {},
     });
     expect(result).toEqual({
       ok: true,
@@ -99,6 +107,53 @@ describe('buildScope', () => {
         mainElements: [{ featureId: F1, part: 'installation' }],
         addClientCuts: [],
       },
+    });
+  });
+
+  it('adds a client cut back, refusing more than is open or zero', () => {
+    const base = { siteIds: [S1], cabinets: {}, elements: {} };
+    expect(buildScope(OPTIONS, { ...base, cuts: { [I2]: '1.5' } })).toEqual({
+      ok: true,
+      scope: {
+        siteIds: [S1],
+        cabinets: [],
+        mainElements: [],
+        addClientCuts: [{ workOrderItemId: I2, quantity: '1.5' }],
+      },
+    });
+    expect(buildScope(OPTIONS, { ...base, cuts: { [I2]: '3' } })).toEqual({
+      ok: false,
+      error: null,
+      cuts: { [I2]: 'cutAboveOpen' },
+    });
+    expect(buildScope(OPTIONS, { ...base, cuts: { [I2]: '0' } })).toEqual({
+      ok: false,
+      error: null,
+      cuts: { [I2]: 'cutInvalid' },
+    });
+  });
+
+  it('keeps what an issued certificate holds when it is revised', () => {
+    const issued = certificate({
+      status: 'issued',
+      number: 4,
+      scope: {
+        siteIds: [S1],
+        cabinets: [{ siteId: S1, cabinetName: '9-9', part: 'civil' }],
+        mainElements: [{ featureId: F1, part: 'both' }],
+        addClientCuts: [{ workOrderItemId: I2, quantity: '1' }],
+      },
+    });
+    const merged = optionsWithStored(OPTIONS, issued);
+    expect(merged.cabinets.map((c) => c.cabinetName)).toContain('9-9');
+    expect(merged.mainElements[0]).toMatchObject({ civilOpen: true, installationOpen: true });
+    // Its own cut is in force, so it counts as open again: 2 listed + 1 of its own.
+    expect(merged.clientCuts[0]?.open).toBe('3');
+    expect(scopeToDraft(issued.scope)).toEqual({
+      siteIds: [S1],
+      cabinets: { [cabinetKey(S1, '9-9')]: 'civil' },
+      elements: { [F1]: 'both' },
+      cuts: { [I2]: '1' },
     });
   });
 
