@@ -15,12 +15,19 @@ import {
   fakePeopleApi,
   user,
 } from '../model/test-fixtures';
+import { fakeContractorsApi } from '../model/contractor-fixtures';
 import { ProjectTeamScreen } from './ProjectTeamScreen';
 
 async function setup(api: PeopleApi, isAdmin: boolean) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
-      <ProjectTeamScreen projectId={P1} isAdmin={isAdmin} api={api} onBack={jest.fn()} />
+      <ProjectTeamScreen
+        projectId={P1}
+        isAdmin={isAdmin}
+        api={api}
+        contractorsApi={fakeContractorsApi()}
+        onBack={jest.fn()}
+      />
     </I18nProvider>,
   );
 }

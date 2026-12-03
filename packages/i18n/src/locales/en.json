@@ -4761,6 +4761,7 @@
     "noCandidates": "No user available for this role",
     "noSitesYet": "No sites yet: sees nothing",
     "editSites": "Edit sites",
-    "contractorAccount": "This is a contractor account: it cannot be assigned to a project"
+    "contractorAccount": "This is a contractor account: it cannot be assigned to a project",
+    "registerOnWeb": "Registering a new contractor and uploading his lines use an Excel file on the website until the app can pick a file."
   }
 }

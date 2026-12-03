@@ -66,7 +66,7 @@ export interface DownloadedFile {
 }
 
 /** technical: the methods `call` sends (ADR-074: PUT and DELETE for the certificate drafts). */
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): AuthApi {
   const doFetch: typeof fetch = fetchFn ?? ((...args) => fetch(...args));

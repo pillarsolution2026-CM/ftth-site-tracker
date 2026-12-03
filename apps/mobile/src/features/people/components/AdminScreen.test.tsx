@@ -4,17 +4,18 @@ import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
 import type { PeopleApi } from '../api/people-api';
 import { U1, U2, U3, fakePeopleApi, user } from '../model/test-fixtures';
-import { UsersScreen } from './UsersScreen';
+import { fakeContractorsApi } from '../model/contractor-fixtures';
+import { AdminScreen } from './AdminScreen';
 
 async function setup(api: PeopleApi) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
-      <UsersScreen api={api} onBack={jest.fn()} />
+      <AdminScreen api={api} contractorsApi={fakeContractorsApi()} onBack={jest.fn()} />
     </I18nProvider>,
   );
 }
 
-describe('UsersScreen (ADR-074 part 3-A)', () => {
+describe('AdminScreen users (ADR-074 part 3-A)', () => {
   it('lists users; admins have no stop button', async () => {
     const api = fakePeopleApi({
       listUsers: jest.fn(async () => ({

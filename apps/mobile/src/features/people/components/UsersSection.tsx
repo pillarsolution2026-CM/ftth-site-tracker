@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { LocaleSchema, type AdminUser, type Locale } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
@@ -26,16 +26,7 @@ const EMPTY_FORM: UserFormValues = { email: '', displayName: '', password: '', l
  * the initial password the admin hands over (no email is sent), and stop / restart. Admins are
  * managed by the server command only, as on the web.
  */
-export function UsersScreen({
-  api,
-  onBack,
-  extraTabs,
-}: {
-  api: PeopleApi;
-  onBack: () => void;
-  /** Other admin sections (contractors, part 3-B) shown under the title. */
-  extraTabs?: ReactNode;
-}) {
+export function UsersSection({ api }: { api: PeopleApi }) {
   const { t } = useI18n();
   const theme = useTheme();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -105,21 +96,7 @@ export function UsersScreen({
   const shown = users.filter((user) => matchesSearch(user, search));
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.canvas }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.header}>
-        <Button
-          variant="ghost"
-          icon="chevronBack"
-          label={t('mobileFinance.back')}
-          onPress={onBack}
-        />
-        <Text style={[styles.title, { color: theme.text }]}>{t('admin.title')}</Text>
-      </View>
-      {extraTabs}
+    <View style={styles.content} testID="users-section">
       <Text style={[styles.section, { color: theme.text }]}>{t('admin.users.title')}</Text>
       <Text style={{ color: theme.muted }}>{t('admin.users.adminsByCli')}</Text>
 
@@ -275,14 +252,12 @@ export function UsersScreen({
           )}
         </Card>
       ))}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  header: { gap: spacing.xs },
-  title: { fontSize: typography.size.xl, fontWeight: '800' },
+  content: { gap: spacing.md },
   section: { fontSize: typography.size.lg, fontWeight: '800' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
