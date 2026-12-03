@@ -13,7 +13,9 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { ApiError } from '../../auth/api/api-client';
+import type { AsBuiltReviewApi } from '../api/asbuilt-review-api';
 import type { ReviewApi } from '../api/review-api';
+import { AsBuiltReviewList } from './AsBuiltReviewList';
 import {
   conflictReasonOf,
   decisionFor,
@@ -39,10 +41,13 @@ function problemOf(error: unknown): Problem {
 export function ReviewScreen({
   projectId,
   api,
+  asBuilt,
   onBack,
 }: {
   projectId: string;
   api: ReviewApi;
+  /** ADR-073 step 3: the As-Built edits tab; without it only the recorded work is shown. */
+  asBuilt?: { api: AsBuiltReviewApi; reviewerId: string } | undefined;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -54,6 +59,7 @@ export function ReviewScreen({
   const [problem, setProblem] = useState<Problem | null>(null);
   /** The decisions waiting for the reviewer to confirm the ABOVE_WORK_ORDER warning. */
   const [aboveFor, setAboveFor] = useState<LineDecisionInput[] | null>(null);
+  const [tab, setTab] = useState<'work' | 'asbuilt'>('work');
 
   const load = useCallback(
     async (offset: number) => {
@@ -120,68 +126,97 @@ export function ReviewScreen({
         <Text style={{ color: theme.muted }}>{t('mobileReview.hint')}</Text>
       </View>
 
-      {message ? (
-        <Card testID="review-problem">
-          <Text style={{ color: theme.danger, fontWeight: '700' }}>{message}</Text>
+      {asBuilt ? (
+        <View style={styles.row}>
           <Button
-            variant="outline"
-            icon="refresh"
-            label={t('mobileReview.retry')}
-            onPress={() => void load(0)}
+            grow
+            variant={tab === 'work' ? 'primary' : 'outline'}
+            label={t('mobileReview.tabWork')}
+            onPress={() => setTab('work')}
+            testID="review-tab-work"
           />
-        </Card>
+          <Button
+            grow
+            variant={tab === 'asbuilt' ? 'primary' : 'outline'}
+            label={t('mobileReview.tabAsBuilt')}
+            onPress={() => setTab('asbuilt')}
+            testID="review-tab-asbuilt"
+          />
+        </View>
       ) : null}
 
-      {aboveFor ? (
-        <Card testID="review-above">
-          <Text style={{ color: theme.warning, fontWeight: '700' }}>
-            {t('updatesList.review.above.title')}
-          </Text>
-          <View style={styles.row}>
-            <Button
-              grow
-              label={t('updatesList.review.above.confirm')}
+      {tab === 'asbuilt' && asBuilt ? (
+        <AsBuiltReviewList
+          projectId={projectId}
+          reviewerId={asBuilt.reviewerId}
+          api={asBuilt.api}
+        />
+      ) : (
+        <>
+          {message ? (
+            <Card testID="review-problem">
+              <Text style={{ color: theme.danger, fontWeight: '700' }}>{message}</Text>
+              <Button
+                variant="outline"
+                icon="refresh"
+                label={t('mobileReview.retry')}
+                onPress={() => void load(0)}
+              />
+            </Card>
+          ) : null}
+
+          {aboveFor ? (
+            <Card testID="review-above">
+              <Text style={{ color: theme.warning, fontWeight: '700' }}>
+                {t('updatesList.review.above.title')}
+              </Text>
+              <View style={styles.row}>
+                <Button
+                  grow
+                  label={t('updatesList.review.above.confirm')}
+                  busy={busy}
+                  onPress={() => void send(aboveFor, true)}
+                  testID="review-above-confirm"
+                />
+                <Button
+                  grow
+                  variant="outline"
+                  label={t('mobileReview.cancel')}
+                  onPress={() => setAboveFor(null)}
+                />
+              </View>
+            </Card>
+          ) : null}
+
+          {!loading && items.length === 0 && problem === null ? (
+            <Card testID="review-empty">
+              <Text style={{ color: theme.muted }}>{t('mobileReview.empty')}</Text>
+            </Card>
+          ) : null}
+
+          {items.map((update) => (
+            <UpdateCard
+              key={update.id}
+              update={update}
               busy={busy}
-              onPress={() => void send(aboveFor, true)}
-              testID="review-above-confirm"
+              onDecide={(decisions) => void send(decisions, false)}
             />
+          ))}
+
+          {items.length < total ? (
             <Button
-              grow
               variant="outline"
-              label={t('mobileReview.cancel')}
-              onPress={() => setAboveFor(null)}
+              label={t('mobileReview.loadMore')}
+              busy={loading}
+              onPress={() => void load(items.length)}
+              testID="review-more"
             />
-          </View>
-        </Card>
-      ) : null}
-
-      {!loading && items.length === 0 && problem === null ? (
-        <Card testID="review-empty">
-          <Text style={{ color: theme.muted }}>{t('mobileReview.empty')}</Text>
-        </Card>
-      ) : null}
-
-      {items.map((update) => (
-        <UpdateCard
-          key={update.id}
-          update={update}
-          busy={busy}
-          onDecide={(decisions) => void send(decisions, false)}
-        />
-      ))}
-
-      {items.length < total ? (
-        <Button
-          variant="outline"
-          label={t('mobileReview.loadMore')}
-          busy={loading}
-          onPress={() => void load(items.length)}
-          testID="review-more"
-        />
-      ) : null}
-      {loading && items.length === 0 ? (
-        <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
-      ) : null}
+          ) : null}
+          {loading && items.length === 0 ? (
+            <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
+          ) : null}
+        </>
+      )}
     </ScrollView>
   );
 }
