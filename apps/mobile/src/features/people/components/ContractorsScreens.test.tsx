@@ -15,6 +15,7 @@ import {
   registration,
 } from '../model/contractor-fixtures';
 import { P1, U1, fakePeopleApi } from '../model/test-fixtures';
+import { fakeContractsApi } from '../model/contract-fixtures';
 import { AdminScreen } from './AdminScreen';
 import { ProjectContractorsSection } from './ProjectContractorsSection';
 
@@ -24,6 +25,8 @@ async function renderAdmin(contractorsApi: ContractorsApi) {
       <AdminScreen
         api={fakePeopleApi({ listUsers: jest.fn(async () => ({ items: [] })) })}
         contractorsApi={contractorsApi}
+        contractsApi={fakeContractsApi()}
+        onOpenContract={jest.fn()}
         onBack={jest.fn()}
       />
     </I18nProvider>,

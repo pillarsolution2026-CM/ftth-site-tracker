@@ -4,24 +4,30 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
+import type { ContractsApi } from '../api/contracts-api';
 import type { ContractorsApi } from '../api/contractors-api';
 import type { PeopleApi } from '../api/people-api';
 import { ContractorsSection } from './ContractorsSection';
+import { ContractsSection } from './ContractsSection';
 import { UsersSection } from './UsersSection';
 
-/** «الإدارة» on the phone (ADR-074 part 3), platform admin only: users and contractors. */
+/** «الإدارة» on the phone (ADR-074 parts 3–4), platform admin only: users, contractors, contracts. */
 export function AdminScreen({
   api,
   contractorsApi,
+  contractsApi,
   onBack,
+  onOpenContract,
 }: {
   api: PeopleApi;
   contractorsApi: ContractorsApi;
+  contractsApi: ContractsApi;
   onBack: () => void;
+  onOpenContract: (contractId: string) => void;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'users' | 'contractors'>('users');
+  const [tab, setTab] = useState<'users' | 'contractors' | 'contracts'>('users');
   return (
     <ScrollView
       style={{ backgroundColor: theme.canvas }}
@@ -52,8 +58,21 @@ export function AdminScreen({
           onPress={() => setTab('contractors')}
           testID="admin-tab-contractors"
         />
+        <Button
+          grow
+          variant={tab === 'contracts' ? 'primary' : 'outline'}
+          label={t('admin.contracts.title')}
+          onPress={() => setTab('contracts')}
+          testID="admin-tab-contracts"
+        />
       </View>
-      {tab === 'users' ? <UsersSection api={api} /> : <ContractorsSection api={contractorsApi} />}
+      {tab === 'users' ? (
+        <UsersSection api={api} />
+      ) : tab === 'contractors' ? (
+        <ContractorsSection api={contractorsApi} />
+      ) : (
+        <ContractsSection api={contractsApi} onOpen={onOpenContract} />
+      )}
     </ScrollView>
   );
 }
