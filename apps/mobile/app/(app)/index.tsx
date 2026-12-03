@@ -14,6 +14,9 @@ export default function Home() {
       onReviewProject={(projectId) =>
         router.push({ pathname: '/review/[projectId]', params: { projectId } })
       }
+      onFinanceProject={(projectId) =>
+        router.push({ pathname: '/finance/[projectId]', params: { projectId } })
+      }
     />
   );
 }

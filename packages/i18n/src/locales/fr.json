@@ -4728,5 +4728,22 @@
     "emptyAsBuilt": "Aucune modification As-Built n'attend de validation",
     "showDrawing": "Afficher le dessin",
     "hideDrawing": "Masquer le dessin"
+  },
+  "mobileFinance": {
+    "open": "Décomptes et métré",
+    "title": "Décomptes et métré",
+    "hint": "Décomptes client et métré de l'ordre de travail. Connexion requise. Les fichiers Excel et PDF et la révision d'un décompte émis se font sur le web.",
+    "back": "Retour",
+    "tabCertificates": "Décomptes",
+    "tabTakeoff": "Métré",
+    "retry": "Réessayer",
+    "offline": "Pas de connexion. Cet écran en a besoin ; connectez-vous et réessayez.",
+    "failed": "Un problème est survenu. Réessayez.",
+    "cancel": "Annuler",
+    "pickWorkOrder": "Choisissez l'ordre de travail",
+    "noWorkOrders": "Ce projet n'a aucun ordre de travail.",
+    "dateInvalid": "Écrivez la date ainsi : 2026-12-03",
+    "saveDraft": "Enregistrer le brouillon",
+    "cutsOnWeb": "La réintégration d'une réfaction client dans un nouveau décompte se fait sur le web."
   }
 }

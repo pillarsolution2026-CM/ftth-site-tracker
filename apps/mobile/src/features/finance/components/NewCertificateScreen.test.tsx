@@ -1,0 +1,50 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { I18nProvider } from '../../../shared/i18n/I18nProvider';
+import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
+import type { FinanceApi } from '../api/finance-api';
+import { C1, F1, OPTIONS, P1, S1, certificate, fakeFinanceApi } from '../model/test-fixtures';
+import { NewCertificateScreen } from './NewCertificateScreen';
+
+async function setup(api: FinanceApi) {
+  const onCreated = jest.fn();
+  await render(
+    <I18nProvider storage={new InMemoryLocaleStorage()}>
+      <NewCertificateScreen projectId={P1} api={api} onBack={jest.fn()} onCreated={onCreated} />
+    </I18nProvider>,
+  );
+  return onCreated;
+}
+
+describe('NewCertificateScreen (ADR-074 part 2)', () => {
+  it('saves the picked cabinet and element as a draft and opens it', async () => {
+    const api = fakeFinanceApi({
+      options: jest.fn(async () => OPTIONS),
+      create: jest.fn(async () => certificate()),
+    });
+    const onCreated = await setup(api);
+    await fireEvent.press(await screen.findByTestId(`picker-site-${S1}`));
+    await fireEvent.press(screen.getByTestId('picker-cabinet-1-4-civil'));
+    await fireEvent.press(screen.getByTestId(`picker-element-${F1}-both`));
+    await fireEvent.press(screen.getByTestId('picker-save'));
+    await waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith(P1, {
+        siteIds: [S1],
+        cabinets: [{ siteId: S1, cabinetName: '1-4', part: 'civil' }],
+        mainElements: [{ featureId: F1, part: 'both' }],
+        addClientCuts: [],
+      }),
+    );
+    expect(onCreated).toHaveBeenCalledWith(C1);
+  });
+
+  it('says what is missing instead of sending an empty scope', async () => {
+    const api = fakeFinanceApi({ options: jest.fn(async () => OPTIONS) });
+    await setup(api);
+    await fireEvent.press(await screen.findByTestId('picker-save'));
+    expect(screen.getByTestId('picker-error')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`picker-site-${S1}`));
+    await fireEvent.press(screen.getByTestId('picker-save'));
+    expect(screen.getByTestId('picker-error')).toBeTruthy();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+});

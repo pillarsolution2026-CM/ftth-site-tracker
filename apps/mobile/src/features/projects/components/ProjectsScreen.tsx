@@ -10,6 +10,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 import { homeProjects } from '../model/home-projects';
 import { mayReviewProject } from '../../review/model/review-inbox';
+import { mayUseFinance } from '../../finance/model/finance';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -30,10 +31,13 @@ function initialsOf(name: string): string {
 export function ProjectsScreen({
   onOpen,
   onReview,
+  onFinance,
 }: {
   onOpen: (projectId: string) => void;
   /** «مراجعة الشغل» (ADR-073 step 2): shown on a project the user may review. */
   onReview?: ((projectId: string) => void) | undefined;
+  /** «المستخلصات والحصر» (ADR-074 part 2): shown to a platform admin or the project's admin / PM. */
+  onFinance?: ((projectId: string) => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
@@ -92,6 +96,15 @@ export function ProjectsScreen({
                   label={t('mobileReview.open')}
                   onPress={() => onReview(membership.projectId)}
                   testID={`review-${membership.projectId}`}
+                />
+              ) : null}
+              {onFinance && me && mayUseFinance(me, membership.projectId) ? (
+                <Button
+                  variant="secondary"
+                  icon="list"
+                  label={t('mobileFinance.open')}
+                  onPress={() => onFinance(membership.projectId)}
+                  testID={`finance-${membership.projectId}`}
                 />
               ) : null}
             </Card>

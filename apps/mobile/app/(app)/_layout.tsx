@@ -9,6 +9,7 @@ export default function AppLayout() {
       {/* A contractor account (ADR-053) never reaches projects, drawings, updates or sync. */}
       <Stack.Protected guard={!me?.contractor}>
         <Stack.Screen name="project/[projectId]" />
+        <Stack.Screen name="finance/[projectId]" />
       </Stack.Protected>
     </Stack>
   );
