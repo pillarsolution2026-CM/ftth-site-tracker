@@ -12,10 +12,14 @@ export interface MobileAppDownload {
   url: string;
 }
 
-/** EAS build b0de41d8 (preview profile, channel staging), 2026-12-02. */
+/**
+ * EAS build 6bed350c (preview profile, channel staging, project @pillarsolution2026), 2026-12-03:
+ * version 0.2.0 with the share module of ADR-074 part 2-B. Signed with a new key: uninstall 0.1.0
+ * first.
+ */
 export const ANDROID_APP: MobileAppDownload | null = {
-  version: '0.1.0',
-  url: 'https://expo.dev/artifacts/eas/yGLKLA1rXHG7oCaE0Y_glnKm0ANl6XL3RqB9d5693Jg.apk',
+  version: '0.2.0',
+  url: 'https://expo.dev/artifacts/eas/bZ1L3DPutMIXmYqlds74EIBLh4xQw9vEu2onsyb_sJQ.apk',
 };
 
 /**
