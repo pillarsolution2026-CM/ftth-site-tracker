@@ -4722,6 +4722,9 @@
     "approveAll": "Approve all lines ({count})",
     "send": "Send decision",
     "cancel": "Cancel",
-    "back": "Back"
+    "back": "Back",
+    "tabWork": "Recorded work",
+    "tabAsBuilt": "As-Built edits",
+    "emptyAsBuilt": "No As-Built edit is waiting for review"
   }
 }

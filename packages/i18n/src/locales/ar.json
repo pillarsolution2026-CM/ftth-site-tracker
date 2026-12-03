@@ -4722,6 +4722,9 @@
     "approveAll": "اعتمد كل البنود ({count})",
     "send": "ابعت القرار",
     "cancel": "إلغاء",
-    "back": "رجوع"
+    "back": "رجوع",
+    "tabWork": "الشغل المسجّل",
+    "tabAsBuilt": "تعديلات As-Built",
+    "emptyAsBuilt": "مفيش تعديلات As-Built مستنية المراجعة"
   }
 }

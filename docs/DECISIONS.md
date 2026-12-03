@@ -1032,7 +1032,7 @@ Today they are typed by hand in Word.
 **Decision (in steps, one PR each):**
 - **Step 1 (this ADR's first PR): the admin opens every project.** `GET /auth/me` adds `adminProjects` (`{ projectId, projectName }[]`, by name) for an active platform admin only, empty for everyone else; ids and names only, the same as a membership shows. The phone's home lists the memberships, then every other project as «مدير النظام». Opening one is the same project screen as a supervisor's, with the whole project in reach (all sites and drawings in the offline bundle, the server's own rule): download the drawing, record work, take photos, GPS points, As-Built edits, correct a returned line. The list is kept in the sealed profile (ADR-072), so it opens offline too. A profile saved before the field existed still opens (the field is optional).
 - **Step 2:** review recorded work on the phone: approve / reject / return lines with a reason (`execution:review`, the same API as the web's «الشغل المسجّل», ADR-063 part 2). Online only.
-- **Step 3:** review As-Built edits on the phone (`asbuilt:review`, never one's own edit). Online only.
+- **Step 3:** review As-Built edits on the phone (`asbuilt:review`, never one's own edit): a second tab on the same screen, the edit's facts and flags in words, approve or reject with a reason; the comparison drawing stays on the web. Online only.
 - **Not on the phone:** contracts, BOQ, prices, certificates, users and assignments, drawing upload and publishing stay on the web (large screens and files, prices).
 
 **Assumptions (owner may change):** an admin sees every project, not a chosen subset; a PM / QC keeps only his assigned projects (unchanged).

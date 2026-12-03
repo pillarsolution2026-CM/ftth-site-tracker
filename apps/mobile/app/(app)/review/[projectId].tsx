@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { authApi } from '../../../src/features/auth/api/default-api';
+import { useAuth } from '../../../src/features/auth/hooks/AuthProvider';
+import { createAsBuiltReviewApi } from '../../../src/features/review/api/asbuilt-review-api';
 import { createReviewApi } from '../../../src/features/review/api/review-api';
 import { ReviewScreen } from '../../../src/features/review/components/ReviewScreen';
 
@@ -11,11 +13,14 @@ import { ReviewScreen } from '../../../src/features/review/components/ReviewScre
 export default function Review() {
   const router = useRouter();
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
+  const { me } = useAuth();
   const api = useMemo(() => createReviewApi(authApi), []);
+  const asBuiltApi = useMemo(() => createAsBuiltReviewApi(authApi), []);
   return (
     <ReviewScreen
       projectId={projectId}
       api={api}
+      asBuilt={me ? { api: asBuiltApi, reviewerId: me.id } : undefined}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

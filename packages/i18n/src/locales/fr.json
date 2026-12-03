@@ -4722,6 +4722,9 @@
     "approveAll": "Approuver toutes les lignes ({count})",
     "send": "Envoyer la décision",
     "cancel": "Annuler",
-    "back": "Retour"
+    "back": "Retour",
+    "tabWork": "Travail enregistré",
+    "tabAsBuilt": "Modifications As-Built",
+    "emptyAsBuilt": "Aucune modification As-Built n'attend de validation"
   }
 }
