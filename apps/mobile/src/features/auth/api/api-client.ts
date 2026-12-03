@@ -51,16 +51,19 @@ export interface AuthApi {
   call<T>(
     path: string,
     schema: { parse(value: unknown): T },
-    init?: { method: 'GET' | 'POST'; body?: unknown },
+    init?: { method: HttpMethod; body?: unknown },
   ): Promise<T>;
 }
+
+/** technical: the methods `call` sends (ADR-074: PUT and DELETE for the certificate drafts). */
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): AuthApi {
   const doFetch: typeof fetch = fetchFn ?? ((...args) => fetch(...args));
 
   async function send(
     path: string,
-    init: { method: 'GET' | 'POST'; body?: unknown; accessToken?: string },
+    init: { method: HttpMethod; body?: unknown; accessToken?: string },
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -94,7 +97,8 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
   async function parse<T>(response: Response, schema: { parse(value: unknown): T }): Promise<T> {
     if (!response.ok) throw await toError(response);
     try {
-      return schema.parse(await response.json());
+      // 204 No Content (a deleted draft): the schema reads null.
+      return schema.parse(response.status === 204 ? null : await response.json());
     } catch {
       throw new ApiError('INTERNAL', response.status);
     }
@@ -130,7 +134,7 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
   async function authed<T>(
     path: string,
     schema: { parse(value: unknown): T },
-    init: { method: 'GET' | 'POST'; body?: unknown } = { method: 'GET' },
+    init: { method: HttpMethod; body?: unknown } = { method: 'GET' },
   ): Promise<T> {
     const tokens = await storage.read();
     if (!tokens) throw new ApiError('TOKEN_INVALID', 401);

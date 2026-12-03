@@ -4728,5 +4728,22 @@
     "emptyAsBuilt": "No As-Built edit is waiting for review",
     "showDrawing": "Show the drawing",
     "hideDrawing": "Hide the drawing"
+  },
+  "mobileFinance": {
+    "open": "Certificates & takeoff",
+    "title": "Certificates & takeoff",
+    "hint": "Client certificates and the work order's takeoff. Needs internet. Excel and PDF files and revising an issued certificate are on the web.",
+    "back": "Back",
+    "tabCertificates": "Certificates",
+    "tabTakeoff": "Takeoff",
+    "retry": "Try again",
+    "offline": "No internet. This screen needs internet; connect and try again.",
+    "failed": "Something went wrong. Try again.",
+    "cancel": "Cancel",
+    "pickWorkOrder": "Choose the work order",
+    "noWorkOrders": "This project has no work orders.",
+    "dateInvalid": "Write the date like this: 2026-12-03",
+    "saveDraft": "Save the draft",
+    "cutsOnWeb": "Adding a client cut back to a new certificate is done on the web."
   }
 }

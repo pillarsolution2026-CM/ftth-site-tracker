@@ -140,6 +140,16 @@ describe('auth api client', () => {
     expect(await api.accessToken()).toBeNull();
   });
 
+  it('sends DELETE and reads a 204 answer as null (ADR-074 part 2)', async () => {
+    const { api, fetchFn } = setup(() => new Response(null, { status: 204 }));
+    const parse = jest.fn((value: unknown) => value);
+    await expect(
+      api.call('/projects/p/certificates/c?expectedVersion=3', { parse }, { method: 'DELETE' }),
+    ).resolves.toBeNull();
+    expect(parse).toHaveBeenCalledWith(null);
+    expect(fetchFn.mock.calls[0]?.[1]?.method).toBe('DELETE');
+  });
+
   it('logout clears local tokens even when the server call fails', async () => {
     const { api, storage } = setup(() => json(500, { code: 'INTERNAL', message: 'x' }));
     await api.logout();

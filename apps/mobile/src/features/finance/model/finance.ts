@@ -1,0 +1,207 @@
+import {
+  CERTIFICATE_CONFLICT_REASONS,
+  FEATURE_TYPES,
+  type FeatureType,
+  CertificateScopeSchema,
+  compareExact,
+  roundForDisplay,
+  type Certificate,
+  type CertificateConflictReason,
+  type CertificateOptionsResponse,
+  type CertificatePart,
+  type CertificateScope,
+  type CertificateStatus,
+  type MeResponse,
+  type RecordClientApprovalRequest,
+} from '@ftth/shared';
+import type { MessageKey } from '@ftth/i18n';
+import { ApiError } from '../../auth/api/api-client';
+
+/**
+ * Who sees «المستخلصات والحصر» on a project (ADR-074 part 2): a platform admin, or an admin / PM
+ * of that project — the roles holding `certificates:read` and `certificates:write` (prices). The
+ * server still checks every call.
+ */
+export function mayUseFinance(
+  me: Pick<MeResponse, 'isAdmin' | 'memberships'>,
+  projectId: string,
+): boolean {
+  if (me.isAdmin) return true;
+  return me.memberships.some(
+    (membership) =>
+      membership.projectId === projectId &&
+      (membership.role === 'admin' || membership.role === 'pm'),
+  );
+}
+
+// ---------- display (the only place that rounds; never Number() on money) ----------
+
+/** Line money: 2 decimals, as the web. */
+export const lineMoneyText = (value: string): string => roundForDisplay(value, 2);
+/** Totals: 3 decimals, as the web. */
+export const totalMoneyText = (value: string): string => roundForDisplay(value, 3);
+
+export function statusTone(status: CertificateStatus): 'neutral' | 'brand' | 'success' {
+  if (status === 'client_approved') return 'success';
+  return status === 'issued' ? 'brand' : 'neutral';
+}
+
+/** Today's calendar date in Cairo, `YYYY-MM-DD` (the default issue / approval date). */
+export function todayInCairo(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+export const isIsoDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+
+/** The element type of a certificate option or check, when it is one the app names. */
+export const knownFeatureType = (type: string): FeatureType | null =>
+  (FEATURE_TYPES as readonly string[]).includes(type) ? (type as FeatureType) : null;
+
+/** An element's code, else its type's name (an unknown type shows as a dash). */
+export function elementName(
+  element: { featureCode: string | null; featureType: string },
+  t: (key: MessageKey) => string,
+): string {
+  if (element.featureCode) return element.featureCode;
+  const type = knownFeatureType(element.featureType);
+  return type ? t(`featureType.${type}`) : '—';
+}
+
+// ---------- errors ----------
+
+export type FinanceProblem =
+  | { kind: 'offline' }
+  | { kind: 'failed' }
+  | { kind: 'conflict'; reason: CertificateConflictReason };
+
+/** A failed call: the 409 `details.reason` of the certificate rules, offline, or anything else. */
+export function financeProblemOf(error: unknown): FinanceProblem {
+  if (error instanceof ApiError) {
+    if (error.code === 'NETWORK') return { kind: 'offline' };
+    const reason = (error.details as { reason?: unknown } | undefined)?.reason;
+    if (
+      error.status === 409 &&
+      typeof reason === 'string' &&
+      (CERTIFICATE_CONFLICT_REASONS as readonly string[]).includes(reason)
+    ) {
+      return { kind: 'conflict', reason: reason as CertificateConflictReason };
+    }
+  }
+  return { kind: 'failed' };
+}
+
+// ---------- checks before issue ----------
+
+/** Issue is blocked by work outside every zone, or by a contract with no VAT % yet. */
+export function issueBlocked(certificate: Certificate): boolean {
+  return certificate.checks.outsideZone.length > 0 || certificate.totals.vatPercent === null;
+}
+
+// ---------- the scope of a new certificate ----------
+
+export type PartChoice = CertificatePart | '';
+
+export interface ScopeDraft {
+  siteIds: string[];
+  /** Part per Secondary cabinet, key = `siteId::cabinetName`. */
+  cabinets: Record<string, PartChoice>;
+  /** Part per General element, key = featureId. */
+  elements: Record<string, PartChoice>;
+}
+
+export const EMPTY_SCOPE_DRAFT: ScopeDraft = { siteIds: [], cabinets: {}, elements: {} };
+
+export const cabinetKey = (siteId: string, cabinetName: string): string =>
+  `${siteId}::${cabinetName}`;
+
+/** A part can be picked only when something of it is open; «both» needs both parts open. */
+export function partAvailable(
+  open: { civilOpen: boolean; installationOpen: boolean },
+  part: CertificatePart,
+): boolean {
+  if (part === 'civil') return open.civilOpen;
+  if (part === 'installation') return open.installationOpen;
+  return open.civilOpen && open.installationOpen;
+}
+
+export type ScopeResult =
+  { ok: true; scope: CertificateScope } | { ok: false; error: 'noSites' | 'nothingPicked' };
+
+/**
+ * The request scope from the picks (picks of unticked sites are left out). The phone takes
+ * cabinets and General elements; adding a client cut back stays on the web (ADR-074 part 2).
+ */
+export function buildScope(options: CertificateOptionsResponse, draft: ScopeDraft): ScopeResult {
+  const sites = new Set(draft.siteIds);
+  const siteIds = options.sites.filter((s) => sites.has(s.id)).map((s) => s.id);
+  if (siteIds.length === 0) return { ok: false, error: 'noSites' };
+  const cabinets = options.cabinets.flatMap((cabinet) => {
+    const part = draft.cabinets[cabinetKey(cabinet.siteId, cabinet.cabinetName)] ?? '';
+    return part !== '' && sites.has(cabinet.siteId)
+      ? [{ siteId: cabinet.siteId, cabinetName: cabinet.cabinetName, part }]
+      : [];
+  });
+  const mainElements = options.mainElements.flatMap((element) => {
+    const part = draft.elements[element.featureId] ?? '';
+    return part !== '' && sites.has(element.siteId) ? [{ featureId: element.featureId, part }] : [];
+  });
+  if (cabinets.length + mainElements.length === 0) return { ok: false, error: 'nothingPicked' };
+  const parsed = CertificateScopeSchema.safeParse({ siteIds, cabinets, mainElements });
+  return parsed.success ? { ok: true, scope: parsed.data } : { ok: false, error: 'nothingPicked' };
+}
+
+// ---------- client approval ----------
+
+const QUANTITY = /^\d+(\.\d{1,4})?$/;
+
+export interface ApprovalForm {
+  approvedOn: string;
+  note: string;
+  /** Client quantity per item (text as typed); missing = the line quantity. */
+  quantities: Record<string, string>;
+}
+
+export const clientQuantityOf = (form: ApprovalForm, line: Certificate['lines'][number]): string =>
+  form.quantities[line.workOrderItemId] ?? line.quantity;
+
+export type ApprovalLineError = 'invalid' | 'aboveLine';
+
+/** Error of one client quantity: not a quantity, or above the line (exact compare). */
+export function approvalLineError(text: string, lineQuantity: string): ApprovalLineError | null {
+  const value = text.trim();
+  if (!QUANTITY.test(value)) return 'invalid';
+  return compareExact(value, lineQuantity) > 0 ? 'aboveLine' : null;
+}
+
+export type ApprovalResult =
+  | { ok: true; request: RecordClientApprovalRequest }
+  | { ok: false; lineErrors: Record<string, ApprovalLineError>; dateError: boolean };
+
+export function buildApproval(certificate: Certificate, form: ApprovalForm): ApprovalResult {
+  const lineErrors: Record<string, ApprovalLineError> = {};
+  const lines = certificate.lines.map((line) => {
+    const text = clientQuantityOf(form, line).trim();
+    const problem = approvalLineError(text, line.quantity);
+    if (problem) lineErrors[line.workOrderItemId] = problem;
+    return { workOrderItemId: line.workOrderItemId, clientQuantity: text };
+  });
+  const dateError = !isIsoDate(form.approvedOn);
+  if (dateError || Object.keys(lineErrors).length > 0) return { ok: false, lineErrors, dateError };
+  const note = form.note.trim();
+  return {
+    ok: true,
+    request: {
+      approvedOn: form.approvedOn.trim(),
+      lines,
+      note: note === '' ? null : note,
+      expectedVersion: certificate.version,
+    },
+  };
+}
