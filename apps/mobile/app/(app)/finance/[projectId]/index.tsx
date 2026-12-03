@@ -26,6 +26,15 @@ export default function Finance() {
       onNewCertificate={() =>
         router.push({ pathname: '/finance/[projectId]/new', params: { projectId } })
       }
+      onOpenContractorCertificate={(certificateId) =>
+        router.push({
+          pathname: '/finance/[projectId]/contractor/[certificateId]',
+          params: { projectId, certificateId },
+        })
+      }
+      onNewContractorCertificate={() =>
+        router.push({ pathname: '/finance/[projectId]/contractor-new', params: { projectId } })
+      }
     />
   );
 }

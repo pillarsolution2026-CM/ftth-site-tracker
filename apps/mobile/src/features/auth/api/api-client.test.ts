@@ -150,6 +150,29 @@ describe('auth api client', () => {
     expect(fetchFn.mock.calls[0]?.[1]?.method).toBe('DELETE');
   });
 
+  it('downloads a file with the token, and keeps a refused file’s reason', async () => {
+    const ok = setup(
+      () =>
+        new Response(new Uint8Array([1, 2]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        }),
+    );
+    const file = await ok.api.download('/projects/p/certificates/c/documents/warranty.pdf');
+    expect(Array.from(file.bytes)).toEqual([1, 2]);
+    expect(file.contentType).toBe('application/pdf');
+    const sent = ok.fetchFn.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(sent.Authorization).toBe('Bearer old-access');
+
+    const refused = setup(() =>
+      json(409, { code: 'CONFLICT', message: 'x', details: { reason: 'PDF_MISSING' } }),
+    );
+    await expect(refused.api.download('/x')).rejects.toMatchObject({
+      status: 409,
+      details: { reason: 'PDF_MISSING' },
+    });
+  });
+
   it('logout clears local tokens even when the server call fails', async () => {
     const { api, storage } = setup(() => json(500, { code: 'INTERNAL', message: 'x' }));
     await api.logout();

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import { CERTIFICATE_PARTS, type CertificateOptionsResponse } from '@ftth/shared';
+import { CERTIFICATE_PARTS, type Certificate, type CertificateOptionsResponse } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
+import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import {
@@ -13,45 +14,76 @@ import {
   cabinetKey,
   elementName,
   financeProblemOf,
+  isIsoDate,
+  optionsWithStored,
   partAvailable,
+  scopeToDraft,
+  type CutError,
   type FinanceProblem,
   type PartChoice,
   type ScopeDraft,
 } from '../model/finance';
 import { ProblemCard } from './ProblemCard';
 
+type Mode = 'create' | 'edit' | 'revise';
+
 /**
- * «مستخلص جديد» on the phone (ADR-074 part 2): pick the sites, then the Secondary cabinets and
- * General elements with their part; the draft is saved and opened. Planning comes with its drawing
- * on its own (ADR-063); adding client cuts back stays on the web.
+ * The scope of a client certificate on the phone (ADR-074 part 2): «مستخلص جديد», a draft's
+ * «تعديل المحتوى», or an issued certificate's «تعديل» (a new version under the same number, with a
+ * reason). Sites, then the Secondary cabinets and General elements with their part, and client
+ * cuts added back. Planning comes with its drawing on its own (ADR-063).
  */
 export function NewCertificateScreen({
   projectId,
+  certificateId,
   api,
   onBack,
   onCreated,
 }: {
   projectId: string;
+  /** Set to edit a draft or revise an issued certificate; absent for a new one. */
+  certificateId?: string | undefined;
   api: FinanceApi;
   onBack: () => void;
+  /** The saved certificate (new draft, edited draft or new version). */
   onCreated: (certificateId: string) => void;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  const [stored, setStored] = useState<Certificate | null>(null);
   const [options, setOptions] = useState<CertificateOptionsResponse | null>(null);
   const [draft, setDraft] = useState<ScopeDraft>(EMPTY_SCOPE_DRAFT);
   const [problem, setProblem] = useState<FinanceProblem | null>(null);
   const [pickError, setPickError] = useState<'noSites' | 'nothingPicked' | null>(null);
+  const [cutErrors, setCutErrors] = useState<Record<string, CutError>>({});
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const [issueDate, setIssueDate] = useState('');
+  const [dateError, setDateError] = useState(false);
+  const [confirmNoPlanning, setConfirmNoPlanning] = useState(false);
+  const [askPlanning, setAskPlanning] = useState(false);
+
+  const mode: Mode =
+    certificateId === undefined ? 'create' : stored?.status === 'draft' ? 'edit' : 'revise';
 
   const load = useCallback(async () => {
     try {
-      setOptions(await api.options(projectId));
+      const offered = await api.options(projectId);
+      if (certificateId) {
+        const certificate = await api.getCertificate(projectId, certificateId);
+        setStored(certificate);
+        setOptions(optionsWithStored(offered, certificate));
+        setDraft(scopeToDraft(certificate.scope));
+        setAskPlanning(certificate.checks.planningMissing.length > 0);
+      } else {
+        setOptions(offered);
+      }
       setProblem(null);
     } catch (error) {
       setProblem(financeProblemOf(error));
     }
-  }, [api, projectId]);
+  }, [api, certificateId, projectId]);
 
   useEffect(() => {
     void load();
@@ -69,21 +101,54 @@ export function NewCertificateScreen({
 
   const save = async () => {
     if (!options) return;
-    const result = buildScope(options, draft);
+    const result = buildScope(options, draft, stored?.scope ?? null);
     if (!result.ok) {
       setPickError(result.error);
+      setCutErrors(result.cuts);
       return;
+    }
+    setCutErrors({});
+    if (mode === 'revise') {
+      const missing = reason.trim() === '';
+      const badDate = issueDate.trim() !== '' && !isIsoDate(issueDate);
+      setReasonMissing(missing);
+      setDateError(badDate);
+      if (missing || badDate) return;
     }
     setBusy(true);
     try {
-      const created = await api.create(projectId, result.scope);
-      onCreated(created.id);
+      let saved: Certificate;
+      if (mode === 'create') {
+        saved = await api.create(projectId, result.scope);
+      } else if (mode === 'edit' && stored) {
+        saved = await api.updateScope(projectId, stored.id, result.scope, stored.version);
+      } else if (stored) {
+        saved = await api.revise(projectId, stored.id, {
+          scope: result.scope,
+          issueDate: issueDate.trim() === '' ? undefined : issueDate.trim(),
+          confirmNoPlanning,
+          reason: reason.trim(),
+          expectedVersion: stored.version,
+        });
+      } else {
+        return;
+      }
+      onCreated(saved.id);
     } catch (error) {
-      setProblem(financeProblemOf(error));
+      const found = financeProblemOf(error);
+      setProblem(found);
+      if (found.kind === 'conflict' && found.reason === 'PLANNING_MISSING') setAskPlanning(true);
     } finally {
       setBusy(false);
     }
   };
+
+  const title =
+    mode === 'create'
+      ? t('certificates.picker.createTitle')
+      : mode === 'edit'
+        ? t('certificates.picker.editTitle')
+        : t('certificates.picker.reviseTitle');
 
   return (
     <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
@@ -91,17 +156,14 @@ export function NewCertificateScreen({
         <Button
           variant="ghost"
           icon="chevronBack"
-          label={t('certificates.backToList')}
+          label={t('mobileFinance.back')}
           onPress={onBack}
         />
-        <Text style={[styles.title, { color: theme.text }]}>
-          {t('certificates.picker.createTitle')}
-        </Text>
+        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         <Text style={{ color: theme.muted }}>{t('certificates.picker.planningNote')}</Text>
-        <Text style={{ color: theme.muted }}>{t('mobileFinance.cutsOnWeb')}</Text>
       </View>
 
-      {problem ? <ProblemCard problem={problem} onRetry={() => void load()} /> : null}
+      {problem ? <ProblemCard problem={problem} /> : null}
       {options === null && problem === null ? (
         <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
       ) : null}
@@ -190,6 +252,69 @@ export function NewCertificateScreen({
               );
             })}
 
+          <Card>
+            <SectionTitle>{t('certificates.picker.cuts')}</SectionTitle>
+            {options.clientCuts.length === 0 ? (
+              <Text style={{ color: theme.muted }}>{t('certificates.picker.noCuts')}</Text>
+            ) : null}
+            {options.clientCuts.map((cut) => {
+              const problemKey = cutErrors[cut.workOrderItemId];
+              return (
+                <TextField
+                  key={cut.workOrderItemId}
+                  label={`${cut.code} — ${cut.description} · ${t('certificates.picker.cutOpen')} ${cut.open} ${cut.unit}`}
+                  value={draft.cuts[cut.workOrderItemId] ?? ''}
+                  onChangeText={(text) => {
+                    setPickError(null);
+                    setDraft((current) => ({
+                      ...current,
+                      cuts: { ...current.cuts, [cut.workOrderItemId]: text },
+                    }));
+                  }}
+                  keyboardType="decimal-pad"
+                  ltr
+                  error={problemKey ? t(`certificates.picker.${problemKey}`) : undefined}
+                  testID={`picker-cut-${cut.code}`}
+                />
+              );
+            })}
+          </Card>
+
+          {mode === 'revise' ? (
+            <Card testID="picker-revise">
+              <TextField
+                label={t('certificates.revise.reason')}
+                value={reason}
+                onChangeText={(text) => {
+                  setReason(text);
+                  setReasonMissing(false);
+                }}
+                error={reasonMissing ? t('mobileFinance.reasonRequired') : undefined}
+                testID="picker-reason"
+              />
+              <TextField
+                label={t('mobileFinance.reviseIssueDate')}
+                value={issueDate}
+                onChangeText={(text) => {
+                  setIssueDate(text);
+                  setDateError(false);
+                }}
+                ltr
+                error={dateError ? t('mobileFinance.dateInvalid') : undefined}
+                testID="picker-issue-date"
+              />
+            </Card>
+          ) : null}
+          {mode === 'revise' && askPlanning ? (
+            <Button
+              variant={confirmNoPlanning ? 'secondary' : 'outline'}
+              icon={confirmNoPlanning ? 'checkCircle' : undefined}
+              label={t('certificates.checks.confirmNoPlanning')}
+              onPress={() => setConfirmNoPlanning((value) => !value)}
+              testID="picker-confirm-no-planning"
+            />
+          ) : null}
+
           {pickError ? (
             <Text style={{ color: theme.danger, fontWeight: '700' }} testID="picker-error">
               {t(`certificates.picker.${pickError}`)}
@@ -197,7 +322,9 @@ export function NewCertificateScreen({
           ) : null}
           <Button
             icon="check"
-            label={t('mobileFinance.saveDraft')}
+            label={
+              mode === 'revise' ? t('mobileFinance.saveRevision') : t('mobileFinance.saveDraft')
+            }
             busy={busy}
             onPress={() => void save()}
             testID="picker-save"

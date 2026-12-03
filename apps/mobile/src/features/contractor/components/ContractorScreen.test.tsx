@@ -139,6 +139,7 @@ async function setup(
     accessToken: async () => 'token',
     refreshSession: async () => true,
     call: jest.fn(),
+    download: jest.fn(),
   };
   const onOpenProject = jest.fn();
   await render(

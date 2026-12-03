@@ -1,27 +1,30 @@
 import { Text } from 'react-native';
+import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceProblem } from '../model/finance';
 
-/** The message of a failed certificate or takeoff call, with an optional retry. */
-export function ProblemCard({
-  problem,
+/** The message key of a failed client-certificate or takeoff call. */
+export const problemKey = (problem: FinanceProblem): MessageKey =>
+  problem.kind === 'conflict'
+    ? `certificates.reasons.${problem.reason}`
+    : `mobileFinance.${problem.kind}`;
+
+/** A failure message, with an optional retry. */
+export function MessageCard({
+  messageKey,
   onRetry,
 }: {
-  problem: FinanceProblem;
+  messageKey: MessageKey;
   onRetry?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const message =
-    problem.kind === 'conflict'
-      ? t(`certificates.reasons.${problem.reason}`)
-      : t(`mobileFinance.${problem.kind}`);
   return (
     <Card testID="finance-problem">
-      <Text style={{ color: theme.danger, fontWeight: '700' }}>{message}</Text>
+      <Text style={{ color: theme.danger, fontWeight: '700' }}>{t(messageKey)}</Text>
       {onRetry ? (
         <Button
           variant="outline"
@@ -32,4 +35,15 @@ export function ProblemCard({
       ) : null}
     </Card>
   );
+}
+
+/** The message of a failed certificate or takeoff call, with an optional retry. */
+export function ProblemCard({
+  problem,
+  onRetry,
+}: {
+  problem: FinanceProblem;
+  onRetry?: (() => void) | undefined;
+}) {
+  return <MessageCard messageKey={problemKey(problem)} onRetry={onRetry} />;
 }

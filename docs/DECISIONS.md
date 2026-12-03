@@ -1053,4 +1053,4 @@ Today they are typed by hand in Word.
   5. Drawings: upload (a file from the phone's storage), reading results and problems, placement (control points, KML/KMZ, map preview) and publishing.
 - **Assumptions (owner may change):** files picked from the phone with the system file picker; large drawing files upload on Wi-Fi or mobile data alike (no limit set by the phone); screens are built for a phone first and also work on a tablet.
 
-**Consequences:** the phone app grows a management part; it ships to Android as a new APK / EAS Update and to the iPhone app with the web image. Each part lists in PROGRESS.md what was tried and what was not.
+**Consequences:** the phone app grows a management part; it ships to Android as a new APK / EAS Update and to the iPhone app with the web image. Each part lists in PROGRESS.md what was tried and what was not. Part 2-B adds the native `expo-sharing` module (files to the share sheet), so its file buttons need a new APK; on an older APK they say so instead of failing, and the rest ships as an EAS Update.

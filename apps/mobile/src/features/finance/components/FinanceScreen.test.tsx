@@ -4,7 +4,7 @@ import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
 import type { FinanceApi } from '../api/finance-api';
-import { C1, I1, P1, W1, fakeFinanceApi } from '../model/test-fixtures';
+import { C1, CC1, I1, P1, R1, W1, fakeFinanceApi } from '../model/test-fixtures';
 import { FinanceScreen } from './FinanceScreen';
 
 const ROW: TakeoffRow = {
@@ -37,6 +37,8 @@ async function setup(api: FinanceApi) {
         onBack={jest.fn()}
         onOpenCertificate={onOpen}
         onNewCertificate={jest.fn()}
+        onOpenContractorCertificate={onOpen}
+        onNewContractorCertificate={jest.fn()}
       />
     </I18nProvider>,
   );
@@ -94,5 +96,32 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     expect(await screen.findByTestId('takeoff-row-1')).toBeTruthy();
     expect(screen.getByTestId('takeoff-above-1')).toBeTruthy();
     await waitFor(() => expect(api.takeoff).toHaveBeenCalledWith(P1, W1));
+  });
+
+  it('lists the contractor certificates in their tab', async () => {
+    const api = fakeFinanceApi({
+      listCertificates: jest.fn(async () => ({ items: [] })),
+      listContractorCertificates: jest.fn(async () => ({
+        items: [
+          {
+            id: CC1,
+            contractorId: R1,
+            contractorName: 'شركة النور',
+            number: 2,
+            status: 'issued' as const,
+            version: 1,
+            issueDate: '2026-12-02',
+            currency: 'EGP',
+            total: '80',
+            createdAt: '2026-12-01T10:00:00+02:00',
+            lineCount: 1,
+          },
+        ],
+      })),
+    });
+    const onOpen = await setup(api);
+    await fireEvent.press(await screen.findByTestId('finance-tab-contractors'));
+    await fireEvent.press(await screen.findByTestId(`contractor-certificate-${CC1}`));
+    expect(onOpen).toHaveBeenCalledWith(CC1);
   });
 });
