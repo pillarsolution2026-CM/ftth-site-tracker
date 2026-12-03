@@ -63,12 +63,14 @@ describe('mayReviewProject', () => {
 
 describe('linesToReview', () => {
   it('keeps only pending lines the caller may decide', () => {
+    const pending = line().review;
+    if (!pending) throw new Error('fixture');
     const update = {
       id: U1,
       lines: [
         line({ lineNo: 1 }),
         line({ lineNo: 2, canReview: false }),
-        line({ lineNo: 3, review: { ...line().review!, status: 'approved' } }),
+        line({ lineNo: 3, review: { ...pending, status: 'approved' } }),
         line({ lineNo: 4, review: null }),
       ],
     } as UpdateListItem;
