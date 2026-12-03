@@ -11,6 +11,7 @@ import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 import { homeProjects } from '../model/home-projects';
 import { mayReviewProject } from '../../review/model/review-inbox';
 import { mayUseFinance } from '../../finance/model/finance';
+import { mayManageTeam } from '../../people/model/people';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -32,12 +33,18 @@ export function ProjectsScreen({
   onOpen,
   onReview,
   onFinance,
+  onTeam,
+  onAdmin,
 }: {
   onOpen: (projectId: string) => void;
   /** «مراجعة الشغل» (ADR-073 step 2): shown on a project the user may review. */
   onReview?: ((projectId: string) => void) | undefined;
   /** «المستخلصات والحصر» (ADR-074 part 2): shown to a platform admin or the project's admin / PM. */
   onFinance?: ((projectId: string) => void) | undefined;
+  /** «فريق المشروع» (ADR-074 part 3-A): a platform admin or the project's admin / PM. */
+  onTeam?: ((projectId: string) => void) | undefined;
+  /** «الإدارة» (ADR-074 part 3): users and contractors, platform admin only. */
+  onAdmin?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
@@ -59,6 +66,15 @@ export function ProjectsScreen({
       </View>
 
       <View style={styles.body}>
+        {onAdmin && me?.isAdmin ? (
+          <Button
+            variant="secondary"
+            icon="lock"
+            label={t('admin.title')}
+            onPress={onAdmin}
+            testID="open-admin"
+          />
+        ) : null}
         <SectionTitle>{t('field.chooseProject')}</SectionTitle>
         {cards.length > 0 ? (
           cards.map((membership) => (
@@ -105,6 +121,15 @@ export function ProjectsScreen({
                   label={t('mobileFinance.open')}
                   onPress={() => onFinance(membership.projectId)}
                   testID={`finance-${membership.projectId}`}
+                />
+              ) : null}
+              {onTeam && me && mayManageTeam(me, membership.projectId) ? (
+                <Button
+                  variant="secondary"
+                  icon="user"
+                  label={t('mobilePeople.teamTitle')}
+                  onPress={() => onTeam(membership.projectId)}
+                  testID={`team-${membership.projectId}`}
                 />
               ) : null}
             </Card>

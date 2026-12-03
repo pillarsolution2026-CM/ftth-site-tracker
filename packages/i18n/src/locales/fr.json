@@ -4752,5 +4752,15 @@
     "reasonRequired": "Indiquez le motif de la modification.",
     "reviseIssueDate": "Date d'émission (facultative)",
     "saveRevision": "Enregistrer une nouvelle version"
+  },
+  "mobilePeople": {
+    "teamTitle": "Équipe du projet",
+    "tabSites": "Sites des superviseurs",
+    "search": "Rechercher par nom ou e-mail",
+    "pickUser": "Choisissez l'utilisateur à qui donner ce rôle",
+    "noCandidates": "Aucun utilisateur disponible pour ce rôle",
+    "noSitesYet": "Aucun site : il ne voit rien",
+    "editSites": "Modifier les sites",
+    "contractorAccount": "C'est un compte de sous-traitant : il ne peut pas être affecté à un projet"
   }
 }
