@@ -4762,6 +4762,10 @@
     "noSitesYet": "Aucun site : il ne voit rien",
     "editSites": "Modifier les sites",
     "contractorAccount": "C'est un compte de sous-traitant : il ne peut pas être affecté à un projet",
-    "registerOnWeb": "L'inscription d'un nouveau sous-traitant et l'envoi de ses lignes se font avec un fichier Excel sur le site, jusqu'à ce que l'application puisse choisir un fichier."
+    "registerOnWeb": "L'inscription d'un nouveau sous-traitant et l'envoi de ses lignes se font avec un fichier Excel sur le site, jusqu'à ce que l'application puisse choisir un fichier.",
+    "dateHint": "Comme ceci : 2026-12-31",
+    "vatMissing": "Pas encore saisie : les décomptes ne peuvent pas être émis sans elle",
+    "importOnWeb": "L'import du bordereau depuis Excel et les modèles de facture et de documents se font sur le site, jusqu'à ce que l'application puisse choisir un fichier.",
+    "showMore": "Afficher plus ({count} lignes)"
   }
 }

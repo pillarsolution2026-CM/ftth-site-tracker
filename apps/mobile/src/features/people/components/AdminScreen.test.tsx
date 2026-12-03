@@ -5,12 +5,19 @@ import { ApiError } from '../../auth/api/api-client';
 import type { PeopleApi } from '../api/people-api';
 import { U1, U2, U3, fakePeopleApi, user } from '../model/test-fixtures';
 import { fakeContractorsApi } from '../model/contractor-fixtures';
+import { fakeContractsApi } from '../model/contract-fixtures';
 import { AdminScreen } from './AdminScreen';
 
 async function setup(api: PeopleApi) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
-      <AdminScreen api={api} contractorsApi={fakeContractorsApi()} onBack={jest.fn()} />
+      <AdminScreen
+        api={api}
+        contractorsApi={fakeContractorsApi()}
+        contractsApi={fakeContractsApi()}
+        onOpenContract={jest.fn()}
+        onBack={jest.fn()}
+      />
     </I18nProvider>,
   );
 }

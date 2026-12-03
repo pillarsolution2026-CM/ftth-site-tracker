@@ -1,0 +1,622 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { spacing, typography } from '@ftth/ui-tokens';
+import {
+  roundForDisplay,
+  type ContractDetail,
+  type ContractItem,
+  type ContractItemInput,
+} from '@ftth/shared';
+import type { MessageKey } from '@ftth/i18n';
+import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { Button } from '../../../shared/ui/Button';
+import { Card, Pill } from '../../../shared/ui/Card';
+import { TextField } from '../../../shared/ui/TextField';
+import { useTheme } from '../../../shared/ui/theme';
+import { MessageCard } from '../../finance/components/ProblemCard';
+import type { ContractsApi } from '../api/contracts-api';
+import {
+  boqDepths,
+  contractErrorKey,
+  contractToForm,
+  emptyLineForm,
+  findDuplicateLines,
+  groupSuggestions,
+  isStaleVersion,
+  isUngrouped,
+  lineMatches,
+  lineToForm,
+  ungroupedCodesOf,
+  validateGroupForm,
+  validateLineForm,
+  validateUpdateContract,
+  type ContractFormErrors,
+  type ContractFormValues,
+  type GroupFormErrors,
+  type GroupFormValues,
+  type LineFormErrors,
+  type LineFormValues,
+} from '../model/contracts';
+import { BoqLineForm } from './BoqLineForm';
+import { ContractHeaderForm } from './ContractHeaderForm';
+import { GroupForm } from './GroupForm';
+
+const PAGE = 40;
+const money = (value: string | null, places = 2) =>
+  value === null ? '—' : roundForDisplay(value, places);
+
+type LineEdit = { mode: 'add' } | { mode: 'edit'; itemId: string };
+
+/**
+ * One contract on the phone (ADR-027, ADR-048, ADR-074 part 4), platform admin only: its header
+ * and VAT %, its BOQ line by line (draft only: add, edit, delete; a repeated code needs «keep
+ * separate»), each priced line's group (draft or approved), and the final approval. Every write
+ * sends the version read; another user's change answers STALE_VERSION with a reload.
+ */
+export function ContractScreen({
+  contractId,
+  api,
+  onBack,
+}: {
+  contractId: string;
+  api: ContractsApi;
+  onBack: () => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const [contract, setContract] = useState<ContractDetail | null>(null);
+  const [problem, setProblem] = useState<MessageKey | null>(null);
+  const [stale, setStale] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [headerForm, setHeaderForm] = useState<ContractFormValues | null>(null);
+  const [headerErrors, setHeaderErrors] = useState<ContractFormErrors>({});
+  const [approving, setApproving] = useState(false);
+  const [ungrouped, setUngrouped] = useState<string[]>([]);
+  const [lineEdit, setLineEdit] = useState<LineEdit | null>(null);
+  const [lineForm, setLineForm] = useState<LineFormValues>(emptyLineForm('item'));
+  const [lineErrors, setLineErrors] = useState<LineFormErrors>({});
+  const [duplicate, setDuplicate] = useState<number[] | null>(null);
+  const [groupOf, setGroupOf] = useState<string | null>(null);
+  const [groupForm, setGroupForm] = useState<GroupFormValues>({ main: '', sub: '' });
+  const [groupErrors, setGroupErrors] = useState<GroupFormErrors>({});
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [onlyUngrouped, setOnlyUngrouped] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+
+  const load = useCallback(async () => {
+    try {
+      setContract(await api.getContract(contractId));
+      setProblem(null);
+      setStale(false);
+    } catch (error) {
+      setProblem(contractErrorKey(error));
+    }
+  }, [api, contractId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const depths = useMemo(() => boqDepths(contract?.items ?? []), [contract]);
+  const suggestions = useMemo(() => groupSuggestions(contract?.items ?? []), [contract]);
+
+  /** Runs a write that answers the whole contract; closes every open form on success. */
+  const write = async (run: (version: number) => Promise<ContractDetail>): Promise<unknown> => {
+    if (!contract) return null;
+    setBusy(true);
+    try {
+      setContract(await run(contract.version));
+      setProblem(null);
+      setStale(false);
+      setHeaderForm(null);
+      setLineEdit(null);
+      setDuplicate(null);
+      setGroupOf(null);
+      setConfirmDelete(null);
+      setApproving(false);
+      setUngrouped([]);
+      return null;
+    } catch (error) {
+      setProblem(contractErrorKey(error));
+      setStale(isStaleVersion(error));
+      setUngrouped(ungroupedCodesOf(error));
+      return error;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!contract) {
+    return (
+      <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
+        <Button
+          variant="ghost"
+          icon="chevronBack"
+          label={t('admin.contracts.back')}
+          onPress={onBack}
+        />
+        {problem ? (
+          <MessageCard messageKey={problem} onRetry={() => void load()} />
+        ) : (
+          <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
+        )}
+      </ScrollView>
+    );
+  }
+
+  const draft = contract.status === 'draft';
+
+  const saveHeader = () => {
+    if (!headerForm) return;
+    const result = validateUpdateContract(headerForm);
+    setHeaderErrors(result.ok ? {} : result.errors);
+    if (result.ok)
+      void write((version) => api.updateContract(contract.id, result.payload, version));
+  };
+
+  const openLine = (edit: LineEdit, values: LineFormValues) => {
+    setLineEdit(edit);
+    setLineForm(values);
+    setLineErrors({});
+    setDuplicate(null);
+    setGroupOf(null);
+    setConfirmDelete(null);
+  };
+
+  const sendLine = async (item: ContractItemInput, accept: boolean) => {
+    if (!lineEdit) return;
+    const error = await write((version) =>
+      lineEdit.mode === 'add'
+        ? api.addItem(contract.id, item, accept, version)
+        : api.updateItem(contract.id, lineEdit.itemId, item, accept, version),
+    );
+    if (contractErrorKey(error) === 'admin.contracts.reasons.DUPLICATE_CODE' && !accept) {
+      // The server found a repeat this list did not show: ask, as the web does.
+      const others = findDuplicateLines(
+        contract.items,
+        item.code,
+        lineEdit.mode === 'edit' ? lineEdit.itemId : undefined,
+      );
+      setDuplicate(others.map((other) => other.lineNo));
+    }
+  };
+
+  const saveLine = (accept: boolean) => {
+    const result = validateLineForm(lineForm);
+    setLineErrors(result.ok ? {} : result.errors);
+    if (!result.ok || !lineEdit) return;
+    if (!accept) {
+      const others = findDuplicateLines(
+        contract.items,
+        result.data.code,
+        lineEdit.mode === 'edit' ? lineEdit.itemId : undefined,
+      );
+      if (others.length > 0) {
+        setDuplicate(others.map((other) => other.lineNo));
+        return;
+      }
+    }
+    void sendLine(result.data, accept);
+  };
+
+  const openGroup = (item: ContractItem) => {
+    setGroupOf(item.id);
+    setGroupForm({ main: item.group?.group?.main ?? '', sub: item.group?.group?.sub ?? '' });
+    setGroupErrors({});
+    setLineEdit(null);
+    setConfirmDelete(null);
+  };
+
+  const saveGroup = (item: ContractItem) => {
+    const result = validateGroupForm(groupForm);
+    setGroupErrors(result.ok ? {} : result.errors);
+    if (result.ok) {
+      void write((version) =>
+        api.setItemGroup(contract.id, item.id, { main: result.main, sub: result.sub }, version),
+      );
+    }
+  };
+
+  const lines = contract.items.filter(
+    (item) => lineMatches(item, search) && (!onlyUngrouped || isUngrouped(item)),
+  );
+
+  const lineCard = (item: ContractItem) => {
+    const depth = depths.get(item.id) ?? 0;
+    const repeated = contract.duplicateCodes.some((entry) => entry.code === item.code);
+    const group = item.group;
+    return (
+      <View
+        key={item.id}
+        style={[
+          styles.line,
+          { borderColor: theme.border, marginStart: Math.min(depth, 4) * spacing.md },
+        ]}
+        testID={`boq-line-${item.id}`}
+      >
+        <View style={styles.cardHead}>
+          <Text style={{ color: theme.text, fontWeight: '800', flexShrink: 1 }}>
+            <Text style={styles.ltr}>{item.code}</Text>
+            {item.kind === 'heading'
+              ? ` · ${item.description ?? t('admin.contracts.boq.noTitle')}`
+              : ''}
+          </Text>
+          {item.kind === 'heading' ? (
+            <Pill label={t('admin.contracts.boq.headingBadge')} tone="neutral" />
+          ) : null}
+          {repeated ? <Pill label={t('items.duplicateBadge')} tone="warning" /> : null}
+        </View>
+        {item.kind === 'item' ? (
+          <>
+            <Text style={{ color: theme.text }}>{item.description}</Text>
+            <Text style={{ color: theme.muted }}>
+              {t('admin.contracts.boq.quantity')}: <Text style={styles.ltr}>{item.quantity}</Text>{' '}
+              {item.unit} · {t('items.unitPrice')}:{' '}
+              <Text style={styles.ltr}>{money(item.unitPrice)}</Text> · {t('items.amount')}:{' '}
+              <Text style={styles.ltr}>{money(item.amount)}</Text>
+            </Text>
+            <Text style={{ color: theme.muted }}>
+              {t('items.workType')}:{' '}
+              {item.workType ? t(`items.workTypes.${item.workType}`) : t('items.workTypeNone')}
+            </Text>
+            <View style={styles.row}>
+              <Pill
+                label={
+                  group?.group
+                    ? group.group.sub
+                      ? `${group.group.main} / ${group.group.sub}`
+                      : group.group.main
+                    : t('admin.contracts.groups.sourceNone')
+                }
+                tone={group?.source === 'none' ? 'danger' : 'brand'}
+              />
+              {group && group.source !== 'none' ? (
+                <Pill
+                  label={
+                    group.source === 'manual'
+                      ? t('admin.contracts.groups.sourceManual')
+                      : t('admin.contracts.groups.sourceRule')
+                  }
+                  tone="neutral"
+                />
+              ) : null}
+            </View>
+          </>
+        ) : null}
+        {groupOf === item.id ? (
+          <GroupForm
+            item={item}
+            values={groupForm}
+            errors={groupErrors}
+            suggestions={suggestions}
+            saving={busy}
+            onChange={setGroupForm}
+            onSubmit={() => saveGroup(item)}
+            onReset={() =>
+              void write((version) =>
+                api.setItemGroup(contract.id, item.id, { main: null, sub: null }, version),
+              )
+            }
+            onCancel={() => setGroupOf(null)}
+          />
+        ) : lineEdit?.mode === 'edit' && lineEdit.itemId === item.id ? (
+          <BoqLineForm
+            title={
+              item.kind === 'heading'
+                ? t('admin.contracts.boq.editHeading')
+                : t('admin.contracts.boq.editItem')
+            }
+            values={lineForm}
+            errors={lineErrors}
+            duplicateLines={duplicate}
+            saving={busy}
+            onChange={setLineForm}
+            onSubmit={() => saveLine(false)}
+            onKeepSeparate={() => saveLine(true)}
+            onCancel={() => (duplicate ? setDuplicate(null) : setLineEdit(null))}
+          />
+        ) : confirmDelete === item.id ? (
+          <View style={styles.form}>
+            <Text style={{ color: theme.danger, fontWeight: '700' }}>
+              {t('admin.contracts.boq.confirmDelete')}
+            </Text>
+            <View style={styles.row}>
+              <Button
+                grow
+                variant="danger"
+                label={t('common.delete')}
+                busy={busy}
+                onPress={() =>
+                  void write((version) => api.removeItem(contract.id, item.id, version))
+                }
+                testID={`boq-delete-yes-${item.id}`}
+              />
+              <Button
+                grow
+                variant="outline"
+                label={t('mobileFinance.cancel')}
+                onPress={() => setConfirmDelete(null)}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.row}>
+            {item.kind === 'item' ? (
+              <Button
+                variant="outline"
+                label={t('admin.contracts.groups.edit')}
+                onPress={() => openGroup(item)}
+                testID={`boq-group-${item.id}`}
+              />
+            ) : null}
+            {draft ? (
+              <>
+                <Button
+                  variant="outline"
+                  icon="pencil"
+                  label={t('common.edit')}
+                  onPress={() => openLine({ mode: 'edit', itemId: item.id }, lineToForm(item))}
+                  testID={`boq-edit-${item.id}`}
+                />
+                <Button
+                  variant="outline"
+                  icon="close"
+                  label={t('common.delete')}
+                  onPress={() => setConfirmDelete(item.id)}
+                  testID={`boq-delete-${item.id}`}
+                />
+              </>
+            ) : null}
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.canvas }}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.header}>
+        <Button
+          variant="ghost"
+          icon="chevronBack"
+          label={t('admin.contracts.back')}
+          onPress={onBack}
+        />
+        <View style={styles.cardHead}>
+          <Text style={[styles.title, { color: theme.text }]}>
+            <Text style={styles.ltr}>{contract.number}</Text> · {contract.name}
+          </Text>
+          <Pill
+            label={t(`admin.contracts.statuses.${contract.status}`)}
+            tone={draft ? 'neutral' : 'success'}
+          />
+        </View>
+      </View>
+
+      {problem ? (
+        <Card testID="contract-problem">
+          <Text style={{ color: theme.danger, fontWeight: '700' }}>{t(problem)}</Text>
+          {ungrouped.length > 0 ? (
+            <Text style={{ color: theme.text }}>
+              {t('admin.contracts.groups.approveCodes')}{' '}
+              <Text style={styles.ltr}>{ungrouped.join(', ')}</Text>
+            </Text>
+          ) : null}
+          {stale ? (
+            <Button
+              variant="outline"
+              icon="refresh"
+              label={t('admin.contracts.reload')}
+              onPress={() => void load()}
+              testID="contract-reload"
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
+      {headerForm ? (
+        <ContractHeaderForm
+          title={t('admin.contracts.edit')}
+          values={headerForm}
+          errors={headerErrors}
+          withCurrency={false}
+          saving={busy}
+          submitLabel={t('common.save')}
+          onChange={setHeaderForm}
+          onSubmit={saveHeader}
+          onCancel={() => setHeaderForm(null)}
+        />
+      ) : (
+        <Card testID="contract-summary">
+          <Text style={{ color: theme.text }}>
+            {t('admin.contracts.client')}: {contract.client}
+          </Text>
+          <Text style={{ color: theme.text }}>
+            {t('admin.contracts.total')}: <Text style={styles.ltr}>{money(contract.total, 3)}</Text>{' '}
+            {contract.currency}
+          </Text>
+          <Text style={{ color: contract.vatPercent === null ? theme.warning : theme.text }}>
+            {t('admin.contracts.vatPercent')}:{' '}
+            {contract.vatPercent === null ? t('mobilePeople.vatMissing') : contract.vatPercent}
+          </Text>
+          <Text style={{ color: theme.muted }}>
+            {[
+              `${t('admin.contracts.itemCount')}: ${String(contract.itemCount)}`,
+              `${t('admin.contracts.projectCount')}: ${String(contract.projectCount)}`,
+              contract.startsOn ? `${t('admin.contracts.startsOn')}: ${contract.startsOn}` : null,
+              contract.durationDays === null
+                ? null
+                : `${t('admin.contracts.durationDays')}: ${String(contract.durationDays)}`,
+              `${t('admin.contracts.version')}: ${String(contract.version)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          {contract.notes ? <Text style={{ color: theme.muted }}>{contract.notes}</Text> : null}
+          <Button
+            variant="secondary"
+            icon="pencil"
+            label={t('admin.contracts.edit')}
+            onPress={() => {
+              setHeaderForm(contractToForm(contract));
+              setHeaderErrors({});
+            }}
+            testID="contract-edit"
+          />
+        </Card>
+      )}
+
+      {draft ? (
+        approving ? (
+          <Card testID="contract-approve-confirm">
+            <Text style={[styles.section, { color: theme.text }]}>
+              {t('admin.contracts.approve.title')}
+            </Text>
+            <Text style={{ color: theme.text }}>{t('admin.contracts.approve.explain')}</Text>
+            {contract.ungroupedItemCount > 0 ? (
+              <Text style={{ color: theme.warning }}>{t('admin.contracts.groups.draftNeeds')}</Text>
+            ) : null}
+            <View style={styles.row}>
+              <Button
+                grow
+                variant="danger"
+                label={t('admin.contracts.approve.confirm')}
+                busy={busy}
+                onPress={() => void write((version) => api.approve(contract.id, version))}
+                testID="contract-approve-yes"
+              />
+              <Button
+                grow
+                variant="outline"
+                label={t('admin.contracts.approve.cancel')}
+                onPress={() => setApproving(false)}
+              />
+            </View>
+          </Card>
+        ) : (
+          <Button
+            variant="primary"
+            icon="checkCircle"
+            label={t('admin.contracts.approve.button')}
+            onPress={() => setApproving(true)}
+            testID="contract-approve"
+          />
+        )
+      ) : (
+        <Card>
+          <Text style={{ color: theme.muted }}>{t('admin.contracts.boq.locked')}</Text>
+        </Card>
+      )}
+
+      <Text style={[styles.section, { color: theme.text }]}>{t('admin.contracts.boq.title')}</Text>
+      {draft ? <Text style={{ color: theme.muted }}>{t('mobilePeople.importOnWeb')}</Text> : null}
+      {contract.ungroupedItemCount > 0 ? (
+        <Card>
+          <Text style={{ color: theme.warning, fontWeight: '700' }}>
+            {t('admin.contracts.groups.summary', { count: contract.ungroupedItemCount })}
+          </Text>
+          <Button
+            variant="outline"
+            label={
+              onlyUngrouped
+                ? t('admin.contracts.groups.showAll')
+                : t('admin.contracts.groups.showUngrouped')
+            }
+            onPress={() => setOnlyUngrouped((value) => !value)}
+            testID="boq-only-ungrouped"
+          />
+        </Card>
+      ) : null}
+      {draft && lineEdit?.mode !== 'add' ? (
+        <View style={styles.row}>
+          <Button
+            grow
+            icon="plus"
+            label={t('admin.contracts.boq.addItem')}
+            onPress={() => openLine({ mode: 'add' }, emptyLineForm('item'))}
+            testID="boq-add-item"
+          />
+          <Button
+            grow
+            variant="secondary"
+            icon="plus"
+            label={t('admin.contracts.boq.addHeading')}
+            onPress={() => openLine({ mode: 'add' }, emptyLineForm('heading'))}
+            testID="boq-add-heading"
+          />
+        </View>
+      ) : null}
+      {lineEdit?.mode === 'add' ? (
+        <Card>
+          <BoqLineForm
+            title={
+              lineForm.kind === 'heading'
+                ? t('admin.contracts.boq.addHeading')
+                : t('admin.contracts.boq.addItem')
+            }
+            values={lineForm}
+            errors={lineErrors}
+            duplicateLines={duplicate}
+            saving={busy}
+            onChange={setLineForm}
+            onSubmit={() => saveLine(false)}
+            onKeepSeparate={() => saveLine(true)}
+            onCancel={() => (duplicate ? setDuplicate(null) : setLineEdit(null))}
+          />
+        </Card>
+      ) : null}
+      <TextField
+        label={t('items.picker.search')}
+        value={search}
+        onChangeText={(value) => {
+          setSearch(value);
+          setShown(PAGE);
+        }}
+        testID="boq-search"
+      />
+      {contract.items.length === 0 ? (
+        <Card>
+          <Text style={{ color: theme.muted }}>{t('admin.contracts.boq.empty')}</Text>
+        </Card>
+      ) : (
+        <Card>
+          {lines.slice(0, shown).map(lineCard)}
+          {lines.length > shown ? (
+            <Button
+              variant="outline"
+              label={t('mobilePeople.showMore', { count: lines.length - shown })}
+              onPress={() => setShown((count) => count + PAGE)}
+              testID="boq-more"
+            />
+          ) : null}
+          <Text style={{ color: theme.text, fontWeight: '800' }}>
+            {t('admin.contracts.boq.totalLabel')}:{' '}
+            <Text style={styles.ltr}>{money(contract.total, 3)}</Text> {contract.currency}
+          </Text>
+        </Card>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  header: { gap: spacing.xs },
+  title: { fontSize: typography.size.xl, fontWeight: '800', flexShrink: 1 },
+  section: { fontSize: typography.size.lg, fontWeight: '800' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  ltr: { writingDirection: 'ltr' },
+  line: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
+  form: { gap: spacing.sm },
+});
