@@ -28,6 +28,7 @@ function api(me: () => Promise<MeResponse>): AuthApi {
     hasSession: async () => true,
     accessToken: async () => 'token',
     refreshSession: async () => true,
+    call: jest.fn(),
   };
 }
 

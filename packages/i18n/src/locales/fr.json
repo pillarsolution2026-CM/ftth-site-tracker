@@ -4709,5 +4709,19 @@
     "openUpdates": "Ouvrir le travail enregistré",
     "fieldColumn": "Champ",
     "reasonColumn": "Motif"
+  },
+  "mobileReview": {
+    "open": "Valider le travail",
+    "title": "Valider le travail enregistré",
+    "hint": "Les lignes qui attendent votre décision. La décision part tout de suite : une connexion est nécessaire.",
+    "empty": "Aucun travail n'attend de validation",
+    "loadMore": "Afficher plus",
+    "retry": "Réessayer",
+    "offline": "Pas de connexion. La validation a besoin du réseau ; connectez-vous et réessayez.",
+    "failed": "Un problème est survenu, la décision n'a pas été envoyée. Réessayez.",
+    "approveAll": "Approuver toutes les lignes ({count})",
+    "send": "Envoyer la décision",
+    "cancel": "Annuler",
+    "back": "Retour"
   }
 }

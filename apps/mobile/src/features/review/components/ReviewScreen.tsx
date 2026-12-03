@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { spacing, typography } from '@ftth/ui-tokens';
+import type {
+  LineDecisionInput,
+  LineReviewDecision,
+  UpdateListItem,
+  UpdateListLine,
+} from '@ftth/shared';
+import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { Button } from '../../../shared/ui/Button';
+import { Card, Pill } from '../../../shared/ui/Card';
+import { TextField } from '../../../shared/ui/TextField';
+import { useTheme } from '../../../shared/ui/theme';
+import { ApiError } from '../../auth/api/api-client';
+import type { ReviewApi } from '../api/review-api';
+import {
+  conflictReasonOf,
+  decisionFor,
+  linesToReview,
+  needsReason,
+  type ExplainedConflict,
+} from '../model/review-inbox';
+
+type Problem =
+  { kind: 'offline' } | { kind: 'failed' } | { kind: 'conflict'; reason: ExplainedConflict };
+
+function problemOf(error: unknown): Problem {
+  const reason = conflictReasonOf(error);
+  if (reason) return { kind: 'conflict', reason };
+  if (error instanceof ApiError && error.code === 'NETWORK') return { kind: 'offline' };
+  return { kind: 'failed' };
+}
+
+/**
+ * «مراجعة الشغل» on the phone (ADR-073 step 2): the lines waiting for review in one project,
+ * decided one by one or a whole update at once, with the web's rules (ADR-063). Online only.
+ */
+export function ReviewScreen({
+  projectId,
+  api,
+  onBack,
+}: {
+  projectId: string;
+  api: ReviewApi;
+  onBack: () => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const [items, setItems] = useState<UpdateListItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  /** The decisions waiting for the reviewer to confirm the ABOVE_WORK_ORDER warning. */
+  const [aboveFor, setAboveFor] = useState<LineDecisionInput[] | null>(null);
+
+  const load = useCallback(
+    async (offset: number) => {
+      setLoading(true);
+      try {
+        const page = await api.listPending(projectId, offset);
+        setItems((current) => (offset === 0 ? page.items : [...current, ...page.items]));
+        setTotal(page.total);
+        setProblem(null);
+      } catch (error) {
+        setProblem(problemOf(error));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [api, projectId],
+  );
+
+  useEffect(() => {
+    void load(0);
+  }, [load]);
+
+  const send = useCallback(
+    async (decisions: LineDecisionInput[], confirmAboveWorkOrder: boolean) => {
+      setBusy(true);
+      try {
+        await api.decide(projectId, decisions, confirmAboveWorkOrder);
+        setAboveFor(null);
+        setProblem(null);
+        await load(0);
+      } catch (error) {
+        const next = problemOf(error);
+        if (next.kind === 'conflict' && next.reason === 'ABOVE_WORK_ORDER') {
+          setAboveFor(decisions);
+        } else {
+          setProblem(next);
+          // Someone else decided or corrected in between: show the line as it is now.
+          if (next.kind === 'conflict') await load(0);
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [api, load, projectId],
+  );
+
+  const message =
+    problem === null
+      ? null
+      : problem.kind === 'conflict'
+        ? t(`updatesList.review.conflict.${problem.reason}`)
+        : t(`mobileReview.${problem.kind}`);
+
+  return (
+    <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <Button
+          variant="ghost"
+          icon="chevronBack"
+          label={t('mobileReview.back')}
+          onPress={onBack}
+        />
+        <Text style={[styles.title, { color: theme.text }]}>{t('mobileReview.title')}</Text>
+        <Text style={{ color: theme.muted }}>{t('mobileReview.hint')}</Text>
+      </View>
+
+      {message ? (
+        <Card testID="review-problem">
+          <Text style={{ color: theme.danger, fontWeight: '700' }}>{message}</Text>
+          <Button
+            variant="outline"
+            icon="refresh"
+            label={t('mobileReview.retry')}
+            onPress={() => void load(0)}
+          />
+        </Card>
+      ) : null}
+
+      {aboveFor ? (
+        <Card testID="review-above">
+          <Text style={{ color: theme.warning, fontWeight: '700' }}>
+            {t('updatesList.review.above.title')}
+          </Text>
+          <View style={styles.row}>
+            <Button
+              grow
+              label={t('updatesList.review.above.confirm')}
+              busy={busy}
+              onPress={() => void send(aboveFor, true)}
+              testID="review-above-confirm"
+            />
+            <Button
+              grow
+              variant="outline"
+              label={t('mobileReview.cancel')}
+              onPress={() => setAboveFor(null)}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {!loading && items.length === 0 && problem === null ? (
+        <Card testID="review-empty">
+          <Text style={{ color: theme.muted }}>{t('mobileReview.empty')}</Text>
+        </Card>
+      ) : null}
+
+      {items.map((update) => (
+        <UpdateCard
+          key={update.id}
+          update={update}
+          busy={busy}
+          onDecide={(decisions) => void send(decisions, false)}
+        />
+      ))}
+
+      {items.length < total ? (
+        <Button
+          variant="outline"
+          label={t('mobileReview.loadMore')}
+          busy={loading}
+          onPress={() => void load(items.length)}
+          testID="review-more"
+        />
+      ) : null}
+      {loading && items.length === 0 ? (
+        <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function UpdateCard({
+  update,
+  busy,
+  onDecide,
+}: {
+  update: UpdateListItem;
+  busy: boolean;
+  onDecide: (decisions: LineDecisionInput[]) => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const lines = linesToReview(update);
+  const element =
+    update.featureCode ?? (update.featureType ? t(`featureType.${update.featureType}`) : '—');
+  return (
+    <Card testID={`review-update-${update.id}`}>
+      <Text style={[styles.element, { color: theme.text }]}>{element}</Text>
+      <Text style={{ color: theme.muted }}>
+        {[update.siteName, update.supervisorName, update.workDate].filter(Boolean).join(' · ')}
+      </Text>
+      {update.flags.length > 0 ? (
+        <View style={styles.flags}>
+          {update.flags.map((flag) => (
+            <Pill key={flag} tone="warning" icon="alert" label={t(`updatesList.flags.${flag}`)} />
+          ))}
+        </View>
+      ) : null}
+      {update.note ? (
+        <Text style={{ color: theme.text }}>
+          {t('updatesList.field.note')}: {update.note}
+        </Text>
+      ) : null}
+      {lines.map((line) => (
+        <LineRow
+          key={line.lineNo}
+          line={line}
+          busy={busy}
+          onDecide={(decision, reason) =>
+            onDecide([decisionFor(update.id, line, decision, reason)])
+          }
+        />
+      ))}
+      {lines.length > 1 ? (
+        <Button
+          icon="checkCircle"
+          label={t('mobileReview.approveAll', { count: lines.length })}
+          disabled={busy}
+          onPress={() =>
+            onDecide(lines.map((line) => decisionFor(update.id, line, 'approve', null)))
+          }
+          testID={`review-approve-all-${update.id}`}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+function LineRow({
+  line,
+  busy,
+  onDecide,
+}: {
+  line: UpdateListLine;
+  busy: boolean;
+  onDecide: (decision: LineReviewDecision, reason: string | null) => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const [asking, setAsking] = useState<'reject' | 'return' | null>(null);
+  const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const quantity = line.review?.quantity ?? line.quantity;
+  const testID = `review-line-${line.lineNo}`;
+  return (
+    <View style={[styles.line, { borderColor: theme.border }]} testID={testID}>
+      <Text style={{ color: theme.text, fontWeight: '700' }}>
+        {line.itemCode} — {line.itemDescription}
+      </Text>
+      <Text style={{ color: theme.text }}>
+        <Text style={styles.ltr}>{quantity}</Text> {line.unit}
+        {line.performer?.kind === 'contractor' ? ` · ${line.performer.contractorName}` : ''}
+      </Text>
+      {asking ? (
+        <View style={styles.reason}>
+          <TextField
+            label={t('updatesList.review.reason')}
+            value={reason}
+            onChangeText={(text) => {
+              setReason(text);
+              setMissing(false);
+            }}
+            error={missing ? t('updatesList.review.reasonRequired') : undefined}
+            testID={`${testID}-reason`}
+          />
+          <View style={styles.row}>
+            <Button
+              grow
+              variant={asking === 'reject' ? 'danger' : 'secondary'}
+              label={t('mobileReview.send')}
+              disabled={busy}
+              onPress={() => {
+                if (needsReason(asking, reason)) {
+                  setMissing(true);
+                  return;
+                }
+                onDecide(asking, reason);
+              }}
+              testID={`${testID}-send`}
+            />
+            <Button
+              grow
+              variant="outline"
+              label={t('mobileReview.cancel')}
+              onPress={() => {
+                setAsking(null);
+                setReason('');
+                setMissing(false);
+              }}
+            />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.row}>
+          <Button
+            grow
+            icon="check"
+            label={t('updatesList.review.decision.approve')}
+            disabled={busy}
+            onPress={() => onDecide('approve', null)}
+            testID={`${testID}-approve`}
+          />
+          <Button
+            grow
+            variant="danger"
+            label={t('updatesList.review.decision.reject')}
+            disabled={busy}
+            onPress={() => setAsking('reject')}
+            testID={`${testID}-reject`}
+          />
+          <Button
+            grow
+            variant="outline"
+            label={t('updatesList.review.decision.return')}
+            disabled={busy}
+            onPress={() => setAsking('return')}
+            testID={`${testID}-return`}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  header: { gap: spacing.xs },
+  title: { fontSize: typography.size.xl, fontWeight: '800' },
+  element: { fontSize: typography.size.lg, fontWeight: '800' },
+  flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  line: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
+  reason: { gap: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  ltr: { writingDirection: 'ltr' },
+});

@@ -18,6 +18,8 @@ export class ApiError extends Error {
     readonly code: ApiErrorCode,
     readonly status: number,
     message?: string,
+    /** The error body's `details` (e.g. `{ reason }` of a 409 CONFLICT); undefined when absent. */
+    readonly details?: unknown,
   ) {
     super(message ?? code);
     this.name = 'ApiError';
@@ -42,6 +44,15 @@ export interface AuthApi {
   accessToken(): Promise<string | null>;
   /** Rotates the token pair after a 401; false when the session is over (sign in again). */
   refreshSession(): Promise<boolean>;
+  /**
+   * Any other authenticated JSON call (ADR-073: the admin's review screens), with the same
+   * one-time refresh on TOKEN_EXPIRED as `me`.
+   */
+  call<T>(
+    path: string,
+    schema: { parse(value: unknown): T },
+    init?: { method: 'GET' | 'POST'; body?: unknown },
+  ): Promise<T>;
 }
 
 export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): AuthApi {
@@ -67,13 +78,17 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
 
   async function toError(response: Response): Promise<ApiError> {
     let code: ApiErrorCode = response.status === 401 ? 'TOKEN_INVALID' : 'INTERNAL';
+    let details: unknown;
     try {
       const parsed = ApiErrorSchema.safeParse(await response.json());
-      if (parsed.success) code = parsed.data.code;
+      if (parsed.success) {
+        code = parsed.data.code;
+        details = parsed.data.details;
+      }
     } catch {
       // Body was not JSON; keep the status-based fallback code.
     }
-    return new ApiError(code, response.status);
+    return new ApiError(code, response.status, undefined, details);
   }
 
   async function parse<T>(response: Response, schema: { parse(value: unknown): T }): Promise<T> {
@@ -167,6 +182,8 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
     async accessToken() {
       return (await storage.read())?.accessToken ?? null;
     },
+
+    call: (path, schema, init) => authed(path, schema, init),
 
     async refreshSession() {
       try {
