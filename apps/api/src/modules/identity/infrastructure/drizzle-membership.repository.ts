@@ -15,6 +15,14 @@ export class DrizzleMembershipRepository implements MembershipRepository {
     return this.query(and(eq(assignments.userId, userId), eq(assignments.projectId, projectId)));
   }
 
+  // ADR-073: only ids and names, the same as a membership shows; never contract or prices.
+  listAllProjects(): Promise<{ projectId: string; projectName: string }[]> {
+    return this.db
+      .select({ projectId: projects.id, projectName: projects.name })
+      .from(projects)
+      .orderBy(projects.name, projects.id);
+  }
+
   // assignments belong to identity; the join only reads the project's display name.
   private async query(where: ReturnType<typeof and>): Promise<AssignmentRow[]> {
     const rows = await this.db

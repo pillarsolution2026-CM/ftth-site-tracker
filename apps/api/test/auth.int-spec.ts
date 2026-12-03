@@ -215,5 +215,10 @@ describe('GET /auth/me', () => {
     );
     expect(admin.isAdmin).toBe(true);
     expect(admin.memberships).toEqual([]);
+    // ADR-073: the admin's phone lists every project; nobody else gets the list.
+    expect(admin.adminProjects).toEqual(
+      expect.arrayContaining([expect.objectContaining({ projectName: 'القطاع الأول – قليوب' })]),
+    );
+    expect(pm.adminProjects).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { LanguageSwitcher } from '../../../shared/ui/LanguageSwitcher';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
+import { homeProjects } from '../model/home-projects';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -21,13 +22,17 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-/** Home: the projects the supervisor is assigned to; opening one goes to its CAD screen. */
+/**
+ * Home: the projects the user is assigned to, and every project for a platform admin (ADR-073);
+ * opening one goes to its CAD screen.
+ */
 export function ProjectsScreen({ onOpen }: { onOpen: (projectId: string) => void }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { me, logout } = useAuth();
   const name = me?.displayName ?? '';
   const forward = locale === 'ar' ? 'chevronBack' : 'chevronForward';
+  const cards = me ? homeProjects(me) : [];
   return (
     <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
       <View style={[styles.header, { backgroundColor: theme.brand }]}>
@@ -43,8 +48,8 @@ export function ProjectsScreen({ onOpen }: { onOpen: (projectId: string) => void
 
       <View style={styles.body}>
         <SectionTitle>{t('field.chooseProject')}</SectionTitle>
-        {me && me.memberships.length > 0 ? (
-          me.memberships.map((membership) => (
+        {cards.length > 0 ? (
+          cards.map((membership) => (
             <Card
               key={`${membership.projectId}-${membership.role}`}
               onPress={() => onOpen(membership.projectId)}

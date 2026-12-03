@@ -1025,3 +1025,16 @@ Today they are typed by hand in Word.
 - On the web the language direction applies at once; no "restart the app" message.
 
 **Consequences:** the Android app and its EAS builds are unchanged except for the fixes above (they ship as an EAS Update, JS only). The web image build installs and exports the mobile app (slower build). A native iOS build (TestFlight) stays possible later on the same code. The As-Built panel is at most 35 % of the screen height on short screens.
+
+## ADR-073: the phone app (Android and the iPhone web app) also serves the platform admin — Accepted (owner «عايز دلوقتي تخلي تطبيق الاندرويد وتطبيق الاي او اس نقدر نستخدمه كادمن، مش مشرف بس… ابدأ طبق على طول», 2026-12-03); builds on ADR-054 and ADR-072
+**Context:** the phone app was built for the supervisor: its home lists the user's memberships (`/auth/me`). A platform admin holds no membership (he is admin by `users.is_admin`, not by an assignment), so he signed in to an empty home, although the API already gives him the whole project on every route (`ResolveProjectAccessUseCase`, `scopeForPermission`). The same app is the Android APK and the iPhone web app (ADR-072), so one change serves both.
+
+**Decision (in steps, one PR each):**
+- **Step 1 (this ADR's first PR): the admin opens every project.** `GET /auth/me` adds `adminProjects` (`{ projectId, projectName }[]`, by name) for an active platform admin only, empty for everyone else; ids and names only, the same as a membership shows. The phone's home lists the memberships, then every other project as «مدير النظام». Opening one is the same project screen as a supervisor's, with the whole project in reach (all sites and drawings in the offline bundle, the server's own rule): download the drawing, record work, take photos, GPS points, As-Built edits, correct a returned line. The list is kept in the sealed profile (ADR-072), so it opens offline too. A profile saved before the field existed still opens (the field is optional).
+- **Step 2:** review recorded work on the phone: approve / reject / return lines with a reason (`execution:review`, the same API as the web's «الشغل المسجّل», ADR-063 part 2). Online only.
+- **Step 3:** review As-Built edits on the phone (`asbuilt:review`, never one's own edit). Online only.
+- **Not on the phone:** contracts, BOQ, prices, certificates, users and assignments, drawing upload and publishing stay on the web (large screens and files, prices).
+
+**Assumptions (owner may change):** an admin sees every project, not a chosen subset; a PM / QC keeps only his assigned projects (unchanged).
+
+**Consequences:** shared `MeResponseSchema.adminProjects` (optional); `MembershipRepository.listAllProjects`; the phone change ships as an EAS Update (JS only) and with the web image for the iPhone app. A large project downloaded by an admin is the whole project's bundle (every site), so it is bigger than a supervisor's.

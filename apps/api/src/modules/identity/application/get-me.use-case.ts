@@ -42,6 +42,9 @@ export class GetMeUseCase {
     // A contractor account (ADR-053) holds no project role: no memberships, only its contractor.
     const contractor = await this.contractorAccounts.contractorOf(userId);
     const rows = contractor ? [] : await this.memberships.listForUser(userId);
+    // ADR-073: a platform admin may open any project on the phone, assigned or not.
+    const adminProjects =
+      user.isAdmin && !contractor ? await this.memberships.listAllProjects() : [];
     return {
       id: user.id,
       email: user.email,
@@ -50,6 +53,7 @@ export class GetMeUseCase {
       isAdmin: user.isAdmin,
       memberships: aggregateMemberships(rows),
       contractor,
+      adminProjects,
     };
   }
 }

@@ -55,6 +55,41 @@ describe('GetMeUseCase', () => {
     expect(me.memberships).toEqual([]);
   });
 
+  it('lists every project for a platform admin (ADR-073)', async () => {
+    const admin = makeUser({ isAdmin: true });
+    const P2 = '33333333-3333-4333-8333-333333333333';
+    const useCase = new GetMeUseCase(
+      new InMemoryUsers([admin]),
+      new InMemoryMemberships(
+        [],
+        [
+          { projectId: P2, projectName: 'Rabaa' },
+          { projectId: P1, projectName: 'Al-Fath' },
+        ],
+      ),
+      new InMemoryContractorAccounts(),
+    );
+
+    const me = await useCase.execute(admin.id);
+
+    expect(me.memberships).toEqual([]);
+    expect(me.adminProjects).toEqual([
+      { projectId: P1, projectName: 'Al-Fath' },
+      { projectId: P2, projectName: 'Rabaa' },
+    ]);
+  });
+
+  it('lists no admin projects for a user who is not a platform admin', async () => {
+    const user = makeUser({ isAdmin: false });
+    const useCase = new GetMeUseCase(
+      new InMemoryUsers([user]),
+      new InMemoryMemberships([], [{ projectId: P1, projectName: 'Al-Fath' }]),
+      new InMemoryContractorAccounts(),
+    );
+
+    expect((await useCase.execute(user.id)).adminProjects).toEqual([]);
+  });
+
   it('rejects an unknown or inactive account with TOKEN_INVALID', async () => {
     const user = makeUser({ isActive: false });
     const useCase = new GetMeUseCase(
