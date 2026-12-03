@@ -43,6 +43,11 @@ export const MeResponseSchema = z.object({
    * GET /contractor/me. Null for every other user.
    */
   contractor: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
+  /**
+   * Every project, for a platform admin (ADR-073): the phone lists them so an admin can open any
+   * project with no assignment. Empty for every other user; absent from older servers.
+   */
+  adminProjects: z.array(z.object({ projectId: z.uuid(), projectName: z.string() })).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 

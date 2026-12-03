@@ -12,6 +12,8 @@ export interface AssignmentRow {
 export interface MembershipRepository {
   listForUser(userId: string): Promise<AssignmentRow[]>;
   listForUserInProject(userId: string, projectId: string): Promise<AssignmentRow[]>;
+  /** Every project with its name, by name: what a platform admin may open (ADR-073). */
+  listAllProjects(): Promise<{ projectId: string; projectName: string }[]>;
 }
 
 /** Which part of a project a user may touch. Site scope is explicit so it can never default to wide. */

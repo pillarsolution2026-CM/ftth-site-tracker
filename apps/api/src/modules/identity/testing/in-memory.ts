@@ -103,7 +103,13 @@ export class InMemoryRefreshTokens implements RefreshTokenRepository {
 }
 
 export class InMemoryMemberships implements MembershipRepository {
-  constructor(readonly rows: Array<AssignmentRow & { userId: string }> = []) {}
+  constructor(
+    readonly rows: Array<AssignmentRow & { userId: string }> = [],
+    readonly projects: { projectId: string; projectName: string }[] = [],
+  ) {}
+  async listAllProjects(): Promise<{ projectId: string; projectName: string }[]> {
+    return [...this.projects].sort((a, b) => a.projectName.localeCompare(b.projectName));
+  }
   async listForUser(userId: string): Promise<AssignmentRow[]> {
     return this.rows.filter((row) => row.userId === userId);
   }
