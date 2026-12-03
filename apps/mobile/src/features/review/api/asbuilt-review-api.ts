@@ -1,5 +1,7 @@
 import {
+  AsBuiltEditDetailSchema,
   AsBuiltEditListResponseSchema,
+  type AsBuiltEditDetail,
   AsBuiltEditSchema,
   type AsBuiltEdit,
   type AsBuiltEditListResponse,
@@ -10,6 +12,8 @@ import { REVIEW_PAGE_SIZE } from './review-api';
 export interface AsBuiltReviewApi {
   /** As-Built edits waiting for review, as the web's list gives them (ADR-030). */
   listPending(projectId: string, offset: number): Promise<AsBuiltEditListResponse>;
+  /** The edit with its design and approved state, for the comparison drawing (ADR-074 part 1). */
+  detail(projectId: string, editId: string): Promise<AsBuiltEditDetail>;
   approve(projectId: string, editId: string): Promise<AsBuiltEdit>;
   reject(projectId: string, editId: string, reason: string): Promise<AsBuiltEdit>;
 }
@@ -25,6 +29,7 @@ export function createAsBuiltReviewApi(auth: Pick<AuthApi, 'call'>): AsBuiltRevi
         `${edits(projectId)}?status=pending&limit=${REVIEW_PAGE_SIZE}&offset=${offset}`,
         AsBuiltEditListResponseSchema,
       ),
+    detail: (projectId, editId) => auth.call(edit(projectId, editId), AsBuiltEditDetailSchema),
     approve: (projectId, editId) =>
       auth.call(`${edit(projectId, editId)}/approve`, AsBuiltEditSchema, {
         method: 'POST',

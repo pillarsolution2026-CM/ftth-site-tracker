@@ -4725,6 +4725,8 @@
     "back": "Back",
     "tabWork": "Recorded work",
     "tabAsBuilt": "As-Built edits",
-    "emptyAsBuilt": "No As-Built edit is waiting for review"
+    "emptyAsBuilt": "No As-Built edit is waiting for review",
+    "showDrawing": "Show the drawing",
+    "hideDrawing": "Hide the drawing"
   }
 }

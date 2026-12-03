@@ -1033,8 +1033,24 @@ Today they are typed by hand in Word.
 - **Step 1 (this ADR's first PR): the admin opens every project.** `GET /auth/me` adds `adminProjects` (`{ projectId, projectName }[]`, by name) for an active platform admin only, empty for everyone else; ids and names only, the same as a membership shows. The phone's home lists the memberships, then every other project as «مدير النظام». Opening one is the same project screen as a supervisor's, with the whole project in reach (all sites and drawings in the offline bundle, the server's own rule): download the drawing, record work, take photos, GPS points, As-Built edits, correct a returned line. The list is kept in the sealed profile (ADR-072), so it opens offline too. A profile saved before the field existed still opens (the field is optional).
 - **Step 2:** review recorded work on the phone: approve / reject / return lines with a reason (`execution:review`, the same API as the web's «الشغل المسجّل», ADR-063 part 2). Online only.
 - **Step 3:** review As-Built edits on the phone (`asbuilt:review`, never one's own edit): a second tab on the same screen, the edit's facts and flags in words, approve or reject with a reason; the comparison drawing stays on the web. Online only.
-- **Not on the phone:** contracts, BOQ, prices, certificates, users and assignments, drawing upload and publishing stay on the web (large screens and files, prices).
+- **Not on the phone:** contracts, BOQ, prices, certificates, users and assignments, drawing upload and publishing stay on the web (large screens and files, prices). **Changed by ADR-074:** the owner wants them on the phone too.
 
 **Assumptions (owner may change):** an admin sees every project, not a chosen subset; a PM / QC keeps only his assigned projects (unchanged).
 
 **Consequences:** shared `MeResponseSchema.adminProjects` (optional); `MembershipRepository.listAllProjects`; the phone change ships as an EAS Update (JS only) and with the web image for the iPhone app. A large project downloaded by an admin is the whole project's bundle (every site), so it is bigger than a supervisor's.
+
+## ADR-074: the web's management sections as native phone screens — Accepted (owner chose «شاشات جديدة للتطبيق» over opening the web pages inside the app, 2026-12-03); changes ADR-073 «Not on the phone»
+**Context:** ADR-073 left contracts, BOQ and prices; takeoff and certificates; users, assignments and contractors; drawing upload, placement and publishing; and the As-Built comparison drawing on the web. The owner wants them in the phone app (Android and the iPhone web app, ADR-072), as screens of the app itself, not the web pages in a browser view.
+
+**Decision:**
+- **The same API, new phone screens.** Every screen calls the routes the web already calls, with the same permissions (the server decides; the phone only hides what the user may not do). No new business rule on the phone: totals, caps and checks come from the server or from `@ftth/shared`, exactly like the web. Online only (management is not offline work); a clear «محتاج نت» message otherwise.
+- **Where:** a «الإدارة» section opened from the home screen (platform admin: the platform parts; PM: his project's parts), and per-project sections from the project card. Arabic first, RTL, ar / en / fr.
+- **Order, one PR each (or more):**
+  1. As-Built comparison drawing (design / current / proposed, the web's drawing math) in the phone's review screen.
+  2. Takeoff and certificates: the takeoff per work order; client and contractor certificates: list, draft, issue, revisions, client approval; files downloaded and shared from the phone.
+  3. Users, assignments, supervisor sites and contractors (registrations, lines, accounts).
+  4. Contracts, BOQ and prices: contract header, lines, approval, VAT %; Excel import as on the web.
+  5. Drawings: upload (a file from the phone's storage), reading results and problems, placement (control points, KML/KMZ, map preview) and publishing.
+- **Assumptions (owner may change):** files picked from the phone with the system file picker; large drawing files upload on Wi-Fi or mobile data alike (no limit set by the phone); screens are built for a phone first and also work on a tablet.
+
+**Consequences:** the phone app grows a management part; it ships to Android as a new APK / EAS Update and to the iPhone app with the web image. Each part lists in PROGRESS.md what was tried and what was not.
