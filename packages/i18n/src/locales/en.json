@@ -4709,5 +4709,19 @@
     "openUpdates": "Open the recorded work",
     "fieldColumn": "Field",
     "reasonColumn": "Reason"
+  },
+  "mobileReview": {
+    "open": "Review work",
+    "title": "Review recorded work",
+    "hint": "Lines waiting for your decision. A decision is sent at once, so you need a connection.",
+    "empty": "No work is waiting for review",
+    "loadMore": "Show more",
+    "retry": "Try again",
+    "offline": "No connection. Reviewing needs the network; connect and try again.",
+    "failed": "Something went wrong and the decision was not sent. Try again.",
+    "approveAll": "Approve all lines ({count})",
+    "send": "Send decision",
+    "cancel": "Cancel",
+    "back": "Back"
   }
 }

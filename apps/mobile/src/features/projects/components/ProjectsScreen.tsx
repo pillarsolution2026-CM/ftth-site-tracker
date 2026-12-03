@@ -9,6 +9,7 @@ import { LanguageSwitcher } from '../../../shared/ui/LanguageSwitcher';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 import { homeProjects } from '../model/home-projects';
+import { mayReviewProject } from '../../review/model/review-inbox';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -26,7 +27,14 @@ function initialsOf(name: string): string {
  * Home: the projects the user is assigned to, and every project for a platform admin (ADR-073);
  * opening one goes to its CAD screen.
  */
-export function ProjectsScreen({ onOpen }: { onOpen: (projectId: string) => void }) {
+export function ProjectsScreen({
+  onOpen,
+  onReview,
+}: {
+  onOpen: (projectId: string) => void;
+  /** «مراجعة الشغل» (ADR-073 step 2): shown on a project the user may review. */
+  onReview?: ((projectId: string) => void) | undefined;
+}) {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { me, logout } = useAuth();
@@ -76,6 +84,15 @@ export function ProjectsScreen({ onOpen }: { onOpen: (projectId: string) => void
                     {t('mobileSites.noSites')}
                   </Text>
                 </View>
+              ) : null}
+              {onReview && me && mayReviewProject(me, membership.projectId) ? (
+                <Button
+                  variant="secondary"
+                  icon="checkCircle"
+                  label={t('mobileReview.open')}
+                  onPress={() => onReview(membership.projectId)}
+                  testID={`review-${membership.projectId}`}
+                />
               ) : null}
             </Card>
           ))

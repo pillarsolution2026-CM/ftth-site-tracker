@@ -138,6 +138,7 @@ async function setup(
     hasSession: async () => true,
     accessToken: async () => 'token',
     refreshSession: async () => true,
+    call: jest.fn(),
   };
   const onOpenProject = jest.fn();
   await render(
