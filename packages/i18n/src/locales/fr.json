@@ -4761,6 +4761,7 @@
     "noCandidates": "Aucun utilisateur disponible pour ce rôle",
     "noSitesYet": "Aucun site : il ne voit rien",
     "editSites": "Modifier les sites",
-    "contractorAccount": "C'est un compte de sous-traitant : il ne peut pas être affecté à un projet"
+    "contractorAccount": "C'est un compte de sous-traitant : il ne peut pas être affecté à un projet",
+    "registerOnWeb": "L'inscription d'un nouveau sous-traitant et l'envoi de ses lignes se font avec un fichier Excel sur le site, jusqu'à ce que l'application puisse choisir un fichier."
   }
 }

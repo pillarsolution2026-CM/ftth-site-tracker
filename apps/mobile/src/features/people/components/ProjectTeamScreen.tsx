@@ -4,28 +4,33 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
+import type { ContractorsApi } from '../api/contractors-api';
 import type { PeopleApi } from '../api/people-api';
+import { ProjectContractorsSection } from './ProjectContractorsSection';
 import { SupervisorSitesSection } from './SupervisorSitesSection';
 import { TeamSection } from './TeamSection';
 
 /**
- * «فريق المشروع» on the phone (ADR-074 part 3-A). A platform admin sees the team (roles) and the
- * supervisors' sites; a project admin / PM sees only the sites, as on the web. Online only.
+ * «فريق المشروع» on the phone (ADR-074 part 3). A platform admin sees the team (roles), the
+ * supervisors' sites and the contractors; a project admin / PM sets the sites and reads the
+ * contractors, as on the web. Online only.
  */
 export function ProjectTeamScreen({
   projectId,
   isAdmin,
   api,
+  contractorsApi,
   onBack,
 }: {
   projectId: string;
   isAdmin: boolean;
   api: PeopleApi;
+  contractorsApi: ContractorsApi;
   onBack: () => void;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'team' | 'sites'>(isAdmin ? 'team' : 'sites');
+  const [tab, setTab] = useState<'team' | 'sites' | 'contractors'>(isAdmin ? 'team' : 'sites');
   const [reloadKey, setReloadKey] = useState(0);
   return (
     <ScrollView
@@ -42,8 +47,8 @@ export function ProjectTeamScreen({
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('mobilePeople.teamTitle')}</Text>
       </View>
-      {isAdmin ? (
-        <View style={styles.row}>
+      <View style={styles.row}>
+        {isAdmin ? (
           <Button
             grow
             variant={tab === 'team' ? 'primary' : 'outline'}
@@ -51,21 +56,30 @@ export function ProjectTeamScreen({
             onPress={() => setTab('team')}
             testID="team-tab-team"
           />
-          <Button
-            grow
-            variant={tab === 'sites' ? 'primary' : 'outline'}
-            label={t('mobilePeople.tabSites')}
-            onPress={() => setTab('sites')}
-            testID="team-tab-sites"
-          />
-        </View>
-      ) : null}
+        ) : null}
+        <Button
+          grow
+          variant={tab === 'sites' ? 'primary' : 'outline'}
+          label={t('mobilePeople.tabSites')}
+          onPress={() => setTab('sites')}
+          testID="team-tab-sites"
+        />
+        <Button
+          grow
+          variant={tab === 'contractors' ? 'primary' : 'outline'}
+          label={t('contractors.title')}
+          onPress={() => setTab('contractors')}
+          testID="team-tab-contractors"
+        />
+      </View>
       {tab === 'team' && isAdmin ? (
         <TeamSection
           projectId={projectId}
           api={api}
           onChanged={() => setReloadKey((key) => key + 1)}
         />
+      ) : tab === 'contractors' ? (
+        <ProjectContractorsSection projectId={projectId} isAdmin={isAdmin} api={contractorsApi} />
       ) : (
         <SupervisorSitesSection projectId={projectId} api={api} reloadKey={reloadKey} />
       )}
