@@ -4786,6 +4786,14 @@
     "showEmptyLayers": "Also show empty layers",
     "otherRulesKept": "Saved block and text rules and the placement stay as they are (edited on the website).",
     "rebuild": "Rebuild",
-    "rebuildHint": "Rebuilding discards this drawing’s current draft and builds a new one from the saved mapping."
+    "rebuildHint": "Rebuilding discards this drawing’s current draft and builds a new one from the saved mapping.",
+    "preview": "Placement preview",
+    "previewLegend": "Circle: where the drawing puts the point · Square: where it really is · Red: a point far from the rest",
+    "previewTruncated": "The preview shows the first lines only — the drawing has more.",
+    "adjustKept": "A manual adjustment (move / rotate / scale) saved on the web is kept as is. Change it on the web.",
+    "findItem": "Find an item by code or name",
+    "useMyLocation": "My current location",
+    "useMyLocationHint": "Fills latitude and longitude from the phone GPS — stand at the point itself.",
+    "noGps": "Could not get your location. Turn on GPS, allow location for the app, and try again."
   }
 }

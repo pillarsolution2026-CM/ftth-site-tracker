@@ -2,10 +2,14 @@ import {
   CadMappingSchema,
   CadMappingViewSchema,
   DesignRevisionSummarySchema,
+  PlacementDrawingSchema,
+  SecondaryPlacementSuggestionSchema,
   type CadMapping,
   type CadMappingInput,
   type CadMappingView,
   type DesignRevisionSummary,
+  type PlacementDrawing,
+  type SecondaryPlacementSuggestion,
 } from '@ftth/shared';
 import type { AuthApi } from '../../auth/api/api-client';
 
@@ -26,6 +30,18 @@ export function createMappingApi(auth: Pick<AuthApi, 'call'>) {
       input: CadMappingInput,
     ): Promise<CadMapping> =>
       auth.call(mapping(projectId, cadFileId), CadMappingSchema, { method: 'PUT', body: input }),
+    /** Items and route lines in drawing units, classified by the saved rules (ADR-035/037). */
+    placementDrawing: (projectId: string, cadFileId: string): Promise<PlacementDrawing> =>
+      auth.call(`${mapping(projectId, cadFileId)}/placement-drawing`, PlacementDrawingSchema),
+    /** A Secondary's control points from the cabinets shared with the placed General (ADR-042 G). */
+    generalCabinets: (
+      projectId: string,
+      cadFileId: string,
+    ): Promise<SecondaryPlacementSuggestion> =>
+      auth.call(
+        `/projects/${projectId}/cad-files/${cadFileId}/placement/general-cabinets`,
+        SecondaryPlacementSuggestionSchema,
+      ),
     /** Queues a build from the saved mapping (the revision starts as `queued`). */
     build: (
       projectId: string,

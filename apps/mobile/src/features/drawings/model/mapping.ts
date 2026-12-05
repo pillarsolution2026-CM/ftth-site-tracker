@@ -13,6 +13,7 @@ import {
   type CabinetRole,
   type CadMappingInput,
   type CadMappingView,
+  type Placement,
   type DrawingKind,
   type HandholeType,
   type ItemStatus,
@@ -234,6 +235,8 @@ export function buildInput(
   view: CadMappingView,
   form: MappingForm,
   kind: DrawingKind | null,
+  /** The placement form's payload (5-C2); left out, the saved placement is kept. */
+  placement?: Placement | null,
 ): FormCheck {
   const epsg = parseEpsg(form.epsg);
   if (!epsg.ok) return { ok: false, key: epsg.error };
@@ -278,7 +281,7 @@ export function buildInput(
     crsEpsg: epsg.value,
     drawingUnit: view.mapping?.drawingUnit ?? 'm',
     version: view.mapping?.version ?? null,
-    placement: view.mapping?.placement ?? null,
+    placement: placement === undefined ? (view.mapping?.placement ?? null) : placement,
   });
   return parsed.success
     ? { ok: true, input: parsed.data }

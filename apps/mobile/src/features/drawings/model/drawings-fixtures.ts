@@ -5,6 +5,7 @@ import {
   type CadMappingView,
   type CadFileSummary,
   type DesignRevisionDetail,
+  type PlacementDrawing,
   type PublishReadiness,
   type SiteDrawing,
 } from '@ftth/shared';
@@ -250,6 +251,35 @@ export function fakeMappingApi(overrides: Partial<MappingApi> = {}): MappingApi 
     saveMapping: refuse(),
     build: refuse(),
     rebuild: refuse(),
+    placementDrawing: refuse(),
+    generalCabinets: refuse(),
     ...overrides,
   } as MappingApi;
+}
+
+/** Items and route lines of a mapped file: cabinet 1-7 at (0, 0) and box B2 at (100, 0). */
+export function placementDrawing(overrides: Partial<PlacementDrawing> = {}): PlacementDrawing {
+  return {
+    mappingVersion: 3,
+    items: [
+      {
+        handle: 'A1',
+        featureType: 'cabinet',
+        code: '1-7',
+        names: ['22U'],
+        layer: 'CAB',
+        x: 0,
+        y: 0,
+      },
+      { handle: 'A2', featureType: 'box', code: 'B2', names: [], layer: 'BOX', x: 100, y: 0 },
+    ],
+    lines: [
+      [
+        [0, 0],
+        [100, 0],
+      ],
+    ],
+    truncated: false,
+    ...overrides,
+  };
 }

@@ -47,3 +47,9 @@ export function pickFile(
 export function appendPickedFile(form: FormData, field: string, file: PickedFile): void {
   if (file.file) form.append(field, file.file, file.name);
 }
+
+/** The picked file's bytes (the browser's File). */
+export async function readPickedBytes(file: PickedFile): Promise<Uint8Array> {
+  if (!file.file) throw new Error('No file');
+  return new Uint8Array(await file.file.arrayBuffer());
+}
