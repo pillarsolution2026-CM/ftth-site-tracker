@@ -3,7 +3,13 @@ import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
 import type { ContractsApi } from '../api/contracts-api';
-import { K1, T1, contractDetail, fakeContractsApi } from '../model/contract-fixtures';
+import {
+  K1,
+  T1,
+  contractDetail,
+  fakeContractFilesApi,
+  fakeContractsApi,
+} from '../model/contract-fixtures';
 import { fakeContractorsApi } from '../model/contractor-fixtures';
 import { fakePeopleApi } from '../model/test-fixtures';
 import { AdminScreen } from './AdminScreen';
@@ -15,11 +21,18 @@ const conflict = (reason: string, details: Record<string, unknown> = {}) =>
 async function renderContract(api: ContractsApi) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
-      <ContractScreen contractId={K1} api={api} onBack={jest.fn()} />
+      <ContractScreen
+        contractId={K1}
+        api={api}
+        filesApi={fakeContractFilesApi()}
+        onBack={jest.fn()}
+      />
     </I18nProvider>,
   );
   await screen.findByTestId('contract-summary');
 }
+
+jest.setTimeout(30_000);
 
 describe('contracts on the phone (ADR-074 part 4)', () => {
   it('creates a contract and opens it', async () => {

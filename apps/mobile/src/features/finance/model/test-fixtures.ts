@@ -198,6 +198,7 @@ export function fakeFinanceApi(overrides: Partial<FinanceApi> = {}): jest.Mocked
     documents: jest.fn(async () => ({ version: 1, documents: [] })),
     makePdf: never(),
     certificateFile: never(),
+    uploadEdited: never(),
     listContractorCertificates: never(),
     getContractorCertificate: never(),
     contractorOptions: never(),

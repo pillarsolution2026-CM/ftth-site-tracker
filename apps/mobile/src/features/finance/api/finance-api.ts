@@ -27,6 +27,7 @@ import {
   type WorkOrderListResponse,
 } from '@ftth/shared';
 import type { AuthApi, DownloadedFile } from '../../auth/api/api-client';
+import { appendPickedFile, type PickedFile } from '../../../shared/device/pick-file';
 
 /** A 204 No Content answer: nothing to read. */
 const NO_CONTENT = { parse: (): null => null };
@@ -92,6 +93,14 @@ export interface FinanceApi {
     version: number,
     file: CertificateFile,
   ): Promise<DownloadedFile>;
+  /** The edited Word of a document (ADR-074 part 5-D1): PUT …/documents/:type.docx. */
+  uploadEdited(
+    projectId: string,
+    id: string,
+    type: CertificateDocumentType,
+    version: number,
+    file: PickedFile,
+  ): Promise<CertificateDocumentStatus>;
 
   listContractorCertificates(projectId: string): Promise<ContractorCertificateListResponse>;
   getContractorCertificate(projectId: string, id: string): Promise<ContractorCertificate>;
@@ -150,7 +159,7 @@ export function certificateFilePath(base: string, version: number, file: Certifi
 }
 
 /** ADR-074 part 2: the web's certificate and takeoff routes, called from the phone (online only). */
-export function createFinanceApi(auth: Pick<AuthApi, 'call' | 'download'>): FinanceApi {
+export function createFinanceApi(auth: Pick<AuthApi, 'call' | 'download' | 'upload'>): FinanceApi {
   const project = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
   const certificates = (projectId: string) => `${project(projectId)}/certificates`;
   const one = (projectId: string, id: string) =>
@@ -203,6 +212,17 @@ export function createFinanceApi(auth: Pick<AuthApi, 'call' | 'download'>): Fina
       ),
     certificateFile: (projectId, id, version, file) =>
       auth.download(certificateFilePath(one(projectId, id), version, file)),
+    uploadEdited: (projectId, id, type, version, file) =>
+      auth.upload(
+        certificateFilePath(one(projectId, id), version, { kind: 'word', type }),
+        CertificateDocumentStatusSchema,
+        () => {
+          const form = new FormData();
+          appendPickedFile(form, 'file', file);
+          return form;
+        },
+        'PUT',
+      ),
 
     listContractorCertificates: (projectId) =>
       auth.call(contractors(projectId), ContractorCertificateListResponseSchema),

@@ -4766,7 +4766,8 @@
     "dateHint": "Comme ceci : 2026-12-31",
     "vatMissing": "Pas encore saisie : les décomptes ne peuvent pas être émis sans elle",
     "importOnWeb": "L'import du bordereau depuis Excel et les modèles de facture et de documents se font sur le site, jusqu'à ce que l'application puisse choisir un fichier.",
-    "showMore": "Afficher plus ({count} lignes)"
+    "showMore": "Afficher plus ({count} lignes)",
+    "shareAttachment": "Ouvrir / partager"
   },
   "mobileDrawings": {
     "open": "Plans",

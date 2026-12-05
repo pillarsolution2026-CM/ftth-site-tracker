@@ -6,9 +6,14 @@ import { ApiError } from '../../auth/api/api-client';
 import type { FinanceApi } from '../api/finance-api';
 import { C1, I1, I2, P1, S1, certificate, fakeFinanceApi } from '../model/test-fixtures';
 import { ShareUnavailableError, type shareFile } from '../../../shared/device/share-file';
+import type { pickFile } from '../../../shared/device/pick-file';
 import { CertificateScreen } from './CertificateScreen';
 
-async function setup(api: FinanceApi, share: typeof shareFile = jest.fn(async () => undefined)) {
+async function setup(
+  api: FinanceApi,
+  share: typeof shareFile = jest.fn(async () => undefined),
+  pick?: typeof pickFile,
+) {
   const onDeleted = jest.fn();
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
@@ -20,6 +25,7 @@ async function setup(api: FinanceApi, share: typeof shareFile = jest.fn(async ()
         onDeleted={onDeleted}
         onEditScope={jest.fn()}
         share={share}
+        pick={pick}
       />
     </I18nProvider>,
   );
@@ -192,5 +198,44 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     await fireEvent.press(screen.getByTestId('file-make-pdf-yes-warranty'));
     await waitFor(() => expect(api.makePdf).toHaveBeenCalledWith(P1, C1, 'warranty', 3));
     expect(await screen.findByTestId('file-pdf-warranty')).toBeTruthy();
+  });
+
+  it('uploads an edited Word picked from the phone, and refuses another type (5-D1)', async () => {
+    const issued = certificate({ status: 'issued', number: 4 });
+    const status = {
+      type: 'warranty' as const,
+      templateReady: true,
+      templateMissing: [],
+      edited: null,
+      pdf: null,
+    };
+    const word = { name: 'w.docx', size: 2048, mimeType: 'x', uri: 'file:///w.docx' };
+    const pick = jest
+      .fn()
+      .mockResolvedValueOnce({ wrongType: 'w.pdf' })
+      .mockResolvedValueOnce({ file: { ...word, size: 6 * 1024 * 1024 } })
+      .mockResolvedValueOnce({ file: word });
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () => issued),
+      documents: jest.fn(async () => ({ version: 3, documents: [status] })),
+      uploadEdited: jest.fn(async () => ({
+        ...status,
+        edited: {
+          fileName: 'w.docx',
+          uploadedAt: '2026-12-05T10:00:00+02:00',
+          uploadedByName: 'Mo',
+        },
+      })),
+    });
+    await setup(api, undefined, pick as unknown as typeof pickFile);
+    await fireEvent.press(await screen.findByTestId('file-upload-word-warranty'));
+    expect(await screen.findByTestId('files-upload-error')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('file-upload-word-warranty'));
+    await waitFor(() => expect(pick).toHaveBeenCalledTimes(2));
+    expect(api.uploadEdited).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('file-upload-word-warranty'));
+    await waitFor(() => expect(api.uploadEdited).toHaveBeenCalledWith(P1, C1, 'warranty', 3, word));
+    expect(await screen.findByText(/w\.docx — Mo/)).toBeTruthy();
+    expect(screen.queryByTestId('files-upload-error')).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import {
   type ApprovalLineError,
   type FinanceProblem,
 } from '../model/finance';
+import type { pickFile } from '../../../shared/device/pick-file';
 import type { shareFile } from '../../../shared/device/share-file';
 import { CertificateFiles } from './CertificateFiles';
 import { ProblemCard } from './ProblemCard';
@@ -40,6 +41,7 @@ export function CertificateScreen({
   onDeleted,
   onEditScope,
   share,
+  pick,
 }: {
   projectId: string;
   certificateId: string;
@@ -50,6 +52,8 @@ export function CertificateScreen({
   onEditScope: () => void;
   /** technical: the share sheet (tests pass a fake). */
   share?: typeof shareFile | undefined;
+  /** The file picker (tests give a fake). */
+  pick?: typeof pickFile | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -193,6 +197,7 @@ export function CertificateScreen({
               certificate={certificate}
               api={api}
               share={share}
+              pick={pick}
             />
           ) : null}
           <Lines certificate={certificate} />

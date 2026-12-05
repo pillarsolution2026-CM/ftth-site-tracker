@@ -14,6 +14,10 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
+import type { pickFile } from '../../../shared/device/pick-file';
+import type { shareFile } from '../../../shared/device/share-file';
+import type { ContractFilesApi } from '../api/contract-files-api';
+import { ContractFiles } from './ContractFiles';
 import type { ContractsApi } from '../api/contracts-api';
 import {
   boqDepths,
@@ -51,15 +55,23 @@ type LineEdit = { mode: 'add' } | { mode: 'edit'; itemId: string };
  * One contract on the phone (ADR-027, ADR-048, ADR-074 part 4), platform admin only: its header
  * and VAT %, its BOQ line by line (draft only: add, edit, delete; a repeated code needs «keep
  * separate»), each priced line's group (draft or approved), and the final approval. Every write
- * sends the version read; another user's change answers STALE_VERSION with a reload.
+ * sends the version read; another user's change answers STALE_VERSION with a reload. Its files
+ * (invoice and Word templates, PDF attachments) are uploaded from the phone (part 5-D1).
  */
 export function ContractScreen({
   contractId,
   api,
+  filesApi,
+  pick,
+  share,
   onBack,
 }: {
   contractId: string;
   api: ContractsApi;
+  filesApi: ContractFilesApi;
+  /** The file picker and share sheet (tests give fakes). */
+  pick?: typeof pickFile | undefined;
+  share?: typeof shareFile | undefined;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -600,6 +612,14 @@ export function ContractScreen({
           </Text>
         </Card>
       )}
+      <ContractFiles
+        contractId={contract.id}
+        attachments={contract.attachments}
+        api={filesApi}
+        pick={pick}
+        share={share}
+        onChanged={load}
+      />
     </ScrollView>
   );
 }

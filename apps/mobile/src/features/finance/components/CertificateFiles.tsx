@@ -2,17 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing } from '@ftth/ui-tokens';
 import {
+  CERTIFICATE_DOCUMENT_MAX_BYTES,
   CERTIFICATE_DOCUMENT_TYPES,
   TAKEOFF_SHEET_KINDS,
   type Certificate,
   type CertificateDocumentStatus,
   type CertificateDocumentType,
 } from '@ftth/shared';
+import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { shareFile } from '../../../shared/device/share-file';
+import { pickFile } from '../../../shared/device/pick-file';
+import { fileActionErrorKey, megabytes, tooBig } from '../../people/model/contract-files';
 import type { CertificateFile, FinanceApi } from '../api/finance-api';
 import { certificateFileInfo, fileErrorKey } from '../model/files';
 import { useFileShare } from './useFileShare';
@@ -27,18 +31,21 @@ const fileId = (file: CertificateFile): string =>
 /**
  * The files of an issued client certificate (ADR-074 part 2-B): the Excel invoice, the takeoff
  * sheets, the materials sheet, and the Word / PDF documents — downloaded and shared from the
- * phone. Uploading an edited Word stays on the web.
+ * phone; and an edited Word picked from the phone replaces the system's for that version
+ * (ADR-074 part 5-D1).
  */
 export function CertificateFiles({
   projectId,
   certificate,
   api,
   share,
+  pick = pickFile,
 }: {
   projectId: string;
   certificate: Certificate;
   api: FinanceApi;
   share?: typeof shareFile | undefined;
+  pick?: typeof pickFile | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -46,6 +53,11 @@ export function CertificateFiles({
   const [documents, setDocuments] = useState<CertificateDocumentStatus[]>([]);
   const [askPdf, setAskPdf] = useState<CertificateDocumentType | null>(null);
   const [making, setMaking] = useState(false);
+  const [uploading, setUploading] = useState<CertificateDocumentType | null>(null);
+  const [uploadError, setUploadError] = useState<{
+    key: MessageKey;
+    params?: Record<string, string>;
+  } | null>(null);
   const number = certificate.number ?? 0;
   const { version } = certificate;
 
@@ -80,6 +92,33 @@ export function CertificateFiles({
     }
   };
 
+  const uploadEdited = async (type: CertificateDocumentType) => {
+    setUploadError(null);
+    files.setError(null);
+    try {
+      const answer = await pick(['docx']);
+      if (answer === null) return;
+      if ('wrongType' in answer) {
+        setUploadError({ key: 'certificates.documents.onlyDocx' });
+        return;
+      }
+      if (tooBig(answer.file, CERTIFICATE_DOCUMENT_MAX_BYTES)) {
+        setUploadError({
+          key: 'certificates.documents.tooBig',
+          params: { max: megabytes(CERTIFICATE_DOCUMENT_MAX_BYTES) },
+        });
+        return;
+      }
+      setUploading(type);
+      const status = await api.uploadEdited(projectId, certificate.id, type, version, answer.file);
+      setDocuments((current) => current.map((doc) => (doc.type === type ? status : doc)));
+    } catch (error) {
+      setUploadError({ key: fileActionErrorKey(error, 'docx') });
+    } finally {
+      setUploading(null);
+    }
+  };
+
   const button = (file: CertificateFile, label: string) => (
     <Button
       key={fileId(file)}
@@ -102,6 +141,11 @@ export function CertificateFiles({
       {files.error ? (
         <Text style={{ color: theme.danger, fontWeight: '700' }} testID="files-error">
           {t(files.error)}
+        </Text>
+      ) : null}
+      {uploadError ? (
+        <Text style={{ color: theme.danger, fontWeight: '700' }} testID="files-upload-error">
+          {t(uploadError.key, uploadError.params)}
         </Text>
       ) : null}
       <View style={styles.list}>
@@ -128,6 +172,11 @@ export function CertificateFiles({
               </Text>
             ) : null}
             <Text style={{ color: theme.muted }}>
+              {status?.edited
+                ? `${t('certificates.documents.edited')} ${status.edited.fileName} — ${status.edited.uploadedByName}`
+                : t('certificates.documents.noEdited')}
+            </Text>
+            <Text style={{ color: theme.muted }}>
               {status?.pdf
                 ? `${t('certificates.documents.pdfInfo')} ${status.pdf.createdByName}`
                 : t('certificates.documents.noPdf')}
@@ -137,6 +186,19 @@ export function CertificateFiles({
               {status?.pdf
                 ? button({ kind: 'pdf', type }, t('certificates.documents.downloadPdf'))
                 : null}
+              <Button
+                variant="outline"
+                icon="upload"
+                label={
+                  uploading === type
+                    ? t('certificates.documents.uploading')
+                    : t('certificates.documents.uploadEdited')
+                }
+                busy={uploading === type}
+                disabled={uploading !== null || making}
+                onPress={() => void uploadEdited(type)}
+                testID={`file-upload-word-${type}`}
+              />
               {status?.templateReady && askPdf !== type ? (
                 <Button
                   variant="secondary"
