@@ -14,17 +14,26 @@ import { fakeContractorsApi } from '../model/contractor-fixtures';
 import { fakePeopleApi } from '../model/test-fixtures';
 import { AdminScreen } from './AdminScreen';
 import { ContractScreen } from './ContractScreen';
+import type { pickFile } from '../../../shared/device/pick-file';
+import type { ImportApi } from '../../excel-import/api/import-api';
+import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
 
 const conflict = (reason: string, details: Record<string, unknown> = {}) =>
   new ApiError('CONFLICT', 409, reason, { reason, ...details });
 
-async function renderContract(api: ContractsApi) {
+async function renderContract(
+  api: ContractsApi,
+  importApi: ImportApi = fakeImportApi(),
+  pick?: typeof pickFile,
+) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
       <ContractScreen
         contractId={K1}
         api={api}
         filesApi={fakeContractFilesApi()}
+        importApi={importApi}
+        pick={pick}
         onBack={jest.fn()}
       />
     </I18nProvider>,
@@ -168,5 +177,81 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     expect(screen.queryByTestId('boq-add-item')).toBeNull();
     expect(screen.queryByTestId(`boq-edit-${T1}`)).toBeNull();
     expect(screen.getByTestId(`boq-group-${T1}`)).toBeTruthy();
+  });
+
+  it('imports the BOQ from Excel: review, decide, confirm the replace (5-D2)', async () => {
+    const previewContract = jest.fn(async () => previewResponse());
+    const commitContract = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError('IMPORT_INVALID', 422, 'x', {
+          reason: 'FILE_CHANGED',
+          fileIssues: [],
+          rows: [],
+          duplicateCodes: [],
+        }),
+      )
+      .mockResolvedValueOnce(contractDetail({ name: 'Imported' }));
+    const pick = jest.fn(async () => ({ file: XLSX }));
+    await renderContract(
+      fakeContractsApi({ getContract: jest.fn(async () => contractDetail()) }),
+      fakeImportApi({ previewContract, commitContract }),
+      pick as unknown as typeof pickFile,
+    );
+    await fireEvent.press(screen.getByTestId('contract-import'));
+    await fireEvent.press(await screen.findByTestId('import-pick'));
+    expect(await screen.findByTestId('import-mapping')).toBeTruthy();
+    expect(previewContract).toHaveBeenCalledWith(K1, XLSX, {});
+    expect(screen.getByTestId('import-commit').props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId('import-blockers')).toBeTruthy();
+    await fireEvent(screen.getByTestId('import-row-include-5'), 'valueChange', false);
+    await fireEvent.press(screen.getByTestId('import-dup-C3-keep'));
+    expect(screen.queryByTestId('import-blockers')).toBeNull();
+    // The replace must be confirmed first.
+    expect(screen.getByTestId('import-commit').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent(screen.getByTestId('import-confirm-replace'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('import-commit'));
+    expect(await screen.findByTestId('import-invalid')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('import-commit'));
+    await waitFor(() => expect(commitContract).toHaveBeenCalledTimes(2));
+    expect(commitContract).toHaveBeenLastCalledWith(
+      K1,
+      XLSX,
+      expect.objectContaining({ excludedRowNumbers: [5], acceptedDuplicateCodes: ['C3'] }),
+    );
+    expect(await screen.findByText(/Imported/)).toBeTruthy();
+    expect(screen.queryByTestId('import-wizard')).toBeNull();
+  });
+
+  it('re-reads the file after a column change, and refuses a file that is not .xlsx', async () => {
+    const previewContract = jest.fn(async () => previewResponse());
+    const pick = jest
+      .fn()
+      .mockResolvedValueOnce({ wrongType: 'boq.xls' })
+      .mockResolvedValueOnce({ file: XLSX });
+    await renderContract(
+      fakeContractsApi({ getContract: jest.fn(async () => contractDetail()) }),
+      fakeImportApi({ previewContract }),
+      pick as unknown as typeof pickFile,
+    );
+    await fireEvent.press(screen.getByTestId('contract-import'));
+    await fireEvent.press(await screen.findByTestId('import-pick'));
+    expect(await screen.findByTestId('import-problem')).toBeTruthy();
+    expect(previewContract).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('import-pick'));
+    await fireEvent.press(await screen.findByTestId('import-field-change-unit'));
+    await fireEvent.press(screen.getByTestId('import-column-unit-none'));
+    expect(screen.getByTestId('import-reread').props.accessibilityState?.disabled).toBe(false);
+    await fireEvent.press(screen.getByTestId('import-reread'));
+    await waitFor(() => expect(previewContract).toHaveBeenCalledTimes(2));
+    expect(previewContract).toHaveBeenLastCalledWith(
+      K1,
+      XLSX,
+      expect.objectContaining({
+        sheetName: 'BOQ',
+        headerRow: 1,
+        mapping: expect.objectContaining({ unit: null }),
+      }),
+    );
   });
 });

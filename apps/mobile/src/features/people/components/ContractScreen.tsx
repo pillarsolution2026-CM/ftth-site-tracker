@@ -14,7 +14,10 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
-import type { pickFile } from '../../../shared/device/pick-file';
+import { pickFile } from '../../../shared/device/pick-file';
+import type { ImportApi } from '../../excel-import/api/import-api';
+import { ImportWizard } from '../../excel-import/components/ImportWizard';
+import { buildContractCommitPayload } from '../../excel-import/model/import-wizard';
 import type { shareFile } from '../../../shared/device/share-file';
 import type { ContractFilesApi } from '../api/contract-files-api';
 import { ContractFiles } from './ContractFiles';
@@ -56,12 +59,14 @@ type LineEdit = { mode: 'add' } | { mode: 'edit'; itemId: string };
  * and VAT %, its BOQ line by line (draft only: add, edit, delete; a repeated code needs «keep
  * separate»), each priced line's group (draft or approved), and the final approval. Every write
  * sends the version read; another user's change answers STALE_VERSION with a reload. Its files
- * (invoice and Word templates, PDF attachments) are uploaded from the phone (part 5-D1).
+ * (invoice and Word templates, PDF attachments) are uploaded from the phone (part 5-D1), and a
+ * draft's BOQ is imported from an Excel sheet (part 5-D2).
  */
 export function ContractScreen({
   contractId,
   api,
   filesApi,
+  importApi,
   pick,
   share,
   onBack,
@@ -69,6 +74,7 @@ export function ContractScreen({
   contractId: string;
   api: ContractsApi;
   filesApi: ContractFilesApi;
+  importApi: ImportApi;
   /** The file picker and share sheet (tests give fakes). */
   pick?: typeof pickFile | undefined;
   share?: typeof shareFile | undefined;
@@ -95,6 +101,7 @@ export function ContractScreen({
   const [search, setSearch] = useState('');
   const [onlyUngrouped, setOnlyUngrouped] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -158,6 +165,34 @@ export function ContractScreen({
   }
 
   const draft = contract.status === 'draft';
+
+  if (importing && draft) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: theme.canvas }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ImportWizard
+          kind="contract"
+          title={t('admin.contracts.import.title')}
+          existingLines={contract.items.length}
+          pick={pick ?? pickFile}
+          preview={(file, options) => importApi.previewContract(contract.id, file, options)}
+          commit={(file, state) => {
+            const payload = buildContractCommitPayload(state, contract.version);
+            if (!payload) return null;
+            return importApi.commitContract(contract.id, file, payload).then((next) => {
+              setContract(next);
+              setImporting(false);
+            });
+          }}
+          commitErrorText={(error) => t(contractErrorKey(error))}
+          onCancel={() => setImporting(false)}
+        />
+      </ScrollView>
+    );
+  }
 
   const saveHeader = () => {
     if (!headerForm) return;
@@ -526,7 +561,16 @@ export function ContractScreen({
       )}
 
       <Text style={[styles.section, { color: theme.text }]}>{t('admin.contracts.boq.title')}</Text>
-      {draft ? <Text style={{ color: theme.muted }}>{t('mobilePeople.importOnWeb')}</Text> : null}
+      {draft ? (
+        <Button
+          variant="secondary"
+          icon="upload"
+          label={t('admin.contracts.import.button')}
+          disabled={busy}
+          onPress={() => setImporting(true)}
+          testID="contract-import"
+        />
+      ) : null}
       {contract.ungroupedItemCount > 0 ? (
         <Card>
           <Text style={{ color: theme.warning, fontWeight: '700' }}>

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { authApi } from '../../../src/features/auth/api/default-api';
 import { useAuth } from '../../../src/features/auth/hooks/AuthProvider';
+import { createImportApi } from '../../../src/features/excel-import/api/import-api';
 import { createContractorsApi } from '../../../src/features/people/api/contractors-api';
 import { createPeopleApi } from '../../../src/features/people/api/people-api';
 import { ProjectTeamScreen } from '../../../src/features/people/components/ProjectTeamScreen';
@@ -16,12 +17,14 @@ export default function Team() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const api = useMemo(() => createPeopleApi(authApi), []);
   const contractorsApi = useMemo(() => createContractorsApi(authApi), []);
+  const importApi = useMemo(() => createImportApi(authApi), []);
   return (
     <ProjectTeamScreen
       projectId={projectId}
       isAdmin={me?.isAdmin === true}
       api={api}
       contractorsApi={contractorsApi}
+      importApi={importApi}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

@@ -4762,10 +4762,8 @@
     "noSitesYet": "No sites yet: sees nothing",
     "editSites": "Edit sites",
     "contractorAccount": "This is a contractor account: it cannot be assigned to a project",
-    "registerOnWeb": "Registering a new contractor and uploading his lines use an Excel file on the website until the app can pick a file.",
     "dateHint": "Like this: 2026-12-31",
     "vatMissing": "Not entered yet: certificates cannot be issued without it",
-    "importOnWeb": "The BOQ Excel import and the invoice and document templates use the website until the app can pick a file.",
     "showMore": "Show more ({count} lines)",
     "shareAttachment": "Open / share"
   },

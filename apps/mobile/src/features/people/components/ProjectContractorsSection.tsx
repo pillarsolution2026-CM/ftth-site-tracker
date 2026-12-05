@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import {
   roundForDisplay,
+  type Contractor,
   type ContractorLine,
   type ContractorRegistration,
   type ProjectContractorsResponse,
@@ -24,7 +25,13 @@ import {
   type Msg,
   type PriceFormErrors,
 } from '../model/contractors';
+import { pickFile } from '../../../shared/device/pick-file';
+import type { ImportApi } from '../../excel-import/api/import-api';
+import { ImportWizard } from '../../excel-import/components/ImportWizard';
+import { buildContractorCommitPayload } from '../../excel-import/model/import-wizard';
 import { ContractorAccountsPanel } from './ContractorAccountsPanel';
+
+type ImportTarget = { kind: 'new' } | { kind: 'append'; registrationId: string; name: string };
 
 type LineAction = { lineId: string; kind: 'quantity' | 'price' | 'remove' } | null;
 
@@ -33,17 +40,21 @@ const money = (value: string) => roundForDisplay(value, 2);
 /**
  * The contractors registered on the project's work order (ADR-036, ADR-074 part 3-B). A platform
  * admin edits a line's quantity, adds a dated price, removes a line or a registration, and manages
- * the contractor's login accounts; a PM only reads. Registering a contractor and uploading his
- * lines need the Excel sheet: on the web until the phone can pick a file (part 5).
+ * the contractor's login accounts; a PM only reads. The admin registers a contractor, or adds
+ * lines to one, from an Excel sheet picked from the phone (part 5-D2, the web's import).
  */
 export function ProjectContractorsSection({
   projectId,
   isAdmin,
   api,
+  importApi,
+  pick = pickFile,
 }: {
   projectId: string;
   isAdmin: boolean;
   api: ContractorsApi;
+  importApi: ImportApi;
+  pick?: typeof pickFile | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -58,6 +69,9 @@ export function ProjectContractorsSection({
   const [price, setPrice] = useState({ effectiveFrom: '', unitPrice: '' });
   const [priceErrors, setPriceErrors] = useState<PriceFormErrors>({});
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState<ImportTarget | null>(null);
+  const [contractors, setContractors] = useState<Contractor[]>([]);
+  const [target, setTarget] = useState({ contractorId: '', registeredOn: '' });
 
   const load = useCallback(async () => {
     try {
@@ -267,14 +281,116 @@ export function ProjectContractorsSection({
     );
   };
 
+  const startImport = async (next: ImportTarget) => {
+    setImporting(next);
+    if (next.kind === 'new') {
+      setTarget({ contractorId: '', registeredOn: todayInCairo() });
+      try {
+        setContractors((await api.listContractors()).items);
+      } catch (error) {
+        setProblem(contractorErrorMsg(error));
+      }
+    }
+  };
+
+  if (importing && data) {
+    const registered = new Set(data.registrations.map((entry) => entry.contractor.id));
+    const chosen =
+      importing.kind === 'append'
+        ? ({ kind: 'append', registrationId: importing.registrationId } as const)
+        : target.contractorId !== '' && /^\d{4}-\d{2}-\d{2}$/.test(target.registeredOn)
+          ? ({ kind: 'new', ...target } as const)
+          : null;
+    const before =
+      importing.kind === 'append' ? null : (
+        <Card testID="import-target">
+          <Text style={[styles.name, { color: theme.text }]}>
+            {t('contractors.import.targetTitle')}
+          </Text>
+          <Text style={{ color: theme.muted }}>{t('contractors.import.explain')}</Text>
+          <Text style={{ color: theme.text, fontWeight: '700' }}>
+            {t('contractors.register.contractor')}
+          </Text>
+          <View style={styles.row}>
+            {contractors.map((contractor) => {
+              const taken = registered.has(contractor.id);
+              return (
+                <Button
+                  key={contractor.id}
+                  variant={target.contractorId === contractor.id ? 'primary' : 'outline'}
+                  label={
+                    taken
+                      ? `${contractor.name} (${t('contractors.register.alreadyRegistered')})`
+                      : contractor.name
+                  }
+                  disabled={taken}
+                  onPress={() => setTarget({ ...target, contractorId: contractor.id })}
+                  testID={`import-contractor-${contractor.id}`}
+                />
+              );
+            })}
+          </View>
+          <TextField
+            label={t('contractors.register.date')}
+            value={target.registeredOn}
+            onChangeText={(registeredOn) => setTarget({ ...target, registeredOn })}
+            ltr
+            testID="import-registered-on"
+          />
+          {chosen ? null : (
+            <Text style={{ color: theme.muted }}>{t('contractors.validation.chooseTarget')}</Text>
+          )}
+        </Card>
+      );
+    return (
+      <View style={styles.section} testID="project-contractors">
+        <ImportWizard
+          // A new target starts a new upload: the preview depends on it.
+          key={JSON.stringify(chosen)}
+          kind="contractor"
+          title={
+            importing.kind === 'append'
+              ? t('contractors.import.titleAppend', { name: importing.name })
+              : t('contractors.import.title')
+          }
+          before={before}
+          ready={chosen !== null}
+          pick={pick}
+          preview={(file, options) =>
+            chosen
+              ? importApi.previewContractor(projectId, file, { ...options, target: chosen })
+              : Promise.reject(new Error('no target'))
+          }
+          commit={(file, state) => {
+            const payload = chosen ? buildContractorCommitPayload(state, chosen) : null;
+            if (!payload) return null;
+            return importApi.commitContractor(projectId, file, payload).then((next) => {
+              setData(next);
+              setImporting(null);
+            });
+          }}
+          commitErrorText={(error) => translateMsg(t, contractorErrorMsg(error))}
+          onCancel={() => setImporting(null)}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.section} testID="project-contractors">
       <View style={styles.cardHead}>
         <Text style={[styles.title, { color: theme.text }]}>{t('contractors.section.title')}</Text>
         {isAdmin ? null : <Pill label={t('contractors.section.readOnly')} tone="neutral" />}
       </View>
-      {isAdmin ? (
-        <Text style={{ color: theme.muted }}>{t('mobilePeople.registerOnWeb')}</Text>
+      {isAdmin && data && data.workOrderId !== null ? (
+        <Button
+          variant="secondary"
+          icon="upload"
+          label={t('contractors.import.title')}
+          disabled={busy}
+          onPress={() => void startImport({ kind: 'new' })}
+          testID="contractor-import-new"
+        />
       ) : null}
       {problem ? (
         <Card testID="project-contractors-problem">
@@ -328,6 +444,18 @@ export function ProjectContractorsSection({
                 }}
                 testID={`registration-lines-${registration.id}`}
               />
+              {isAdmin ? (
+                <Button
+                  variant="outline"
+                  icon="upload"
+                  label={t('contractors.import.titleAppend', { name })}
+                  disabled={busy}
+                  onPress={() =>
+                    void startImport({ kind: 'append', registrationId: registration.id, name })
+                  }
+                  testID={`registration-import-${registration.id}`}
+                />
+              ) : null}
               {isAdmin ? (
                 <Button
                   variant={accountsOf === registration.id ? 'primary' : 'secondary'}
