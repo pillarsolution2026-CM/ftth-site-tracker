@@ -4778,6 +4778,14 @@
     "updateApp": "This app version cannot pick files. Install the latest APK.",
     "hideRevision": "Hide revision",
     "published": "The site was published. Each drawing shows its new revision number.",
-    "fixOnWeb": "Drawing errors are fixed on the website (the fix tools on the drawing), or fix the drawing in AutoCAD and upload it again here."
+    "fixOnWeb": "Drawing errors are fixed on the website (the fix tools on the drawing), or fix the drawing in AutoCAD and upload it again here.",
+    "mapping": "Layer mapping and build",
+    "change": "Change",
+    "done": "Done",
+    "searchLayer": "Search by layer name",
+    "showEmptyLayers": "Also show empty layers",
+    "otherRulesKept": "Saved block and text rules and the placement stay as they are (edited on the website).",
+    "rebuild": "Rebuild",
+    "rebuildHint": "Rebuilding discards this drawing’s current draft and builds a new one from the saved mapping."
   }
 }

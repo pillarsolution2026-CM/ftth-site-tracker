@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import type { CadFileSummary, SiteDrawing, SiteDrawingsResponse } from '@ftth/shared';
+import type { CadFileSummary, DrawingKind, SiteDrawing, SiteDrawingsResponse } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -10,6 +10,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { pickFile } from '../../../shared/device/pick-file';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { MappingApi } from '../api/mapping-api';
 import type { PublishApi } from '../api/publish-api';
 import { isBuilding } from '../model/publish';
 import {
@@ -23,6 +24,7 @@ import {
   withdrawErrorKey,
 } from '../model/drawings';
 import { CadFilePanel } from './CadFilePanel';
+import { MappingScreen } from './MappingScreen';
 import { RevisionPanel } from './RevisionPanel';
 import { SitePublishPanel } from './SitePublishPanel';
 import { UploadPanel } from './UploadPanel';
@@ -31,7 +33,8 @@ import { UploadPanel } from './UploadPanel';
  * «الرسومات» on the phone (ADR-074 part 5-A): each site of the work order with its drawings and
  * how far the server got reading each current file; upload a .dwg / .dxf from the phone; link the
  * drawings from before sites; withdraw an unpublished one (5-A). Each drawing's revision (state,
- * counts, errors, discard) and each site's checklist and «نشر الموقع» (5-B). Reading only for QC.
+ * counts, errors, discard) and each site's checklist and «نشر الموقع» (5-B). A processed file
+ * opens its layer mapping, then builds or rebuilds a revision (5-C1). Reading only for QC.
  * Online only.
  */
 export function DrawingsScreen({
@@ -39,6 +42,7 @@ export function DrawingsScreen({
   canWrite,
   api,
   publishApi,
+  mappingApi,
   onBack,
   pick,
 }: {
@@ -46,6 +50,7 @@ export function DrawingsScreen({
   canWrite: boolean;
   api: DrawingsApi;
   publishApi: PublishApi;
+  mappingApi: MappingApi;
   onBack: () => void;
   /** technical: replaced in tests. */
   pick?: typeof pickFile;
@@ -64,6 +69,12 @@ export function DrawingsScreen({
   const [openRevision, setOpenRevision] = useState<string | null>(null);
   const [checklist, setChecklist] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [mappingFor, setMappingFor] = useState<{
+    cadFileId: string;
+    fileName: string;
+    kind: DrawingKind;
+    draftRevisionId: string | null;
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -143,6 +154,7 @@ export function DrawingsScreen({
     const state = drawingStateKey(drawing);
     const neverPublished = drawing.latestPublished === null;
     const revisionId = drawing.openRevision?.id ?? drawing.latestPublished?.id ?? null;
+    const current = drawing.currentFileId ? files.get(drawing.currentFileId) : undefined;
     return (
       <View key={drawing.id} style={styles.drawing} testID={`drawing-${drawing.id}`}>
         <View style={styles.row}>
@@ -164,6 +176,23 @@ export function DrawingsScreen({
                 setOpenFile(openFile === drawing.currentFileId ? null : drawing.currentFileId)
               }
               testID={`drawing-details-${drawing.id}`}
+            />
+          ) : null}
+          {current && current.status === 'processed' ? (
+            <Button
+              variant="ghost"
+              icon="map"
+              label={t('mobileDrawings.mapping')}
+              onPress={() =>
+                setMappingFor({
+                  cadFileId: current.id,
+                  fileName: current.originalName,
+                  kind: drawing.kind,
+                  draftRevisionId:
+                    drawing.openRevision?.status === 'draft' ? drawing.openRevision.id : null,
+                })
+              }
+              testID={`drawing-mapping-${drawing.id}`}
             />
           ) : null}
           {revisionId ? (
@@ -237,6 +266,26 @@ export function DrawingsScreen({
 
   const sites = data?.sites ?? [];
   const unassigned = data?.unassigned ?? [];
+
+  if (mappingFor) {
+    return (
+      <MappingScreen
+        projectId={projectId}
+        cadFileId={mappingFor.cadFileId}
+        fileName={mappingFor.fileName}
+        kind={mappingFor.kind}
+        superseded={false}
+        draftRevisionId={mappingFor.draftRevisionId}
+        canWrite={canWrite}
+        api={mappingApi}
+        onBack={() => setMappingFor(null)}
+        onBuilt={() => {
+          setMappingFor(null);
+          void load();
+        }}
+      />
+    );
+  }
 
   return (
     <ScrollView

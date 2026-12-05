@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { authApi } from '../../../src/features/auth/api/default-api';
 import { useAuth } from '../../../src/features/auth/hooks/AuthProvider';
 import { createDrawingsApi } from '../../../src/features/drawings/api/drawings-api';
+import { createMappingApi } from '../../../src/features/drawings/api/mapping-api';
 import { createPublishApi } from '../../../src/features/drawings/api/publish-api';
 import { DrawingsScreen } from '../../../src/features/drawings/components/DrawingsScreen';
 import { mayWriteDrawings } from '../../../src/features/drawings/model/drawings';
@@ -17,12 +18,14 @@ export default function Drawings() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const api = useMemo(() => createDrawingsApi(authApi), []);
   const publishApi = useMemo(() => createPublishApi(authApi), []);
+  const mappingApi = useMemo(() => createMappingApi(authApi), []);
   return (
     <DrawingsScreen
       projectId={projectId}
       canWrite={me ? mayWriteDrawings(me, projectId) : false}
       api={api}
       publishApi={publishApi}
+      mappingApi={mappingApi}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

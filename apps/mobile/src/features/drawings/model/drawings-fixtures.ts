@@ -1,12 +1,15 @@
 import {
   PUBLISH_CHECK_KEYS,
   type CadFileDetail,
+  type CadMapping,
+  type CadMappingView,
   type CadFileSummary,
   type DesignRevisionDetail,
   type PublishReadiness,
   type SiteDrawing,
 } from '@ftth/shared';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { MappingApi } from '../api/mapping-api';
 import type { PublishApi } from '../api/publish-api';
 
 export const P1 = '11111111-1111-4111-8111-111111111111';
@@ -181,4 +184,72 @@ export function fakePublishApi(overrides: Partial<PublishApi> = {}): PublishApi 
     discard: refuse(),
     ...overrides,
   } as PublishApi;
+}
+
+// ---------- layer mapping (part 5-C1) ----------
+
+const layerRow = (
+  name: string,
+  suggestedTarget: CadMappingView['layers'][number]['suggestedTarget'],
+  entityTotal = 10,
+): CadMappingView['layers'][number] => ({
+  name,
+  aciColor: 1,
+  trueColor: null,
+  isOn: true,
+  entityCounts: {},
+  entityTotal,
+  suggestedTarget,
+  suggestionSource: 'name_pattern',
+});
+
+/** A processed file never mapped: ROUTE → route, CAB → ignore, EMPTY has nothing drawn. */
+export function mappingView(overrides: Partial<CadMappingView> = {}): CadMappingView {
+  return {
+    cadFileId: F1,
+    fileStatus: 'processed',
+    projectEpsg: 32636,
+    insUnits: 6,
+    crsDetection: null,
+    layers: [
+      layerRow('ROUTE-12W', 'route', 30),
+      layerRow('CAB', 'ignore', 5),
+      layerRow('EMPTY', 'ignore', 0),
+    ],
+    blocks: [{ name: 'HH', count: 3, layers: ['ROUTE-12W'], suggestedTarget: 'hhi' }],
+    texts: [],
+    mapping: null,
+    ...overrides,
+  };
+}
+
+export function savedMapping(overrides: Partial<CadMapping> = {}): CadMapping {
+  return {
+    cadFileId: F1,
+    rules: [
+      { source: 'layer', layer: 'ROUTE-12W', target: 'route', ways: 12 },
+      { source: 'layer', layer: 'CAB', target: 'ignore' },
+      { source: 'layer', layer: 'EMPTY', target: 'ignore' },
+      { source: 'block', block: 'HH', target: 'mh' },
+    ],
+    crsEpsg: 32636,
+    drawingUnit: 'm',
+    metresPerUnit: '1',
+    placement: null,
+    version: 3,
+    updatedById: null,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+/** Every method rejects unless the test gives it. */
+export function fakeMappingApi(overrides: Partial<MappingApi> = {}): MappingApi {
+  return {
+    getMapping: refuse(),
+    saveMapping: refuse(),
+    build: refuse(),
+    rebuild: refuse(),
+    ...overrides,
+  } as MappingApi;
 }

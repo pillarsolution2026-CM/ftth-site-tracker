@@ -4778,6 +4778,14 @@
     "updateApp": "Cette version de l’application ne peut pas choisir de fichier. Installez le dernier APK.",
     "hideRevision": "Masquer la révision",
     "published": "Le site a été publié. Chaque plan affiche son nouveau numéro de révision.",
-    "fixOnWeb": "Les erreurs du plan se corrigent sur le site web (outils de correction sur le plan), ou corrigez le plan dans AutoCAD et téléversez-le à nouveau ici."
+    "fixOnWeb": "Les erreurs du plan se corrigent sur le site web (outils de correction sur le plan), ou corrigez le plan dans AutoCAD et téléversez-le à nouveau ici.",
+    "mapping": "Association des calques et construction",
+    "change": "Modifier",
+    "done": "Terminé",
+    "searchLayer": "Rechercher un calque",
+    "showEmptyLayers": "Afficher aussi les calques vides",
+    "otherRulesKept": "Les règles de blocs et de textes et le placement enregistrés restent tels quels (modifiés sur le site web).",
+    "rebuild": "Reconstruire",
+    "rebuildHint": "La reconstruction abandonne le brouillon actuel de ce plan et en construit un nouveau à partir de l’association enregistrée."
   }
 }
