@@ -5,6 +5,7 @@ import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { PickerUnavailableError } from '../../../shared/device/pick-file';
 import { ApiError } from '../../auth/api/api-client';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { MappingApi } from '../api/mapping-api';
 import type { PublishApi } from '../api/publish-api';
 import {
   D1,
@@ -17,6 +18,9 @@ import {
   R1,
   drawing,
   fakeDrawingsApi,
+  fakeMappingApi,
+  mappingView,
+  savedMapping,
   fakePublishApi,
   readiness,
   revisionDetail,
@@ -48,6 +52,7 @@ async function setup(
   canWrite: boolean,
   pick = jest.fn(),
   publishApi: PublishApi = fakePublishApi(),
+  mappingApi: MappingApi = fakeMappingApi(),
 ) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
@@ -56,6 +61,7 @@ async function setup(
         canWrite={canWrite}
         api={drawingsApi}
         publishApi={publishApi}
+        mappingApi={mappingApi}
         onBack={jest.fn()}
         pick={pick}
       />
@@ -65,7 +71,7 @@ async function setup(
 
 jest.setTimeout(30_000);
 
-describe('DrawingsScreen (ADR-074 parts 5-A, 5-B)', () => {
+describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
   it('a PM uploads a new Secondary picked from the phone', async () => {
     const upload = jest.fn(async () => fileSummary({ id: F2 }));
     const drawingsApi = api({ upload });
@@ -278,5 +284,79 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B)', () => {
     await fireEvent.press(screen.getByTestId(`revision-discard-${R1}`));
     await fireEvent.press(screen.getByTestId(`revision-discard-yes-${R1}`));
     await waitFor(() => expect(discard).toHaveBeenCalledWith(P1, R1));
+  });
+
+  it('maps a file: a cabinet layer needs its role, then save and build', async () => {
+    const saveMapping = jest.fn(async () => savedMapping({ version: 1 }));
+    const build = jest.fn(async () => ({}) as never);
+    const drawingsApi = api();
+    const mappingApi = fakeMappingApi({
+      getMapping: jest.fn(async () => mappingView()),
+      saveMapping,
+      build,
+    });
+    await setup(drawingsApi, true, jest.fn(), fakePublishApi(), mappingApi);
+    await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
+    expect(await screen.findByTestId('layer-ROUTE-12W')).toBeTruthy();
+    // An empty layer is hidden until asked for.
+    expect(screen.queryByTestId('layer-EMPTY')).toBeNull();
+    await fireEvent.press(screen.getByTestId('layer-edit-CAB'));
+    await fireEvent.press(screen.getByTestId('layer-target-CAB-cabinet'));
+    expect(screen.getByTestId('mapping-invalid')).toBeTruthy();
+    expect(screen.getByTestId('mapping-save').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('layer-role-CAB-sub'));
+    expect(screen.getByTestId('mapping-build').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('mapping-save'));
+    await waitFor(() => expect(saveMapping).toHaveBeenCalled());
+    const input = (saveMapping.mock.calls[0] as unknown[])[2] as {
+      rules: { source: string; target: string; role?: string }[];
+      crsEpsg: number;
+      version: number | null;
+    };
+    expect(input.version).toBeNull();
+    expect(input.crsEpsg).toBe(32636);
+    expect(input.rules).toContainEqual({
+      source: 'layer',
+      layer: 'CAB',
+      target: 'cabinet',
+      role: 'sub',
+    });
+    // The block's suggestion is kept as on the web's first save.
+    expect(input.rules).toContainEqual({ source: 'block', block: 'HH', target: 'hhi' });
+    await fireEvent.press(await screen.findByTestId('mapping-build'));
+    await waitFor(() => expect(build).toHaveBeenCalledWith(P1, F1, 1));
+    await waitFor(() => expect(drawingsApi.siteDrawings).toHaveBeenCalledTimes(2));
+  });
+
+  it("rebuilds the drawing's draft, and offers a reload when the mapping moved on", async () => {
+    const rebuild = jest.fn(async () => {
+      throw new ApiError('CONFLICT', 409, 'x', { reason: 'MAPPING_VERSION_MISMATCH' });
+    });
+    const mappingApi = fakeMappingApi({
+      getMapping: jest.fn(async () => mappingView({ mapping: savedMapping() })),
+      rebuild,
+    });
+    await setup(
+      api({
+        siteDrawings: jest.fn(async () => ({
+          ...DATA,
+          sites: [
+            {
+              siteId: SITE1,
+              name: 'Site A',
+              drawings: [drawing({ openRevision: { id: R1, status: 'draft' as const } })],
+            },
+          ],
+        })),
+      }),
+      true,
+      jest.fn(),
+      fakePublishApi(),
+      mappingApi,
+    );
+    await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
+    await fireEvent.press(await screen.findByTestId('mapping-build'));
+    await waitFor(() => expect(rebuild).toHaveBeenCalledWith(P1, R1, 3));
+    expect(await screen.findByText('إعادة التحميل')).toBeTruthy();
   });
 });
