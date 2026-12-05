@@ -4766,7 +4766,8 @@
     "dateHint": "Like this: 2026-12-31",
     "vatMissing": "Not entered yet: certificates cannot be issued without it",
     "importOnWeb": "The BOQ Excel import and the invoice and document templates use the website until the app can pick a file.",
-    "showMore": "Show more ({count} lines)"
+    "showMore": "Show more ({count} lines)",
+    "shareAttachment": "Open / share"
   },
   "mobileDrawings": {
     "open": "Drawings",

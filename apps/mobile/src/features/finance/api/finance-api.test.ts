@@ -6,13 +6,20 @@ import { C1, CC1, P1, R1, S1, W1 } from '../model/test-fixtures';
 function fakeCall(result: unknown) {
   const fn = jest.fn<Promise<unknown>, unknown[]>(async () => result);
   const download = jest.fn(async () => ({ bytes: new Uint8Array(), contentType: 'x' }));
-  return { fn, download, call: fn as unknown as AuthApi['call'] };
+  const upload = jest.fn<Promise<unknown>, unknown[]>(async () => result);
+  return {
+    fn,
+    download,
+    upload: upload as unknown as AuthApi['upload'],
+    uploadFn: upload,
+    call: fn as unknown as AuthApi['call'],
+  };
 }
 
 describe('createFinanceApi (ADR-074 part 2)', () => {
   it('reads the list, one certificate, the options and the work orders', async () => {
-    const { fn, call, download } = fakeCall({});
-    const api = createFinanceApi({ call, download });
+    const { fn, call, download, upload } = fakeCall({});
+    const api = createFinanceApi({ call, download, upload });
     await api.listCertificates(P1);
     await api.getCertificate(P1, C1);
     await api.options(P1);
@@ -28,8 +35,8 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
   });
 
   it('writes with the web routes and bodies', async () => {
-    const { fn, call, download } = fakeCall(null);
-    const api = createFinanceApi({ call, download });
+    const { fn, call, download, upload } = fakeCall(null);
+    const api = createFinanceApi({ call, download, upload });
     const scope = { siteIds: [S1], cabinets: [], mainElements: [], addClientCuts: [] };
     await api.create(P1, scope);
     await api.deleteDraft(P1, C1, 3);
@@ -55,8 +62,8 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
   });
 
   it('edits a draft, revises an issued one and reads its documents', async () => {
-    const { fn, call, download } = fakeCall({});
-    const api = createFinanceApi({ call, download });
+    const { fn, call, download, upload } = fakeCall({});
+    const api = createFinanceApi({ call, download, upload });
     const scope = { siteIds: [S1], cabinets: [], mainElements: [], addClientCuts: [] };
     await api.updateScope(P1, C1, scope, 3);
     const revision = { scope, confirmNoPlanning: false, reason: 'x', expectedVersion: 4 };
@@ -75,8 +82,8 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
   });
 
   it('downloads each file of a version', async () => {
-    const { call, download } = fakeCall({});
-    const api = createFinanceApi({ call, download });
+    const { call, download, upload } = fakeCall({});
+    const api = createFinanceApi({ call, download, upload });
     await api.certificateFile(P1, C1, 2, { kind: 'invoice' });
     await api.certificateFile(P1, C1, 2, { kind: 'sheet', sheet: 'installation' });
     await api.certificateFile(P1, C1, 2, { kind: 'materials' });
@@ -95,8 +102,8 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
   });
 
   it('calls the contractor-certificate routes', async () => {
-    const { fn, call, download } = fakeCall(null);
-    const api = createFinanceApi({ call, download });
+    const { fn, call, download, upload } = fakeCall(null);
+    const api = createFinanceApi({ call, download, upload });
     const scope = { siteIds: [S1], cabinets: [], mainElementFeatureIds: [] };
     await api.listContractorCertificates(P1);
     await api.contractorOptions(P1, null);
@@ -123,5 +130,16 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
       ],
       [`${root}/${CC1}?expectedVersion=2`, { method: 'DELETE' }],
     ]);
+  });
+
+  it('sends an edited Word with PUT to the document of the version (5-D1)', async () => {
+    const { call, download, upload, uploadFn } = fakeCall({});
+    const api = createFinanceApi({ call, download, upload });
+    const file = { name: 'w.docx', size: 10, mimeType: 'x', uri: 'file:///w.docx' };
+    await api.uploadEdited(P1, C1, 'warranty', 2, file);
+    expect(uploadFn.mock.calls[0]?.[0]).toBe(
+      `/projects/${P1}/certificates/${C1}/documents/warranty.docx?version=2`,
+    );
+    expect(uploadFn.mock.calls[0]?.[3]).toBe('PUT');
   });
 });

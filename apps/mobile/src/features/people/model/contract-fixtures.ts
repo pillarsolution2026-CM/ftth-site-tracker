@@ -1,4 +1,5 @@
 import type { ContractDetail, ContractItem } from '@ftth/shared';
+import type { ContractFilesApi } from '../api/contract-files-api';
 import type { ContractsApi } from '../api/contracts-api';
 
 /** technical: shared test data of the contract screens (ADR-074 part 4). */
@@ -89,6 +90,23 @@ export function fakeContractsApi(overrides: Partial<ContractsApi> = {}): Contrac
     removeItem: reject(),
     setItemGroup: reject(),
     approve: reject(),
+    ...overrides,
+  };
+}
+
+/** No templates yet; uploads, downloads and deletes reject unless the test gives them. */
+export function fakeContractFilesApi(overrides: Partial<ContractFilesApi> = {}): ContractFilesApi {
+  const reject = () => jest.fn(async () => Promise.reject(new Error('not stubbed')));
+  return {
+    invoiceTemplate: jest.fn(async () => ({ template: null })),
+    uploadInvoiceTemplate: reject(),
+    documentTemplates: jest.fn(async () => ({
+      templates: { warranty: null, sectorLetter: null, handover: null },
+    })),
+    uploadDocumentTemplate: reject(),
+    uploadAttachment: reject(),
+    deleteAttachment: reject(),
+    attachmentFile: reject(),
     ...overrides,
   };
 }
