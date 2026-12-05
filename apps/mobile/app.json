@@ -4,7 +4,7 @@
     "slug": "ftth-site-tracker",
     "owner": "pillarsolution2026",
     "scheme": "ftth",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.ftth.sitetracker",
       "allowBackup": false,
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
