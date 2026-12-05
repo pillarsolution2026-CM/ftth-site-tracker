@@ -30,4 +30,15 @@ describe('createMappingApi (ADR-074 part 5-C1)', () => {
       ],
     ]);
   });
+
+  it('reads the placement drawing and the General cabinets (5-C2)', async () => {
+    const call = jest.fn<Promise<unknown>, unknown[]>(async () => null);
+    const api = createMappingApi({ call: call as unknown as AuthApi['call'] });
+    await api.placementDrawing(P1, F1);
+    await api.generalCabinets(P1, F1);
+    expect(call.mock.calls.map((args) => args[0])).toEqual([
+      `/projects/${P1}/cad-files/${F1}/mapping/placement-drawing`,
+      `/projects/${P1}/cad-files/${F1}/placement/general-cabinets`,
+    ]);
+  });
 });

@@ -1,3 +1,5 @@
+import { readFileBytes } from './files';
+
 /** A file the user picked from the phone's storage (ADR-074 part 5). */
 export interface PickedFile {
   name: string;
@@ -72,4 +74,9 @@ export function hasExtension(name: string, extensions: readonly string[]): boole
 /** Puts the picked file in a multipart form (React Native reads it from its address). */
 export function appendPickedFile(form: FormData, field: string, file: PickedFile): void {
   form.append(field, { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+}
+
+/** The picked file's bytes (read from its address in the app's cache). */
+export async function readPickedBytes(file: PickedFile): Promise<Uint8Array> {
+  return readFileBytes(file.uri);
 }
