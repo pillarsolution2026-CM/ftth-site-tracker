@@ -6,6 +6,8 @@ import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
 import type { ContractorsApi } from '../api/contractors-api';
 import type { PeopleApi } from '../api/people-api';
+import type { pickFile } from '../../../shared/device/pick-file';
+import type { ImportApi } from '../../excel-import/api/import-api';
 import { ProjectContractorsSection } from './ProjectContractorsSection';
 import { SupervisorSitesSection } from './SupervisorSitesSection';
 import { TeamSection } from './TeamSection';
@@ -20,12 +22,17 @@ export function ProjectTeamScreen({
   isAdmin,
   api,
   contractorsApi,
+  importApi,
+  pick,
   onBack,
 }: {
   projectId: string;
   isAdmin: boolean;
   api: PeopleApi;
   contractorsApi: ContractorsApi;
+  importApi: ImportApi;
+  /** The file picker (tests give a fake). */
+  pick?: typeof pickFile | undefined;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -79,7 +86,13 @@ export function ProjectTeamScreen({
           onChanged={() => setReloadKey((key) => key + 1)}
         />
       ) : tab === 'contractors' ? (
-        <ProjectContractorsSection projectId={projectId} isAdmin={isAdmin} api={contractorsApi} />
+        <ProjectContractorsSection
+          projectId={projectId}
+          isAdmin={isAdmin}
+          api={contractorsApi}
+          importApi={importApi}
+          pick={pick}
+        />
       ) : (
         <SupervisorSitesSection projectId={projectId} api={api} reloadKey={reloadKey} />
       )}

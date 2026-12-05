@@ -16,6 +16,7 @@ import {
   user,
 } from '../model/test-fixtures';
 import { fakeContractorsApi } from '../model/contractor-fixtures';
+import { fakeImportApi } from '../../excel-import/model/import-fixtures';
 import { ProjectTeamScreen } from './ProjectTeamScreen';
 
 async function setup(api: PeopleApi, isAdmin: boolean) {
@@ -26,6 +27,7 @@ async function setup(api: PeopleApi, isAdmin: boolean) {
         isAdmin={isAdmin}
         api={api}
         contractorsApi={fakeContractorsApi()}
+        importApi={fakeImportApi()}
         onBack={jest.fn()}
       />
     </I18nProvider>,

@@ -18,6 +18,9 @@ import { P1, U1, fakePeopleApi } from '../model/test-fixtures';
 import { fakeContractsApi } from '../model/contract-fixtures';
 import { AdminScreen } from './AdminScreen';
 import { ProjectContractorsSection } from './ProjectContractorsSection';
+import type { pickFile } from '../../../shared/device/pick-file';
+import type { ImportApi } from '../../excel-import/api/import-api';
+import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
 
 async function renderAdmin(contractorsApi: ContractorsApi) {
   await render(
@@ -34,10 +37,21 @@ async function renderAdmin(contractorsApi: ContractorsApi) {
   await fireEvent.press(await screen.findByTestId('admin-tab-contractors'));
 }
 
-async function renderProject(api: ContractorsApi, isAdmin = true) {
+async function renderProject(
+  api: ContractorsApi,
+  isAdmin = true,
+  importApi: ImportApi = fakeImportApi(),
+  pick?: typeof pickFile,
+) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
-      <ProjectContractorsSection projectId={P1} isAdmin={isAdmin} api={api} />
+      <ProjectContractorsSection
+        projectId={P1}
+        isAdmin={isAdmin}
+        api={api}
+        importApi={importApi}
+        pick={pick}
+      />
     </I18nProvider>,
   );
 }
@@ -97,6 +111,8 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
     expect(screen.getByTestId(`line-${L1}`)).toBeTruthy();
     expect(screen.queryByTestId(`line-quantity-${L1}`)).toBeNull();
     expect(screen.queryByTestId(`registration-accounts-${R1}`)).toBeNull();
+    expect(screen.queryByTestId('contractor-import-new')).toBeNull();
+    expect(screen.queryByTestId(`registration-import-${R1}`)).toBeNull();
     expect(projectContractorsFn).toHaveBeenCalledWith(P1, false);
   });
 
@@ -198,5 +214,70 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
       password: 'twelve-chars-ok',
       locale: 'ar',
     });
+  });
+
+  it('registers a contractor from a sheet after choosing him and the date (5-D2)', async () => {
+    const other = contractor({ id: L2, name: 'Delta' });
+    const previewContractor = jest.fn(async () =>
+      previewResponse({ summary: { ...previewResponse().summary, duplicateCodes: [] } }),
+    );
+    const commitContractor = jest.fn(async () =>
+      projectContractors({ registrations: [registration(), registration({ id: L1 })] }),
+    );
+    const pick = jest.fn(async () => ({ file: XLSX }));
+    await renderProject(
+      fakeContractorsApi({
+        projectContractors: jest.fn(async () => projectContractors()),
+        listContractors: jest.fn(async () => ({ items: [contractor(), other] })),
+      }),
+      true,
+      fakeImportApi({ previewContractor, commitContractor }),
+      pick as unknown as typeof pickFile,
+    );
+    await fireEvent.press(await screen.findByTestId('contractor-import-new'));
+    // Already registered: cannot be chosen; no file before a contractor is chosen.
+    expect(
+      (await screen.findByTestId(`import-contractor-${K1}`)).props.accessibilityState?.disabled,
+    ).toBe(true);
+    expect(screen.getByTestId('import-pick').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId(`import-contractor-${L2}`));
+    await fireEvent.changeText(screen.getByTestId('import-registered-on'), '2026-12-01');
+    await fireEvent.press(screen.getByTestId('import-pick'));
+    await waitFor(() => expect(previewContractor).toHaveBeenCalled());
+    expect(previewContractor).toHaveBeenCalledWith(P1, XLSX, {
+      target: { kind: 'new', contractorId: L2, registeredOn: '2026-12-01' },
+    });
+    expect(await screen.findByTestId('import-mapping')).toBeTruthy();
+    expect(screen.queryByTestId('import-duplicates')).toBeNull();
+    await fireEvent(screen.getByTestId('import-exclude-errors'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('import-commit'));
+    await waitFor(() => expect(commitContractor).toHaveBeenCalled());
+    expect(commitContractor).toHaveBeenCalledWith(
+      P1,
+      XLSX,
+      expect.objectContaining({
+        excludedRowNumbers: [5],
+        target: { kind: 'new', contractorId: L2, registeredOn: '2026-12-01' },
+      }),
+    );
+    expect(await screen.findByTestId(`registration-${L1}`)).toBeTruthy();
+  });
+
+  it('adds lines to an existing registration from a sheet', async () => {
+    const previewContractor = jest.fn(async () => previewResponse());
+    const pick = jest.fn(async () => ({ file: XLSX }));
+    await renderProject(
+      fakeContractorsApi({ projectContractors: jest.fn(async () => projectContractors()) }),
+      true,
+      fakeImportApi({ previewContractor }),
+      pick as unknown as typeof pickFile,
+    );
+    await fireEvent.press(await screen.findByTestId(`registration-import-${R1}`));
+    await fireEvent.press(screen.getByTestId('import-pick'));
+    await waitFor(() =>
+      expect(previewContractor).toHaveBeenCalledWith(P1, XLSX, {
+        target: { kind: 'append', registrationId: R1 },
+      }),
+    );
   });
 });
