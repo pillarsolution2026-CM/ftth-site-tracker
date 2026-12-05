@@ -13,13 +13,12 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build 6bed350c (preview profile, channel staging, project @pillarsolution2026), 2026-12-03:
- * version 0.2.0 with the share module of ADR-074 part 2-B. Signed with a new key: uninstall 0.1.0
- * first.
+ * EAS build 978175a3 (preview profile, channel staging, project @pillarsolution2026), 2026-12-06:
+ * version 0.3.0 with the file picker of ADR-074 part 5. Same key as 0.2.0: it installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
-  version: '0.2.0',
-  url: 'https://expo.dev/artifacts/eas/bZ1L3DPutMIXmYqlds74EIBLh4xQw9vEu2onsyb_sJQ.apk',
+  version: '0.3.0',
+  url: 'https://expo.dev/artifacts/eas/vYTcLiztZ_T2yePMjjGTu0oIEoOv3wzn2S8NhLwJNUg.apk',
 };
 
 /**
