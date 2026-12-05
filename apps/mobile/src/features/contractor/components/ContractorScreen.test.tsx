@@ -140,6 +140,7 @@ async function setup(
     refreshSession: async () => true,
     call: jest.fn(),
     download: jest.fn(),
+    upload: jest.fn(),
   };
   const onOpenProject = jest.fn();
   await render(

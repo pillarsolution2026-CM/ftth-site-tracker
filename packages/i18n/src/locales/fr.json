@@ -4767,5 +4767,14 @@
     "vatMissing": "Pas encore saisie : les décomptes ne peuvent pas être émis sans elle",
     "importOnWeb": "L'import du bordereau depuis Excel et les modèles de facture et de documents se font sur le site, jusqu'à ce que l'application puisse choisir un fichier.",
     "showMore": "Afficher plus ({count} lignes)"
+  },
+  "mobileDrawings": {
+    "open": "Plans",
+    "reading": "Le serveur lit le fichier ; cette page se met à jour toute seule.",
+    "details": "Résultat de la lecture",
+    "hideDetails": "Masquer le résultat",
+    "hideLog": "Masquer le journal",
+    "wrongType": "« {name} » n’est pas un plan CAO. Choisissez un fichier .dwg ou .dxf.",
+    "updateApp": "Cette version de l’application ne peut pas choisir de fichier. Installez le dernier APK."
   }
 }

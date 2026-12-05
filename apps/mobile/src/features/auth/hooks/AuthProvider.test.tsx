@@ -30,6 +30,7 @@ function api(me: () => Promise<MeResponse>): AuthApi {
     refreshSession: async () => true,
     call: jest.fn(),
     download: jest.fn(),
+    upload: jest.fn(),
   };
 }
 

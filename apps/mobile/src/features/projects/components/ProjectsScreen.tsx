@@ -12,6 +12,7 @@ import { homeProjects } from '../model/home-projects';
 import { mayReviewProject } from '../../review/model/review-inbox';
 import { mayUseFinance } from '../../finance/model/finance';
 import { mayManageTeam } from '../../people/model/people';
+import { mayReadDrawings } from '../../drawings/model/drawings';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -34,6 +35,7 @@ export function ProjectsScreen({
   onReview,
   onFinance,
   onTeam,
+  onDrawings,
   onAdmin,
 }: {
   onOpen: (projectId: string) => void;
@@ -43,6 +45,8 @@ export function ProjectsScreen({
   onFinance?: ((projectId: string) => void) | undefined;
   /** «فريق المشروع» (ADR-074 part 3-A): a platform admin or the project's admin / PM. */
   onTeam?: ((projectId: string) => void) | undefined;
+  /** «الرسومات» (ADR-074 part 5-A): whoever reads the drawings (admin, PM, QC). */
+  onDrawings?: ((projectId: string) => void) | undefined;
   /** «الإدارة» (ADR-074 part 3): users and contractors, platform admin only. */
   onAdmin?: (() => void) | undefined;
 }) {
@@ -121,6 +125,15 @@ export function ProjectsScreen({
                   label={t('mobileFinance.open')}
                   onPress={() => onFinance(membership.projectId)}
                   testID={`finance-${membership.projectId}`}
+                />
+              ) : null}
+              {onDrawings && me && mayReadDrawings(me, membership.projectId) ? (
+                <Button
+                  variant="secondary"
+                  icon="layers"
+                  label={t('mobileDrawings.open')}
+                  onPress={() => onDrawings(membership.projectId)}
+                  testID={`drawings-${membership.projectId}`}
                 />
               ) : null}
               {onTeam && me && mayManageTeam(me, membership.projectId) ? (
