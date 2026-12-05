@@ -4775,6 +4775,9 @@
     "hideDetails": "Hide result",
     "hideLog": "Hide log",
     "wrongType": "“{name}” is not a CAD drawing. Pick a .dwg or .dxf file.",
-    "updateApp": "This app version cannot pick files. Install the latest APK."
+    "updateApp": "This app version cannot pick files. Install the latest APK.",
+    "hideRevision": "Hide revision",
+    "published": "The site was published. Each drawing shows its new revision number.",
+    "fixOnWeb": "Drawing errors are fixed on the website (the fix tools on the drawing), or fix the drawing in AutoCAD and upload it again here."
   }
 }

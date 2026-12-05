@@ -4775,6 +4775,9 @@
     "hideDetails": "Masquer le résultat",
     "hideLog": "Masquer le journal",
     "wrongType": "« {name} » n’est pas un plan CAO. Choisissez un fichier .dwg ou .dxf.",
-    "updateApp": "Cette version de l’application ne peut pas choisir de fichier. Installez le dernier APK."
+    "updateApp": "Cette version de l’application ne peut pas choisir de fichier. Installez le dernier APK.",
+    "hideRevision": "Masquer la révision",
+    "published": "Le site a été publié. Chaque plan affiche son nouveau numéro de révision.",
+    "fixOnWeb": "Les erreurs du plan se corrigent sur le site web (outils de correction sur le plan), ou corrigez le plan dans AutoCAD et téléversez-le à nouveau ici."
   }
 }

@@ -10,6 +10,8 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { pickFile } from '../../../shared/device/pick-file';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { PublishApi } from '../api/publish-api';
+import { isBuilding } from '../model/publish';
 import {
   assignErrorKey,
   drawingLabel,
@@ -21,23 +23,29 @@ import {
   withdrawErrorKey,
 } from '../model/drawings';
 import { CadFilePanel } from './CadFilePanel';
+import { RevisionPanel } from './RevisionPanel';
+import { SitePublishPanel } from './SitePublishPanel';
 import { UploadPanel } from './UploadPanel';
 
 /**
  * «الرسومات» on the phone (ADR-074 part 5-A): each site of the work order with its drawings and
  * how far the server got reading each current file; upload a .dwg / .dxf from the phone; link the
- * drawings from before sites; withdraw an unpublished one. Reading only for QC. Online only.
+ * drawings from before sites; withdraw an unpublished one (5-A). Each drawing's revision (state,
+ * counts, errors, discard) and each site's checklist and «نشر الموقع» (5-B). Reading only for QC.
+ * Online only.
  */
 export function DrawingsScreen({
   projectId,
   canWrite,
   api,
+  publishApi,
   onBack,
   pick,
 }: {
   projectId: string;
   canWrite: boolean;
   api: DrawingsApi;
+  publishApi: PublishApi;
   onBack: () => void;
   /** technical: replaced in tests. */
   pick?: typeof pickFile;
@@ -53,6 +61,9 @@ export function DrawingsScreen({
   const [linkSite, setLinkSite] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [openRevision, setOpenRevision] = useState<string | null>(null);
+  const [checklist, setChecklist] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +74,7 @@ export function DrawingsScreen({
       setData(drawings);
       setFiles(filesById(list.items));
       setProblem(null);
+      setReloadKey((key) => key + 1);
     } catch {
       setProblem('siteDrawings.loadFailed');
     }
@@ -73,7 +85,11 @@ export function DrawingsScreen({
   }, [load]);
 
   // Ask again while any current file is still being read.
-  const anyBusy = [...files.values()].some((file) => isBusyStatus(file.status));
+  const anyBusy =
+    [...files.values()].some((file) => isBusyStatus(file.status)) ||
+    [...(data?.sites.flatMap((site) => site.drawings) ?? []), ...(data?.unassigned ?? [])].some(
+      (drawing) => isBuilding(drawing.openRevision?.status),
+    );
   useEffect(() => {
     if (!anyBusy) return undefined;
     const timer = setTimeout(() => void load(), 5000);
@@ -126,6 +142,7 @@ export function DrawingsScreen({
   const drawingRow = (drawing: SiteDrawing) => {
     const state = drawingStateKey(drawing);
     const neverPublished = drawing.latestPublished === null;
+    const revisionId = drawing.openRevision?.id ?? drawing.latestPublished?.id ?? null;
     return (
       <View key={drawing.id} style={styles.drawing} testID={`drawing-${drawing.id}`}>
         <View style={styles.row}>
@@ -147,6 +164,19 @@ export function DrawingsScreen({
                 setOpenFile(openFile === drawing.currentFileId ? null : drawing.currentFileId)
               }
               testID={`drawing-details-${drawing.id}`}
+            />
+          ) : null}
+          {revisionId ? (
+            <Button
+              variant="ghost"
+              icon="checkCircle"
+              label={
+                openRevision === revisionId
+                  ? t('mobileDrawings.hideRevision')
+                  : t('siteDrawings.openRevision')
+              }
+              onPress={() => setOpenRevision(openRevision === revisionId ? null : revisionId)}
+              testID={`drawing-revision-${drawing.id}`}
             />
           ) : null}
           {canWrite && neverPublished && drawing.siteId && confirming !== drawing.id ? (
@@ -182,6 +212,15 @@ export function DrawingsScreen({
               />
             </View>
           </View>
+        ) : null}
+        {revisionId && openRevision === revisionId ? (
+          <RevisionPanel
+            projectId={projectId}
+            revisionId={revisionId}
+            canWrite={canWrite}
+            api={publishApi}
+            onChanged={() => void load()}
+          />
         ) : null}
         {drawing.currentFileId && openFile === drawing.currentFileId ? (
           <CadFilePanel
@@ -250,6 +289,33 @@ export function DrawingsScreen({
               </Text>
             ) : null}
             {site.drawings.map(drawingRow)}
+            {site.drawings.length > 0 ? (
+              checklist === site.siteId ? (
+                <>
+                  <SitePublishPanel
+                    projectId={projectId}
+                    siteId={site.siteId}
+                    canPublish={canWrite}
+                    api={publishApi}
+                    reloadKey={reloadKey}
+                    onPublished={() => void load()}
+                  />
+                  <Button
+                    variant="ghost"
+                    label={t('siteDrawings.publish.hide')}
+                    onPress={() => setChecklist(null)}
+                  />
+                </>
+              ) : (
+                <Button
+                  variant="outline"
+                  icon="checkCircle"
+                  label={t('siteDrawings.publish.show')}
+                  onPress={() => setChecklist(site.siteId)}
+                  testID={`drawings-checklist-${site.siteId}`}
+                />
+              )
+            ) : null}
             {canWrite ? (
               uploadingTo === site.siteId ? (
                 <UploadPanel

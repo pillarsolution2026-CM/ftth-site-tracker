@@ -5,6 +5,7 @@ import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { PickerUnavailableError } from '../../../shared/device/pick-file';
 import { ApiError } from '../../auth/api/api-client';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { PublishApi } from '../api/publish-api';
 import {
   D1,
   D2,
@@ -13,8 +14,12 @@ import {
   P1,
   SITE1,
   SITE2,
+  R1,
   drawing,
   fakeDrawingsApi,
+  fakePublishApi,
+  readiness,
+  revisionDetail,
   fileDetail,
   fileSummary,
 } from '../model/drawings-fixtures';
@@ -38,13 +43,19 @@ function api(overrides: Partial<DrawingsApi> = {}): DrawingsApi {
   });
 }
 
-async function setup(drawingsApi: DrawingsApi, canWrite: boolean, pick = jest.fn()) {
+async function setup(
+  drawingsApi: DrawingsApi,
+  canWrite: boolean,
+  pick = jest.fn(),
+  publishApi: PublishApi = fakePublishApi(),
+) {
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
       <DrawingsScreen
         projectId={P1}
         canWrite={canWrite}
         api={drawingsApi}
+        publishApi={publishApi}
         onBack={jest.fn()}
         pick={pick}
       />
@@ -54,7 +65,7 @@ async function setup(drawingsApi: DrawingsApi, canWrite: boolean, pick = jest.fn
 
 jest.setTimeout(30_000);
 
-describe('DrawingsScreen (ADR-074 part 5-A)', () => {
+describe('DrawingsScreen (ADR-074 parts 5-A, 5-B)', () => {
   it('a PM uploads a new Secondary picked from the phone', async () => {
     const upload = jest.fn(async () => fileSummary({ id: F2 }));
     const drawingsApi = api({ upload });
@@ -176,5 +187,96 @@ describe('DrawingsScreen (ADR-074 part 5-A)', () => {
     await fireEvent.press(await screen.findByTestId(`link-site-${D2}-${SITE2}`));
     await fireEvent.press(screen.getByTestId(`link-yes-${D2}`));
     await waitFor(() => expect(assignSite).toHaveBeenCalledWith(P1, D2, SITE2));
+  });
+
+  it('reads the site checklist and publishes after the open-items acknowledgement', async () => {
+    const publish = jest.fn(async () => revisionDetail({ status: 'published', revNo: 2 }));
+    const siteReadiness = jest.fn(async () => readiness({ needsAcknowledgement: true }));
+    const drawingsApi = api();
+    await setup(drawingsApi, true, jest.fn(), fakePublishApi({ siteReadiness, publish }));
+    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
+    expect(await screen.findByTestId('check-no_problems')).toBeTruthy();
+    expect(screen.getByTestId(`publish-yes-${SITE1}`).props.accessibilityState?.disabled).toBe(
+      true,
+    );
+    await fireEvent(screen.getByTestId(`publish-ack-${SITE1}`), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId(`publish-yes-${SITE1}`));
+    await waitFor(() => expect(publish).toHaveBeenCalledWith(P1, R1, true));
+    await waitFor(() => expect(drawingsApi.siteDrawings).toHaveBeenCalledTimes(2));
+  });
+
+  it('a refused publish shows its reason with the figures', async () => {
+    const publish = jest.fn(async () => {
+      throw new ApiError('CONFLICT', 409, 'x', {
+        reason: 'PROBLEMS_OPEN',
+        drawingKind: 'general',
+        drawingId: D1,
+        ordinal: 1,
+        problemCount: 4,
+      });
+    });
+    await setup(
+      api(),
+      true,
+      jest.fn(),
+      fakePublishApi({ siteReadiness: jest.fn(async () => readiness()), publish }),
+    );
+    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
+    await fireEvent.press(await screen.findByTestId(`publish-yes-${SITE1}`));
+    expect((await screen.findByTestId(`publish-message-${SITE1}`)).props.children).toMatch(/4/);
+  });
+
+  it('QC reads a locked checklist without a publish button', async () => {
+    const locked = readiness({
+      canPublish: false,
+      checks: readiness().checks.map((check) =>
+        check.key === 'no_problems' ? { ...check, ok: false, count: 2 } : check,
+      ),
+    });
+    await setup(
+      api(),
+      false,
+      jest.fn(),
+      fakePublishApi({ siteReadiness: jest.fn(async () => locked) }),
+    );
+    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
+    expect(await screen.findByText(/لا أخطاء في الرسمة \(المتبقي \W?2\W?\)/)).toBeTruthy();
+    expect(screen.queryByTestId(`publish-yes-${SITE1}`)).toBeNull();
+  });
+
+  it('opens a draft revision with its errors, and discards it after the confirm', async () => {
+    const discard = jest.fn(async () => revisionDetail({ status: 'discarded' }));
+    const publishApi = fakePublishApi({
+      getRevision: jest.fn(async () => revisionDetail()),
+      problems: jest.fn(async () => ({
+        items: [{ code: 'ROUTE_SPLIT' as const, severity: 'error' as const, count: 2, items: [] }],
+        total: 2,
+        warningTotal: 0,
+      })),
+      discard,
+    });
+    await setup(
+      api({
+        siteDrawings: jest.fn(async () => ({
+          ...DATA,
+          sites: [
+            {
+              siteId: SITE1,
+              name: 'Site A',
+              drawings: [drawing({ openRevision: { id: R1, status: 'draft' as const } })],
+            },
+          ],
+        })),
+      }),
+      true,
+      jest.fn(),
+      publishApi,
+    );
+    await fireEvent.press(await screen.findByTestId(`drawing-revision-${D1}`));
+    expect(await screen.findByText(/خطوط مسار مقطوعة/)).toBeTruthy();
+    expect(screen.getByText(/طول المسارات \(م\): \W?120\.500/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`revision-discard-${R1}`));
+    await fireEvent.press(screen.getByTestId(`revision-discard-yes-${R1}`));
+    await waitFor(() => expect(discard).toHaveBeenCalledWith(P1, R1));
   });
 });

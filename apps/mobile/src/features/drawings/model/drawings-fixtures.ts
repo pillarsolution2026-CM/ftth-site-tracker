@@ -1,5 +1,13 @@
-import type { CadFileDetail, CadFileSummary, SiteDrawing } from '@ftth/shared';
+import {
+  PUBLISH_CHECK_KEYS,
+  type CadFileDetail,
+  type CadFileSummary,
+  type DesignRevisionDetail,
+  type PublishReadiness,
+  type SiteDrawing,
+} from '@ftth/shared';
 import type { DrawingsApi } from '../api/drawings-api';
+import type { PublishApi } from '../api/publish-api';
 
 export const P1 = '11111111-1111-4111-8111-111111111111';
 export const SITE1 = '22222222-2222-4222-8222-222222222222';
@@ -84,4 +92,93 @@ export function fakeDrawingsApi(overrides: Partial<DrawingsApi> = {}): DrawingsA
     withdraw: refuse(),
     ...overrides,
   } as DrawingsApi;
+}
+
+// ---------- publishing (part 5-B) ----------
+
+export const R1 = '88888888-8888-4888-8888-888888888888';
+
+export function readiness(overrides: Partial<PublishReadiness> = {}): PublishReadiness {
+  return {
+    siteId: SITE1,
+    checks: PUBLISH_CHECK_KEYS.map((key) => ({ key, ok: true, count: null })),
+    canPublish: true,
+    revisionId: null,
+    drawingKind: null,
+    siteRevisionIds: [R1],
+    drawings: [
+      {
+        drawingId: D1,
+        drawingKind: 'general',
+        ordinal: 1,
+        draftRevisionId: R1,
+        state: 'draft',
+        checks: [],
+        warningCount: 0,
+        installation: null,
+        boxTypes: null,
+      },
+    ],
+    needsAcknowledgement: false,
+    cabinets: null,
+    cabinetsInOtherSites: [],
+    warningCount: 0,
+    switchedOff: [],
+    ...overrides,
+  };
+}
+
+export function revisionDetail(
+  overrides: Partial<DesignRevisionDetail> = {},
+): DesignRevisionDetail {
+  return {
+    id: R1,
+    projectId: P1,
+    cadFileId: F1,
+    cadFileName: 'general.dwg',
+    drawingKind: 'general',
+    drawingId: D1,
+    siteId: SITE1,
+    drawingOrdinal: 1,
+    revNo: null,
+    status: 'draft',
+    crsEpsg: 22992,
+    drawingUnit: 'm',
+    metresPerUnit: '1',
+    insUnits: 6,
+    unitsConflict: false,
+    baseRevisionId: null,
+    counts: {
+      features: { route: 3, box: 5, hhi: 0, joint: 0, mh: 0, cabinet: 1, ring: 0 },
+      routeLengthM: '120.500',
+    },
+    textLinkCounts: null,
+    diffCounts: null,
+    hasTiles: false,
+    errorCode: null,
+    createdById: null,
+    createdAt: NOW,
+    builtAt: NOW,
+    publishedAt: null,
+    publishedById: null,
+    rules: [],
+    placement: null,
+    installation: null,
+    boxTypes: null,
+    errorMessage: null,
+    log: null,
+    ...overrides,
+  } as DesignRevisionDetail;
+}
+
+/** Every method rejects unless the test gives it. */
+export function fakePublishApi(overrides: Partial<PublishApi> = {}): PublishApi {
+  return {
+    siteReadiness: refuse(),
+    publish: refuse(),
+    getRevision: refuse(),
+    problems: refuse(),
+    discard: refuse(),
+    ...overrides,
+  } as PublishApi;
 }
