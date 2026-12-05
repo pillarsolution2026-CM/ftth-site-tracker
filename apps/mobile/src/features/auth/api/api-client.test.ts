@@ -173,6 +173,26 @@ describe('auth api client', () => {
     });
   });
 
+  it('uploads a multipart form, and builds it again for the retry (ADR-074 part 5)', async () => {
+    const { api, fetchFn } = setup((url, init) => {
+      if (url.endsWith('/auth/refresh')) return json(200, NEW);
+      const auth = (init.headers as Record<string, string>).Authorization;
+      return auth === 'Bearer new-access' ? json(200, { ok: true }) : expired();
+    });
+    const buildForm = jest.fn(() => {
+      const form = new FormData();
+      form.append('name', 'a.dxf');
+      return form;
+    });
+    const answer = await api.upload('/files', { parse: (value: unknown) => value }, buildForm);
+    expect(answer).toEqual({ ok: true });
+    expect(buildForm).toHaveBeenCalledTimes(2);
+    const last = fetchFn.mock.calls[2]?.[1];
+    expect(last?.method).toBe('POST');
+    expect(last?.body).toBeInstanceOf(FormData);
+    expect((last?.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+  });
+
   it('logout clears local tokens even when the server call fails', async () => {
     const { api, storage } = setup(() => json(500, { code: 'INTERNAL', message: 'x' }));
     await api.logout();

@@ -1,0 +1,180 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { SiteDrawingsResponse } from '@ftth/shared';
+import { I18nProvider } from '../../../shared/i18n/I18nProvider';
+import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
+import { PickerUnavailableError } from '../../../shared/device/pick-file';
+import { ApiError } from '../../auth/api/api-client';
+import type { DrawingsApi } from '../api/drawings-api';
+import {
+  D1,
+  D2,
+  F1,
+  F2,
+  P1,
+  SITE1,
+  SITE2,
+  drawing,
+  fakeDrawingsApi,
+  fileDetail,
+  fileSummary,
+} from '../model/drawings-fixtures';
+import { DrawingsScreen } from './DrawingsScreen';
+
+const DATA: SiteDrawingsResponse = {
+  sites: [
+    { siteId: SITE1, name: 'Site A', drawings: [drawing()] },
+    { siteId: SITE2, name: 'Site B', drawings: [] },
+  ],
+  unassigned: [],
+};
+
+const PICKED = { name: 'b.dxf', size: 2048, mimeType: 'image/vnd.dxf', uri: 'file:///b.dxf' };
+
+function api(overrides: Partial<DrawingsApi> = {}): DrawingsApi {
+  return fakeDrawingsApi({
+    siteDrawings: jest.fn(async () => DATA),
+    listFiles: jest.fn(async () => ({ items: [fileSummary()] })),
+    ...overrides,
+  });
+}
+
+async function setup(drawingsApi: DrawingsApi, canWrite: boolean, pick = jest.fn()) {
+  await render(
+    <I18nProvider storage={new InMemoryLocaleStorage()}>
+      <DrawingsScreen
+        projectId={P1}
+        canWrite={canWrite}
+        api={drawingsApi}
+        onBack={jest.fn()}
+        pick={pick}
+      />
+    </I18nProvider>,
+  );
+}
+
+jest.setTimeout(30_000);
+
+describe('DrawingsScreen (ADR-074 part 5-A)', () => {
+  it('a PM uploads a new Secondary picked from the phone', async () => {
+    const upload = jest.fn(async () => fileSummary({ id: F2 }));
+    const drawingsApi = api({ upload });
+    const pick = jest.fn(async () => ({ file: PICKED }));
+    await setup(drawingsApi, true, pick);
+    expect(await screen.findByText('Site A')).toBeTruthy();
+    expect(screen.getByText('تمت المعالجة')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`drawings-upload-${SITE1}`));
+    // The site has its General: only a new Secondary or a version of it.
+    expect(screen.queryByTestId('upload-target-new-general')).toBeNull();
+    await fireEvent.press(screen.getByTestId('upload-target-new-secondary'));
+    await fireEvent.press(screen.getByTestId('upload-pick'));
+    await waitFor(() => expect(pick).toHaveBeenCalledWith(['dwg', 'dxf']));
+    await fireEvent.press(screen.getByTestId('upload-send'));
+    await waitFor(() =>
+      expect(upload).toHaveBeenCalledWith(
+        P1,
+        { siteId: SITE1, kind: 'secondary', target: 'new_drawing' },
+        PICKED,
+      ),
+    );
+    await waitFor(() => expect(drawingsApi.siteDrawings).toHaveBeenCalledTimes(2));
+  });
+
+  it('a new version keeps its drawing, and a refusal is shown in words', async () => {
+    const upload = jest.fn(async () => {
+      throw new ApiError('CONFLICT', 409, 'x', { reason: 'DRAWING_UNASSIGNED', drawingId: D1 });
+    });
+    await setup(
+      api({ upload }),
+      true,
+      jest.fn(async () => ({ file: PICKED })),
+    );
+    await fireEvent.press(await screen.findByTestId(`drawings-upload-${SITE1}`));
+    await fireEvent.press(screen.getByTestId(`upload-target-${D1}`));
+    await fireEvent.press(screen.getByTestId('upload-pick'));
+    await fireEvent.press(await screen.findByTestId('upload-send'));
+    await waitFor(() =>
+      expect(upload).toHaveBeenCalledWith(
+        P1,
+        { siteId: SITE1, kind: 'general', target: 'new_version', drawingId: D1 },
+        PICKED,
+      ),
+    );
+    expect(
+      await screen.findByText('هذه الرسمة غير مربوطة بموقع بعد. اربطها بموقع أولًا ثم ارفع.'),
+    ).toBeTruthy();
+  });
+
+  it('says when the file is not a drawing, or the app is too old to pick', async () => {
+    const pick = jest
+      .fn()
+      .mockResolvedValueOnce({ wrongType: 'photo.jpg' })
+      .mockRejectedValueOnce(new PickerUnavailableError());
+    await setup(api(), true, pick);
+    await fireEvent.press(await screen.findByTestId(`drawings-upload-${SITE2}`));
+    await fireEvent.press(screen.getByTestId('upload-pick'));
+    expect((await screen.findByTestId('upload-message')).props.children).toContain('photo.jpg');
+    await fireEvent.press(screen.getByTestId('upload-pick'));
+    expect(
+      await screen.findByText('نسخة التطبيق دي ما تقدرش تختار ملف. نزّل آخر نسخة APK.'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('upload-send').props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it('QC reads the result of a file but cannot upload, reprocess or withdraw', async () => {
+    const getFile = jest.fn(async () =>
+      fileDetail({
+        warnings: [{ code: 'UNSUPPORTED_ENTITY', count: 2, params: { entityType: 'HATCH' } }],
+      }),
+    );
+    await setup(api({ getFile }), false);
+    await fireEvent.press(await screen.findByTestId(`drawing-details-${D1}`));
+    expect(await screen.findByText(/تم تخطي نوع كيان غير مدعوم: HATCH/)).toBeTruthy();
+    expect(screen.queryByTestId(`drawings-upload-${SITE1}`)).toBeNull();
+    expect(screen.queryByTestId(`cad-reprocess-${F1}`)).toBeNull();
+    expect(screen.queryByTestId(`drawing-withdraw-${D1}`)).toBeNull();
+  });
+
+  it('shows why a file failed, and reprocesses it', async () => {
+    const reprocess = jest.fn(async () => fileSummary({ status: 'queued' }));
+    const getFile = jest.fn(async () =>
+      fileDetail({ status: 'failed', errorCode: 'DXF_UNREADABLE', counts: null }),
+    );
+    await setup(api({ getFile, reprocess }), true);
+    await fireEvent.press(await screen.findByTestId(`drawing-details-${D1}`));
+    expect(await screen.findByText('تعذّرت قراءة ملف DXF')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`cad-reprocess-${F1}`));
+    await waitFor(() => expect(reprocess).toHaveBeenCalledWith(P1, F1));
+  });
+
+  it('withdraws an unpublished drawing after the confirm, and words a refusal', async () => {
+    const withdraw = jest.fn(async () => {
+      throw new ApiError('CONFLICT', 409, 'x', { reason: 'DRAWING_PUBLISHED' });
+    });
+    await setup(api({ withdraw }), true);
+    await fireEvent.press(await screen.findByTestId(`drawing-withdraw-${D1}`));
+    await fireEvent.press(screen.getByTestId(`drawing-withdraw-yes-${D1}`));
+    await waitFor(() => expect(withdraw).toHaveBeenCalledWith(P1, D1));
+    expect(await screen.findByText('لا يمكن سحب هذه الرسمة لأنها نُشرت من قبل.')).toBeTruthy();
+  });
+
+  it('links a drawing from before sites to a site', async () => {
+    const assignSite = jest.fn(async () => null);
+    const old = drawing({
+      id: D2,
+      siteId: null,
+      siteName: null,
+      kind: 'secondary',
+      currentFileId: null,
+    });
+    await setup(
+      api({
+        siteDrawings: jest.fn(async () => ({ ...DATA, unassigned: [old] })),
+        assignSite,
+      }),
+      true,
+    );
+    await fireEvent.press(await screen.findByTestId(`link-site-${D2}-${SITE2}`));
+    await fireEvent.press(screen.getByTestId(`link-yes-${D2}`));
+    await waitFor(() => expect(assignSite).toHaveBeenCalledWith(P1, D2, SITE2));
+  });
+});

@@ -4767,5 +4767,14 @@
     "vatMissing": "Not entered yet: certificates cannot be issued without it",
     "importOnWeb": "The BOQ Excel import and the invoice and document templates use the website until the app can pick a file.",
     "showMore": "Show more ({count} lines)"
+  },
+  "mobileDrawings": {
+    "open": "Drawings",
+    "reading": "The server is reading the file; this page refreshes by itself.",
+    "details": "Reading result",
+    "hideDetails": "Hide result",
+    "hideLog": "Hide log",
+    "wrongType": "“{name}” is not a CAD drawing. Pick a .dwg or .dxf file.",
+    "updateApp": "This app version cannot pick files. Install the latest APK."
   }
 }

@@ -58,6 +58,17 @@ export interface AuthApi {
    * file comes back as ApiError with the body's `details` (e.g. `{ reason }` of a 409).
    */
   download(path: string): Promise<DownloadedFile>;
+  /**
+   * Authenticated multipart upload (ADR-074 part 5): POST of `form` (the file and any payload),
+   * the answer read with `schema`. Same one-time refresh on TOKEN_EXPIRED; the form is built again
+   * for the retry because a sent form cannot be sent twice.
+   */
+  upload<T>(
+    path: string,
+    schema: { parse(value: unknown): T },
+    buildForm: () => FormData,
+    method?: 'POST' | 'PUT',
+  ): Promise<T>;
 }
 
 export interface DownloadedFile {
@@ -73,16 +84,17 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
 
   async function send(
     path: string,
-    init: { method: HttpMethod; body?: unknown; accessToken?: string },
+    init: { method: HttpMethod; body?: unknown; form?: FormData; accessToken?: string },
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    // A multipart form sets its own Content-Type (with the boundary).
+    if (init.body !== undefined && !init.form) headers['Content-Type'] = 'application/json';
     if (init.accessToken) headers.Authorization = `Bearer ${init.accessToken}`;
     try {
       return await doFetch(`${baseUrl}${path}`, {
         method: init.method,
         headers,
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       });
     } catch {
       throw new ApiError('NETWORK', 0);
@@ -143,19 +155,25 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
   /** Authenticated request. On 401 TOKEN_EXPIRED, rotates the refresh token and retries exactly once. */
   async function authedResponse(
     path: string,
-    init: { method: HttpMethod; body?: unknown },
+    init: { method: HttpMethod; body?: unknown; buildForm?: () => FormData },
   ): Promise<Response> {
     const tokens = await storage.read();
     if (!tokens) throw new ApiError('TOKEN_INVALID', 401);
+    const { buildForm, ...rest } = init;
+    const sendWith = (accessToken: string) =>
+      send(
+        path,
+        buildForm ? { ...rest, form: buildForm(), accessToken } : { ...rest, accessToken },
+      );
 
-    const first = await send(path, { ...init, accessToken: tokens.accessToken });
+    const first = await sendWith(tokens.accessToken);
     if (first.status !== 401) return first;
 
     const firstError = await toError(first);
     if (firstError.code !== 'TOKEN_EXPIRED') throw firstError;
 
     const renewed = await refresh();
-    return send(path, { ...init, accessToken: renewed.accessToken });
+    return sendWith(renewed.accessToken);
   }
 
   async function authed<T>(
@@ -216,6 +234,10 @@ export function createAuthApi({ baseUrl, storage, fetchFn }: ApiClientOptions): 
       } catch {
         throw new ApiError('NETWORK', 0);
       }
+    },
+
+    async upload(path, schema, buildForm, method = 'POST') {
+      return parse(await authedResponse(path, { method, buildForm }), schema);
     },
 
     async refreshSession() {

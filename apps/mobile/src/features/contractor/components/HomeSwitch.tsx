@@ -12,6 +12,7 @@ export function HomeSwitch({
   onReviewProject,
   onFinanceProject,
   onTeamProject,
+  onDrawingsProject,
   onAdmin,
   portalApi,
   portalCache,
@@ -23,6 +24,7 @@ export function HomeSwitch({
   onFinanceProject?: (projectId: string) => void;
   /** «فريق المشروع» (ADR-074 part 3-A), offered to admins and PMs only. */
   onTeamProject?: (projectId: string) => void;
+  onDrawingsProject?: (projectId: string) => void;
   /** «الإدارة» (ADR-074 part 3), platform admin only. */
   onAdmin?: () => void;
   portalApi: PortalSource;
@@ -36,6 +38,7 @@ export function HomeSwitch({
       onReview={onReviewProject}
       onFinance={onFinanceProject}
       onTeam={onTeamProject}
+      onDrawings={onDrawingsProject}
       onAdmin={onAdmin}
     />
   );
