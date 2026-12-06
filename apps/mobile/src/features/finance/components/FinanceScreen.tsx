@@ -8,7 +8,7 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import {
-  financeProblemOf,
+  financeListProblemOf,
   statusTone,
   totalMoneyText,
   type FinanceProblem,
@@ -51,7 +51,7 @@ export function FinanceScreen({
       setItems((await api.listCertificates(projectId)).items);
       setProblem(null);
     } catch (error) {
-      setProblem(financeProblemOf(error));
+      setProblem(financeListProblemOf(error));
     } finally {
       setLoading(false);
     }
@@ -109,13 +109,21 @@ export function FinanceScreen({
         />
       ) : (
         <>
-          <Button
-            icon="plus"
-            label={t('certificates.new')}
-            onPress={onNewCertificate}
-            testID="finance-new"
-          />
-          {problem ? <ProblemCard problem={problem} onRetry={() => void load()} /> : null}
+          {problem?.kind === 'noContract' ? (
+            <Card testID="finance-no-contract">
+              <Text style={{ color: theme.muted }}>{t('mobileFinance.noContract')}</Text>
+            </Card>
+          ) : (
+            <Button
+              icon="plus"
+              label={t('certificates.new')}
+              onPress={onNewCertificate}
+              testID="finance-new"
+            />
+          )}
+          {problem && problem.kind !== 'noContract' ? (
+            <ProblemCard problem={problem} onRetry={() => void load()} />
+          ) : null}
           {!loading && items.length === 0 && problem === null ? (
             <Card testID="finance-empty">
               <Text style={{ color: theme.muted }}>{t('certificates.empty')}</Text>

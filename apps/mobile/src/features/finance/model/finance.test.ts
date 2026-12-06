@@ -5,6 +5,7 @@ import {
   buildScope,
   cabinetKey,
   elementName,
+  financeListProblemOf,
   financeProblemOf,
   issueBlocked,
   mayUseFinance,
@@ -47,6 +48,18 @@ describe('financeProblemOf', () => {
     ).toEqual({ kind: 'failed' });
     expect(financeProblemOf(new ApiError('NETWORK', 0))).toEqual({ kind: 'offline' });
     expect(financeProblemOf(new Error('x'))).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('financeListProblemOf', () => {
+  it('reads a 404 on a project list as «no work order under a contract yet»', () => {
+    expect(financeListProblemOf(new ApiError('NOT_FOUND', 404))).toEqual({ kind: 'noContract' });
+  });
+
+  it('keeps every other answer as financeProblemOf reads it', () => {
+    expect(financeListProblemOf(new ApiError('NETWORK', 0))).toEqual({ kind: 'offline' });
+    expect(financeListProblemOf(new ApiError('FORBIDDEN', 403))).toEqual({ kind: 'failed' });
+    expect(financeListProblemOf(new Error('x'))).toEqual({ kind: 'failed' });
   });
 });
 

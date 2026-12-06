@@ -80,6 +80,47 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     expect(await screen.findByTestId('finance-problem')).toBeTruthy();
   });
 
+  it('says the project has no contract yet instead of a failure (404 on the list)', async () => {
+    const api = fakeFinanceApi({
+      listCertificates: jest.fn(async () =>
+        Promise.reject(
+          new ApiError('NOT_FOUND', 404, 'The project has no work order under a contract'),
+        ),
+      ),
+    });
+    await setup(api);
+    expect(
+      await screen.findByText('المشروع ده مالوش أمر تكليف تحت عقد لسه، فمفيش مستخلصات.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('finance-problem')).toBeNull();
+    expect(screen.queryByTestId('finance-new')).toBeNull();
+  });
+
+  it('says the same in the contractor tab', async () => {
+    const api = fakeFinanceApi({
+      listCertificates: jest.fn(async () => ({ items: [] })),
+      listContractorCertificates: jest.fn(async () =>
+        Promise.reject(
+          new ApiError('NOT_FOUND', 404, 'The project has no work order under a contract'),
+        ),
+      ),
+    });
+    await setup(api);
+    await fireEvent.press(await screen.findByTestId('finance-tab-contractors'));
+    expect(
+      await screen.findByText('المشروع ده مالوش أمر تكليف تحت عقد لسه، فمفيش مستخلصات.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('finance-problem')).toBeNull();
+    expect(screen.queryByTestId('contractor-new')).toBeNull();
+  });
+
+  it('no longer sends the edited Word to the web (it is on the phone since ADR-074 5-D1)', async () => {
+    await setup(fakeFinanceApi({ listCertificates: jest.fn(async () => ({ items: [] })) }));
+    expect(
+      await screen.findByText('مستخلصات العميل والمقاولين وحصر أمر التكليف. محتاجين نت.'),
+    ).toBeTruthy();
+  });
+
   it('opens the takeoff of the only work order and warns above the work order', async () => {
     const api = fakeFinanceApi({
       listCertificates: jest.fn(async () => ({ items: [] })),

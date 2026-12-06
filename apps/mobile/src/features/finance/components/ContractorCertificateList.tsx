@@ -9,7 +9,7 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import { contractorErrorKey } from '../model/files';
-import { totalMoneyText } from '../model/finance';
+import { financeListProblemOf, totalMoneyText } from '../model/finance';
 import { MessageCard } from './ProblemCard';
 
 /** The contractor certificates of the project (ADR-074 part 2-B). */
@@ -28,19 +28,34 @@ export function ContractorCertificateList({
   const theme = useTheme();
   const [items, setItems] = useState<ContractorCertificateSummary[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
+  const [noContract, setNoContract] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setItems((await api.listContractorCertificates(projectId)).items);
       setError(null);
+      setNoContract(false);
     } catch (failure) {
-      setError(contractorErrorKey(failure));
+      // A 404 on the project's list: no work order under a contract yet, not a failure.
+      const none = financeListProblemOf(failure).kind === 'noContract';
+      setNoContract(none);
+      setError(none ? null : contractorErrorKey(failure));
     }
   }, [api, projectId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  if (noContract) {
+    return (
+      <View style={styles.wrap}>
+        <Card testID="contractor-no-contract">
+          <Text style={{ color: theme.muted }}>{t('mobileFinance.noContract')}</Text>
+        </Card>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrap}>
