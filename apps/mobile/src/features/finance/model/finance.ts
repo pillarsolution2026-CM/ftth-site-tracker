@@ -80,6 +80,8 @@ export function elementName(
 export type FinanceProblem =
   | { kind: 'offline' }
   | { kind: 'failed' }
+  /** The project has no work order under a contract yet: nothing to list, not a failure. */
+  | { kind: 'noContract' }
   | { kind: 'conflict'; reason: CertificateConflictReason };
 
 /** A failed call: the 409 `details.reason` of the certificate rules, offline, or anything else. */
@@ -96,6 +98,18 @@ export function financeProblemOf(error: unknown): FinanceProblem {
     }
   }
   return { kind: 'failed' };
+}
+
+/**
+ * A failed project list (client or contractor certificates). The project itself passed the
+ * server's access check, so a 404 there means it has no work order under a contract yet
+ * (`contextOf` in the API): the screen says so instead of «حصلت مشكلة».
+ */
+export function financeListProblemOf(error: unknown): FinanceProblem {
+  if (error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND') {
+    return { kind: 'noContract' };
+  }
+  return financeProblemOf(error);
 }
 
 // ---------- checks before issue ----------
