@@ -16,6 +16,7 @@ import {
 } from '@ftth/shared';
 import { ltr, type MessageKey } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
+import { dateOrAsTyped } from '../../../shared/model/typed-input';
 
 /** A message key with the figures it needs. */
 export interface Msg {
@@ -209,7 +210,7 @@ export function validatePriceForm(
   | { ok: true; payload: { effectiveFrom: string; unitPrice: string } }
   | { ok: false; errors: PriceFormErrors } {
   const errors: PriceFormErrors = {};
-  const date = values.effectiveFrom.trim();
+  const date = dateOrAsTyped(values.effectiveFrom);
   const latest = latestPrice(line)?.effectiveFrom ?? '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     errors.effectiveFrom = msg('contractors.validation.date');

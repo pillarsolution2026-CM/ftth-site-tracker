@@ -14,6 +14,7 @@ import {
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
+import { cleanWholeNumberInput, dateOrAsTyped } from '../../../shared/model/typed-input';
 
 // ---------- the header (the web's contract-forms) ----------
 
@@ -61,7 +62,8 @@ type HeaderPayload = Omit<CreateContractRequest, 'currency'>;
 
 function headerParts(values: ContractFormValues) {
   const errors: ContractFormErrors = {};
-  const days = values.durationDays.trim();
+  const days = cleanWholeNumberInput(values.durationDays);
+  const startsOn = dateOrAsTyped(values.startsOn);
   let durationDays: number | null = null;
   if (days !== '') {
     if (/^\d{1,5}$/.test(days)) durationDays = Number(days);
@@ -72,7 +74,7 @@ function headerParts(values: ContractFormValues) {
     number: values.number.trim(),
     name: values.name.trim(),
     client: values.client.trim(),
-    startsOn: values.startsOn.trim() === '' ? null : values.startsOn.trim(),
+    startsOn: startsOn === '' ? null : startsOn,
     durationDays,
     vatPercent: vat === '' ? null : vat,
     notes: values.notes.trim() === '' ? null : values.notes.trim(),

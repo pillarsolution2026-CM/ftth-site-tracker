@@ -609,9 +609,11 @@ describe('supervisor field flow', () => {
       });
       expect(disabled('wizard-next')).toBe(true);
       await act(async () => {
-        fireEvent.changeText(screen.getByTestId('work-date-input'), '2026-10-20');
+        // Typed on an iPhone in an Arabic page: a hidden direction mark and Arabic digits.
+        fireEvent.changeText(screen.getByTestId('work-date-input'), '‎٢٠٢٦-١٠-٢٠');
       });
       expect(screen.queryByTestId('work-date-invalid')).toBeNull();
+      expect(screen.getByTestId('work-date-input').props.value).toBe('2026-10-20');
       expect(screen.getByText(t('field.update.workDate.dropped'))).toBeTruthy();
       // شركة الأمل is registered from 25 Oct: not offered on the 20th. The other one and the
       // company itself stay.
