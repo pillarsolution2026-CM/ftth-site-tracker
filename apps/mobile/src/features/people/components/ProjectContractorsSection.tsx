@@ -11,6 +11,7 @@ import {
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
+import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { todayInCairo } from '../../finance/model/finance';
@@ -215,14 +216,13 @@ export function ProjectContractorsSection({
         ) : null}
         {mine === 'price' ? (
           <View style={styles.form}>
-            <TextField
+            <DateField
               label={t('contractors.line.effectiveFrom', { code: line.code })}
               value={price.effectiveFrom}
-              onChangeText={(effectiveFrom) => setPrice({ ...price, effectiveFrom })}
+              onChange={(effectiveFrom) => setPrice({ ...price, effectiveFrom })}
               error={
                 priceErrors.effectiveFrom ? translateMsg(t, priceErrors.effectiveFrom) : undefined
               }
-              ltr
               testID={`line-price-date-${line.id}`}
             />
             <TextField
@@ -330,11 +330,10 @@ export function ProjectContractorsSection({
               );
             })}
           </View>
-          <TextField
+          <DateField
             label={t('contractors.register.date')}
             value={target.registeredOn}
-            onChangeText={(registeredOn) => setTarget({ ...target, registeredOn })}
-            ltr
+            onChange={(registeredOn) => setTarget({ ...target, registeredOn })}
             testID="import-registered-on"
           />
           {chosen ? null : (

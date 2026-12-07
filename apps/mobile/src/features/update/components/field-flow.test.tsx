@@ -22,6 +22,7 @@ import { localSchema } from '../../sync/db/schema';
 import { FieldProvider, type FieldDeps } from '../../sync/hooks/FieldProvider';
 import type { CapturedPhoto, UpdateTarget } from '../model/update-wizard';
 import { UpdateWizardScreen, type UpdateWizardDeps } from './UpdateWizardScreen';
+import { pickDate, shownDate } from '../../../shared/ui/date-field-testing';
 
 /**
  * The supervisor's flow on the real components and the real local database (LokiJS adapter of
@@ -594,33 +595,27 @@ describe('supervisor field flow', () => {
     it('picks an earlier work date, hides a contractor not yet registered then, and sends the date (ADR-057)', async () => {
       const { api, goOnline } = await openWork();
       // Today in Cairo (the clock says 30 Oct, 10:31 in Cairo); no later day.
-      expect(screen.getByTestId('work-date-input').props.value).toBe('2026-10-30');
+      expect(shownDate('work-date-input')).toBe('2026-10-30');
       expect(disabled('work-date-next')).toBe(true);
+      // No later day can be picked: the years stop at this one and a later day stays today.
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('work-date-input-year'));
+      });
+      expect(screen.queryByTestId('work-date-input-year-2027')).toBeNull();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('work-date-input-year-2026'));
+      });
       // A contractor line on today, then a day before his registration: the line goes, with a notice.
       await press(`work-C-01-${CONTRACTOR_A}-+1`);
-      await act(async () => {
-        fireEvent.changeText(screen.getByTestId('work-date-input'), '2026-11-02');
-      });
-      expect(screen.getByTestId('work-date-invalid')).toBeTruthy();
-      // An invalid or future date blocks the step until it is fixed.
-      expect(disabled('wizard-next')).toBe(true);
-      await act(async () => {
-        fireEvent.changeText(screen.getByTestId('work-date-input'), '2026-10-3');
-      });
-      expect(disabled('wizard-next')).toBe(true);
-      await act(async () => {
-        // Typed on an iPhone in an Arabic page: a hidden direction mark and Arabic digits.
-        fireEvent.changeText(screen.getByTestId('work-date-input'), '‎٢٠٢٦-١٠-٢٠');
-      });
-      expect(screen.queryByTestId('work-date-invalid')).toBeNull();
-      expect(screen.getByTestId('work-date-input').props.value).toBe('2026-10-20');
+      await pickDate('work-date-input', '2026-10-20');
+      expect(shownDate('work-date-input')).toBe('2026-10-20');
       expect(screen.getByText(t('field.update.workDate.dropped'))).toBeTruthy();
       // شركة الأمل is registered from 25 Oct: not offered on the 20th. The other one and the
       // company itself stay.
       expect(screen.queryByTestId(`work-C-01-${CONTRACTOR_A}`)).toBeNull();
       expect(screen.getByTestId(`work-C-01-${CONTRACTOR_B}`)).toBeTruthy();
       await press('work-date-previous');
-      expect(screen.getByTestId('work-date-input').props.value).toBe('2026-10-19');
+      expect(shownDate('work-date-input')).toBe('2026-10-19');
       await press('work-C-01-self-+1');
       await finish();
       await waitFor(() => expect(screen.getAllByText(/لم يُرسل/).length).toBeGreaterThan(0));

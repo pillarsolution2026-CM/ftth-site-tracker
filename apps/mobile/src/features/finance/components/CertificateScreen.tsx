@@ -5,6 +5,7 @@ import { compareExact, type Certificate } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill, SectionTitle } from '../../../shared/ui/Card';
+import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
@@ -345,14 +346,13 @@ function DraftActions({
   return (
     <Card testID="certificate-draft-actions">
       <SectionTitle>{t('certificates.actions')}</SectionTitle>
-      <TextField
+      <DateField
         label={t('certificates.issueDate')}
         value={issueDate}
-        onChangeText={(text) => {
+        onChange={(text) => {
           setIssueDate(text);
           setDateError(false);
         }}
-        ltr
         error={dateError ? t('mobileFinance.dateInvalid') : undefined}
         testID="certificate-issue-date"
       />
@@ -447,11 +447,10 @@ function ApprovalSection({
     <Card testID="certificate-approval">
       <SectionTitle>{t('certificates.approval.title')}</SectionTitle>
       <Text style={{ color: theme.muted }}>{t('certificates.approval.hint')}</Text>
-      <TextField
+      <DateField
         label={t('certificates.approval.date')}
         value={form.approvedOn}
-        onChangeText={(approvedOn) => setForm((current) => ({ ...current, approvedOn }))}
-        ltr
+        onChange={(approvedOn) => setForm((current) => ({ ...current, approvedOn }))}
         error={dateError ? t('mobileFinance.dateInvalid') : undefined}
         testID="certificate-approval-date"
       />

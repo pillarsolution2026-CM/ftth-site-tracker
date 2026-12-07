@@ -21,6 +21,7 @@ import { ProjectContractorsSection } from './ProjectContractorsSection';
 import type { pickFile } from '../../../shared/device/pick-file';
 import type { ImportApi } from '../../excel-import/api/import-api';
 import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
+import { pickDate } from '../../../shared/ui/date-field-testing';
 
 async function renderAdmin(contractorsApi: ContractorsApi) {
   await render(
@@ -143,7 +144,7 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
     await waitFor(() => expect(updateLineQuantity).toHaveBeenCalledWith(P1, R1, L1, '60'));
 
     await fireEvent.press(await screen.findByTestId(`line-price-${L1}`));
-    await fireEvent.changeText(screen.getByTestId(`line-price-date-${L1}`), '2026-12-05');
+    await pickDate(`line-price-date-${L1}`, '2026-12-05');
     await fireEvent.changeText(screen.getByTestId(`line-price-input-${L1}`), '85');
     await fireEvent.press(screen.getByTestId(`line-price-save-${L1}`));
     await waitFor(() =>
@@ -241,7 +242,7 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
     ).toBe(true);
     expect(screen.getByTestId('import-pick').props.accessibilityState?.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId(`import-contractor-${L2}`));
-    await fireEvent.changeText(screen.getByTestId('import-registered-on'), '2026-12-01');
+    await pickDate('import-registered-on', '2026-12-01');
     await fireEvent.press(screen.getByTestId('import-pick'));
     await waitFor(() => expect(previewContractor).toHaveBeenCalled());
     expect(previewContractor).toHaveBeenCalledWith(P1, XLSX, {
