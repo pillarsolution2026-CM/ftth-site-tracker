@@ -17,6 +17,7 @@ import {
 } from '@ftth/shared';
 import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { isZeroQuantity } from '../../../shared/model/quantity';
+import { cleanDateInput } from '../../../shared/model/typed-input';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { IconBadge, Pill } from '../../../shared/ui/Card';
@@ -957,11 +958,11 @@ function WorkDateBar({
   }, [workDate]);
   const typed = (value: string) => {
     setText(value);
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && shiftDay(value, 0) === value;
-    const bad = !valid || value > today;
+    const day = cleanDateInput(value, { shortParts: false });
+    const bad = day === null || day > today;
     setInvalid(bad);
     onInvalid(bad);
-    if (!bad && value !== workDate) onPick(value);
+    if (day !== null && !bad && day !== workDate) onPick(day);
   };
   return (
     <View

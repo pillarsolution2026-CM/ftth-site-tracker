@@ -132,3 +132,34 @@ describe('contract rules (ADR-074 part 4, same as the web)', () => {
     expect(contractErrorKey(new ApiError('NETWORK', 0))).toBe('errors.NETWORK');
   });
 });
+
+describe('contract header typed on an iPhone', () => {
+  const base = {
+    ...EMPTY_CONTRACT_FORM,
+    number: 'TR-1',
+    name: 'N',
+    client: 'C',
+    currency: 'egp',
+  };
+
+  it('takes a date with a hidden direction mark, Arabic digits or slashes', () => {
+    for (const startsOn of ['\u200E2026-12-06', '٢٠٢٦-١٢-٠٦', '2026/12/06', '2026–12–6']) {
+      const result = validateCreateContract({ ...base, startsOn });
+      expect(result).toMatchObject({ ok: true, payload: { startsOn: '2026-12-06' } });
+    }
+  });
+
+  it('takes the duration in Arabic digits', () => {
+    expect(validateCreateContract({ ...base, durationDays: '٣٦٥' })).toMatchObject({
+      ok: true,
+      payload: { durationDays: 365 },
+    });
+  });
+
+  it('still refuses a day-first date', () => {
+    expect(validateCreateContract({ ...base, startsOn: '06/12/2026' })).toMatchObject({
+      ok: false,
+      errors: { startsOn: 'validation.date' },
+    });
+  });
+});
