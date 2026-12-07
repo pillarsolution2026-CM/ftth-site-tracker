@@ -3125,8 +3125,10 @@
       "performerSelf": "La société elle-même",
       "performerWholeLine": "Toute la ligne",
       "performerScope": "Périmètre : {scope}",
-      "performerLeft": "Reste {left}",
-      "performerExceeded": "La quantité dépasse le reste du sous-traitant {name} : {left} — unité : {unit}. L’administrateur doit d’abord augmenter sa quantité.",
+      "performerLeft": "Reste {left} {unit}",
+      "performerExceeded": "La quantité dépasse le reste du sous-traitant {name} : {left} {unit}. L’administrateur doit d’abord augmenter sa quantité.",
+      "performerLeftQuantity": "Reste {left}",
+      "performerExceededQuantity": "La quantité dépasse le reste du sous-traitant {name} : {left} — unité : {unit}. L’administrateur doit d’abord augmenter sa quantité.",
       "groups": {
         "planning": "Planification",
         "up": "Retour",

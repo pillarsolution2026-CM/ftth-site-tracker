@@ -3125,8 +3125,10 @@
       "performerSelf": "الشركة نفسها",
       "performerWholeLine": "البند كله",
       "performerScope": "نطاق الشغل: {scope}",
-      "performerLeft": "المتبقي {left}",
-      "performerExceeded": "الكمية أكبر من المتبقي للمقاول {name}: المتبقي {left} — الوحدة: {unit}. على المدير رفع كمية المقاول أولًا.",
+      "performerLeft": "المتبقي {left} {unit}",
+      "performerExceeded": "الكمية أكبر من المتبقي للمقاول {name}: المتبقي {left} {unit}. على المدير رفع كمية المقاول أولًا.",
+      "performerLeftQuantity": "المتبقي {left}",
+      "performerExceededQuantity": "الكمية أكبر من المتبقي للمقاول {name}: المتبقي {left} — الوحدة: {unit}. على المدير رفع كمية المقاول أولًا.",
       "groups": {
         "planning": "التخطيط",
         "up": "رجوع",

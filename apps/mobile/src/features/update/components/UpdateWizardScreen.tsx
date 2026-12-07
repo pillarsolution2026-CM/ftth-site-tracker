@@ -457,7 +457,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                 style={{ color: theme.danger }}
                 testID={`contractor-exceeded-${overrun.contractor.contractorLineId}`}
               >
-                {t('field.update.performerExceeded', {
+                {t('field.update.performerExceededQuantity', {
                   name: overrun.contractor.contractorName,
                   left: ltr(overrun.left),
                   unit: unitText(items.find((item) => item.id === overrun.itemId)?.unit),
@@ -595,7 +595,7 @@ function WorkItemCard({
           contractor.scope === null
             ? t('field.update.performerWholeLine')
             : t('field.update.performerScope', { scope: contractor.scope })
-        } · ${t('field.update.performerLeft', {
+        } · ${t('field.update.performerLeftQuantity', {
           left: ltr(contractorLeft(contractor, unsyncedByContractorLine)),
         })}`,
       })),

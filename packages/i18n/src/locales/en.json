@@ -3125,8 +3125,10 @@
       "performerSelf": "The company itself",
       "performerWholeLine": "Whole line",
       "performerScope": "Scope: {scope}",
-      "performerLeft": "Left {left}",
-      "performerExceeded": "The quantity is above what is left of contractor {name}: {left} left — unit: {unit}. The admin must raise the contractor quantity first.",
+      "performerLeft": "Left {left} {unit}",
+      "performerExceeded": "The quantity is above what is left of contractor {name}: {left} {unit} left. The admin must raise the contractor quantity first.",
+      "performerLeftQuantity": "Left {left}",
+      "performerExceededQuantity": "The quantity is above what is left of contractor {name}: {left} left — unit: {unit}. The admin must raise the contractor quantity first.",
       "groups": {
         "planning": "Planning",
         "up": "Back",
