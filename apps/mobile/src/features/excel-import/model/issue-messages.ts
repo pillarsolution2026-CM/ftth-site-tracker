@@ -1,4 +1,4 @@
-import type { MessageKey } from '@ftth/i18n';
+import { ltr, type MessageKey } from '@ftth/i18n';
 import {
   QUANTITY_MAX_DECIMALS,
   UNIT_PRICE_MAX_DECIMALS,
@@ -10,6 +10,20 @@ import {
 } from '@ftth/shared';
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
+
+/**
+ * The other rows as a list that cannot be read as one number: the server joins them with a
+ * bare comma («193,199» looked like a hundred ninety-three thousand). Each row is isolated
+ * left-to-right and separated by «، » (owner trial 2026-12-07).
+ */
+export function rowList(value: string): string {
+  return value
+    .split(',')
+    .map((row) => row.trim())
+    .filter((row) => row !== '')
+    .map((row) => ltr(row))
+    .join('، ');
+}
 
 function isWorkType(value: string): value is WorkType {
   return (WORK_TYPES as readonly string[]).includes(value);
@@ -37,6 +51,9 @@ function paramsOf(issue: Issue, t: Translate): Record<string, string | number> {
     // The server always sends `max` with TOO_MANY_DECIMALS; this only covers older responses.
     max: issue.field === 'unitPrice' ? UNIT_PRICE_MAX_DECIMALS : QUANTITY_MAX_DECIMALS,
     ...issue.params,
+    ...(typeof issue.params?.otherRows === 'string'
+      ? { otherRows: rowList(issue.params.otherRows) }
+      : {}),
     // A whole line has no scope text: say so instead of leaving a gap.
     ...(issue.code === 'QUANTITY_EXCEEDS_WORK_ORDER' ||
     issue.code === 'LINE_ALREADY_ASSIGNED' ||

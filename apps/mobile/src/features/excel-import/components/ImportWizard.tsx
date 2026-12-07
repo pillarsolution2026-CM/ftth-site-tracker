@@ -193,13 +193,32 @@ export function ImportWizard(props: ImportWizardProps) {
         </View>
         <Text style={{ color: theme.text }}>{row.raw.description ?? '—'}</Text>
         {row.kind !== 'heading' ? (
-          <Text style={{ color: theme.muted }}>
-            {row.raw.unit ?? '—'}
-            {contractor ? ` · ${row.scope ?? t('contractors.scope.whole')}` : ''} ·{' '}
-            {t('items.quantity')}: {ltr(row.raw.quantity ?? '—')} · {t('items.unitPrice')}:{' '}
-            {ltr(row.raw.unitPrice ?? '—')}
-            {row.amount !== null ? ` · ${t('items.amount')}: ${ltr(row.amount)}` : ''}
-          </Text>
+          // One fact per line (owner trial 2026-12-07): a Latin unit such as
+          // «BULDING (1 to 8 unit/flat per building)» mixed with Arabic labels and numbers in one
+          // sentence was shuffled by the iPhone. Each value is isolated left-to-right.
+          <View style={styles.facts} testID={`import-row-facts-${String(row.rowNumber)}`}>
+            <Text style={{ color: theme.muted }}>
+              {t('items.unit')}: {ltr(row.raw.unit ?? '—')}
+            </Text>
+            {contractor ? (
+              <Text style={{ color: theme.muted }}>
+                {t('contractors.scope.label')}: {row.scope ?? t('contractors.scope.whole')}
+              </Text>
+            ) : null}
+            <View style={styles.line}>
+              <Text style={{ color: theme.muted }}>
+                {t('items.quantity')}: {ltr(row.raw.quantity ?? '—')}
+              </Text>
+              <Text style={{ color: theme.muted }}>
+                {t('items.unitPrice')}: {ltr(row.raw.unitPrice ?? '—')}
+              </Text>
+              {row.amount !== null ? (
+                <Text style={{ color: theme.muted }}>
+                  {t('items.amount')}: {ltr(row.amount)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
         ) : null}
         {row.issues.map((issue, index) => (
           <Text
@@ -552,5 +571,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   field: { gap: 2, marginTop: spacing.xs },
   row: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
+  facts: { gap: 2 },
   ltr: { writingDirection: 'ltr' },
 });

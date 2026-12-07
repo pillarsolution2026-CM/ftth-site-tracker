@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { ltr, translate } from '@ftth/i18n';
+import type { MessageKey } from '@ftth/i18n';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
@@ -14,6 +16,8 @@ import { fakeContractorsApi } from '../model/contractor-fixtures';
 import { fakePeopleApi } from '../model/test-fixtures';
 import { AdminScreen } from './AdminScreen';
 import { ContractScreen } from './ContractScreen';
+
+const tr = (key: MessageKey) => translate('ar', key);
 import type { pickFile } from '../../../shared/device/pick-file';
 import type { ImportApi } from '../../excel-import/api/import-api';
 import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
@@ -204,6 +208,11 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     expect(previewContract).toHaveBeenCalledWith(K1, XLSX, {});
     expect(screen.getByTestId('import-commit').props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId('import-blockers')).toBeTruthy();
+    // Unit, quantity, price and value each on their own text, never one mixed sentence.
+    const facts = screen.getByTestId('import-row-facts-4');
+    expect(within(facts).getByText(`${tr('items.unit')}: ${ltr('m')}`)).toBeTruthy();
+    expect(within(facts).getByText(new RegExp(`^${tr('items.quantity')}: `))).toBeTruthy();
+    expect(within(facts).getByText(new RegExp(`^${tr('items.unitPrice')}: `))).toBeTruthy();
     await fireEvent(screen.getByTestId('import-row-include-5'), 'valueChange', false);
     await fireEvent.press(screen.getByTestId('import-dup-C3-keep'));
     expect(screen.queryByTestId('import-blockers')).toBeNull();
