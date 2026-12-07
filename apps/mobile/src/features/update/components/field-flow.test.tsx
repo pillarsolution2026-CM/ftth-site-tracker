@@ -1052,6 +1052,8 @@ describe('supervisor field flow', () => {
       await press('group-main-حفر');
       await press('work-D-02-self-+10');
       expect(screen.getByTestId('entered-D-02')).toBeTruthy();
+      // The unit once on its own line in the item card (owner trial 2026-12-07).
+      expect(screen.getByTestId('unit-D-02')).toBeTruthy();
       await press('group-back');
       expect(
         screen.getByText(new RegExp(t('field.update.groups.enteredLines', { count: ltr('1') }))),

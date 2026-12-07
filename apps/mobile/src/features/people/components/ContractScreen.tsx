@@ -7,12 +7,13 @@ import {
   type ContractItem,
   type ContractItemInput,
 } from '@ftth/shared';
-import type { MessageKey } from '@ftth/i18n';
+import { ltr, type MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
+import { unitText } from '../../../shared/model/unit-text';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import { pickFile } from '../../../shared/device/pick-file';
 import type { ImportApi } from '../../excel-import/api/import-api';
@@ -47,6 +48,7 @@ import {
 import { BoqLineForm } from './BoqLineForm';
 import { ContractHeaderForm } from './ContractHeaderForm';
 import { GroupForm } from './GroupForm';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const PAGE = 40;
 const money = (value: string | null, places = 2) =>
@@ -297,12 +299,25 @@ export function ContractScreen({
         {item.kind === 'item' ? (
           <>
             <Text style={{ color: theme.text }}>{item.description}</Text>
-            <Text style={{ color: theme.muted }}>
-              {t('admin.contracts.boq.quantity')}: <Text style={styles.ltr}>{item.quantity}</Text>{' '}
-              {item.unit} · {t('items.unitPrice')}:{' '}
-              <Text style={styles.ltr}>{money(item.unitPrice)}</Text> · {t('items.amount')}:{' '}
-              <Text style={styles.ltr}>{money(item.amount)}</Text>
-            </Text>
+            {/* One fact per text, the unit on its own line (owner trial 2026-12-07): a Latin unit
+                such as «BULDING (1 to 8 unit/flat per building)» right after a number was read as
+                «1 to 150» on the iPhone. */}
+            <View style={styles.facts} testID={`boq-line-facts-${item.id}`}>
+              <Text style={{ color: theme.muted }}>
+                {t('items.unit')}: {unitText(item.unit)}
+              </Text>
+              <View style={styles.row}>
+                <Text style={{ color: theme.muted }}>
+                  {t('admin.contracts.boq.quantity')}: {ltr(item.quantity ?? '—')}
+                </Text>
+                <Text style={{ color: theme.muted }}>
+                  {t('items.unitPrice')}: {ltr(money(item.unitPrice))}
+                </Text>
+                <Text style={{ color: theme.muted }}>
+                  {t('items.amount')}: {ltr(money(item.amount))}
+                </Text>
+              </View>
+            </View>
             <Text style={{ color: theme.muted }}>
               {t('items.workType')}:{' '}
               {item.workType ? t(`items.workTypes.${item.workType}`) : t('items.workTypeNone')}
@@ -680,7 +695,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
   line: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
+  facts: { gap: 2 },
   form: { gap: spacing.sm },
 });

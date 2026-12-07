@@ -29,11 +29,14 @@ import {
   hasWarnings,
   isDraftApplied,
   mappingProblems,
+  parseHeaderRow,
   previewOptionsFromDraft,
   wizardReducer,
   type WizardState,
 } from '../model/import-wizard';
-import { fileIssueText, invalidReasonText, rowIssueText } from '../model/issue-messages';
+import { fileIssueText, invalidReasonText, rowIssueText, rowList } from '../model/issue-messages';
+import { unitText } from '../../../shared/model/unit-text';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const ROW_FILTERS = ['all', 'errors', 'warnings', 'excluded'] as const;
 type RowFilter = (typeof ROW_FILTERS)[number];
@@ -198,7 +201,7 @@ export function ImportWizard(props: ImportWizardProps) {
           // sentence was shuffled by the iPhone. Each value is isolated left-to-right.
           <View style={styles.facts} testID={`import-row-facts-${String(row.rowNumber)}`}>
             <Text style={{ color: theme.muted }}>
-              {t('items.unit')}: {ltr(row.raw.unit ?? '—')}
+              {t('items.unit')}: {unitText(row.raw.unit)}
             </Text>
             {contractor ? (
               <Text style={{ color: theme.muted }}>
@@ -299,13 +302,9 @@ export function ImportWizard(props: ImportWizardProps) {
             <TextField
               label={t('import.mapping.headerRow')}
               value={draft.headerRow === null ? '' : String(draft.headerRow)}
-              onChangeText={(text) => {
-                const parsed = Number.parseInt(text, 10);
-                dispatch({
-                  type: 'setHeaderRow',
-                  headerRow: Number.isInteger(parsed) && parsed >= 1 ? parsed : null,
-                });
-              }}
+              onChangeText={(text) =>
+                dispatch({ type: 'setHeaderRow', headerRow: parseHeaderRow(text) })
+              }
               keyboardType="number-pad"
               ltr
               testID="import-header-row"
@@ -403,7 +402,7 @@ export function ImportWizard(props: ImportWizardProps) {
                 <View key={duplicate.code} style={[styles.row, { borderColor: theme.border }]}>
                   <Text style={{ color: theme.text, fontWeight: '700' }}>
                     {ltr(duplicate.code)} —{' '}
-                    {t('import.duplicates.rows', { rows: duplicate.rowNumbers.join(', ') })}
+                    {t('import.duplicates.rows', { rows: rowList(duplicate.rowNumbers.join(',')) })}
                   </Text>
                   {selection.unresolvedDuplicates.includes(duplicate.code) ? (
                     <Text style={{ color: theme.warning }}>
@@ -572,5 +571,5 @@ const styles = StyleSheet.create({
   field: { gap: 2, marginTop: spacing.xs },
   row: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
   facts: { gap: 2 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

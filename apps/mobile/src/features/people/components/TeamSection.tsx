@@ -16,6 +16,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import type { PeopleApi } from '../api/people-api';
 import { assignableUsers, matchesSearch, peopleErrorKey, sortAssignments } from '../model/people';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * «فريق المشروع» (ADR-074 part 3-A), platform admin only: who holds which role on the project,
@@ -227,6 +228,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
   confirm: { gap: spacing.sm },
 });

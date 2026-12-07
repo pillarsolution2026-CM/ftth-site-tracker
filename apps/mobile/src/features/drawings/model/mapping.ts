@@ -23,6 +23,7 @@ import {
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
+import { cleanWholeNumberInput } from '../../../shared/model/typed-input';
 
 /**
  * The layer mapping on the phone (ADR-074 part 5-C1), the web's rules in a smaller form: what each
@@ -82,7 +83,7 @@ export function targetLabelKey(target: MappingTarget): MessageKey {
 export type EpsgParse = { ok: true; value: number } | { ok: false; error: MessageKey };
 
 export function parseEpsg(text: string): EpsgParse {
-  const trimmed = text.trim();
+  const trimmed = cleanWholeNumberInput(text);
   if (trimmed === '') return { ok: false, error: 'mapping.crs.epsgRequired' };
   if (!/^\d{1,6}$/.test(trimmed)) return { ok: false, error: 'mapping.crs.epsgUnsupported' };
   const value = Number(trimmed);
@@ -107,7 +108,7 @@ const WAYS_TEXT = /^[1-9]\d{0,2}$/;
 
 /** Ways as a number; null when empty or not a whole number 1…288. */
 export function parseWays(text: string): number | null {
-  const value = text.trim();
+  const value = cleanWholeNumberInput(text);
   if (!WAYS_TEXT.test(value)) return null;
   const ways = Number(value);
   return ways <= MAX_BUNDLE_WAYS ? ways : null;

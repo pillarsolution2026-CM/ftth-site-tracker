@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { translate } from '@ftth/i18n';
+import { unitText } from '../../../shared/model/unit-text';
 import type { Certificate } from '@ftth/shared';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
@@ -50,7 +52,9 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     });
     await setup(api);
     expect(await screen.findByText('188.100')).toBeTruthy();
-    expect(screen.getByTestId('certificate-line-1.1')).toBeTruthy();
+    const line = within(screen.getByTestId('certificate-line-1.1'));
+    // The unit on its own line, never right after the quantity (owner trial 2026-12-07).
+    expect(line.getByText(`${translate('ar', 'items.unit')}: ${unitText('m')}`)).toBeTruthy();
     await pickDate('certificate-issue-date', '2026-12-03');
     await fireEvent.press(screen.getByTestId('certificate-issue'));
     await waitFor(() =>

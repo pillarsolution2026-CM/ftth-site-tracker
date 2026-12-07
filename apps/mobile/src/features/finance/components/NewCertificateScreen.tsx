@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { CERTIFICATE_PARTS, type Certificate, type CertificateOptionsResponse } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
 import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
+import { unitText } from '../../../shared/model/unit-text';
 import type { FinanceApi } from '../api/finance-api';
 import {
   EMPTY_SCOPE_DRAFT,
@@ -263,7 +265,7 @@ export function NewCertificateScreen({
               return (
                 <TextField
                   key={cut.workOrderItemId}
-                  label={`${cut.code} — ${cut.description} · ${t('certificates.picker.cutOpen')} ${cut.open} ${cut.unit}`}
+                  label={`${ltr(cut.code)} — ${cut.description}\n${t('certificates.picker.cutOpen')}: ${ltr(cut.open)} · ${t('items.unit')}: ${unitText(cut.unit)}`}
                   value={draft.cuts[cut.workOrderItemId] ?? ''}
                   onChangeText={(text) => {
                     setPickError(null);

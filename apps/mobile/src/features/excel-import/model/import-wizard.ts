@@ -13,6 +13,7 @@ import {
   type WorkOrderImportPreviewResponse,
 } from '@ftth/shared';
 import { sumDecimals } from './decimals';
+import { cleanWholeNumberInput } from '../../../shared/model/typed-input';
 
 /**
  * Import wizard state machine (pure), the web's rules for the two imports the phone does
@@ -334,4 +335,15 @@ export function buildContractorCommitPayload(
     excludedRowNumbers: [...selection.excluded].sort((a, b) => a - b),
     target,
   };
+}
+
+/**
+ * The header row as typed: Arabic digits and hidden marks an iPhone keyboard may add are read
+ * (owner trial 2026-12-07); null while empty or not a whole number from 1.
+ */
+export function parseHeaderRow(text: string): number | null {
+  const digits = cleanWholeNumberInput(text);
+  if (!/^\d{1,6}$/.test(digits)) return null;
+  const row = Number(digits);
+  return row >= 1 ? row : null;
 }

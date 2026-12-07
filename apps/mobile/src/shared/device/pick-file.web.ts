@@ -19,13 +19,27 @@ export function hasExtension(name: string, extensions: readonly string[]): boole
   return extensions.some((extension) => lower.endsWith(`.${extension.toLowerCase()}`));
 }
 
+/** File types Safari on the iPhone maps to a kind it knows. */
+const KNOWN_TO_IPHONE = new Set(['pdf', 'xlsx', 'xls', 'docx', 'doc', 'csv', 'jpg', 'jpeg', 'png']);
+
+/**
+ * The chooser's filter. A type the iPhone does not know (.dwg, .dxf, .kml, .kmz) may leave those
+ * files grey in «Files», so nothing could be picked: the chooser then shows every file and the
+ * extension is checked after picking, as on Android (a wrong one is answered as `wrongType`).
+ */
+export function acceptFor(extensions: readonly string[]): string {
+  return extensions.every((extension) => KNOWN_TO_IPHONE.has(extension.toLowerCase()))
+    ? extensions.map((extension) => `.${extension}`).join(',')
+    : '';
+}
+
 export function pickFile(
   extensions: readonly string[],
 ): Promise<{ file: PickedFile } | { wrongType: string } | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = extensions.map((extension) => `.${extension}`).join(',');
+    input.accept = acceptFor(extensions);
     input.onchange = () => {
       const chosen = input.files?.[0];
       if (!chosen) return resolve(null);

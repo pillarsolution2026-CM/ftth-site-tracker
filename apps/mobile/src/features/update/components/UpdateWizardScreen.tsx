@@ -23,6 +23,7 @@ import { Button } from '../../../shared/ui/Button';
 import { IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
+import { unitText } from '../../../shared/model/unit-text';
 import type { CaptureRequest } from '../../camera/hooks/usePhotoCapture';
 import { useField } from '../../sync/hooks/FieldProvider';
 import {
@@ -459,7 +460,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                 {t('field.update.performerExceeded', {
                   name: overrun.contractor.contractorName,
                   left: ltr(overrun.left),
-                  unit: items.find((item) => item.id === overrun.itemId)?.unit ?? '',
+                  unit: unitText(items.find((item) => item.id === overrun.itemId)?.unit),
                 })}
               </Text>
             ))
@@ -529,17 +530,21 @@ function ItemCard({
       <Text style={[styles.itemTitle, { color: theme.text }]}>
         {ltr(item.code)} — {item.description}
       </Text>
+      {/* The unit once, on its own line; the quantities below are numbers only (owner trial
+          2026-12-07: a Latin unit after a number was shuffled on the iPhone). */}
+      <Text style={{ color: theme.muted }} testID={`unit-${item.code}`}>
+        {t('items.unit')}: {unitText(item.unit)}
+      </Text>
       <Text style={{ color: theme.text }}>
         {t('field.update.recorded', {
           recorded: ltr(item.recordedQuantity),
           quantity: ltr(item.quantity),
-          unit: item.unit,
         })}
         {overrun ? ' ⚠' : ''}
       </Text>
       {isZeroQuantity(draftTotal) ? null : (
         <Text style={[styles.itemTitle, { color: theme.text }]} testID={`entered-${item.code}`}>
-          {t('field.update.groups.entered', { quantity: ltr(draftTotal), unit: item.unit })}
+          {t('field.update.groups.entered', { quantity: ltr(draftTotal) })}
         </Text>
       )}
       {children}
@@ -592,7 +597,6 @@ function WorkItemCard({
             : t('field.update.performerScope', { scope: contractor.scope })
         } · ${t('field.update.performerLeft', {
           left: ltr(contractorLeft(contractor, unsyncedByContractorLine)),
-          unit: item.unit,
         })}`,
       })),
     { performer: SELF_PERFORMER, title: t('field.update.performerSelf'), detail: null },
@@ -720,7 +724,7 @@ function DimensionsEditor({
         {ltr(quantity)}
       </Text>
       <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
-        {t('field.update.groups.volume', { unit })}
+        {t('field.update.groups.volume', { unit: unitText(unit) })}
       </Text>
     </View>
   );

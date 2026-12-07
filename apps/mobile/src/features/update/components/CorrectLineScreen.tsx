@@ -6,6 +6,7 @@ import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
+import { unitText } from '../../../shared/model/unit-text';
 import { useField } from '../../sync/hooks/FieldProvider';
 import {
   buildCorrectionOp,
@@ -60,7 +61,7 @@ export function CorrectLineScreen({
   const offered = bundle ? offeredForCorrection(bundle, item, update) : [];
   const problems = correctionProblems(draft, ctx);
   const quantity = quantityOf(draft);
-  const unit = item?.unit ?? '';
+  const unit = unitText(item?.unit);
   const idPrefix = `correct-${reviewed.review.lineNo}`;
 
   const save = async () => {

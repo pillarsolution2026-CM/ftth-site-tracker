@@ -18,6 +18,7 @@ import {
   type UserField,
   type UserFormValues,
 } from '../model/people';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const EMPTY_FORM: UserFormValues = { email: '', displayName: '', password: '', locale: 'ar' };
 
@@ -262,6 +263,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
   confirm: { gap: spacing.sm },
 });

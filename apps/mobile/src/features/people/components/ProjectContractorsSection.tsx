@@ -8,6 +8,7 @@ import {
   type ContractorRegistration,
   type ProjectContractorsResponse,
 } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
@@ -31,6 +32,8 @@ import type { ImportApi } from '../../excel-import/api/import-api';
 import { ImportWizard } from '../../excel-import/components/ImportWizard';
 import { buildContractorCommitPayload } from '../../excel-import/model/import-wizard';
 import { ContractorAccountsPanel } from './ContractorAccountsPanel';
+import { ltrText } from '../../../shared/ui/ltr-text';
+import { unitText } from '../../../shared/model/unit-text';
 
 type ImportTarget = { kind: 'new' } | { kind: 'append'; registrationId: string; name: string };
 
@@ -146,17 +149,24 @@ export function ProjectContractorsSection({
         <Text style={{ color: theme.muted }}>
           {t('contractors.line.scope')}: {line.scope ?? t('contractors.scope.whole')}
         </Text>
-        <Text style={{ color: theme.text }}>
-          {t('contractors.line.quantity')}: <Text style={styles.ltr}>{line.quantity}</Text>{' '}
-          {line.unit} · {t('contractors.line.currentPrice')}:{' '}
-          <Text style={styles.ltr}>{money(current?.unitPrice ?? '0')}</Text>
-          {current ? ` (${t('contractors.line.since')} ${current.effectiveFrom})` : ''}
+        {/* The unit on its own line, one fact per text (owner trial 2026-12-07). */}
+        <Text style={{ color: theme.muted }}>
+          {t('items.unit')}: {unitText(line.unit)}
         </Text>
+        <View style={styles.row}>
+          <Text style={{ color: theme.text }}>
+            {t('contractors.line.quantity')}: {ltr(line.quantity)}
+          </Text>
+          <Text style={{ color: theme.text }}>
+            {t('contractors.line.currentPrice')}: {ltr(money(current?.unitPrice ?? '0'))}
+            {current ? ` (${t('contractors.line.since')} ${ltr(current.effectiveFrom)})` : ''}
+          </Text>
+        </View>
         {line.prices.length > 1 ? (
           <Text style={{ color: theme.muted }}>
             {t('contractors.line.history')}:{' '}
             {line.prices
-              .map((entry) => `${entry.effectiveFrom}: ${money(entry.unitPrice)}`)
+              .map((entry) => `${ltr(entry.effectiveFrom)}: ${ltr(money(entry.unitPrice))}`)
               .join(' · ')}
           </Text>
         ) : null}
@@ -530,7 +540,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
   line: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
   form: { gap: spacing.sm },
 });

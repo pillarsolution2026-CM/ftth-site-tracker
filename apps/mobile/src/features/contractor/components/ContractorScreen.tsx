@@ -17,6 +17,8 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { PortalCache } from '../model/portal-cache';
 import { currentPrice, formatStamp, STATUS_FILTERS, visibleWork } from '../model/portal-view';
 import type { StatusFilter } from '../model/portal-view';
+import { ltrText } from '../../../shared/ui/ltr-text';
+import { unitText } from '../../../shared/model/unit-text';
 
 export interface PortalSource {
   contractorPortal(): Promise<ContractorPortalResponse>;
@@ -32,7 +34,7 @@ const STATUS_COLOR: Record<UpdateStatus, string> = {
 
 /** Numbers, codes, dates and money always read left to right, also inside Arabic text. */
 function Ltr({ children, style }: { children: ReactNode; style?: object }) {
-  return <Text style={[{ writingDirection: 'ltr' }, style]}>{children}</Text>;
+  return <Text style={[ltrText, style]}>{children}</Text>;
 }
 
 /**
@@ -260,7 +262,7 @@ function RegistrationView({
             <Ltr>{line.code}</Ltr> {line.description}
           </Text>
           <Text style={{ color: theme.text }}>
-            {t('mobileContractor.unit')}: <Ltr>{line.unit}</Ltr>
+            {t('mobileContractor.unit')}: {unitText(line.unit)}
           </Text>
           <Text style={{ color: theme.text }}>
             {t('mobileContractor.scope')}: {line.scope ?? t('mobileContractor.wholeLine')}

@@ -10,6 +10,7 @@ import {
   type PlacementDrawing,
   type PlacementItem,
   type PlacementSourceCrs,
+  normalizeDecimalInput,
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
@@ -144,12 +145,12 @@ export function withCabinets(
 
 // ---------- typed values ----------
 
-/** A decimal typed with Arabic or Latin digits and a dot or comma; NaN when empty or bad. */
+/**
+ * A decimal typed with Arabic or Latin digits and a dot or comma (hidden direction marks and a
+ * minus sign look-alike read too); NaN when empty or bad.
+ */
 export function readNumber(text: string): number {
-  const latin = text
-    .trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٫,]/g, '.');
+  const latin = normalizeDecimalInput(text).replace(/^\u2212/, '-');
   return latin === '' || !/^-?\d+(\.\d+)?$/.test(latin) ? Number.NaN : Number(latin);
 }
 

@@ -48,14 +48,22 @@ const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
 
 /**
- * Typed input → plain decimal string: Arabic-Indic digits and the Arabic / comma decimal marks
- * converted, the Arabic thousands mark and spaces dropped. Validation is the caller's.
+ * Invisible format characters a phone keyboard may slip into a field on an Arabic page:
+ * direction marks, embeddings, isolates, zero-width space and BOM.
+ */
+export const INVISIBLE_MARKS = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * Typed input → plain decimal string: invisible marks dropped, Arabic-Indic digits and the
+ * Arabic / comma decimal marks converted, the Arabic thousands mark and spaces dropped.
+ * Validation is the caller's.
  */
 export function normalizeDecimalInput(raw: string): string {
   return raw
+    .replace(INVISIBLE_MARKS, '')
     .trim()
     .replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC.indexOf(digit)))
     .replace(/[۰-۹]/g, (digit) => String(EXTENDED_ARABIC_INDIC.indexOf(digit)))
-    .replace(/[٫,]/g, '.')
+    .replace(/[٫,،]/g, '.')
     .replace(/[٬\s]/g, '');
 }

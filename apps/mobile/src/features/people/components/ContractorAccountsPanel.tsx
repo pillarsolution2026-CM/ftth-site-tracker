@@ -11,6 +11,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { ContractorsApi } from '../api/contractors-api';
 import { contractorErrorMsg, translateMsg, type Msg } from '../model/contractors';
 import { validateUserForm, type UserField, type UserFormValues } from '../model/people';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const EMPTY: UserFormValues = { email: '', displayName: '', password: '', locale: 'ar' };
 
@@ -205,5 +206,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   form: { gap: spacing.sm },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

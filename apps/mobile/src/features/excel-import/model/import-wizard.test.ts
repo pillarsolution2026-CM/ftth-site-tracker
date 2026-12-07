@@ -4,6 +4,7 @@ import {
   buildContractorCommitPayload,
   commitBlockers,
   deriveSelection,
+  parseHeaderRow,
   wizardReducer,
   type WizardAction,
   type WizardState,
@@ -16,6 +17,16 @@ const run = (...actions: WizardAction[]): WizardState =>
 const loaded = (over = {}) => ({ type: 'previewLoaded' as const, preview: previewResponse(over) });
 
 describe('import wizard on the phone (ADR-074 part 5-D2)', () => {
+  it('reads the header row typed on an iPhone: Arabic digits or hidden marks', () => {
+    expect(parseHeaderRow('3')).toBe(3);
+    expect(parseHeaderRow('٣')).toBe(3);
+    expect(parseHeaderRow('١٢')).toBe(12);
+    expect(parseHeaderRow('\u200E7')).toBe(7);
+    expect(parseHeaderRow('')).toBeNull();
+    expect(parseHeaderRow('0')).toBeNull();
+    expect(parseHeaderRow('2a')).toBeNull();
+  });
+
   it('adds decimals exactly', () => {
     expect(sumDecimals(['0.1', '0.2', '10'])).toBe('10.3');
     expect(sumDecimals(['1.005', '-0.005', 'x'])).toBe('1');

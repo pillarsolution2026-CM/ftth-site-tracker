@@ -1,11 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { WORK_TYPES } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { LineField, LineFormErrors, LineFormValues } from '../model/contracts';
+import { rowList } from '../../excel-import/model/issue-messages';
 
 /**
  * One BOQ line: a priced item (code, description, unit, contract quantity, unit price, work type)
@@ -86,8 +88,8 @@ export function BoqLineForm({
         <View style={styles.form} testID="boq-duplicate">
           <Text style={{ color: theme.warning, fontWeight: '700' }}>
             {t('items.duplicateTitle', {
-              code: values.code.trim(),
-              lines: duplicateLines.join(', '),
+              code: ltr(values.code.trim()),
+              lines: rowList(duplicateLines.join(',')),
             })}
           </Text>
           <Text style={{ color: theme.muted }}>{t('items.duplicateExplain')}</Text>

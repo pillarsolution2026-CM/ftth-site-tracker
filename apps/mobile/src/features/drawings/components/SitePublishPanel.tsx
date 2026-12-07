@@ -16,6 +16,7 @@ import {
   visibleChecks,
   type Message,
 } from '../model/publish';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * «نشر الموقع» on the phone (ADR-049 part B, ADR-074 part 5-B): the checklist of the whole site
@@ -242,5 +243,5 @@ const styles = StyleSheet.create({
   panel: { gap: spacing.xs },
   check: { gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  ltrList: { writingDirection: 'ltr' },
+  ltrList: ltrText,
 });

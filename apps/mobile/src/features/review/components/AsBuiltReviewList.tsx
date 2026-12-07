@@ -11,6 +11,7 @@ import { ApiError } from '../../auth/api/api-client';
 import type { AsBuiltReviewApi } from '../api/asbuilt-review-api';
 import { asBuiltRefusalOf, asBuiltReviewOptions } from '../model/asbuilt-review';
 import { ComparisonDrawing } from './ComparisonDrawing';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 type Problem =
   { kind: 'offline' } | { kind: 'failed' } | { kind: 'refused'; reason: AsBuiltReviewRefusal };
@@ -299,5 +300,5 @@ const styles = StyleSheet.create({
   flag: { gap: spacing.xs },
   reason: { gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });
