@@ -9,6 +9,7 @@ import { Pill } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { DrawingsApi } from '../api/drawings-api';
 import { isBusyStatus, sizeText, statusTone } from '../model/drawings';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * What the server read from one file (ADR-013, ADR-074 part 5-A): its status, counts, warnings,
@@ -150,6 +151,6 @@ export function CadFilePanel({
 const styles = StyleSheet.create({
   panel: { gap: spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
   log: { fontFamily: 'monospace', fontSize: 11, borderWidth: 1, padding: spacing.sm },
 });

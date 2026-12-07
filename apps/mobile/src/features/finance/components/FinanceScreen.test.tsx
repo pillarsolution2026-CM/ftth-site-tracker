@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { translate } from '@ftth/i18n';
+import { unitText } from '../../../shared/model/unit-text';
 import type { TakeoffRow } from '@ftth/shared';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
@@ -136,6 +138,13 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     await fireEvent.press(await screen.findByTestId('finance-tab-takeoff'));
     expect(await screen.findByTestId('takeoff-row-1')).toBeTruthy();
     expect(screen.getByTestId('takeoff-above-1')).toBeTruthy();
+    // The unit once, on its own line; the figures are numbers only (owner trial 2026-12-07).
+    expect(screen.getByTestId('takeoff-unit-1').props.children).toEqual([
+      translate('ar', 'items.unit'),
+      ': ',
+      unitText('m'),
+    ]);
+    expect(within(screen.getByTestId('takeoff-row-1')).queryByText(/ m$/)).toBeNull();
     await waitFor(() => expect(api.takeoff).toHaveBeenCalledWith(P1, W1));
   });
 

@@ -4,6 +4,7 @@ import {
   Decimal4StringSchema,
   Decimal6StringSchema,
   DecimalStringSchema,
+  normalizeDecimalInput,
 } from './decimal.js';
 
 describe('Decimal4StringSchema (inputs: quantity, unit price)', () => {
@@ -52,5 +53,28 @@ describe('CurrencyCodeSchema', () => {
     expect(CurrencyCodeSchema.safeParse('EGP').success).toBe(true);
     expect(CurrencyCodeSchema.safeParse('egp').success).toBe(false);
     expect(CurrencyCodeSchema.safeParse('EG').success).toBe(false);
+  });
+});
+
+describe('normalizeDecimalInput (typed on a phone)', () => {
+  it.each([
+    ['12.5', '12.5'],
+    ['١٢٫٥', '12.5'],
+    ['12,5', '12.5'],
+    ['12،5', '12.5'],
+    ['۱۲.۵', '12.5'],
+    [' 1٬250 ', '1250'],
+    // Invisible direction marks an iPhone may slip into a field on an Arabic page.
+    ['\u200E12.5\u200E', '12.5'],
+    ['\u206612.5\u2069', '12.5'],
+    ['\u200F\u202A١٢\u202C\uFEFF', '12'],
+    ['\u061C12.5\u200B', '12.5'],
+  ])('reads %j as %s', (typed, expected) => {
+    expect(normalizeDecimalInput(typed)).toBe(expected);
+  });
+
+  it('leaves what is not a number for the check to refuse', () => {
+    expect(normalizeDecimalInput('12a')).toBe('12a');
+    expect(normalizeDecimalInput('')).toBe('');
   });
 });

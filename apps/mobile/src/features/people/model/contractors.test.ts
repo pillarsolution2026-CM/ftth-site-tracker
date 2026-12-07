@@ -50,6 +50,18 @@ describe('contractor rules (ADR-074 part 3-B, same as the web)', () => {
     });
   });
 
+  it('drops hidden direction marks from a phone typed on an iPhone', () => {
+    expect(
+      validateContractorForm({
+        name: 'Nile',
+        contactName: 'Hassan',
+        contactPhone: '\u200E01001234567\u200E',
+        commercialRegister: '',
+        taxCard: '',
+      }),
+    ).toMatchObject({ ok: true, payload: { contactPhone: '01001234567' } });
+  });
+
   it('caps a quantity at what is free for the scope plus what the line holds', () => {
     expect(validateLineQuantity('90', line(), availability)).toEqual({ ok: true, quantity: '90' });
     expect(validateLineQuantity('٩٠٫٥', line(), availability)).toEqual({

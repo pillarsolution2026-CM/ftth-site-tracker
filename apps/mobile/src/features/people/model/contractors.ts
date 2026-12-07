@@ -7,6 +7,7 @@ import {
   addExact,
   compareExact,
   multiplyExact,
+  INVISIBLE_MARKS,
   normalizeDecimalInput,
   scopeKeyOf,
   type Contractor,
@@ -121,7 +122,7 @@ export function validateContractorForm(
   const input = {
     name: values.name.trim(),
     contactName: values.contactName.trim(),
-    contactPhone: values.contactPhone.trim(),
+    contactPhone: values.contactPhone.replace(INVISIBLE_MARKS, '').trim(),
     commercialRegister: optional(values.commercialRegister),
     taxCard: optional(values.taxCard),
   };

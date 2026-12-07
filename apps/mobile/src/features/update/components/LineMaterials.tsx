@@ -21,6 +21,7 @@ import { minTouchTarget, radius, spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
+import { unitText } from '../../../shared/model/unit-text';
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -115,7 +116,7 @@ export function LineMaterials({
               testID={`${idPrefix}-offer-${index}`}
             >
               <Text style={{ color: theme.text }}>
-                {item.name} · {item.unit}
+                {item.name} · {unitText(item.unit)}
               </Text>
             </Pressable>
           ))}
@@ -258,7 +259,7 @@ function MaterialCard({
         <Text style={{ color: theme.text }} testID={`${idPrefix}-drum-difference`}>
           {t('installedMaterials.live.drumDifference', {
             length: ltr(difference),
-            unit: draft.unit,
+            unit: unitText(draft.unit),
           })}
         </Text>
       ) : null}

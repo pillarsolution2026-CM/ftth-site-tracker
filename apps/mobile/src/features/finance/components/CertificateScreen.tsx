@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { compareExact, type Certificate } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill, SectionTitle } from '../../../shared/ui/Card';
@@ -28,6 +29,8 @@ import type { pickFile } from '../../../shared/device/pick-file';
 import type { shareFile } from '../../../shared/device/share-file';
 import { CertificateFiles } from './CertificateFiles';
 import { ProblemCard } from './ProblemCard';
+import { ltrText } from '../../../shared/ui/ltr-text';
+import { unitText } from '../../../shared/model/unit-text';
 
 /**
  * One client certificate on the phone (ADR-074 part 2): its totals, lines, checks and history; a
@@ -459,7 +462,7 @@ function ApprovalSection({
         return (
           <TextField
             key={line.workOrderItemId}
-            label={`${line.code} — ${line.description} (${line.quantity} ${line.unit})`}
+            label={`${ltr(line.code)} — ${line.description}\n${t('items.quantity')}: ${ltr(line.quantity)} · ${t('items.unit')}: ${unitText(line.unit)}`}
             value={clientQuantityOf(form, line)}
             onChangeText={(text) =>
               setForm((current) => ({
@@ -525,11 +528,15 @@ function Lines({ certificate }: { certificate: Certificate }) {
       {certificate.lines.map((line) => (
         <Card key={line.workOrderItemId} testID={`certificate-line-${line.code}`}>
           <Text style={{ color: theme.text, fontWeight: '800' }}>
-            {line.code} — {line.description}
+            {ltr(line.code)} — {line.description}
           </Text>
           <Text style={{ color: theme.muted }}>{t(`items.workTypes.${line.workType}`)}</Text>
+          {/* The unit on its own line (owner trial 2026-12-07): never right after a number. */}
+          <Text style={{ color: theme.muted }}>
+            {t('items.unit')}: {unitText(line.unit)}
+          </Text>
           <Text style={{ color: theme.text }}>
-            <Text style={styles.ltr}>{line.quantity}</Text> {line.unit} ×{' '}
+            <Text style={styles.ltr}>{line.quantity}</Text> ×{' '}
             <Text style={styles.ltr}>{lineMoneyText(line.unitPrice)}</Text> ={' '}
             <Text style={[styles.ltr, styles.strong]}>{lineMoneyText(line.lineTotal)}</Text>{' '}
             {certificate.currency}
@@ -585,5 +592,5 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm },
   figure: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   strong: { fontWeight: '800' },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

@@ -7,6 +7,7 @@ import {
   groupsForElement,
   hasDraftProblems,
   lineProblemOf,
+  normalizeDecimalInput,
   offeredForLine,
   performerKeyOf,
   volumeOf,
@@ -203,21 +204,12 @@ export interface DimensionTexts {
   depthM: string;
 }
 
-/** Accepts Arabic-Indic digits and the Arabic or comma decimal mark a phone keypad may type. */
-export function normalizeDecimalText(text: string): string {
-  return text
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/[٫,،]/g, '.')
-    .replace(/\s+/g, '');
-}
-
 /** The typed texts as dimensions, or null while any is empty, malformed, zero or over 4 decimals. */
 export function parseDimensions(texts: DimensionTexts): LineDimensions | null {
   const parsed = LineDimensionsSchema.safeParse({
-    lengthM: normalizeDecimalText(texts.lengthM),
-    widthM: normalizeDecimalText(texts.widthM),
-    depthM: normalizeDecimalText(texts.depthM),
+    lengthM: normalizeDecimalInput(texts.lengthM),
+    widthM: normalizeDecimalInput(texts.widthM),
+    depthM: normalizeDecimalInput(texts.depthM),
   });
   return parsed.success ? parsed.data : null;
 }

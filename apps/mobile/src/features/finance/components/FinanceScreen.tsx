@@ -16,6 +16,7 @@ import {
 import { ProblemCard } from './ProblemCard';
 import { ContractorCertificateList } from './ContractorCertificateList';
 import { TakeoffView } from './TakeoffView';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * «المستخلصات والحصر» on the phone (ADR-074 part 2): the client and contractor certificates of one
@@ -178,5 +179,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   number: { fontSize: typography.size.lg, fontWeight: '800' },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

@@ -23,6 +23,9 @@ import {
   needsReason,
   type ExplainedConflict,
 } from '../model/review-inbox';
+import { ltrText } from '../../../shared/ui/ltr-text';
+import { unitText } from '../../../shared/model/unit-text';
+import { ltr } from '@ftth/i18n';
 
 type Problem =
   { kind: 'offline' } | { kind: 'failed' } | { kind: 'conflict'; reason: ExplainedConflict };
@@ -297,10 +300,11 @@ function LineRow({
   return (
     <View style={[styles.line, { borderColor: theme.border }]} testID={testID}>
       <Text style={{ color: theme.text, fontWeight: '700' }}>
-        {line.itemCode} — {line.itemDescription}
+        {ltr(line.itemCode)} — {line.itemDescription}
       </Text>
+      {/* Quantity and unit each after its own label (owner trial 2026-12-07). */}
       <Text style={{ color: theme.text }}>
-        <Text style={styles.ltr}>{quantity}</Text> {line.unit}
+        {t('items.quantity')}: {ltr(quantity)} · {t('items.unit')}: {unitText(line.unit)}
         {line.performer?.kind === 'contractor' ? ` · ${line.performer.contractorName}` : ''}
       </Text>
       {asking ? (
@@ -383,5 +387,5 @@ const styles = StyleSheet.create({
   line: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
   reason: { gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

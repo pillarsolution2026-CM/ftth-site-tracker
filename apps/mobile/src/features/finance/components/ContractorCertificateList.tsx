@@ -11,6 +11,7 @@ import type { FinanceApi } from '../api/finance-api';
 import { contractorErrorKey } from '../model/files';
 import { financeListProblemOf, totalMoneyText } from '../model/finance';
 import { MessageCard } from './ProblemCard';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /** The contractor certificates of the project (ADR-074 part 2-B). */
 export function ContractorCertificateList({
@@ -121,5 +122,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   name: { flex: 1, fontSize: typography.size.lg, fontWeight: '800' },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

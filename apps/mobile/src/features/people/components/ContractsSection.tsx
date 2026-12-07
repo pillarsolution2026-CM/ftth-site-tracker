@@ -17,6 +17,7 @@ import {
   type ContractFormValues,
 } from '../model/contracts';
 import { ContractHeaderForm } from './ContractHeaderForm';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * «العقود» (ADR-027, ADR-074 part 4), platform admin only: every contract, and a new empty draft
@@ -154,5 +155,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

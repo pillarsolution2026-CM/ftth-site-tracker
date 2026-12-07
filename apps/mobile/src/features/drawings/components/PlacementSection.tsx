@@ -35,6 +35,7 @@ import {
   type PlacementSolved,
 } from '../model/placement';
 import { PlacementPreview } from './PlacementPreview';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 export interface PlacementDevice {
   pick: typeof pickFile;
@@ -683,5 +684,5 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm, marginTop: spacing.sm },
   half: { flexGrow: 1, flexBasis: 140 },
   point: { gap: 2, borderTopWidth: 1, paddingTop: spacing.xs },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

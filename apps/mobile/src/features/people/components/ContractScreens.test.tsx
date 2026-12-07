@@ -9,10 +9,12 @@ import {
   K1,
   T1,
   contractDetail,
+  contractItem,
   fakeContractFilesApi,
   fakeContractsApi,
 } from '../model/contract-fixtures';
 import { fakeContractorsApi } from '../model/contractor-fixtures';
+import { unitText } from '../../../shared/model/unit-text';
 import { fakePeopleApi } from '../model/test-fixtures';
 import { AdminScreen } from './AdminScreen';
 import { ContractScreen } from './ContractScreen';
@@ -157,6 +159,24 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     );
   });
 
+  it('shows the unit of a BOQ line on its own line, never right after a number', async () => {
+    // Owner trial 2026-12-07: a Latin unit after the quantity read «1 to 150» on the iPhone.
+    const unit = 'BULDING\n\n(1 to 8 unit/flat per building)';
+    await renderContract(
+      fakeContractsApi({
+        getContract: jest.fn(async () =>
+          contractDetail({ items: [contractItem({ unit, quantity: '150' })] }),
+        ),
+      }),
+    );
+    const facts = within(await screen.findByTestId(`boq-line-facts-${T1}`));
+    expect(
+      facts.getByText(`${tr('items.unit')}: \u2068BULDING (1 to 8 unit/flat per building)\u2069`),
+    ).toBeTruthy();
+    expect(facts.getByText(`${tr('admin.contracts.boq.quantity')}: ${ltr('150')}`)).toBeTruthy();
+    expect(facts.getByText(new RegExp(`^${tr('items.unitPrice')}: `))).toBeTruthy();
+  });
+
   it('approval lists the ungrouped codes the server refuses', async () => {
     const approve = jest.fn(async () => {
       throw conflict('CONTRACT_ITEMS_UNGROUPED', { codes: ['1-1', '1-2'] });
@@ -210,7 +230,7 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     expect(screen.getByTestId('import-blockers')).toBeTruthy();
     // Unit, quantity, price and value each on their own text, never one mixed sentence.
     const facts = screen.getByTestId('import-row-facts-4');
-    expect(within(facts).getByText(`${tr('items.unit')}: ${ltr('m')}`)).toBeTruthy();
+    expect(within(facts).getByText(`${tr('items.unit')}: ${unitText('m')}`)).toBeTruthy();
     expect(within(facts).getByText(new RegExp(`^${tr('items.quantity')}: `))).toBeTruthy();
     expect(within(facts).getByText(new RegExp(`^${tr('items.unitPrice')}: `))).toBeTruthy();
     await fireEvent(screen.getByTestId('import-row-include-5'), 'valueChange', false);

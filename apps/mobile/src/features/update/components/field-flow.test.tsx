@@ -550,9 +550,7 @@ describe('supervisor field flow', () => {
       expect(screen.getByText(new RegExp('نطاق الشغل: حفر'))).toBeTruthy();
       expect(screen.getByText(new RegExp(t('field.update.performerWholeLine')))).toBeTruthy();
       expect(
-        screen.getByText(
-          new RegExp(t('field.update.performerLeft', { left: ltr('5'), unit: 'عدد' })),
-        ),
+        screen.getByText(new RegExp(t('field.update.performerLeftQuantity', { left: ltr('5') }))),
       ).toBeTruthy();
       expect(screen.getByText(t('field.update.performerSelf'))).toBeTruthy();
       expect(screen.getByTestId('work-C-01-self')).toBeTruthy();
@@ -651,9 +649,7 @@ describe('supervisor field flow', () => {
       await press('wizard-next');
       await screen.findByTestId(`work-C-01-${CONTRACTOR_A}`);
       expect(
-        screen.getByText(
-          new RegExp(t('field.update.performerLeft', { left: ltr('1'), unit: 'عدد' })),
-        ),
+        screen.getByText(new RegExp(t('field.update.performerLeftQuantity', { left: ltr('1') }))),
       ).toBeTruthy();
       await press(`work-C-01-${CONTRACTOR_A}-+1`);
       expect(screen.queryByTestId(`contractor-exceeded-${CONTRACTOR_A}`)).toBeNull();
@@ -1052,6 +1048,8 @@ describe('supervisor field flow', () => {
       await press('group-main-حفر');
       await press('work-D-02-self-+10');
       expect(screen.getByTestId('entered-D-02')).toBeTruthy();
+      // The unit once on its own line in the item card (owner trial 2026-12-07).
+      expect(screen.getByTestId('unit-D-02')).toBeTruthy();
       await press('group-back');
       expect(
         screen.getByText(new RegExp(t('field.update.groups.enteredLines', { count: ltr('1') }))),

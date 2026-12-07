@@ -146,6 +146,21 @@ describe('buildScope', () => {
     });
   });
 
+  it('reads a cut typed on an iPhone: Arabic digits, a comma or hidden marks (owner trial 2026-12-07)', () => {
+    const base = { siteIds: [S1], cabinets: {}, elements: {} };
+    for (const typed of ['١٫٥', '1,5', '1٫5', '\u200E1.5\u200E']) {
+      expect(buildScope(OPTIONS, { ...base, cuts: { [I2]: typed } })).toEqual({
+        ok: true,
+        scope: {
+          siteIds: [S1],
+          cabinets: [],
+          mainElements: [],
+          addClientCuts: [{ workOrderItemId: I2, quantity: '1.5' }],
+        },
+      });
+    }
+  });
+
   it('keeps what an issued certificate holds when it is revised', () => {
     const issued = certificate({
       status: 'issued',
@@ -196,6 +211,23 @@ describe('buildApproval', () => {
         ],
         note: null,
         expectedVersion: 3,
+      },
+    });
+  });
+
+  it('reads client quantities typed on an iPhone and sends them as plain numbers', () => {
+    const result = buildApproval(issued, {
+      approvedOn: '2026-12-03',
+      note: '',
+      quantities: { [I1]: '٩٫٥', [I2]: '\u20663,5\u2069' },
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      request: {
+        lines: [
+          { workOrderItemId: I1, clientQuantity: '9.5' },
+          { workOrderItemId: I2, clientQuantity: '3.5' },
+        ],
       },
     });
   });

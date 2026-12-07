@@ -56,6 +56,11 @@ describe('mapping model (ADR-074 part 5-C1)', () => {
     expect(parseEpsg('4326').ok).toBe(false);
     expect(parseEpsg('').ok).toBe(false);
     expect(parseWays('300')).toBeNull();
+    // Typed on an iPhone with the Arabic keyboard (owner trial 2026-12-07).
+    expect(parseWays('٢٤')).toBe(24);
+    expect(parseWays('\u200E24\u200E')).toBe(24);
+    expect(parseEpsg('٣٢٦٣٦')).toEqual({ ok: true, value: 32636 });
+    expect(parseEpsg('\u206632636\u2069')).toEqual({ ok: true, value: 32636 });
     expect(buildInput(view, { ...form, epsg: '999' }, 'general')).toMatchObject({ ok: false });
     const cab = {
       ...form,

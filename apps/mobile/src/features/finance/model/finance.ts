@@ -5,6 +5,7 @@ import {
   CertificateScopeSchema,
   addExact,
   compareExact,
+  normalizeDecimalInput,
   roundForDisplay,
   type Certificate,
   type CertificateConflictReason,
@@ -224,7 +225,7 @@ export type CutError = 'cutInvalid' | 'cutAboveOpen';
 
 /** One cut text against what is open (exact compare, never a float); empty = not added. */
 export function cutError(text: string, open: string): CutError | null {
-  const value = text.trim();
+  const value = normalizeDecimalInput(text);
   if (value === '') return null;
   if (!QUANTITY.test(value) || ZERO.test(value)) return 'cutInvalid';
   return compareExact(value, open) > 0 ? 'cutAboveOpen' : null;
@@ -262,7 +263,8 @@ export function buildScope(
   );
   const cutErrors: Record<string, CutError> = {};
   const addClientCuts = options.clientCuts.flatMap((cut) => {
-    const text = (draft.cuts[cut.workOrderItemId] ?? '').trim();
+    // Arabic digits, a comma or hidden marks typed on an iPhone are read (owner trial 2026-12-07).
+    const text = normalizeDecimalInput(draft.cuts[cut.workOrderItemId] ?? '');
     if (text === '') return [];
     const problem = cutError(text, cut.open);
     if (problem) {
@@ -306,7 +308,7 @@ export type ApprovalLineError = 'invalid' | 'aboveLine';
 
 /** Error of one client quantity: not a quantity, or above the line (exact compare). */
 export function approvalLineError(text: string, lineQuantity: string): ApprovalLineError | null {
-  const value = text.trim();
+  const value = normalizeDecimalInput(text);
   if (!QUANTITY.test(value)) return 'invalid';
   return compareExact(value, lineQuantity) > 0 ? 'aboveLine' : null;
 }
@@ -318,7 +320,7 @@ export type ApprovalResult =
 export function buildApproval(certificate: Certificate, form: ApprovalForm): ApprovalResult {
   const lineErrors: Record<string, ApprovalLineError> = {};
   const lines = certificate.lines.map((line) => {
-    const text = clientQuantityOf(form, line).trim();
+    const text = normalizeDecimalInput(clientQuantityOf(form, line));
     const problem = approvalLineError(text, line.quantity);
     if (problem) lineErrors[line.workOrderItemId] = problem;
     return { workOrderItemId: line.workOrderItemId, clientQuantity: text };

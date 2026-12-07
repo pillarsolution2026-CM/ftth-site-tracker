@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import type { MessageKey } from '@ftth/i18n';
+import { ltr, type MessageKey } from '@ftth/i18n';
 import { CONTRACTOR_CERTIFICATE_FILE_FORMATS, type ContractorCertificate } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -20,6 +20,8 @@ import {
 } from '../model/finance';
 import { MessageCard } from './ProblemCard';
 import { useFileShare } from './useFileShare';
+import { ltrText } from '../../../shared/ui/ltr-text';
+import { unitText } from '../../../shared/model/unit-text';
 
 /**
  * One contractor certificate on the phone (ADR-074 part 2-B): header, totals per section, lines,
@@ -335,10 +337,14 @@ export function ContractorCertificateScreen({
           {certificate.lines.map((line) => (
             <Card key={line.workOrderItemId} testID={`contractor-line-${line.code}`}>
               <Text style={{ color: theme.text, fontWeight: '800' }}>
-                {line.code} — {line.description}
+                {ltr(line.code)} — {line.description}
+              </Text>
+              {/* The unit on its own line (owner trial 2026-12-07): never right after a number. */}
+              <Text style={{ color: theme.muted }}>
+                {t('items.unit')}: {unitText(line.unit)}
               </Text>
               <Text style={{ color: theme.text }}>
-                <Text style={styles.ltr}>{line.quantity}</Text> {line.unit} ×{' '}
+                <Text style={styles.ltr}>{line.quantity}</Text> ×{' '}
                 <Text style={styles.ltr}>{lineMoneyText(line.unitPrice)}</Text> ={' '}
                 <Text style={[styles.ltr, styles.strong]}>{lineMoneyText(line.lineTotal)}</Text>{' '}
                 {certificate.currency}
@@ -357,8 +363,8 @@ export function ContractorCertificateScreen({
                   {line.place === 'cabinet'
                     ? (line.cabinetName ?? '—')
                     : t(`contractorCertificates.detail.${line.place}`)}{' '}
-                  · {line.siteName} · {line.code}: <Text style={styles.ltr}>{line.quantity}</Text>{' '}
-                  {line.unit} · {line.supervisorName}
+                  · {line.siteName} · {ltr(line.code)}: {ltr(line.quantity)} · {t('items.unit')}:{' '}
+                  {unitText(line.unit)} · {line.supervisorName}
                 </Text>
               ))}
             </Card>
@@ -404,5 +410,5 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm },
   figure: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   strong: { fontWeight: '800' },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

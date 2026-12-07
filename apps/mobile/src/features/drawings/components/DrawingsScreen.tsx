@@ -28,6 +28,7 @@ import { MappingScreen } from './MappingScreen';
 import { RevisionPanel } from './RevisionPanel';
 import { SitePublishPanel } from './SitePublishPanel';
 import { UploadPanel } from './UploadPanel';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 /**
  * «الرسومات» on the phone (ADR-074 part 5-A): each site of the work order with its drawings and
@@ -450,5 +451,5 @@ const styles = StyleSheet.create({
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   drawing: { gap: spacing.xs, paddingTop: spacing.xs },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

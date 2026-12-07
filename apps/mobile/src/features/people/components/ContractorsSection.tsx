@@ -21,6 +21,7 @@ import {
   type ContractorFormValues,
   type Msg,
 } from '../model/contractors';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const FIELDS: { field: ContractorField; label: MessageKey; optional?: boolean; ltr?: boolean }[] = [
   { field: 'name', label: 'contractors.fields.name' },
@@ -213,5 +214,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontSize: typography.size.lg, fontWeight: '800', flexShrink: 1 },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });

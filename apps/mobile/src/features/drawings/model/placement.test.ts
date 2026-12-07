@@ -73,6 +73,9 @@ describe('placement model on the phone (ADR-074 part 5-C2)', () => {
   it('reads Arabic digits and commas, and checks lat / lon', () => {
     expect(readNumber('٣٠٫٠٤٤٤')).toBeCloseTo(30.0444);
     expect(readNumber('31,25')).toBe(31.25);
+    expect(readNumber('\u200E31.25\u200E')).toBe(31.25);
+    expect(readNumber('۳۱.۲۵')).toBe(31.25);
+    expect(readNumber('−' + '31.25')).toBe(-31.25);
     expect(readNumber('')).toBeNaN();
     expect(readNumber('3a')).toBeNaN();
     expect(validLatLon(30, 31)).toBe(true);

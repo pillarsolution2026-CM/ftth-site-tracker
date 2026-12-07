@@ -41,6 +41,7 @@ import {
   type PlacementForm,
 } from '../model/placement';
 import { PlacementSection, type PlacementDevice } from './PlacementSection';
+import { ltrText } from '../../../shared/ui/ltr-text';
 
 const PHONE: PlacementDevice = {
   pick: pickFile,
@@ -536,5 +537,5 @@ const styles = StyleSheet.create({
   name: { fontSize: typography.size.md, fontWeight: '800', flexShrink: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   editor: { gap: spacing.sm },
-  ltr: { writingDirection: 'ltr' },
+  ltr: ltrText,
 });
