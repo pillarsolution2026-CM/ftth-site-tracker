@@ -6,6 +6,7 @@ import type { ContractorCertificate, ContractorCertificateOptionsResponse } from
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
+import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
@@ -321,14 +322,13 @@ export function ContractorScopeScreen({
             error={reasonMissing ? t('mobileFinance.reasonRequired') : undefined}
             testID="contractor-reason"
           />
-          <TextField
+          <DateField
             label={t('contractorCertificates.revise.issueDate')}
             value={issueDate}
-            onChangeText={(text) => {
+            onChange={(text) => {
               setIssueDate(text);
               setDateError(false);
             }}
-            ltr
             error={dateError ? t('mobileFinance.dateInvalid') : undefined}
             testID="contractor-revise-date"
           />

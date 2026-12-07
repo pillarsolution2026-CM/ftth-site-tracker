@@ -17,7 +17,7 @@ import {
 } from '@ftth/shared';
 import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { isZeroQuantity } from '../../../shared/model/quantity';
-import { cleanDateInput } from '../../../shared/model/typed-input';
+import { DateField } from '../../../shared/ui/DateField';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { IconBadge, Pill } from '../../../shared/ui/Card';
@@ -949,20 +949,12 @@ function WorkDateBar({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [text, setText] = useState(workDate);
-  const [invalid, setInvalid] = useState(false);
+  // Picked, never typed: the picker stops at today, so the day is always valid.
   useEffect(() => {
-    setText(workDate);
-    setInvalid(false);
     onInvalid(false);
   }, [workDate]);
-  const typed = (value: string) => {
-    setText(value);
-    const day = cleanDateInput(value, { shortParts: false });
-    const bad = day === null || day > today;
-    setInvalid(bad);
-    onInvalid(bad);
-    if (day !== null && !bad && day !== workDate) onPick(day);
+  const picked = (value: string) => {
+    if (value !== '' && value <= today && value !== workDate) onPick(value);
   };
   return (
     <View
@@ -973,23 +965,12 @@ function WorkDateBar({
       ]}
       testID="work-date"
     >
-      <Text style={[styles.label, { color: theme.text }]}>{t('field.update.workDate.label')}</Text>
       {/* The date on its own line, readable in full; the day buttons below it. */}
-      <TextInput
-        value={text}
-        onChangeText={typed}
-        autoCorrect={false}
-        keyboardType="numbers-and-punctuation"
-        maxLength={10}
-        style={[
-          styles.input,
-          styles.dateInput,
-          {
-            color: theme.text,
-            borderColor: invalid ? theme.danger : theme.border,
-            backgroundColor: theme.surfaceAlt,
-          },
-        ]}
+      <DateField
+        label={t('field.update.workDate.label')}
+        value={workDate}
+        onChange={picked}
+        max={today}
         testID="work-date-input"
       />
       <View style={styles.stepperRow}>
@@ -1016,11 +997,6 @@ function WorkDateBar({
           onPress={() => onPick(today)}
           testID="work-date-today"
         />
-      ) : null}
-      {invalid ? (
-        <Text style={{ color: theme.text }} testID="work-date-invalid">
-          {t('field.update.workDate.invalid')}
-        </Text>
       ) : null}
     </View>
   );

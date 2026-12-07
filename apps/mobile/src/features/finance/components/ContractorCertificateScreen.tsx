@@ -6,7 +6,7 @@ import { CONTRACTOR_CERTIFICATE_FILE_FORMATS, type ContractorCertificate } from 
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill, SectionTitle } from '../../../shared/ui/Card';
-import { TextField } from '../../../shared/ui/TextField';
+import { DateField } from '../../../shared/ui/DateField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { shareFile } from '../../../shared/device/share-file';
 import type { FinanceApi } from '../api/finance-api';
@@ -202,14 +202,13 @@ export function ContractorCertificateScreen({
                 onPress={onEditScope}
                 testID="contractor-edit-scope"
               />
-              <TextField
+              <DateField
                 label={t('contractorCertificates.issueDate')}
                 value={issueDate}
-                onChangeText={(text) => {
+                onChange={(text) => {
                   setIssueDate(text);
                   setDateError(false);
                 }}
-                ltr
                 error={dateError ? t('mobileFinance.dateInvalid') : undefined}
                 testID="contractor-issue-date"
               />

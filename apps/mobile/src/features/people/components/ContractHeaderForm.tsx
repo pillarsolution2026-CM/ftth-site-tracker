@@ -4,6 +4,7 @@ import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
+import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { ContractField, ContractFormErrors, ContractFormValues } from '../model/contracts';
@@ -24,12 +25,8 @@ const FIELDS: {
     ltr: true,
     hint: 'admin.contracts.currencyHint',
   },
-  {
-    field: 'startsOn',
-    label: 'admin.contracts.startsOn',
-    ltr: true,
-    hint: 'mobilePeople.dateHint',
-  },
+  // Picked from day / month / year, never typed (owner trial 2026-12-07).
+  { field: 'startsOn', label: 'admin.contracts.startsOn' },
   { field: 'durationDays', label: 'admin.contracts.durationDays', ltr: true, numeric: true },
   { field: 'vatPercent', label: 'admin.contracts.vatPercent', ltr: true, numeric: true },
   { field: 'notes', label: 'admin.contracts.notes' },
@@ -65,15 +62,26 @@ export function ContractHeaderForm({
       {FIELDS.filter(({ field }) => withCurrency || field !== 'currency').map(
         ({ field, label, ltr, numeric, hint }) => (
           <View key={field} style={styles.field}>
-            <TextField
-              label={t(label)}
-              value={values[field]}
-              onChangeText={(value) => onChange({ ...values, [field]: value })}
-              error={errors[field] ? t(errors[field]) : undefined}
-              keyboardType={numeric ? 'decimal-pad' : 'default'}
-              ltr={ltr ?? false}
-              testID={`contract-${field}`}
-            />
+            {field === 'startsOn' ? (
+              <DateField
+                label={t(label)}
+                value={values.startsOn}
+                onChange={(value) => onChange({ ...values, startsOn: value })}
+                error={errors.startsOn ? t(errors.startsOn) : undefined}
+                clearable
+                testID="contract-startsOn"
+              />
+            ) : (
+              <TextField
+                label={t(label)}
+                value={values[field]}
+                onChangeText={(value) => onChange({ ...values, [field]: value })}
+                error={errors[field] ? t(errors[field]) : undefined}
+                keyboardType={numeric ? 'decimal-pad' : 'default'}
+                ltr={ltr ?? false}
+                testID={`contract-${field}`}
+              />
+            )}
             {hint ? <Text style={{ color: theme.muted }}>{t(hint)}</Text> : null}
           </View>
         ),

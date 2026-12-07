@@ -5,6 +5,7 @@ import { ApiError } from '../../auth/api/api-client';
 import type { FinanceApi } from '../api/finance-api';
 import { CC1, P1, contractorCertificate, fakeFinanceApi } from '../model/test-fixtures';
 import { ContractorCertificateScreen } from './ContractorCertificateScreen';
+import { pickDate } from '../../../shared/ui/date-field-testing';
 
 async function setup(api: FinanceApi, share = jest.fn(async () => undefined)) {
   const onDeleted = jest.fn();
@@ -35,7 +36,7 @@ describe('ContractorCertificateScreen (ADR-074 part 2-B)', () => {
     });
     await setup(api);
     expect((await screen.findAllByText('80.000')).length).toBe(2);
-    await fireEvent.changeText(screen.getByTestId('contractor-issue-date'), '2026-12-03');
+    await pickDate('contractor-issue-date', '2026-12-03');
     await fireEvent.press(screen.getByTestId('contractor-issue'));
     await waitFor(() =>
       expect(api.issueContractorCertificate).toHaveBeenCalledWith(P1, CC1, {

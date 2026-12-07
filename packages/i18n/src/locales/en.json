@@ -4795,5 +4795,14 @@
     "useMyLocation": "My current location",
     "useMyLocationHint": "Fills latitude and longitude from the phone GPS — stand at the point itself.",
     "noGps": "Could not get your location. Turn on GPS, allow location for the app, and try again."
+  },
+  "datePicker": {
+    "day": "Day",
+    "month": "Month",
+    "year": "Year",
+    "pick": "Pick the date",
+    "clear": "Clear the date",
+    "close": "Close",
+    "empty": "Not set"
   }
 }

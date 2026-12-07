@@ -8,6 +8,7 @@ import { C1, I1, I2, P1, S1, certificate, fakeFinanceApi } from '../model/test-f
 import { ShareUnavailableError, type shareFile } from '../../../shared/device/share-file';
 import type { pickFile } from '../../../shared/device/pick-file';
 import { CertificateScreen } from './CertificateScreen';
+import { pickDate } from '../../../shared/ui/date-field-testing';
 
 async function setup(
   api: FinanceApi,
@@ -50,7 +51,7 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     await setup(api);
     expect(await screen.findByText('188.100')).toBeTruthy();
     expect(screen.getByTestId('certificate-line-1.1')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('certificate-issue-date'), '2026-12-03');
+    await pickDate('certificate-issue-date', '2026-12-03');
     await fireEvent.press(screen.getByTestId('certificate-issue'));
     await waitFor(() =>
       expect(api.issue).toHaveBeenCalledWith(P1, C1, {
@@ -117,7 +118,7 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     });
     await setup(api);
     await fireEvent.press(await screen.findByTestId('certificate-approval-open'));
-    await fireEvent.changeText(screen.getByTestId('certificate-approval-date'), '2026-12-03');
+    await pickDate('certificate-approval-date', '2026-12-03');
     await fireEvent.changeText(screen.getByTestId('certificate-approval-line-1.2'), '5');
     await fireEvent.press(screen.getByTestId('certificate-approval-submit'));
     expect(api.recordClientApproval).not.toHaveBeenCalled();

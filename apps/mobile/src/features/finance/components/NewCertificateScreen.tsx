@@ -5,6 +5,7 @@ import { CERTIFICATE_PARTS, type Certificate, type CertificateOptionsResponse } 
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
+import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
@@ -292,14 +293,13 @@ export function NewCertificateScreen({
                 error={reasonMissing ? t('mobileFinance.reasonRequired') : undefined}
                 testID="picker-reason"
               />
-              <TextField
+              <DateField
                 label={t('mobileFinance.reviseIssueDate')}
                 value={issueDate}
-                onChangeText={(text) => {
+                onChange={(text) => {
                   setIssueDate(text);
                   setDateError(false);
                 }}
-                ltr
                 error={dateError ? t('mobileFinance.dateInvalid') : undefined}
                 testID="picker-issue-date"
               />

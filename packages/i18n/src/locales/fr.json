@@ -4795,5 +4795,14 @@
     "useMyLocation": "Ma position actuelle",
     "useMyLocationHint": "Remplit latitude et longitude depuis le GPS du téléphone — placez-vous au point même.",
     "noGps": "Position introuvable. Activez le GPS, autorisez la localisation pour l'application et réessayez."
+  },
+  "datePicker": {
+    "day": "Jour",
+    "month": "Mois",
+    "year": "Année",
+    "pick": "Choisir la date",
+    "clear": "Effacer la date",
+    "close": "Fermer",
+    "empty": "Non définie"
   }
 }
