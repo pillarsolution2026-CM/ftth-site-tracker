@@ -2,13 +2,17 @@ import {
   ConfirmedColumnMappingSchema,
   IMPORT_FIELDS,
   REQUIRED_IMPORT_FIELDS,
+  WORK_ORDER_REQUIRED_IMPORT_FIELDS,
   ContractorConfirmedColumnMappingSchema,
+  WorkOrderConfirmedColumnMappingSchema,
   type ColumnMapping,
   type ContractImportCommitPayload,
   type ContractorImportCommitPayload,
   type ContractorImportTarget,
   type ImportField,
   type ImportPreviewRow,
+  type WorkOrderHeaderInput,
+  type WorkOrderImportCommitPayload,
   type WorkOrderImportPreviewOptions,
   type WorkOrderImportPreviewResponse,
 } from '@ftth/shared';
@@ -16,9 +20,10 @@ import { sumDecimals } from './decimals';
 import { cleanWholeNumberInput } from '../../../shared/model/typed-input';
 
 /**
- * Import wizard state machine (pure), the web's rules for the two imports the phone does
- * (ADR-074 part 5-D2): a contract BOQ and a subcontractor's sheet (no work-order header here). The server re-parses the file on commit, so the client
- * only records decisions: which rows to leave out, which duplicate codes to keep as separate lines.
+ * Import wizard state machine (pure), the web's rules for the imports the phone does: a contract
+ * BOQ and a subcontractor's sheet (ADR-074 part 5-D2), and a new work order (ADR-075; its header
+ * is typed above the wizard). The server re-parses the file on commit, so the client only records
+ * decisions: which rows to leave out, which duplicate codes to keep as separate lines.
  */
 
 export type DuplicateDecision = 'exclude' | 'keep';
@@ -249,14 +254,30 @@ export type CommitBlocker =
   | 'fileIssues'
   | 'noHeaderRow'
   | 'mappingIncomplete'
+  | 'headerInvalid'
   | 'noRows'
   | 'errorRows'
   | 'unresolvedDuplicates';
 
+export type ImportTarget = 'contract' | 'contractor' | 'workOrder';
+
 export interface CommitOptions {
-  /** `contract` also stores heading rows; `contractor` counts item rows only. */
-  target: 'contract' | 'contractor';
+  /**
+   * `contract` also stores heading rows; `contractor` counts item rows only; `workOrder` needs
+   * only the code and quantity columns (ADR-044) and skips headings.
+   */
+  target: ImportTarget;
+  /** `workOrder`: false while the header typed above the wizard is not valid. */
+  headerValid?: boolean;
 }
+
+/** The columns that must be mapped for each import. */
+export const requiredFieldsFor = (target: ImportTarget): readonly ImportField[] =>
+  target === 'contractor'
+    ? CONTRACTOR_REQUIRED_FIELDS
+    : target === 'workOrder'
+      ? WORK_ORDER_REQUIRED_IMPORT_FIELDS
+      : REQUIRED_IMPORT_FIELDS;
 
 export function commitBlockers(state: WizardState, options: CommitOptions): CommitBlocker[] {
   const contractor = options.target === 'contractor';
@@ -267,16 +288,18 @@ export function commitBlockers(state: WizardState, options: CommitOptions): Comm
   if (!isDraftApplied(state)) blockers.push('draftNotApplied');
   if (preview.fileIssues.length > 0) blockers.push('fileIssues');
   if (preview.headerRow === null) blockers.push('noHeaderRow');
-  const problems = mappingProblems(
-    preview.mapping,
-    contractor ? CONTRACTOR_REQUIRED_FIELDS : REQUIRED_IMPORT_FIELDS,
-  );
+  const problems = mappingProblems(preview.mapping, requiredFieldsFor(options.target));
   if (problems.unmapped.length > 0 || problems.duplicated.length > 0) {
     blockers.push('mappingIncomplete');
   }
+  if (options.target === 'workOrder' && options.headerValid === false) {
+    blockers.push('headerInvalid');
+  }
   const counting = contractor
     ? selection.included.filter((row) => row.kind === 'item')
-    : selection.included;
+    : options.target === 'workOrder'
+      ? selection.included.filter((row) => !isHeadingRow(row) && row.kind !== 'skipped')
+      : selection.included;
   if (counting.length === 0) blockers.push('noRows');
   if (selection.blockingErrorRows.length > 0) blockers.push('errorRows');
   if (options.target === 'contract' && selection.unresolvedDuplicates.length > 0) {
@@ -306,6 +329,32 @@ export function buildContractCommitPayload(
       .filter(([, decision]) => decision === 'keep')
       .map(([code]) => code),
     expectedVersion,
+  };
+}
+
+/**
+ * Commit payload of a new work order from Excel (ADR-044, ADR-075): only the code and quantity
+ * columns are confirmed; the header comes from the form above the wizard.
+ */
+export function buildWorkOrderCommitPayload(
+  state: WizardState,
+  header: WorkOrderHeaderInput,
+): WorkOrderImportCommitPayload | null {
+  const { preview } = state;
+  if (!preview || preview.headerRow === null) return null;
+  if (commitBlockers(state, { target: 'workOrder' }).length > 0) return null;
+  const mapping = WorkOrderConfirmedColumnMappingSchema.safeParse(preview.mapping);
+  if (!mapping.success) return null;
+  const selection = deriveSelection(state);
+  return {
+    fileSha256: preview.file.sha256,
+    sheetName: preview.sheetName,
+    headerRow: preview.headerRow,
+    mapping: mapping.data,
+    excludedRowNumbers: [...selection.excluded].sort((a, b) => a - b),
+    // Ignored by the server since ADR-028 (a repeated code is the error CODE_REPEATED).
+    acceptedDuplicateCodes: [],
+    workOrder: header,
   };
 }
 

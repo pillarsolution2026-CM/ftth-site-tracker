@@ -3,7 +3,6 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { ltr, type MessageKey } from '@ftth/i18n';
 import {
-  REQUIRED_IMPORT_FIELDS,
   XLSX_IMPORT_MAX_BYTES,
   roundForDisplay,
   type ImportPreviewRow,
@@ -20,7 +19,6 @@ import type { PickedFile, pickFile } from '../../../shared/device/pick-file';
 import { invalidDetailsOf, previewErrorKey } from '../model/import-errors';
 import {
   CONTRACTOR_IMPORT_FIELDS,
-  CONTRACTOR_REQUIRED_FIELDS,
   INITIAL_WIZARD_STATE,
   STANDARD_IMPORT_FIELDS,
   commitBlockers,
@@ -31,7 +29,9 @@ import {
   mappingProblems,
   parseHeaderRow,
   previewOptionsFromDraft,
+  requiredFieldsFor,
   wizardReducer,
+  type ImportTarget,
   type WizardState,
 } from '../model/import-wizard';
 import { fileIssueText, invalidReasonText, rowIssueText, rowList } from '../model/issue-messages';
@@ -44,12 +44,14 @@ const PAGE = 30;
 const MB = (bytes: number) => `${String(Math.round(bytes / 1048576))} MB`;
 
 export interface ImportWizardProps {
-  kind: 'contract' | 'contractor';
+  kind: ImportTarget;
   title: string;
   /** Shown above the file step (the contractor and date of a new registration). */
   before?: ReactNode;
   /** False while the step above is incomplete: no file can be picked yet. */
   ready?: boolean;
+  /** Work order: false while the header typed above is not valid (blocks the commit). */
+  headerValid?: boolean;
   /** Contract: the BOQ lines the import replaces (the admin must confirm). */
   existingLines?: number;
   pick: typeof pickFile;
@@ -65,14 +67,14 @@ export interface ImportWizardProps {
 }
 
 /**
- * The web's Excel import on the phone (ADR-074 part 5-D2), for a contract BOQ or a subcontractor
- * sheet: pick an .xlsx (10 MB at most), the server reads it (nothing saved), check the sheet,
+ * The web's Excel import on the phone, for a contract BOQ or a subcontractor sheet (ADR-074 part
+ * 5-D2) and a new work order (ADR-075, only the code and quantity columns are needed): pick an .xlsx (10 MB at most), the server reads it (nothing saved), check the sheet,
  * header row and columns (re-read after a change), the summary, repeated codes (contract), each
  * row with its issues (leave rows out, or every row with errors), then confirm. The server reads
  * the same file again on commit and refuses it if anything changed.
  */
 export function ImportWizard(props: ImportWizardProps) {
-  const { kind, title, before, ready = true, existingLines, pick } = props;
+  const { kind, title, before, ready = true, headerValid = true, existingLines, pick } = props;
   const { t } = useI18n();
   const theme = useTheme();
   const [state, dispatch] = useReducer(wizardReducer, INITIAL_WIZARD_STATE);
@@ -90,9 +92,12 @@ export function ImportWizard(props: ImportWizardProps) {
 
   const contractor = kind === 'contractor';
   const fields = contractor ? CONTRACTOR_IMPORT_FIELDS : STANDARD_IMPORT_FIELDS;
-  const required = contractor ? CONTRACTOR_REQUIRED_FIELDS : REQUIRED_IMPORT_FIELDS;
+  const required = requiredFieldsFor(kind);
   const selection = useMemo(() => deriveSelection(state), [state]);
-  const blockers = useMemo(() => commitBlockers(state, { target: kind }), [state, kind]);
+  const blockers = useMemo(
+    () => commitBlockers(state, { target: kind, headerValid }),
+    [state, kind, headerValid],
+  );
   const draftApplied = isDraftApplied(state);
   const { preview, draft } = state;
 
@@ -342,6 +347,7 @@ export function ImportWizard(props: ImportWizardProps) {
             <Text style={{ color: theme.muted }}>
               {t('import.mapping.requiredHint')}
               {contractor ? ` ${t('contractors.import.mappingNote')}` : ''}
+              {kind === 'workOrder' ? ` ${t('import.mapping.workOrderNote')}` : ''}
             </Text>
             {!draftApplied ? (
               <Text style={{ color: theme.warning }}>{t('import.mapping.unapplied')}</Text>
@@ -532,10 +538,14 @@ export function ImportWizard(props: ImportWizardProps) {
                 committing
                   ? contractor
                     ? t('contractors.import.committing')
-                    : t('admin.contracts.import.committing')
+                    : kind === 'workOrder'
+                      ? t('import.committing')
+                      : t('admin.contracts.import.committing')
                   : contractor
                     ? t('contractors.import.commit')
-                    : t('admin.contracts.import.commit')
+                    : kind === 'workOrder'
+                      ? t('import.commit')
+                      : t('admin.contracts.import.commit')
               }
               busy={committing}
               disabled={blockers.length > 0 || committing || reading || needsConfirm}

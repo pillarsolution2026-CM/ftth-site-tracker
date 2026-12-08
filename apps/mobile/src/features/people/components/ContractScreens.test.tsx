@@ -23,6 +23,7 @@ const tr = (key: MessageKey) => translate('ar', key);
 import type { pickFile } from '../../../shared/device/pick-file';
 import type { ImportApi } from '../../excel-import/api/import-api';
 import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
+import { fakeWorkOrdersApi } from '../../work-orders/model/work-order-fixtures';
 
 const conflict = (reason: string, details: Record<string, unknown> = {}) =>
   new ApiError('CONFLICT', 409, reason, { reason, ...details });
@@ -63,6 +64,8 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
           api={fakePeopleApi({ listUsers: jest.fn(async () => ({ items: [] })) })}
           contractorsApi={fakeContractorsApi()}
           contractsApi={contractsApi}
+          workOrdersApi={fakeWorkOrdersApi()}
+          onOpenWorkOrder={jest.fn()}
           onBack={jest.fn()}
           onOpenContract={onOpen}
         />
@@ -96,6 +99,8 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
           api={peopleApi}
           contractorsApi={contractorsApi}
           contractsApi={contractsApi}
+          workOrdersApi={fakeWorkOrdersApi()}
+          onOpenWorkOrder={jest.fn()}
           onBack={jest.fn()}
           onOpenContract={jest.fn()}
           refreshKey={refreshKey}

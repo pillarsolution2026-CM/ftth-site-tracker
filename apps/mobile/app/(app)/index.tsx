@@ -26,6 +26,9 @@ export default function Home() {
       onDrawingsProject={(projectId) =>
         router.push({ pathname: '/drawings/[projectId]', params: { projectId } })
       }
+      onWorkOrderProject={(projectId) =>
+        router.push({ pathname: '/work-order/[projectId]', params: { projectId } })
+      }
       onAdmin={() => router.push('/admin')}
     />
   );

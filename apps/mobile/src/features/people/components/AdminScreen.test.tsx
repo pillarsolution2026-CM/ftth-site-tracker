@@ -7,6 +7,7 @@ import { U1, U2, U3, fakePeopleApi, user } from '../model/test-fixtures';
 import { fakeContractorsApi } from '../model/contractor-fixtures';
 import { fakeContractsApi } from '../model/contract-fixtures';
 import { AdminScreen } from './AdminScreen';
+import { fakeWorkOrdersApi } from '../../work-orders/model/work-order-fixtures';
 
 async function setup(api: PeopleApi) {
   await render(
@@ -15,6 +16,8 @@ async function setup(api: PeopleApi) {
         api={api}
         contractorsApi={fakeContractorsApi()}
         contractsApi={fakeContractsApi()}
+        workOrdersApi={fakeWorkOrdersApi()}
+        onOpenWorkOrder={jest.fn()}
         onOpenContract={jest.fn()}
         onBack={jest.fn()}
       />

@@ -22,6 +22,7 @@ import type { pickFile } from '../../../shared/device/pick-file';
 import type { ImportApi } from '../../excel-import/api/import-api';
 import { XLSX, fakeImportApi, previewResponse } from '../../excel-import/model/import-fixtures';
 import { pickDate } from '../../../shared/ui/date-field-testing';
+import { fakeWorkOrdersApi } from '../../work-orders/model/work-order-fixtures';
 
 async function renderAdmin(contractorsApi: ContractorsApi) {
   await render(
@@ -30,6 +31,8 @@ async function renderAdmin(contractorsApi: ContractorsApi) {
         api={fakePeopleApi({ listUsers: jest.fn(async () => ({ items: [] })) })}
         contractorsApi={contractorsApi}
         contractsApi={fakeContractsApi()}
+        workOrdersApi={fakeWorkOrdersApi()}
+        onOpenWorkOrder={jest.fn()}
         onOpenContract={jest.fn()}
         onBack={jest.fn()}
       />

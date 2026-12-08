@@ -4798,6 +4798,16 @@
     "useMyLocationHint": "Remplit latitude et longitude depuis le GPS du téléphone — placez-vous au point même.",
     "noGps": "Position introuvable. Activez le GPS, autorisez la localisation pour l'application et réessayez."
   },
+  "mobileWorkOrders": {
+    "hint": "Les données, lignes, sites et pièces jointes de l'ordre de travail. Connexion requise.",
+    "chooseWay": "Ce projet n'a pas encore d'ordre de travail. Comment voulez-vous le créer ?",
+    "byHand": "Choisir les lignes dans le contrat",
+    "byHandHint": "Saisissez les données de l'ordre, puis choisissez les lignes du contrat approuvé et saisissez une quantité pour chacune.",
+    "excelHint": "Saisissez les données de l'ordre, puis importez un fichier Excel : seuls le code et la quantité en sont pris, le reste vient du contrat.",
+    "headerTitle": "Données de l'ordre de travail",
+    "changeWay": "Revenir au choix de la méthode",
+    "sitesHint": "Saisissez les noms des sites un par un, ou importez un tableau Excel avec les noms dans la première colonne. Les deux sont possibles ; rien n’est enregistré avant « Enregistrer »."
+  },
   "datePicker": {
     "day": "Jour",
     "month": "Mois",
