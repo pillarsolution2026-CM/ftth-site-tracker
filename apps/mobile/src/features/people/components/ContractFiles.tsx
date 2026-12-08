@@ -20,6 +20,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import { pickFile, type PickedFile } from '../../../shared/device/pick-file';
 import { shareFile } from '../../../shared/device/share-file';
 import type { ContractFilesApi } from '../api/contract-files-api';
+import type { DownloadedFile } from '../../auth/api/api-client';
 import {
   fileActionErrorKey,
   megabytes,
@@ -296,20 +297,31 @@ function DocumentTemplatesCard({
   );
 }
 
-function AttachmentsCard({
-  contractId,
+/** The calls of one owner's PDF attachments (a contract, a work order). */
+export interface AttachmentFiles {
+  upload: (file: PickedFile) => Promise<unknown>;
+  remove: (attachmentId: string) => Promise<unknown>;
+  download: (attachmentId: string) => Promise<DownloadedFile>;
+}
+
+/**
+ * PDF attachments: open / share, upload, delete after a confirmation; the imported source is kept.
+ * Shared by the contract (ADR-074 part 5-D1) and the work order (ADR-075).
+ */
+export function AttachmentsCard({
   attachments,
-  api,
+  files,
   pick,
   share,
   onChanged,
+  testID = 'contract-attachments',
 }: {
-  contractId: string;
-  attachments: readonly ContractAttachment[];
-  api: ContractFilesApi;
+  attachments: readonly Pick<ContractAttachment, 'id' | 'kind' | 'fileName' | 'sizeBytes'>[];
+  files: AttachmentFiles;
   pick: typeof pickFile;
   share: typeof shareFile;
   onChanged: () => Promise<void>;
+  testID?: string;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -333,7 +345,7 @@ function AttachmentsCard({
     setBusy('upload');
     setProblem(null);
     const failed = await pickAndSend(pick, 'pdf', null, async (file) => {
-      await api.uploadAttachment(contractId, file);
+      await files.upload(file);
       await onChanged();
     });
     setProblem(failed);
@@ -341,7 +353,7 @@ function AttachmentsCard({
   };
 
   return (
-    <Card testID="contract-attachments">
+    <Card testID={testID}>
       <SectionTitle>{t('attachments.title')}</SectionTitle>
       {problem ? (
         <Text style={{ color: theme.danger, fontWeight: '700' }} testID="attachments-error">
@@ -370,7 +382,7 @@ function AttachmentsCard({
               disabled={busy !== null}
               onPress={() =>
                 void run(attachment.id, async () => {
-                  const file = await api.attachmentFile(contractId, attachment.id);
+                  const file = await files.download(attachment.id);
                   await share(attachment.fileName, file.bytes, PDF);
                 })
               }
@@ -400,7 +412,7 @@ function AttachmentsCard({
                   busy={busy === attachment.id}
                   onPress={() =>
                     void run(attachment.id, async () => {
-                      await api.deleteAttachment(contractId, attachment.id);
+                      await files.remove(attachment.id);
                       setConfirm(null);
                       await onChanged();
                     })
@@ -457,9 +469,12 @@ export function ContractFiles({
       <InvoiceTemplateCard contractId={contractId} api={api} pick={pick} />
       <DocumentTemplatesCard contractId={contractId} api={api} pick={pick} />
       <AttachmentsCard
-        contractId={contractId}
         attachments={attachments}
-        api={api}
+        files={{
+          upload: (file) => api.uploadAttachment(contractId, file),
+          remove: (attachmentId) => api.deleteAttachment(contractId, attachmentId),
+          download: (attachmentId) => api.attachmentFile(contractId, attachmentId),
+        }}
         pick={pick}
         share={share}
         onChanged={onChanged}

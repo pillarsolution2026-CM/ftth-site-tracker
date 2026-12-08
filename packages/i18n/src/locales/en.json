@@ -4798,6 +4798,16 @@
     "useMyLocationHint": "Fills latitude and longitude from the phone GPS — stand at the point itself.",
     "noGps": "Could not get your location. Turn on GPS, allow location for the app, and try again."
   },
+  "mobileWorkOrders": {
+    "hint": "The work order's details, lines, sites and attachments. Needs internet.",
+    "chooseWay": "This project has no work order yet. How do you want to make it?",
+    "byHand": "Pick the lines from the contract",
+    "byHandHint": "Type the work order's details, then pick lines from the approved contract and type a quantity for each.",
+    "excelHint": "Type the work order's details, then upload an Excel file: only the code and quantity are taken from it, the rest comes from the contract.",
+    "headerTitle": "Work order details",
+    "changeWay": "Back to choosing the way",
+    "sitesHint": "Type the site names one by one, or upload an Excel table with the names in its first column. You can use both; nothing is saved until you tap «Save»."
+  },
   "datePicker": {
     "day": "Day",
     "month": "Month",

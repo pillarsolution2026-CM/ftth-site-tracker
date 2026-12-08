@@ -815,3 +815,29 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Done (part 5-D2, branch `feat/mobile-excel-imports`):** the web's Excel import on the phone, for a draft contract's BOQ («استيراد من Excel» on the contract) and a subcontractor's sheet (on the project's contractors: «تسجيل مقاول من شيت» with the contractor — one already registered cannot be chosen — and the date, or lines added to a registration). An .xlsx (10 MB at most) is picked and read by the server without saving (`POST …/import/preview`, payload before the file); the sheet, header row and each column can be changed, then the file is read again; the summary with the exact total; repeated codes of a contract need «exclude» or «keep»; every row with its issues, filtered (all, errors, warnings, excluded), left out one by one or every row with errors; a contract's replace must be confirmed. The commit sends the same file with the decisions (`POST …/import`); IMPORT_INVALID lists what the server found, other refusals use the contract / contractor words. The wizard's rules are the web's pure model, copied without the work-order header. The two «on the website» notes are gone.
 - **Part 5-D2 tests:** `import-api.test.ts`, `import-wizard.test.ts` (exact sum, contract blockers and payload, re-read needed, contractor payload), `ContractScreens.test.tsx` (+2: import with errors left out, a kept code, the replace confirmed and IMPORT_INVALID; a wrong file and a re-read after a column change), `ContractorsScreens.test.tsx` (+2: register a contractor from a sheet; add lines; a PM has no import buttons); mobile 407 / 407 (`--maxWorkers=2`), `tsc` and `eslint` clean.
 - **Part 5-D2 not done:** importing a new work order stays on the web (outside ADR-074 part 5). **Needs the new APK** for the picker. **Not checked:** on a phone against staging.
+
+### Safari trial fixes and the work order on the phone (owner «انا شايف نعمل كل المؤجلات لاني حابب اشتغل امر التكليف علي التطبيق او سفاري», 2026-12-08)
+- **Done (PR #122, merged 2026-12-08):**
+  - The file chooser no longer spins after backing out with no file: it answers on `cancel` or on focus with no file.
+  - Lists read again on return: admin contracts, the finance certificate lists, and home (`refreshMe`).
+  - The column screen «الجدول وتنسيق الأعمدة»: one line per field with a box. It is the iPhone's own `<select>` on the web and a sheet on Android. A red box shows the reason.
+- **Done (ADR-075, branch `feat/mobile-work-order`):**
+  - **Projects in «الإدارة»** (platform admin): every project with its contract. «مشروع جديد» has the web's fields (name, contract, EPSG and language, suggested from the existing projects) and then opens the new project's work order.
+  - **«أمر التكليف» on a project card** (platform admin, project admin, PM).
+    - With no work order and an approved contract, the user picks one of two ways:
+      - by hand: the header, then lines from the contract, a quantity each. Above what is left is a warning; the server decides.
+      - «استيراد من Excel»: the header above the BOQ wizard. Only the code and quantity must be mapped (ADR-044), and the header blocks the commit until its number is typed.
+    - With no contract, or a draft contract, the screen gives the web's reason.
+  - **The work-order page:**
+    - the header, edited with the version read; a change made meanwhile gives «reload»;
+    - the lines: the quantity, lines added from the contract (one call per line, as the web), and delete after a confirmation;
+    - the PDF attachments, sharing the contract's card: upload, open and share, delete; the imported source is kept;
+    - «تعديل المواقع»: names typed one by one and an .xlsx table (first column) merged into the list; «حفظ» replaces the list.
+  - Online only. Same routes as the web. No API or schema change.
+- **Tests:**
+  - `work-orders.test.ts` (8): who may write, the header with Arabic digits, the changed fields only, the line picker with its warning, the gate, the server's words, the sites merge, the project form.
+  - `WorkOrderScreens.test.tsx` (9): a project listed and created; a draft contract; made by hand; made from Excel; the header edited and a conflict; a quantity changed, a line added and a line deleted; QUANTITY_EXCEEDS_CONTRACT in words; sites both ways; PDFs.
+  - The admin tests got the new props. Mobile: 502 / 502. `tsc` and eslint are clean.
+- **Not done (stays on the web):** deleting a whole work order; renaming a project or changing its language.
+- **Android** needs an EAS update only (no native change).
+- **Not checked:** on a phone against staging.

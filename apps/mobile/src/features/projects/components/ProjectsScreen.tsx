@@ -13,6 +13,7 @@ import { mayReviewProject } from '../../review/model/review-inbox';
 import { mayUseFinance } from '../../finance/model/finance';
 import { mayManageTeam } from '../../people/model/people';
 import { mayReadDrawings } from '../../drawings/model/drawings';
+import { mayManageWorkOrder } from '../../work-orders/model/work-orders';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -36,6 +37,7 @@ export function ProjectsScreen({
   onFinance,
   onTeam,
   onDrawings,
+  onWorkOrder,
   onAdmin,
 }: {
   onOpen: (projectId: string) => void;
@@ -47,6 +49,8 @@ export function ProjectsScreen({
   onTeam?: ((projectId: string) => void) | undefined;
   /** «الرسومات» (ADR-074 part 5-A): whoever reads the drawings (admin, PM, QC). */
   onDrawings?: ((projectId: string) => void) | undefined;
+  /** «أمر التكليف» (ADR-075): whoever may write work orders (platform admin, admin, PM). */
+  onWorkOrder?: ((projectId: string) => void) | undefined;
   /** «الإدارة» (ADR-074 part 3): users and contractors, platform admin only. */
   onAdmin?: (() => void) | undefined;
 }) {
@@ -116,6 +120,15 @@ export function ProjectsScreen({
                   label={t('mobileReview.open')}
                   onPress={() => onReview(membership.projectId)}
                   testID={`review-${membership.projectId}`}
+                />
+              ) : null}
+              {onWorkOrder && me && mayManageWorkOrder(me, membership.projectId) ? (
+                <Button
+                  variant="secondary"
+                  icon="list"
+                  label={t('workOrders.singleTitle')}
+                  onPress={() => onWorkOrder(membership.projectId)}
+                  testID={`work-order-${membership.projectId}`}
                 />
               ) : null}
               {onFinance && me && mayUseFinance(me, membership.projectId) ? (

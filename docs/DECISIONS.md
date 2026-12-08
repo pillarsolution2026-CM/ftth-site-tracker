@@ -1054,3 +1054,39 @@ Today they are typed by hand in Word.
 - **Assumptions (owner may change):** files picked from the phone with the system file picker; large drawing files upload on Wi-Fi or mobile data alike (no limit set by the phone); screens are built for a phone first and also work on a tablet.
 
 **Consequences:** the phone app grows a management part; it ships to Android as a new APK / EAS Update and to the iPhone app with the web image. Each part lists in PROGRESS.md what was tried and what was not. Part 2-B adds the native `expo-sharing` module (files to the share sheet), so its file buttons need a new APK; on an older APK they say so instead of failing, and the rest ships as an EAS Update.
+
+## ADR-075: the project, its work order and the work order's sites on the phone — Accepted (owner «انا شايف نعمل كل المؤجلات لاني حابب اشتغل امر التكليف علي التطبيق او سفاري», 2026-12-08); completes ADR-074
+**Context:** ADR-074 left two things on the web: creating a project under a contract (part 4), and making the project's work order, by hand or from Excel (part 5-D2). During his Safari trial of the iPhone app (2026-12-07/08), the owner found that the work-order step still needed the web. He wants to run the work order from the app or from Safari.
+
+**Decision:** the ADR-074 rule applies unchanged:
+- the same routes and permissions as the web;
+- no new business rule on the phone;
+- online only, with the «محتاج نت» message otherwise.
+
+The phone gets these screens:
+- **«المشاريع» in «الإدارة» (platform admin).**
+  - It lists every project with its contract.
+  - **«مشروع جديد»** has the web's fields: the name, the contract, EPSG and language. EPSG and language are suggested from the existing projects, like the web. The client and the currency come from the contract (ADR-027).
+- **«أمر التكليف» on a project card.** It is shown to whoever may write work orders (`work_orders:write`: platform admin, project admin, PM).
+  - A project has one work order (ADR-028).
+  - When there is none and the contract is approved, the user picks one of two ways:
+    - **by hand:** the header, then lines picked from the approved contract, a quantity each. Going above what is left of the contract is a warning, and the server decides.
+    - **«استيراد من Excel»:** the header, then the same wizard as the BOQ import, with the «الجدول وتنسيق الأعمدة» screen. Only `code` and `quantity` must be mapped (ADR-044); everything else comes from the contract.
+  - When a work order cannot be made, the screen gives the web's reason (no contract, contract not approved).
+- **The work-order page.**
+  - The header: number, title, issue date, central, governorate, allowance % and notes. It can be edited; a change made meanwhile by someone else gives the web's «reload» message.
+  - The lines: code, description, unit, quantity, unit price and amount, plus the contract quantity and what is left. A quantity can be changed, lines can be added from the contract, and a line can be deleted after a confirmation.
+  - The PDF attachments: upload, open or share, and delete.
+- **«تعديل المواقع» (ADR-049).** The user picks either way («الطريقتين ويختار بينهم»):
+  - typing the names one by one;
+  - uploading an `.xlsx` with the names in its first column. The server reads it and nothing is saved; at most 500 names; repeats are refused like on the web.
+  - The names join the list, and saving replaces the list.
+
+Stays on the web:
+- deleting a whole work order;
+- renaming a project or changing its language after creation (the team stays in «فريق المشروع», ADR-074 part 3-A).
+
+**Consequences:**
+- No API, shared-schema or database change.
+- The iPhone app gets it with the web image. Android gets it as an EAS Update: no native change, so no new APK.
+- Next ADR: 076. Next migration: 0044.

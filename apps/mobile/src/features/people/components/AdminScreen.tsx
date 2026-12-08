@@ -10,27 +10,37 @@ import type { PeopleApi } from '../api/people-api';
 import { ContractorsSection } from './ContractorsSection';
 import { ContractsSection } from './ContractsSection';
 import { UsersSection } from './UsersSection';
+import type { WorkOrdersApi } from '../../work-orders/api/work-orders-api';
+import { ProjectsSection } from '../../work-orders/components/ProjectsSection';
 
-/** «الإدارة» on the phone (ADR-074 parts 3–4), platform admin only: users, contractors, contracts. */
+/**
+ * «الإدارة» on the phone (ADR-074 parts 3–4, ADR-075), platform admin only: users, contractors,
+ * contracts and projects.
+ */
 export function AdminScreen({
   api,
   contractorsApi,
   contractsApi,
+  workOrdersApi,
   onBack,
   onOpenContract,
+  onOpenWorkOrder,
   refreshKey = 0,
 }: {
   api: PeopleApi;
   contractorsApi: ContractorsApi;
   contractsApi: ContractsApi;
+  workOrdersApi: Pick<WorkOrdersApi, 'listProjects' | 'listContracts' | 'createProject'>;
   onBack: () => void;
   onOpenContract: (contractId: string) => void;
-  /** Changes when the screen comes back into view (useReturnCount): the contracts load again. */
+  /** A project's work order (ADR-075). */
+  onOpenWorkOrder: (projectId: string) => void;
+  /** Changes when the screen comes back into view (useReturnCount): the lists load again. */
   refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'users' | 'contractors' | 'contracts'>('users');
+  const [tab, setTab] = useState<'users' | 'contractors' | 'contracts' | 'projects'>('users');
   return (
     <ScrollView
       style={{ backgroundColor: theme.canvas }}
@@ -68,13 +78,26 @@ export function AdminScreen({
           onPress={() => setTab('contracts')}
           testID="admin-tab-contracts"
         />
+        <Button
+          grow
+          variant={tab === 'projects' ? 'primary' : 'outline'}
+          label={t('admin.allProjects')}
+          onPress={() => setTab('projects')}
+          testID="admin-tab-projects"
+        />
       </View>
       {tab === 'users' ? (
         <UsersSection api={api} />
       ) : tab === 'contractors' ? (
         <ContractorsSection api={contractorsApi} />
-      ) : (
+      ) : tab === 'contracts' ? (
         <ContractsSection api={contractsApi} onOpen={onOpenContract} refreshKey={refreshKey} />
+      ) : (
+        <ProjectsSection
+          api={workOrdersApi}
+          onOpenWorkOrder={onOpenWorkOrder}
+          refreshKey={refreshKey}
+        />
       )}
     </ScrollView>
   );
