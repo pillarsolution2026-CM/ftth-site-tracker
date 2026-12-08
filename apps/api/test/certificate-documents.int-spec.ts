@@ -438,8 +438,9 @@ describe('documents of an issued certificate version', () => {
       `الخطاب-لرئيس-القطاع-مستخلص-${cert.number}.docx`,
     );
     const texts = paragraphTexts(await readPart(word.body as Buffer, 'word/document.xml'));
+    // One site: the template's «لمواقع» is written «لموقع» (ADR-076).
     expect(texts[1]).toBe(
-      `بالإشارة الى مستخلص الأعمال رقم (${cert.number}) عن أعمال سنترال: (سنترال تجريبي) لمواقع (موقع تجريبي ${tag})`,
+      `بالإشارة الى مستخلص الأعمال رقم (${cert.number}) عن أعمال سنترال: (سنترال تجريبي) لموقع (موقع تجريبي ${tag})`,
     );
     expect(texts[2]).toMatch(/^بأجمالي قیمة \d{1,3}(,\d{3})*\.\d{3} جنيه مصري$/);
     expect(texts[3]).toMatch(/^بأجمالي قیمة \d{1,3}(,\d{3})*\.\d{3} جنيه$/);
@@ -606,7 +607,7 @@ describe('documents of an issued certificate version', () => {
       `نشهد بأن الاعمال الخاصة بأمر تكليف رقم (${w.workOrderNumber}) محافظة (محافظة تجريبية)`,
     );
     expect((await texts('sectorLetter'))[1]).toContain(
-      `(سنترال تجريبي) لمواقع (موقع تجريبي ${tag})`,
+      `(سنترال تجريبي) لموقع (موقع تجريبي ${tag})`,
     );
     // A revision takes what is there now; the incomplete warranty template is not pinned.
     const revised = await as(tokens.pm)(http().post(`${certificates()}/${cert.id}/revisions`)).send(
@@ -618,7 +619,7 @@ describe('documents of an issued certificate version', () => {
       },
     );
     expect(revised.status, JSON.stringify(revised.body)).toBe(200);
-    expect((await texts('sectorLetter'))[1]).toContain('(x) لمواقع (x)');
+    expect((await texts('sectorLetter'))[1]).toContain('(x) لموقع (x)');
     const incomplete = await as(tokens.pm)(http().get(`${base}/warranty.docx`));
     expect(reasonOf(incomplete)).toBe('DOCUMENT_TEMPLATE_LABELS_MISSING');
     await uploadTemplate('warranty', await buildDocx(FIXTURES.warranty));

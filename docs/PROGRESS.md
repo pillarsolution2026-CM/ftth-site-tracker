@@ -847,5 +847,5 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The sites place is found after «مواقع» (as before) or after the singular «موقع» as a word of its own: «موقع», «بموقع», «لموقع», «في موقع». «الموقع أدناه», «الموقعين» and «موقعه» are not taken.
   - The word becomes «موقع» for one site and «مواقع» for more; «ب» / «ل» before it stay. No site: the word stays.
   - The upload hint names both words (ar / en / fr).
-- **Tests:** `word-document.spec.ts` (+8: the singular forms, the words that are not the label, one site, two and three sites, the word split over runs, no site, bytes kept when the word fits, the count), `jszip-word-documents.spec.ts` (+1: a real .docx with one and two sites), `certificate-documents.schemas.spec.ts` (+1: `documentSiteWord`).
+- **Tests:** `word-document.spec.ts` (+8: the singular forms, the words that are not the label, one site, two and three sites, the word split over runs, no site, bytes kept when the word fits, the count), `jszip-word-documents.spec.ts` (+1: a real .docx with one and two sites), `certificate-documents.schemas.spec.ts` (+1: `documentSiteWord`). `certificate-documents.int-spec.ts`: its certificate has one site, so the sector letter now reads «لموقع».
 - **Not checked:** a document made on staging from the owner's own template.
