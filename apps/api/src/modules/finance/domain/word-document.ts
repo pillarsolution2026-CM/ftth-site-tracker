@@ -2,6 +2,8 @@ import {
   CERTIFICATE_DOCUMENT_LABEL_KEYS,
   CERTIFICATE_DOCUMENT_LABELS,
   CERTIFICATE_DOCUMENT_REQUIRED_LABELS,
+  CERTIFICATE_DOCUMENT_SITE_WORDS,
+  documentSiteWord,
   normaliseDocumentLabel,
   type CertificateDocumentLabel,
   type CertificateDocumentType,
@@ -16,6 +18,10 @@ import {
  * dots. The value replaces the brackets' content or the dots. The edit runs across run
  * boundaries: the value goes into the `<w:t>` where the replaced text starts, the replaced
  * characters are removed from the `<w:t>` elements after it, and every other byte is untouched.
+ *
+ * ADR-076: the `sites` label is the plural «مواقع» or the singular «موقع» (a word of its own, «ب» /
+ * «ل» joined before it at most); when the document is made the word itself becomes «موقع» for one
+ * site and «مواقع» for more, the letters joined before it kept.
  */
 
 /** At most this many normalised characters between the label and its brackets / dots. */
@@ -35,13 +41,18 @@ export class WordPartTooComplexError extends Error {
   }
 }
 
-export type DocumentValues = Partial<Record<CertificateDocumentLabel, string>>;
+export type DocumentValues = Partial<Record<CertificateDocumentLabel, string>> & {
+  /** Number of sites written in `sites`: the sites word follows it (ADR-076). Absent: it stays. */
+  siteCount?: number;
+};
 
 /** One place found in the text of a paragraph: the replaced range is [start, end) of the text. */
 export interface TextPlace {
   label: CertificateDocumentLabel;
   start: number;
   end: number;
+  /** `sites` only: the range of the word «موقع» / «مواقع» itself (without the letters before it). */
+  word?: { start: number; end: number };
 }
 
 const OPEN = new Set(['(', '（']);
@@ -87,7 +98,44 @@ interface LabelMatch {
   originalEnd: number;
 }
 
-function labelMatches(norm: NormalisedText): LabelMatch[] {
+/** What each label is searched by; `whole` = only as a word of its own (see isWholeSiteWord). */
+const NEEDLES: readonly { label: CertificateDocumentLabel; needle: string; whole: boolean }[] = [
+  ...CERTIFICATE_DOCUMENT_LABEL_KEYS.map((label) => ({
+    label,
+    needle: normaliseDocumentLabel(CERTIFICATE_DOCUMENT_LABELS[label]),
+    whole: false,
+  })),
+  {
+    label: 'sites' as const,
+    needle: normaliseDocumentLabel(CERTIFICATE_DOCUMENT_SITE_WORDS.one),
+    whole: true,
+  },
+];
+
+/** Harakat, Quranic marks and tatweel: part of the word they sit in. */
+const MARK = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/;
+const LETTER = /\p{L}/u;
+/** Letters the owner writes joined before the singular word: «بموقع», «لموقع». */
+const JOINED_BEFORE = new Set(['ب', 'ل']);
+
+/**
+ * The singular «موقع» counts only as a word of its own, with «ب» or «ل» joined before it at most:
+ * «موقع», «بموقع», «لموقع», «في موقع», but not «الموقع أدناه», «الموقعين» or «موقعه».
+ */
+function isWholeSiteWord(original: string, start: number, end: number): boolean {
+  let after = end;
+  while (after < original.length && MARK.test(original.charAt(after))) after++;
+  if (after < original.length && LETTER.test(original.charAt(after))) return false;
+  let before = start - 1;
+  while (before >= 0 && MARK.test(original.charAt(before))) before--;
+  if (before >= 0 && JOINED_BEFORE.has(original.charAt(before))) {
+    before--;
+    while (before >= 0 && MARK.test(original.charAt(before))) before--;
+  }
+  return before < 0 || !LETTER.test(original.charAt(before));
+}
+
+function labelMatches(original: string, norm: NormalisedText): LabelMatch[] {
   const matches: LabelMatch[] = [];
   const originalIndexOf = (position: number): number => {
     // First original index whose normalised start is > position, minus one (binary search:
@@ -101,8 +149,7 @@ function labelMatches(norm: NormalisedText): LabelMatch[] {
     }
     return low - 1;
   };
-  for (const label of CERTIFICATE_DOCUMENT_LABEL_KEYS) {
-    const needle = normaliseDocumentLabel(CERTIFICATE_DOCUMENT_LABELS[label]);
+  for (const { label, needle, whole } of NEEDLES) {
     if (needle === '') continue;
     let from = norm.text.indexOf(needle);
     while (from >= 0) {
@@ -112,13 +159,11 @@ function labelMatches(norm: NormalisedText): LabelMatch[] {
           'A paragraph of the document repeats the labels too often',
         );
       }
-      matches.push({
-        label,
-        from,
-        to,
-        originalStart: originalIndexOf(from),
-        originalEnd: originalIndexOf(to - 1) + 1,
-      });
+      const originalStart = originalIndexOf(from);
+      const originalEnd = originalIndexOf(to - 1) + 1;
+      if (!whole || isWholeSiteWord(original, originalStart, originalEnd)) {
+        matches.push({ label, from, to, originalStart, originalEnd });
+      }
       from = norm.text.indexOf(needle, to);
     }
   }
@@ -134,7 +179,7 @@ export function findPlaces(original: string): TextPlace[] {
     throw new WordPartTooComplexError('A paragraph of the document is too long to read');
   }
   const norm = normalise(original);
-  const matches = labelMatches(norm);
+  const matches = labelMatches(original, norm);
   const places: TextPlace[] = [];
   let lastEnd = 0;
   let lastClose = -1;
@@ -154,6 +199,9 @@ export function findPlaces(original: string): TextPlace[] {
     const limit = Math.min(norm.text.length + 1, matches[low]?.from ?? Infinity);
     const place = scanFrom(original, norm, match, limit, lastClose);
     if (place && place.start >= lastEnd) {
+      if (place.label === 'sites') {
+        place.word = { start: match.originalStart, end: match.originalEnd };
+      }
       places.push(place);
       lastEnd = place.end;
     }
@@ -375,19 +423,30 @@ function fillParagraph(
 ): string {
   const nodes = textNodesOf(paragraph);
   if (nodes.length === 0) return paragraph;
-  const places = findPlaces(joined(nodes));
+  const text = joined(nodes);
+  const places = findPlaces(text);
   if (places.length === 0) return paragraph;
+  const siteWord = values.siteCount === undefined ? null : documentSiteWord(values.siteCount);
   counter.places += places.length;
   if (counter.places > MAX_PLACES_PER_PART) {
     throw new WordPartTooComplexError('The document has too many places to fill');
   }
   const starts = [0];
   for (const node of nodes) starts.push((starts[starts.length - 1] ?? 0) + node.text.length);
-  // Last place first: the offsets of the earlier ones stay valid.
+  // Last place first, and in a place its value before its word: the offsets of the earlier
+  // ranges stay valid.
   for (const place of [...places].reverse()) {
     found.add(place.label);
     const value = values[place.label];
     if (value !== undefined) replaceRange(nodes, starts, place.start, place.end, value);
+    const word = place.word;
+    if (
+      word &&
+      siteWord !== null &&
+      normaliseDocumentLabel(text.slice(word.start, word.end)) !== normaliseDocumentLabel(siteWord)
+    ) {
+      replaceRange(nodes, starts, word.start, word.end, siteWord);
+    }
   }
   let out = '';
   let cursor = 0;
@@ -461,8 +520,9 @@ export function documentValues(input: {
   siteNames: readonly string[];
   totalBeforeVat: string;
   formatTotal: (decimal: string) => string;
-}): Record<CertificateDocumentLabel, string> {
+}): Record<CertificateDocumentLabel, string> & { siteCount: number } {
   return {
+    siteCount: input.siteNames.length,
     certificateNumber: String(input.certificateNumber),
     workOrder: input.workOrderNumber,
     central: input.central ?? '',

@@ -1090,3 +1090,21 @@ Stays on the web:
 - No API, shared-schema or database change.
 - The iPhone app gets it with the web image. Android gets it as an EAS Update: no native change, so no new APK.
 - Next ADR: 076. Next migration: 0044.
+
+## ADR-076: «موقع» / «مواقع» in the Word documents follows the number of sites — Accepted (owner «يغير اكلمه علي حسب العدد», 2026-12-08); changes ADR-064
+**Context:** ADR-064 finds the sites place by the plural «مواقع» only. In his templates the owner also writes the singular («بموقع ……»), and a certificate may hold one site or several.
+
+**Decision:**
+- The `sites` label is either word:
+  - the plural «مواقع», as before (it may sit inside «لمواقع», «بالمواقع» …);
+  - the singular «موقع» as a word of its own, alone or with «ب» / «ل» joined before it: «موقع», «بموقع», «لموقع», «في موقع».
+- Words that only contain the singular are not the label: «الموقع أدناه», «الموقعين», «موقعه».
+- A place is still the label followed by brackets or dots (ADR-064). The site names are written there.
+- The word itself becomes «موقع» for one site and «مواقع» for two or more. The letters joined before it stay («لمواقع» → «لموقع»). With no site the word stays as typed.
+- When the word already fits, it is left byte-identical.
+
+**Consequences:**
+- Server only: `documentSiteWord` in `@ftth/shared`, the matching and the switch in `word-document.ts`. No API, schema or database change.
+- The upload hint (ar / en / fr) names both words. The phone shows that hint too, so the new text reaches Android with the next EAS update.
+- Documents already frozen as PDF are not changed; the switch applies to Word files made from now on.
+- Next ADR: 077. Next migration: 0044.

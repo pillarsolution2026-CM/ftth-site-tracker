@@ -42,7 +42,11 @@ export const CERTIFICATE_DOCUMENT_LABELS = {
   central: 'سنترال',
   /** governorate of the work order, «محافظة شمال سيناء». */
   governorate: 'محافظة',
-  /** the certificate's site names joined by « – », «مواقع (ام شيحان)» / «لمواقع (…)». */
+  /**
+   * the certificate's site names joined by « – », «مواقع (ام شيحان)» / «لمواقع (…)». The singular
+   * «موقع» is this label too, and the word follows the number of sites: see
+   * CERTIFICATE_DOCUMENT_SITE_WORDS.
+   */
   sites: 'مواقع',
   /** totals.totalBeforeVat in digits, thousands «,», 3 decimals: «بأجمالي قيمة (91,798.577)». */
   total: 'اجمالي قيمة',
@@ -68,6 +72,22 @@ export const CERTIFICATE_DOCUMENT_REQUIRED_LABELS: Record<
   sectorLetter: ['certificateNumber', 'central', 'sites', 'total'],
   handover: ['certificateNumber', 'sites', 'central', 'governorate'],
 };
+
+/**
+ * ADR-076 (owner 2026-12-08): the word of the `sites` label. A template may write the plural
+ * «مواقع» (as before, also inside «لمواقع» / «بالمواقع» …) or the singular «موقع» as a word of its
+ * own, alone or with «ب» / «ل» joined before it («موقع» / «بموقع» / «لموقع» / «في موقع»). Words
+ * that only contain it («الموقع أدناه», «الموقعين», «موقعه») are not the label. When a document is
+ * made, the word becomes «موقع» for one site and «مواقع» for two or more; the letters joined before
+ * it stay. With no site the word stays as typed.
+ */
+export const CERTIFICATE_DOCUMENT_SITE_WORDS = { one: 'موقع', many: 'مواقع' } as const;
+
+/** The sites word for `count` sites, or null (no site: the template's word stays). */
+export function documentSiteWord(count: number): string | null {
+  if (!Number.isInteger(count) || count <= 0) return null;
+  return count === 1 ? CERTIFICATE_DOCUMENT_SITE_WORDS.one : CERTIFICATE_DOCUMENT_SITE_WORDS.many;
+}
 
 /** technical: size limit of an uploaded template or edited document. */
 export const CERTIFICATE_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;

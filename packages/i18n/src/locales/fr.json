@@ -284,7 +284,7 @@
       "documentTemplates": {
         "title": "Modèles de documents",
         "note": "Téléversez un fichier Word par document (certificat de garantie, lettre au chef de secteur, certificat de remise initiale) avec son texte fixe. Le système écrit les valeurs à leur place à l'émission des certificats.",
-        "hint": "Le système cherche ces mots dans le modèle et écrit la valeur entre les parenthèses ou à la place des points qui suivent le mot : «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «مواقع (…)», «إجمالي قيمة (…)».",
+        "hint": "Le système cherche ces mots dans le modèle et écrit la valeur entre les parenthèses ou à la place des points qui suivent le mot : «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «موقع (…)» ou «مواقع (…)», «إجمالي قيمة (…)». Le mot «موقع» / «مواقع» suit le nombre de sites : «موقع» pour un seul site, «مواقع» pour plusieurs.",
         "none": "Aucun modèle téléversé pour ce document.",
         "missingTitle": "Mots manquants dans le modèle",
         "missingHint": "Écrivez le mot suivi de parenthèses ou de points : la valeur va entre les parenthèses ou à la place des points. Corrigez le fichier et téléversez-le à nouveau.",
