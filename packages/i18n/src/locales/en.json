@@ -284,7 +284,7 @@
       "documentTemplates": {
         "title": "Document templates",
         "note": "Upload a Word file for each document (warranty certificate, letter to the sector head, initial handover certificate) with its fixed text. The system writes the values in their places when certificates are issued.",
-        "hint": "The system looks for these words in the template and writes the value inside the brackets or in place of the dots after the word: «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «مواقع (…)», «إجمالي قيمة (…)».",
+        "hint": "The system looks for these words in the template and writes the value inside the brackets or in place of the dots after the word: «مستخلص … رقم (…)», «أمر تكليف رقم (…)», «سنترال ……», «محافظة ……», «موقع (…)» or «مواقع (…)», «إجمالي قيمة (…)». The word «موقع» / «مواقع» follows the number of sites: «موقع» for one site, «مواقع» for more.",
         "none": "No template uploaded for this document yet.",
         "missingTitle": "Words missing from the template",
         "missingHint": "Write the word followed by brackets or dots: the value goes inside the brackets or in place of the dots. Fix the file and upload it again.",

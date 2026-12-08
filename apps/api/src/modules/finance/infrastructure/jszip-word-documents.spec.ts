@@ -42,6 +42,20 @@ describe('JsZipWordDocuments', () => {
     }
   });
 
+  it('switches «مواقع» / «موقع» by the number of sites (ADR-076)', async () => {
+    const one = await words.fill(await buildDocx(FIXTURES.handover), {
+      sites: 'موقع أ',
+      siteCount: 1,
+    });
+    expect(paragraphTexts(await readPart(one, 'word/document.xml'))[1]).toBe(
+      'لموقع (موقع أ) بسنترال  ( ) محافظة ......',
+    );
+    const template = await buildDocx({ document: [paragraph('في موقع ......')] });
+    const two = await words.fill(template, { sites: 'أ – ب', siteCount: 2 });
+    expect(paragraphTexts(await readPart(two, 'word/document.xml'))).toEqual(['في مواقع أ – ب']);
+    expect(await words.inspect(template)).toEqual(['sites']);
+  });
+
   it('writes a package that can be opened again', async () => {
     const filled = await words.fill(await buildDocx(FIXTURES.warranty), { workOrder: '15' });
     const zip = await JSZip.loadAsync(filled);

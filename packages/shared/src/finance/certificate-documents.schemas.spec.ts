@@ -3,6 +3,7 @@ import {
   CERTIFICATE_DOCUMENT_LABELS,
   CERTIFICATE_DOCUMENT_REQUIRED_LABELS,
   CertificateDocumentStatusSchema,
+  documentSiteWord,
   formatDocumentTotal,
   normaliseDocumentLabel,
 } from './certificate-documents.schemas.js';
@@ -58,5 +59,14 @@ describe('CertificateDocumentStatusSchema', () => {
         pdf: null,
       }).type,
     ).toBe('handover');
+  });
+});
+
+describe('documentSiteWord (ADR-076)', () => {
+  it('is «موقع» for one site, «مواقع» for more, and nothing with no site', () => {
+    expect(documentSiteWord(1)).toBe('موقع');
+    expect(documentSiteWord(2)).toBe('مواقع');
+    expect(documentSiteWord(11)).toBe('مواقع');
+    expect(documentSiteWord(0)).toBeNull();
   });
 });

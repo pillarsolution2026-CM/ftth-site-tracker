@@ -210,3 +210,67 @@ describe('adjacent labels', () => {
     ]);
   });
 });
+
+describe('the sites word «موقع» / «مواقع» (owner 2026-12-08)', () => {
+  const textOf = (text: string) =>
+    findPlaces(text).map((p) => `${p.label}:${text.slice(p.start, p.end)}`);
+  const withSites = (...siteNames: string[]) =>
+    documentValues({
+      certificateNumber: 1,
+      workOrderNumber: '1',
+      central: null,
+      governorate: null,
+      siteNames,
+      totalBeforeVat: '0',
+      formatTotal: formatDocumentTotal,
+    });
+  const filled = (xml: string, ...siteNames: string[]) =>
+    paragraphTexts(fillPartXml(xml, withSites(...siteNames)).xml);
+
+  it('takes the singular word as the sites label, alone or after «ب» / «ل» / «في»', () => {
+    expect(textOf('موقع (x)')).toEqual(['sites:x']);
+    expect(textOf('بموقع (x)')).toEqual(['sites:x']);
+    expect(textOf('لموقع ......')).toEqual(['sites:......']);
+    expect(textOf('في موقع: (x)')).toEqual(['sites:x']);
+    expect(textOf('في مواقع (x)')).toEqual(['sites:x']);
+  });
+
+  it('does not take other words built on «موقع» («الموقع أدناه», «الموقعين», «موقعه»)', () => {
+    expect(textOf('الموقع أدناه ......')).toEqual([]);
+    expect(textOf('نحن الموقعين (x)')).toEqual([]);
+    expect(textOf('موقعه (x)')).toEqual([]);
+  });
+
+  it('writes «موقع» for one site and keeps what is joined before the word', () => {
+    expect(filled(paragraph('لمواقع (   )'), 'س')).toEqual(['لموقع (س)']);
+    expect(filled(paragraph('في مواقع ......'), 'س')).toEqual(['في موقع س']);
+    expect(filled(paragraph('بموقع (x)'), 'س')).toEqual(['بموقع (س)']);
+  });
+
+  it('writes «مواقع» for two sites or more', () => {
+    expect(filled(paragraph('بموقع (x)'), 'أ', 'ب')).toEqual(['بمواقع (أ – ب)']);
+    expect(filled(paragraph('في موقع ......'), 'أ', 'ب', 'ج')).toEqual(['في مواقع أ – ب – ج']);
+    expect(filled(paragraph('مواقع (x)'), 'أ', 'ب')).toEqual(['مواقع (أ – ب)']);
+  });
+
+  it('switches the word when it is split over runs, next to other labels', () => {
+    expect(filled(paragraph('عن أعمال لموا', 'قع (', ') بسنترال (ق)'), 'س')).toEqual([
+      'عن أعمال لموقع (س) بسنترال ()',
+    ]);
+  });
+
+  it('leaves the word as typed when there is no site', () => {
+    expect(filled(paragraph('لموقع (x)'))).toEqual(['لموقع ()']);
+  });
+
+  it('leaves the word bytes untouched when it already fits the number of sites', () => {
+    const xml = paragraph('لموقع ', '(x)');
+    const result = fillPartXml(xml, withSites('س')).xml;
+    expect(result).toContain('>لموقع </w:t>');
+  });
+
+  it('counts the sites in the document values', () => {
+    expect(withSites('أ', 'ب').siteCount).toBe(2);
+    expect(values.siteCount).toBe(2);
+  });
+});
