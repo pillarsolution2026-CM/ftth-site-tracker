@@ -33,27 +33,56 @@ export function acceptFor(extensions: readonly string[]): string {
     : '';
 }
 
+/** How long after the page gets focus back with no file we take the chooser as closed. */
+const CANCEL_GRACE_MS = 4_000;
+
+type PickAnswer = { file: PickedFile } | { wrongType: string } | null;
+
+function answerFor(chosen: File | undefined, extensions: readonly string[]): PickAnswer {
+  if (!chosen) return null;
+  if (!hasExtension(chosen.name, extensions)) return { wrongType: chosen.name };
+  return {
+    file: {
+      name: chosen.name,
+      size: chosen.size,
+      mimeType: chosen.type || 'application/octet-stream',
+      uri: '',
+      file: chosen,
+    },
+  };
+}
+
+/**
+ * Opens the browser's chooser. Must be called in the tap handler before any `await`: Safari opens
+ * it only from a user gesture. Closing the chooser with no file answers `null`, so the button that
+ * opened it stops waiting: the `cancel` event where the browser sends it, else the page getting
+ * focus back with no file after a grace time (the same way as the camera, `pickImageFile`).
+ */
 export function pickFile(
   extensions: readonly string[],
-): Promise<{ file: PickedFile } | { wrongType: string } | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = acceptFor(extensions);
-    input.onchange = () => {
-      const chosen = input.files?.[0];
-      if (!chosen) return resolve(null);
-      if (!hasExtension(chosen.name, extensions)) return resolve({ wrongType: chosen.name });
-      resolve({
-        file: {
-          name: chosen.name,
-          size: chosen.size,
-          mimeType: chosen.type || 'application/octet-stream',
-          uri: '',
-          file: chosen,
-        },
-      });
+  doc: Document = document,
+  win: Window = window,
+): Promise<PickAnswer> {
+  const input = doc.createElement('input');
+  input.type = 'file';
+  input.accept = acceptFor(extensions);
+  input.style.position = 'fixed';
+  input.style.left = '-10000px';
+  doc.body.appendChild(input);
+
+  return new Promise<PickAnswer>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      win.removeEventListener('focus', onFocus);
+      input.remove();
+      resolve(answerFor(input.files?.[0], extensions));
     };
+    const onFocus = () => win.setTimeout(finish, CANCEL_GRACE_MS);
+    input.addEventListener('change', finish);
+    input.addEventListener('cancel', finish);
+    win.addEventListener('focus', onFocus);
     input.click();
   });
 }

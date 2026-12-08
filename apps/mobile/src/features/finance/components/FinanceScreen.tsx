@@ -30,6 +30,7 @@ export function FinanceScreen({
   onNewCertificate,
   onOpenContractorCertificate,
   onNewContractorCertificate,
+  refreshKey = 0,
 }: {
   projectId: string;
   api: FinanceApi;
@@ -38,6 +39,8 @@ export function FinanceScreen({
   onNewCertificate: () => void;
   onOpenContractorCertificate: (certificateId: string) => void;
   onNewContractorCertificate: () => void;
+  /** Changes when the screen comes back into view (useReturnCount): the lists load again. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -60,7 +63,7 @@ export function FinanceScreen({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   return (
     <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
@@ -107,6 +110,7 @@ export function FinanceScreen({
           api={api}
           onOpen={onOpenContractorCertificate}
           onNew={onNewContractorCertificate}
+          refreshKey={refreshKey}
         />
       ) : (
         <>

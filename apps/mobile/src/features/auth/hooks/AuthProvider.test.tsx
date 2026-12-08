@@ -1,5 +1,5 @@
 import { Text } from 'react-native';
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { MeResponse } from '@ftth/shared';
 import { ApiError, type AuthApi } from '../api/api-client';
 import { AuthProvider, useAuth } from './AuthProvider';
@@ -78,5 +78,47 @@ describe('AuthProvider start (ADR-072)', () => {
     );
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signedOut:'));
     expect(onSignedOut).toHaveBeenCalled();
+  });
+});
+
+function Refresh() {
+  const { refreshMe } = useAuth();
+  return <Text testID="refresh" onPress={() => void refreshMe()} />;
+}
+
+describe('AuthProvider refreshMe (home on return)', () => {
+  it('reads the profile again, so a project created meanwhile shows on home', async () => {
+    const rememberMe = jest.fn(async () => undefined);
+    const me = jest
+      .fn<Promise<MeResponse>, []>()
+      .mockResolvedValueOnce(SUPERVISOR)
+      .mockResolvedValue({ ...SUPERVISOR, displayName: 'Mona B' });
+    await render(
+      <AuthProvider api={api(me)} rememberMe={rememberMe}>
+        <Status />
+        <Refresh />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signedIn:Mona'));
+    await fireEvent.press(screen.getByTestId('refresh'));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signedIn:Mona B'));
+    expect(rememberMe).toHaveBeenLastCalledWith({ ...SUPERVISOR, displayName: 'Mona B' });
+  });
+
+  it('keeps the current profile when the profile cannot be read (no network)', async () => {
+    const me = jest
+      .fn<Promise<MeResponse>, []>()
+      .mockResolvedValueOnce(SUPERVISOR)
+      .mockRejectedValue(new ApiError('NETWORK', 0));
+    await render(
+      <AuthProvider api={api(me)}>
+        <Status />
+        <Refresh />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signedIn:Mona'));
+    await fireEvent.press(screen.getByTestId('refresh'));
+    await waitFor(() => expect(me).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('status')).toHaveTextContent('signedIn:Mona');
   });
 });

@@ -476,7 +476,7 @@
       "tooBig": "The file is larger than {max}."
     },
     "mapping": {
-      "title": "2. Sheet and columns",
+      "title": "2. Table and column mapping",
       "sheet": "Sheet",
       "headerRow": "Header row number",
       "notMapped": "— not mapped —",

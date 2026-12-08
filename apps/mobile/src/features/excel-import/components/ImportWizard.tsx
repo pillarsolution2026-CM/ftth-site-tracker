@@ -6,7 +6,6 @@ import {
   REQUIRED_IMPORT_FIELDS,
   XLSX_IMPORT_MAX_BYTES,
   roundForDisplay,
-  type ImportField,
   type ImportPreviewRow,
   type WorkOrderImportPreviewOptions,
   type WorkOrderImportPreviewResponse,
@@ -14,6 +13,7 @@ import {
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { PickedFile, pickFile } from '../../../shared/device/pick-file';
@@ -85,7 +85,6 @@ export function ImportWizard(props: ImportWizardProps) {
   } | null>(null);
   const [commitError, setCommitError] = useState<unknown>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [openField, setOpenField] = useState<ImportField | null>(null);
   const [filter, setFilter] = useState<RowFilter>('all');
   const [shown, setShown] = useState(PAGE);
 
@@ -162,11 +161,13 @@ export function ImportWizard(props: ImportWizardProps) {
           : selection.excluded.has(row.rowNumber),
   );
   const problems = draft ? mappingProblems(draft.mapping, required) : null;
-  const columnText = (index: number | null) => {
-    if (index === null) return t('import.mapping.notMapped');
-    const column = preview?.columns.find((c) => c.index === index);
-    return column ? `${column.letter} — ${column.header || t('import.mapping.noHeader')}` : '—';
-  };
+  const columnOptions = [
+    { value: '', label: t('import.mapping.notMapped') },
+    ...(preview?.columns ?? []).map((column) => ({
+      value: String(column.index),
+      label: `${column.letter} — ${column.header || t('import.mapping.noHeader')}`,
+    })),
+  ];
 
   const rowCard = (row: ImportPreviewRow) => {
     const out = selection.excluded.has(row.rowNumber);
@@ -318,39 +319,24 @@ export function ImportWizard(props: ImportWizardProps) {
                   : value !== null && problems.duplicated.includes(value)
                     ? t('import.mapping.usedTwice')
                     : null;
+              // One line per field, the column in a box (owner trial 2026-12-07): a tap opens
+              // the list, the iPhone's own picker in Safari; a red box says what is wrong.
               return (
-                <View key={field} style={styles.field} testID={`import-field-${field}`}>
-                  <Text style={{ color: theme.text, fontWeight: '700' }}>
-                    {t(`import.fields.${field}`)}
-                    {isRequired ? ' *' : ''}:{' '}
-                    <Text style={{ fontWeight: '400' }}>{columnText(value)}</Text>
-                  </Text>
-                  {bad ? <Text style={{ color: theme.danger }}>{bad}</Text> : null}
-                  <Button
-                    variant="ghost"
-                    label={
-                      openField === field ? t('mobileDrawings.done') : t('mobileDrawings.change')
-                    }
-                    onPress={() => setOpenField(openField === field ? null : field)}
-                    testID={`import-field-change-${field}`}
-                  />
-                  {openField === field ? (
-                    <View style={styles.line}>
-                      {[null, ...preview.columns.map((column) => column.index)].map((index) => (
-                        <Button
-                          key={index === null ? 'none' : String(index)}
-                          variant={value === index ? 'primary' : 'outline'}
-                          label={columnText(index)}
-                          onPress={() => {
-                            dispatch({ type: 'setMapping', field, column: index });
-                            setOpenField(null);
-                          }}
-                          testID={`import-column-${field}-${index === null ? 'none' : String(index)}`}
-                        />
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
+                <SelectField
+                  key={field}
+                  label={`${t(`import.fields.${field}`)}${isRequired ? ' *' : ''}`}
+                  value={value === null ? '' : String(value)}
+                  options={columnOptions}
+                  onChange={(next) =>
+                    dispatch({
+                      type: 'setMapping',
+                      field,
+                      column: next === '' ? null : Number(next),
+                    })
+                  }
+                  error={bad}
+                  testID={`import-field-${field}`}
+                />
               );
             })}
             <Text style={{ color: theme.muted }}>
@@ -568,7 +554,6 @@ const styles = StyleSheet.create({
   title: { fontSize: typography.size.xl, fontWeight: '800' },
   section: { fontSize: typography.size.lg, fontWeight: '800' },
   line: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  field: { gap: 2, marginTop: spacing.xs },
   row: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
   facts: { gap: 2 },
   ltr: ltrText,

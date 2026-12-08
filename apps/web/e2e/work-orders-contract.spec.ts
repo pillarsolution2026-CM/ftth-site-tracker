@@ -54,7 +54,7 @@ test('the import preview checks every row against the approved contract', async 
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: xlsxFixture(),
   });
-  await expect(page.getByRole('heading', { name: '2. Sheet and columns' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2. Table and column mapping' })).toBeVisible();
   await expect(
     page.getByText('Unit price differs from the contract — the contract value is used: 12.5'),
   ).toBeVisible();

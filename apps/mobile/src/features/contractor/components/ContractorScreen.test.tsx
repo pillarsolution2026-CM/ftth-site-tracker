@@ -160,6 +160,54 @@ describe('contractor home routing', () => {
     expect(screen.queryByTestId(`project-${ID(9)}`)).toBeNull();
   });
 
+  it('reads the projects again when home comes back into view', async () => {
+    const created = {
+      projectId: ID(8),
+      projectName: 'South ring',
+      role: 'supervisor' as const,
+      zoneIds: [],
+      siteIds: [],
+    };
+    const me = jest
+      .fn<Promise<MeResponse>, []>()
+      .mockResolvedValueOnce(SUPERVISOR_ME)
+      .mockResolvedValue({
+        ...SUPERVISOR_ME,
+        memberships: [...SUPERVISOR_ME.memberships, created],
+      });
+    const auth = {
+      login: jest.fn(),
+      me,
+      contractorPortal: jest.fn(),
+      logout: jest.fn(),
+      hasSession: async () => true,
+      accessToken: async () => 'token',
+      refreshSession: async () => true,
+      call: jest.fn(),
+      download: jest.fn(),
+      upload: jest.fn(),
+    } as AuthApi;
+    const { cache } = await setup(SUPERVISOR_ME, async () => PORTAL);
+    const storage = new InMemoryLocaleStorage();
+    const home = (refreshKey: number) => (
+      <I18nProvider storage={storage}>
+        <AuthProvider api={auth}>
+          <HomeSwitch
+            onOpenProject={jest.fn()}
+            portalApi={auth}
+            portalCache={cache}
+            refreshKey={refreshKey}
+          />
+        </AuthProvider>
+      </I18nProvider>
+    );
+    const { rerender } = await render(home(0));
+    expect(await screen.findByTestId(`project-${ID(9)}`)).toBeTruthy();
+    expect(screen.queryByTestId(`project-${ID(8)}`)).toBeNull();
+    await rerender(home(1));
+    expect(await screen.findByTestId(`project-${ID(8)}`)).toBeTruthy();
+  });
+
   it('keeps the projects list for a supervisor and never asks for the portal', async () => {
     const portal = jest.fn(async () => PORTAL);
     await setup(SUPERVISOR_ME, portal);
