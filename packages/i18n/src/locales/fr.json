@@ -476,7 +476,7 @@
       "tooBig": "Le fichier dépasse {max}."
     },
     "mapping": {
-      "title": "2. Feuille et colonnes",
+      "title": "2. Tableau et correspondance des colonnes",
       "sheet": "Feuille",
       "headerRow": "Numéro de la ligne d'en-tête",
       "notMapped": "— non associé —",

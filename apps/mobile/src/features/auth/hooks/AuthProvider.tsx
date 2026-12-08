@@ -10,6 +10,11 @@ interface AuthContextValue {
   me: MeResponse | null;
   login: (credentials: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
+  /**
+   * Reads the profile again (home on return): a project created or a role given meanwhile shows
+   * without signing in again. A failure (no network…) keeps the profile already shown.
+   */
+  refreshMe: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -96,7 +101,20 @@ export function AuthProvider({
     setStatus('signedOut');
   }, [api, onSignedOut]);
 
-  const value = useMemo(() => ({ status, me, login, logout }), [status, me, login, logout]);
+  const refreshMe = useCallback(async () => {
+    try {
+      const profile = await api.me();
+      await quietly(() => rememberMe?.(profile) ?? Promise.resolve());
+      setMe(profile);
+    } catch {
+      // Keep what is shown; the next screen that calls the server reports a real problem.
+    }
+  }, [api, rememberMe]);
+
+  const value = useMemo(
+    () => ({ status, me, login, logout, refreshMe }),
+    [status, me, login, logout, refreshMe],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

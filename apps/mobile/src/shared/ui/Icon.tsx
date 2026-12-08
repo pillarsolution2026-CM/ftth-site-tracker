@@ -19,6 +19,7 @@ export type IconName =
   | 'camera'
   | 'chevronForward'
   | 'chevronBack'
+  | 'chevronDown'
   | 'logout'
   | 'globe'
   | 'folder'
@@ -70,6 +71,7 @@ const PATHS: Record<IconName, string[]> = {
   camera: ['M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'],
   chevronForward: ['M9 5l7 7-7 7'],
   chevronBack: ['M15 5l-7 7 7 7'],
+  chevronDown: ['M6 9l6 6 6-6'],
   logout: ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 8l-4 4 4 4', 'M6 12h10'],
   globe: [
     'M3 12h18',

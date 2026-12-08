@@ -81,6 +81,43 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     );
   });
 
+  it('reloads the contracts list on return, so a contract approved inside shows approved', async () => {
+    const listContracts = jest
+      .fn()
+      .mockResolvedValueOnce({ items: [contractDetail({ status: 'draft' })] })
+      .mockResolvedValue({ items: [contractDetail({ status: 'approved' })] });
+    const peopleApi = fakePeopleApi({ listUsers: jest.fn(async () => ({ items: [] })) });
+    const contractorsApi = fakeContractorsApi();
+    const contractsApi = fakeContractsApi({ listContracts });
+    const storage = new InMemoryLocaleStorage();
+    const admin = (refreshKey: number) => (
+      <I18nProvider storage={storage}>
+        <AdminScreen
+          api={peopleApi}
+          contractorsApi={contractorsApi}
+          contractsApi={contractsApi}
+          onBack={jest.fn()}
+          onOpenContract={jest.fn()}
+          refreshKey={refreshKey}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = await render(admin(0));
+    await fireEvent.press(await screen.findByTestId('admin-tab-contracts'));
+    const card = await screen.findByTestId(`contract-${K1}`);
+    expect(within(card).getByText(tr('admin.contracts.statuses.draft'))).toBeTruthy();
+
+    await rerender(admin(1));
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId(`contract-${K1}`)).getByText(
+          tr('admin.contracts.statuses.approved'),
+        ),
+      ).toBeTruthy(),
+    );
+    expect(listContracts).toHaveBeenCalledTimes(2);
+  });
+
   it('edits the VAT with the version read; a stale version offers a reload', async () => {
     const getContract = jest.fn(async () => contractDetail({ vatPercent: null }));
     const updateContract = jest.fn(async () => {
@@ -268,8 +305,16 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     expect(await screen.findByTestId('import-problem')).toBeTruthy();
     expect(previewContract).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('import-pick'));
-    await fireEvent.press(await screen.findByTestId('import-field-change-unit'));
-    await fireEvent.press(screen.getByTestId('import-column-unit-none'));
+    expect(await screen.findByText(tr('import.mapping.title'))).toBeTruthy();
+    expect(screen.getByTestId('import-field-unit-box')).toHaveTextContent('C — Unit');
+    await fireEvent.press(screen.getByTestId('import-field-unit-box'));
+    await fireEvent.press(screen.getByTestId('import-field-unit-option-none'));
+    expect(screen.getByTestId('import-field-unit')).toHaveTextContent(
+      tr('import.mapping.required'),
+      {
+        exact: false,
+      },
+    );
     expect(screen.getByTestId('import-reread').props.accessibilityState?.disabled).toBe(false);
     await fireEvent.press(screen.getByTestId('import-reread'));
     await waitFor(() => expect(previewContract).toHaveBeenCalledTimes(2));

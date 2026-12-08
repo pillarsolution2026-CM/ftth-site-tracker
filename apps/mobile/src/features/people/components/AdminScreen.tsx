@@ -18,12 +18,15 @@ export function AdminScreen({
   contractsApi,
   onBack,
   onOpenContract,
+  refreshKey = 0,
 }: {
   api: PeopleApi;
   contractorsApi: ContractorsApi;
   contractsApi: ContractsApi;
   onBack: () => void;
   onOpenContract: (contractId: string) => void;
+  /** Changes when the screen comes back into view (useReturnCount): the contracts load again. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -71,7 +74,7 @@ export function AdminScreen({
       ) : tab === 'contractors' ? (
         <ContractorsSection api={contractorsApi} />
       ) : (
-        <ContractsSection api={contractsApi} onOpen={onOpenContract} />
+        <ContractsSection api={contractsApi} onOpen={onOpenContract} refreshKey={refreshKey} />
       )}
     </ScrollView>
   );

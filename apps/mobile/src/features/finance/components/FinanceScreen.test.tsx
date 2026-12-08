@@ -48,6 +48,34 @@ async function setup(api: FinanceApi) {
 }
 
 describe('FinanceScreen (ADR-074 part 2)', () => {
+  it('reloads both certificate lists on return (a certificate issued above shows)', async () => {
+    const listCertificates = jest.fn(async () => ({ items: [] }));
+    const listContractorCertificates = jest.fn(async () => ({ items: [] }));
+    const api = fakeFinanceApi({ listCertificates, listContractorCertificates });
+    const storage = new InMemoryLocaleStorage();
+    const finance = (refreshKey: number) => (
+      <I18nProvider storage={storage}>
+        <FinanceScreen
+          projectId={P1}
+          api={api}
+          onBack={jest.fn()}
+          onOpenCertificate={jest.fn()}
+          onNewCertificate={jest.fn()}
+          onOpenContractorCertificate={jest.fn()}
+          onNewContractorCertificate={jest.fn()}
+          refreshKey={refreshKey}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = await render(finance(0));
+    await waitFor(() => expect(listCertificates).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByTestId('finance-tab-contractors'));
+    await waitFor(() => expect(listContractorCertificates).toHaveBeenCalledTimes(1));
+    await rerender(finance(1));
+    await waitFor(() => expect(listCertificates).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listContractorCertificates).toHaveBeenCalledTimes(2));
+  });
+
   it('lists the certificates and opens one', async () => {
     const api = fakeFinanceApi({
       listCertificates: jest.fn(async () => ({

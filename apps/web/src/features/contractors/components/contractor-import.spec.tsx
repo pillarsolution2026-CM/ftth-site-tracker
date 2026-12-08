@@ -114,7 +114,7 @@ async function upload(user: ReturnType<typeof userEvent.setup>) {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   await user.upload(await screen.findByLabelText('Excel file (.xlsx)'), file);
-  await screen.findByRole('heading', { name: '2. Sheet and columns' });
+  await screen.findByRole('heading', { name: '2. Table and column mapping' });
   return file;
 }
 

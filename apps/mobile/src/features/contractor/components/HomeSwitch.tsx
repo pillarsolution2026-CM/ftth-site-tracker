@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAuth } from '../../auth/hooks/AuthProvider';
 import { ProjectsScreen } from '../../projects/components/ProjectsScreen';
 import type { PortalCache } from '../model/portal-cache';
@@ -16,6 +17,7 @@ export function HomeSwitch({
   onAdmin,
   portalApi,
   portalCache,
+  refreshKey = 0,
 }: {
   onOpenProject: (projectId: string) => void;
   /** «مراجعة الشغل» (ADR-073 step 2), offered to reviewers only. */
@@ -29,8 +31,13 @@ export function HomeSwitch({
   onAdmin?: () => void;
   portalApi: PortalSource;
   portalCache: PortalCache;
+  /** Changes when home comes back into view (useReturnCount): the projects are read again. */
+  refreshKey?: number;
 }) {
-  const { me } = useAuth();
+  const { me, refreshMe } = useAuth();
+  useEffect(() => {
+    if (refreshKey > 0) void refreshMe();
+  }, [refreshKey, refreshMe]);
   if (me?.contractor) return <ContractorScreen api={portalApi} cache={portalCache} />;
   return (
     <ProjectsScreen

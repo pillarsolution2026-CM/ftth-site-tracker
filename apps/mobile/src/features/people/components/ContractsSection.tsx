@@ -26,9 +26,12 @@ import { ltrText } from '../../../shared/ui/ltr-text';
 export function ContractsSection({
   api,
   onOpen,
+  refreshKey = 0,
 }: {
   api: ContractsApi;
   onOpen: (contractId: string) => void;
+  /** Changes when the screen comes back into view (useReturnCount): the list loads again. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -54,7 +57,7 @@ export function ContractsSection({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const create = async () => {
     const result = validateCreateContract(form);

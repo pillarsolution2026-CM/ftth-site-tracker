@@ -19,11 +19,14 @@ export function ContractorCertificateList({
   api,
   onOpen,
   onNew,
+  refreshKey = 0,
 }: {
   projectId: string;
   api: FinanceApi;
   onOpen: (certificateId: string) => void;
   onNew: () => void;
+  /** Changes when the screen comes back into view (useReturnCount): the list loads again. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -46,7 +49,7 @@ export function ContractorCertificateList({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   if (noContract) {
     return (
