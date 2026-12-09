@@ -4796,7 +4796,16 @@
     "findItem": "Chercher un élément par code ou nom",
     "useMyLocation": "Ma position actuelle",
     "useMyLocationHint": "Remplit latitude et longitude depuis le GPS du téléphone — placez-vous au point même.",
-    "noGps": "Position introuvable. Activez le GPS, autorisez la localisation pour l'application et réessayez."
+    "noGps": "Position introuvable. Activez le GPS, autorisez la localisation pour l'application et réessayez.",
+    "viewDrawing": "Ouvrir le dessin",
+    "viewer": {
+      "problemOf": "Problème {n} sur {total}",
+      "next": "Problème suivant",
+      "previous": "Problème précédent",
+      "capped": "Dessin volumineux : seule une partie des détails est affichée. Zoomez sur un endroit pour voir le reste.",
+      "legend": "Cercles rouges : erreurs qui bloquent la publication ; cercles orange : avertissements. La correction se fait sur le site, depuis un ordinateur.",
+      "unreadable": "Ce dessin n’a pas pu être lu sur le téléphone. Ouvrez-le sur le site, depuis un ordinateur."
+    }
   },
   "mobileWorkOrders": {
     "hint": "Les données, lignes, sites et pièces jointes de l'ordre de travail. Connexion requise.",

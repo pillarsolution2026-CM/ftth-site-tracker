@@ -17,6 +17,7 @@ import {
   SITE2,
   R1,
   drawing,
+  drawingView,
   fakeDrawingsApi,
   fakeMappingApi,
   mappingView,
@@ -72,6 +73,34 @@ async function setup(
 jest.setTimeout(30_000);
 
 describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
+  it('opens a processed drawing in «عارض الرسومات» and comes back (ADR-077)', async () => {
+    const drawingsApi = api({
+      viewState: jest.fn(async () => ({
+        cadFileId: F1,
+        status: 'ready' as const,
+        errorCode: null,
+        sizeBytes: 1024,
+        renderedAt: null,
+      })),
+      view: jest.fn(async () => drawingView()),
+    });
+    await setup(drawingsApi, false);
+    await fireEvent.press(await screen.findByTestId(`drawing-view-${D1}`));
+    expect(await screen.findByTestId('viewer-area')).toBeTruthy();
+    expect(drawingsApi.view).toHaveBeenCalledWith(P1, F1);
+    await fireEvent.press(screen.getByTestId('viewer-back'));
+    expect(await screen.findByText('Site A')).toBeTruthy();
+  });
+
+  it('has no «افتح الرسمة» while the server is still reading the file', async () => {
+    await setup(
+      api({ listFiles: jest.fn(async () => ({ items: [fileSummary({ status: 'processing' })] })) }),
+      true,
+    );
+    expect(await screen.findByText('Site A')).toBeTruthy();
+    expect(screen.queryByTestId(`drawing-view-${D1}`)).toBeNull();
+  });
+
   it('a PM uploads a new Secondary picked from the phone', async () => {
     const upload = jest.fn(async () => fileSummary({ id: F2 }));
     const drawingsApi = api({ upload });
