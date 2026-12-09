@@ -3,15 +3,19 @@ import {
   CadFileListResponseSchema,
   CadFileLogResponseSchema,
   CadFileSummarySchema,
+  DrawingViewStateSchema,
   SiteDrawingsResponseSchema,
   type CadFileDetail,
   type CadFileListResponse,
   type CadFileSummary,
+  type DrawingView,
+  type DrawingViewState,
   type SiteDrawingsResponse,
   type UploadCadFileQuery,
 } from '@ftth/shared';
 import type { AuthApi } from '../../auth/api/api-client';
 import { appendPickedFile, type PickedFile } from '../../../shared/device/pick-file';
+import { parseDrawingView } from '../model/drawing-viewer';
 
 /** A 204 No Content answer: nothing to read. */
 const NO_CONTENT = { parse: (): null => null };
@@ -64,6 +68,17 @@ export function createDrawingsApi(auth: Pick<AuthApi, 'call' | 'upload'>) {
       }),
     withdraw: (projectId: string, drawingId: string): Promise<null> =>
       auth.call(`${drawings(projectId)}/${drawingId}/withdraw`, NO_CONTENT, { method: 'POST' }),
+    /** «عارض الرسومات» (ADR-039, ADR-077): is the server's view of the file ready. */
+    viewState: (projectId: string, cadFileId: string): Promise<DrawingViewState> =>
+      auth.call(`${files(projectId)}/${cadFileId}/view/status`, DrawingViewStateSchema),
+    /** Asks the server to prepare the view (`design:write`: admin, PM). */
+    requestView: (projectId: string, cadFileId: string): Promise<DrawingViewState> =>
+      auth.call(`${files(projectId)}/${cadFileId}/view`, DrawingViewStateSchema, {
+        method: 'POST',
+      }),
+    /** The view itself (gzip JSON; the phone's network layer unpacks it). */
+    view: (projectId: string, cadFileId: string): Promise<DrawingView> =>
+      auth.call(`${files(projectId)}/${cadFileId}/view`, { parse: parseDrawingView }),
   };
 }
 

@@ -849,3 +849,16 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The upload hint names both words (ar / en / fr).
 - **Tests:** `word-document.spec.ts` (+8: the singular forms, the words that are not the label, one site, two and three sites, the word split over runs, no site, bytes kept when the word fits, the count), `jszip-word-documents.spec.ts` (+1: a real .docx with one and two sites), `certificate-documents.schemas.spec.ts` (+1: `documentSiteWord`). `certificate-documents.int-spec.ts`: its certificate has one site, so the sector letter now reads «لموقع».
 - **Not checked:** a document made on staging from the owner's own template.
+
+### «عارض الرسومات» on the phone (ADR-077, owner «ابدأ», 2026-12-10)
+- **Done (branch `feat/mobile-drawing-viewer`):**
+  - «افتح الرسمة» on every drawing the server has read opens «عارض الرسومات» inside «الرسومات». Same routes as the web viewer. «جهّز العرض» for admin and PM when the view is missing; QC is told to ask for it.
+  - The drawing in its colours on black, readable texts, layers on / off with a search, zoom with two fingers or + / −, move with one finger, «عرض الرسمة كاملة».
+  - The draft's errors as red and amber rings, with «الخطأ التالي» / «الخطأ اللي قبله» zooming on each place. Only when the draft was built from this file.
+  - Each frame keeps only what is on screen and big enough to see, one path per colour. The iPhone draws on the browser canvas; Android uses react-native-svg (no new APK).
+- **Tests:**
+  - `drawing-viewer.test.ts` (10): fit, zoom and move; reading the view; colours, hidden layers, off-screen shapes, small texts, the point limit; rings, errors first; layers; error words.
+  - `DrawingViewerScreen.test.tsx` (7): the drawing; a layer off and on; zoom and fit; the errors one by one; another file's errors not ringed; a PM prepares the view; QC asks; a refusal and retry.
+  - `DrawingsScreen.test.tsx` (+2), `drawings-api.test.ts` (+1).
+- **Not done:** fixing from the phone (stays on the web).
+- **Not checked:** on a phone against staging; a very large drawing on an Android phone.

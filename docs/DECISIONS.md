@@ -1108,3 +1108,39 @@ Stays on the web:
 - The upload hint (ar / en / fr) names both words. The phone shows that hint too, so the new text reaches Android with the next EAS update.
 - Documents already frozen as PDF are not changed; the switch applies to Word files made from now on.
 - Next ADR: 077. Next migration: 0044.
+
+## ADR-077: «عارض الرسومات» on the phone, reading only — Accepted (owner «ضيفه للمؤجل», then «ابدأ» after the advice to start without a new APK, 2026-12-10); builds on ADR-039 and ADR-074 part 5
+**Context:** From his iPhone the owner asked «هفتح الرسم ازاي بعد مارفعت ؟». On the phone a drawing could only be seen after publishing, in the CAD screen. Before that, «افتح المراجعة» showed a text summary only. The drawing as drawn was on the web only (ADR-039).
+
+**Decision:**
+- **The button.** «افتح الرسمة» appears on every drawing whose current file the server has read («تمت المعالجة»). It opens «عارض الرسومات» as an inner page of «الرسومات».
+- **No new API.** The phone uses the web's view of the file:
+  - `GET …/cad-files/:id/view/status`;
+  - `POST …/view`;
+  - `GET …/view`.
+- **A view not prepared yet.** Admin and PM press «جهّز العرض». QC is told to ask for it.
+- **What is shown:**
+  - the shapes in the drawing's colours on black, and the texts big enough to read;
+  - layers on / off, with a search; layers that are off in the drawing start hidden.
+- **How it moves:**
+  - zoom with two fingers or + / −;
+  - move with one finger;
+  - «عرض الرسمة كاملة» shows the whole drawing.
+- **The draft's errors.** When the draft was built from this very file, its errors show as rings: red for errors that block publishing, amber for warnings. «الخطأ التالي» and «الخطأ اللي قبله» zoom on each place and name the error.
+- **Reading only.** Fixing stays on the web (as ADR-074 part 5-B).
+- **Large drawings (technical, not a business rule):**
+  - one frame draws at most 60 000 points and 400 texts;
+  - past that, the screen says to zoom in for the rest.
+- **How it draws:**
+  - on the iPhone (Safari /field/), on the browser's canvas;
+  - on Android, with react-native-svg, which is already in the APK.
+
+**Consequences:**
+- No API, shared-schema or database change.
+- No native change: Android gets it with an EAS update, and no new APK is needed.
+- Not on the phone:
+  - the fixing tools;
+  - «اعرض الموضع على الرسمة» from the error list;
+  - the map behind the drawing;
+  - the box types and trench labels of the web viewer.
+- Next ADR: 078. Next migration: 0044.

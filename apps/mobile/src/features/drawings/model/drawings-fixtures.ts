@@ -4,6 +4,7 @@ import {
   type CadMapping,
   type CadMappingView,
   type CadFileSummary,
+  type DrawingView,
   type DesignRevisionDetail,
   type PlacementDrawing,
   type PublishReadiness,
@@ -94,8 +95,47 @@ export function fakeDrawingsApi(overrides: Partial<DrawingsApi> = {}): DrawingsA
     upload: refuse(),
     assignSite: refuse(),
     withdraw: refuse(),
+    viewState: refuse(),
+    requestView: refuse(),
+    view: refuse(),
     ...overrides,
   } as DrawingsApi;
+}
+
+// ---------- «عارض الرسومات» (ADR-077) ----------
+
+/** A small drawing: a red route (BYLAYER), a black text (shown white), a blue shape, an off layer. */
+export function drawingView(): DrawingView {
+  return {
+    version: 1,
+    cadFileId: F1,
+    extents: { minX: 0, minY: 0, maxX: 100, maxY: 50 },
+    layers: [
+      { name: 'ROUTE', color: '#ff0000', visible: true },
+      { name: 'TEXT', color: '#000000', visible: true },
+      { name: 'OFF', color: '#00ff00', visible: false },
+    ],
+    entities: [
+      { handle: 'A', layer: 0, color: null, kind: 'LINE', paths: [[0, 0, 100, 50]], texts: [] },
+      {
+        handle: 'B',
+        layer: 1,
+        color: null,
+        kind: 'TEXT',
+        paths: [],
+        texts: [{ x: 10, y: 10, height: 5, rotation: 0, text: 'C-12' }],
+      },
+      {
+        handle: 'C',
+        layer: 1,
+        color: '#0000ff',
+        kind: 'LWPOLYLINE',
+        paths: [[20, 20, 30, 20, 30, 30]],
+        texts: [],
+      },
+    ],
+    truncated: false,
+  };
 }
 
 // ---------- publishing (part 5-B) ----------

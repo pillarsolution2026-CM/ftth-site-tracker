@@ -4796,7 +4796,16 @@
     "findItem": "Find an item by code or name",
     "useMyLocation": "My current location",
     "useMyLocationHint": "Fills latitude and longitude from the phone GPS — stand at the point itself.",
-    "noGps": "Could not get your location. Turn on GPS, allow location for the app, and try again."
+    "noGps": "Could not get your location. Turn on GPS, allow location for the app, and try again.",
+    "viewDrawing": "Open the drawing",
+    "viewer": {
+      "problemOf": "Problem {n} of {total}",
+      "next": "Next problem",
+      "previous": "Previous problem",
+      "capped": "Large drawing: only part of the detail is shown. Zoom in on a place to see the rest.",
+      "legend": "Red rings are errors that block publishing, amber rings are warnings. Fixing is done on the website from a computer.",
+      "unreadable": "This drawing could not be read on the phone. Open it on the website from a computer."
+    }
   },
   "mobileWorkOrders": {
     "hint": "The work order's details, lines, sites and attachments. Needs internet.",

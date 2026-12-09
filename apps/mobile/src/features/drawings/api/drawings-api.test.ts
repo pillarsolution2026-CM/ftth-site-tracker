@@ -1,6 +1,6 @@
 import type { AuthApi } from '../../auth/api/api-client';
 import { createDrawingsApi } from './drawings-api';
-import { D1, F1, P1, SITE1 } from '../model/drawings-fixtures';
+import { D1, drawingView, F1, P1, SITE1 } from '../model/drawings-fixtures';
 
 describe('createDrawingsApi (ADR-074 part 5-A)', () => {
   it('uses the web routes and methods', async () => {
@@ -28,6 +28,27 @@ describe('createDrawingsApi (ADR-074 part 5-A)', () => {
       [`/projects/${P1}/site-drawings/${D1}/withdraw`, 'POST'],
     ]);
     expect(call.mock.calls[5]?.[2]).toEqual({ method: 'POST', body: { siteId: SITE1 } });
+  });
+
+  it('asks for the drawing view on the web routes and reads it (ADR-077)', async () => {
+    const call = jest.fn<Promise<unknown>, unknown[]>(async () => null);
+    const api = createDrawingsApi({
+      call: call as unknown as AuthApi['call'],
+      upload: jest.fn() as unknown as AuthApi['upload'],
+    });
+    await api.viewState(P1, F1);
+    await api.requestView(P1, F1);
+    await api.view(P1, F1);
+    expect(
+      call.mock.calls.map((args) => [args[0], (args[2] as { method?: string })?.method]),
+    ).toEqual([
+      [`/projects/${P1}/cad-files/${F1}/view/status`, undefined],
+      [`/projects/${P1}/cad-files/${F1}/view`, 'POST'],
+      [`/projects/${P1}/cad-files/${F1}/view`, undefined],
+    ]);
+    const reader = call.mock.calls[2]?.[1] as { parse(value: unknown): unknown };
+    expect(reader.parse(drawingView())).toEqual(drawingView());
+    expect(() => reader.parse({ version: 9 })).toThrow();
   });
 
   it('uploads the picked file with the site, kind and target in the query', async () => {

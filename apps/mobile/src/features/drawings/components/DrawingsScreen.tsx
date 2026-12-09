@@ -24,6 +24,7 @@ import {
   withdrawErrorKey,
 } from '../model/drawings';
 import { CadFilePanel } from './CadFilePanel';
+import { DrawingViewerScreen } from './DrawingViewerScreen';
 import { MappingScreen } from './MappingScreen';
 import { RevisionPanel } from './RevisionPanel';
 import { SitePublishPanel } from './SitePublishPanel';
@@ -35,7 +36,8 @@ import { ltrText } from '../../../shared/ui/ltr-text';
  * how far the server got reading each current file; upload a .dwg / .dxf from the phone; link the
  * drawings from before sites; withdraw an unpublished one (5-A). Each drawing's revision (state,
  * counts, errors, discard) and each site's checklist and «نشر الموقع» (5-B). A processed file
- * opens its layer mapping, then builds or rebuilds a revision (5-C1). Reading only for QC.
+ * opens its layer mapping, then builds or rebuilds a revision (5-C1). «افتح الرسمة» shows a processed
+ * file as drawn, with the draft's errors ringed (ADR-077). Reading only for QC.
  * Online only.
  */
 export function DrawingsScreen({
@@ -75,6 +77,11 @@ export function DrawingsScreen({
     fileName: string;
     kind: DrawingKind;
     draftRevisionId: string | null;
+  } | null>(null);
+  const [viewerFor, setViewerFor] = useState<{
+    cadFileId: string;
+    fileName: string;
+    revisionId: string | null;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -164,6 +171,21 @@ export function DrawingsScreen({
         </View>
         {fileLine(drawing)}
         <View style={styles.row}>
+          {current && current.status === 'processed' ? (
+            <Button
+              variant="ghost"
+              icon="fit"
+              label={t('mobileDrawings.viewDrawing')}
+              onPress={() =>
+                setViewerFor({
+                  cadFileId: current.id,
+                  fileName: current.originalName,
+                  revisionId: revisionId,
+                })
+              }
+              testID={`drawing-view-${drawing.id}`}
+            />
+          ) : null}
           {drawing.currentFileId ? (
             <Button
               variant="ghost"
@@ -267,6 +289,21 @@ export function DrawingsScreen({
 
   const sites = data?.sites ?? [];
   const unassigned = data?.unassigned ?? [];
+
+  if (viewerFor) {
+    return (
+      <DrawingViewerScreen
+        projectId={projectId}
+        cadFileId={viewerFor.cadFileId}
+        fileName={viewerFor.fileName}
+        revisionId={viewerFor.revisionId}
+        canWrite={canWrite}
+        api={api}
+        publishApi={publishApi}
+        onBack={() => setViewerFor(null)}
+      />
+    );
+  }
 
   if (mappingFor) {
     return (
