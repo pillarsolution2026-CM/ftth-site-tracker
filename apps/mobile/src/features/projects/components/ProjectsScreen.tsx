@@ -67,7 +67,7 @@ export function ProjectsScreen({
           <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
         </View>
         <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.brandContrast }]} numberOfLines={2}>
+          <Text style={[styles.title, { color: theme.brandContrast }]}>
             {t('auth.welcome', { name })}
           </Text>
         </View>

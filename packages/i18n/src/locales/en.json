@@ -4768,7 +4768,12 @@
     "dateHint": "Like this: 2026-12-31",
     "vatMissing": "Not entered yet: certificates cannot be issued without it",
     "showMore": "Show more ({count} lines)",
-    "shareAttachment": "Open / share"
+    "shareAttachment": "Open / share",
+    "contractTabs": {
+      "boq": "BOQ and contract items",
+      "templates": "Templates",
+      "attachments": "Attachments"
+    }
   },
   "mobileDrawings": {
     "open": "Drawings",

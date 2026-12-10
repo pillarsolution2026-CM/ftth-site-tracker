@@ -447,7 +447,8 @@ export function AttachmentsCard({
  * A contract's files on the phone (ADR-074 part 5-D1), platform admin only as on the web: the
  * client's invoice template, the Word templates of the certificate documents, and the PDF
  * attachments (open / share, upload, delete; the imported source is kept). Files are picked from
- * the phone; the server checks them again.
+ * the phone; the server checks them again. On the contract page they are two inner pages
+ * («القوالب» and «المرفقات», owner trial 2026-12-08): `part` shows one of them.
  */
 export function ContractFiles({
   contractId,
@@ -456,6 +457,7 @@ export function ContractFiles({
   pick = pickFile,
   share = shareFile,
   onChanged,
+  part,
 }: {
   contractId: string;
   attachments: readonly ContractAttachment[];
@@ -463,22 +465,30 @@ export function ContractFiles({
   pick?: typeof pickFile | undefined;
   share?: typeof shareFile | undefined;
   onChanged: () => Promise<void>;
+  /** One part only; both when not given. */
+  part?: 'templates' | 'attachments';
 }) {
   return (
     <>
-      <InvoiceTemplateCard contractId={contractId} api={api} pick={pick} />
-      <DocumentTemplatesCard contractId={contractId} api={api} pick={pick} />
-      <AttachmentsCard
-        attachments={attachments}
-        files={{
-          upload: (file) => api.uploadAttachment(contractId, file),
-          remove: (attachmentId) => api.deleteAttachment(contractId, attachmentId),
-          download: (attachmentId) => api.attachmentFile(contractId, attachmentId),
-        }}
-        pick={pick}
-        share={share}
-        onChanged={onChanged}
-      />
+      {part !== 'attachments' ? (
+        <>
+          <InvoiceTemplateCard contractId={contractId} api={api} pick={pick} />
+          <DocumentTemplatesCard contractId={contractId} api={api} pick={pick} />
+        </>
+      ) : null}
+      {part !== 'templates' ? (
+        <AttachmentsCard
+          attachments={attachments}
+          files={{
+            upload: (file) => api.uploadAttachment(contractId, file),
+            remove: (attachmentId) => api.deleteAttachment(contractId, attachmentId),
+            download: (attachmentId) => api.attachmentFile(contractId, attachmentId),
+          }}
+          pick={pick}
+          share={share}
+          onChanged={onChanged}
+        />
+      ) : null}
     </>
   );
 }

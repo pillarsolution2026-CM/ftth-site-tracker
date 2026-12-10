@@ -862,3 +862,17 @@ Added because staging had no way to create a project, a user or an assignment. I
   - `DrawingsScreen.test.tsx` (+2), `drawings-api.test.ts` (+1).
 - **Not done:** fixing from the phone (stays on the web).
 - **Not checked:** on a phone against staging; a very large drawing on an Android phone.
+
+### Phone: no cut text, and inner tabs (owner's postponed items #6–#8 from the iPhone trial; owner «ابتدي في المؤجل كله», 2026-12-10)
+- **Done (branch `fix/mobile-postponed-ui`):**
+  - **#8 — the cause, fixed in one place.** Buttons set to share a row started at zero width (`flex: 1`), so a full row never wrapped and squeezed each label. They now start from the width of their words and wrap to a new line. A label is never cut: it wraps inside its button.
+  - **#8 — no line limit anywhere.** Every line limit (`numberOfLines`) is gone: the home card name, the sync bar, the drawing viewer's file and layer names. A lint rule in `apps/mobile/eslint.config.mjs` refuses a new one.
+  - **#8 — picker boxes.** A picker box («العقد» of a new project, the column screen…) writes the whole choice, wrapping when long. On the iPhone the browser's `<select>` lies over the box, see-through, so Safari's own picker still opens with one tap.
+  - **#6 — «الإدارة» tabs.** A new tab bar (`shared/ui/TabBar.tsx`) shows every tab at once in an even grid: up to three on a line, four as two lines of two. A long name wraps inside its tab. The same bar now serves «الماليات», «المراجعة» and «فريق المشروع».
+  - **#7 — the contract page.** Three inner tabs side by side under the contract's header: «المقايسة وبنود العقد» / «القوالب» / «المرفقات». Each opens its own part on the same page, without leaving it.
+- **Tests:**
+  - `TabBar.test.tsx` (3) and `Button.test.tsx` (2).
+  - `ContractScreens.test.tsx` (+1): the three inner pages.
+  - The lint rule was checked on a sample file with a line limit: it is refused.
+- **Checked:** in a local preview at an iPhone width (390 px): the «الإدارة» tabs as 2 × 2 with whole names; «مشروع جديد» with a long contract name written over 4 lines; the contract page's three tabs, each opening its part.
+- **Not checked:** on a real iPhone or Android phone against staging.

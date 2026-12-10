@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { TabBar } from '../../../shared/ui/TabBar';
 import { useTheme } from '../../../shared/ui/theme';
 import type { ContractsApi } from '../api/contracts-api';
 import type { ContractorsApi } from '../api/contractors-api';
@@ -56,36 +57,17 @@ export function AdminScreen({
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('admin.title')}</Text>
       </View>
-      <View style={styles.row}>
-        <Button
-          grow
-          variant={tab === 'users' ? 'primary' : 'outline'}
-          label={t('admin.users.title')}
-          onPress={() => setTab('users')}
-          testID="admin-tab-users"
-        />
-        <Button
-          grow
-          variant={tab === 'contractors' ? 'primary' : 'outline'}
-          label={t('contractors.title')}
-          onPress={() => setTab('contractors')}
-          testID="admin-tab-contractors"
-        />
-        <Button
-          grow
-          variant={tab === 'contracts' ? 'primary' : 'outline'}
-          label={t('admin.contracts.title')}
-          onPress={() => setTab('contracts')}
-          testID="admin-tab-contracts"
-        />
-        <Button
-          grow
-          variant={tab === 'projects' ? 'primary' : 'outline'}
-          label={t('admin.allProjects')}
-          onPress={() => setTab('projects')}
-          testID="admin-tab-projects"
-        />
-      </View>
+      <TabBar
+        value={tab}
+        onChange={setTab}
+        testID="admin-tabs"
+        tabs={[
+          { key: 'users', label: t('admin.users.title'), testID: 'admin-tab-users' },
+          { key: 'contractors', label: t('contractors.title'), testID: 'admin-tab-contractors' },
+          { key: 'contracts', label: t('admin.contracts.title'), testID: 'admin-tab-contracts' },
+          { key: 'projects', label: t('admin.allProjects'), testID: 'admin-tab-projects' },
+        ]}
+      />
       {tab === 'users' ? (
         <UsersSection api={api} />
       ) : tab === 'contractors' ? (
@@ -107,5 +89,4 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },
   title: { fontSize: typography.size.xl, fontWeight: '800' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { TabBar } from '../../../shared/ui/TabBar';
 import { useTheme } from '../../../shared/ui/theme';
 import type { ContractorsApi } from '../api/contractors-api';
 import type { PeopleApi } from '../api/people-api';
@@ -54,31 +55,23 @@ export function ProjectTeamScreen({
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('mobilePeople.teamTitle')}</Text>
       </View>
-      <View style={styles.row}>
-        {isAdmin ? (
-          <Button
-            grow
-            variant={tab === 'team' ? 'primary' : 'outline'}
-            label={t('admin.assignments.title')}
-            onPress={() => setTab('team')}
-            testID="team-tab-team"
-          />
-        ) : null}
-        <Button
-          grow
-          variant={tab === 'sites' ? 'primary' : 'outline'}
-          label={t('mobilePeople.tabSites')}
-          onPress={() => setTab('sites')}
-          testID="team-tab-sites"
-        />
-        <Button
-          grow
-          variant={tab === 'contractors' ? 'primary' : 'outline'}
-          label={t('contractors.title')}
-          onPress={() => setTab('contractors')}
-          testID="team-tab-contractors"
-        />
-      </View>
+      <TabBar
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          ...(isAdmin
+            ? [
+                {
+                  key: 'team' as const,
+                  label: t('admin.assignments.title'),
+                  testID: 'team-tab-team',
+                },
+              ]
+            : []),
+          { key: 'sites', label: t('mobilePeople.tabSites'), testID: 'team-tab-sites' },
+          { key: 'contractors', label: t('contractors.title'), testID: 'team-tab-contractors' },
+        ]}
+      />
       {tab === 'team' && isAdmin ? (
         <TeamSection
           projectId={projectId}

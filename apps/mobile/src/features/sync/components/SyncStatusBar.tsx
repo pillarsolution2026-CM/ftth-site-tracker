@@ -71,12 +71,8 @@ export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) 
           <Icon name={icon} size={20} color={toneColor} />
         </View>
         <View style={styles.texts}>
-          <Text style={[styles.main, { color: theme.text }]} numberOfLines={2}>
-            {lines.join(' · ')}
-          </Text>
-          <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
-            {stateText}
-          </Text>
+          <Text style={[styles.main, { color: theme.text }]}>{lines.join(' · ')}</Text>
+          <Text style={[styles.sub, { color: theme.muted }]}>{stateText}</Text>
         </View>
       </Pressable>
       <Pressable

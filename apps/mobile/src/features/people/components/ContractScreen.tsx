@@ -22,6 +22,7 @@ import { buildContractCommitPayload } from '../../excel-import/model/import-wiza
 import type { shareFile } from '../../../shared/device/share-file';
 import type { ContractFilesApi } from '../api/contract-files-api';
 import { ContractFiles } from './ContractFiles';
+import { TabBar } from '../../../shared/ui/TabBar';
 import type { ContractsApi } from '../api/contracts-api';
 import {
   boqDepths,
@@ -104,6 +105,7 @@ export function ContractScreen({
   const [onlyUngrouped, setOnlyUngrouped] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [importing, setImporting] = useState(false);
+  const [page, setPage] = useState<'boq' | 'templates' | 'attachments'>('boq');
 
   const load = useCallback(async () => {
     try {
@@ -575,110 +577,135 @@ export function ContractScreen({
         </Card>
       )}
 
-      <Text style={[styles.section, { color: theme.text }]}>{t('admin.contracts.boq.title')}</Text>
-      {draft ? (
-        <Button
-          variant="secondary"
-          icon="upload"
-          label={t('admin.contracts.import.button')}
-          disabled={busy}
-          onPress={() => setImporting(true)}
-          testID="contract-import"
-        />
-      ) : null}
-      {contract.ungroupedItemCount > 0 ? (
-        <Card>
-          <Text style={{ color: theme.warning, fontWeight: '700' }}>
-            {t('admin.contracts.groups.summary', { count: contract.ungroupedItemCount })}
-          </Text>
-          <Button
-            variant="outline"
-            label={
-              onlyUngrouped
-                ? t('admin.contracts.groups.showAll')
-                : t('admin.contracts.groups.showUngrouped')
-            }
-            onPress={() => setOnlyUngrouped((value) => !value)}
-            testID="boq-only-ungrouped"
-          />
-        </Card>
-      ) : null}
-      {draft && lineEdit?.mode !== 'add' ? (
-        <View style={styles.row}>
-          <Button
-            grow
-            icon="plus"
-            label={t('admin.contracts.boq.addItem')}
-            onPress={() => openLine({ mode: 'add' }, emptyLineForm('item'))}
-            testID="boq-add-item"
-          />
-          <Button
-            grow
-            variant="secondary"
-            icon="plus"
-            label={t('admin.contracts.boq.addHeading')}
-            onPress={() => openLine({ mode: 'add' }, emptyLineForm('heading'))}
-            testID="boq-add-heading"
-          />
-        </View>
-      ) : null}
-      {lineEdit?.mode === 'add' ? (
-        <Card>
-          <BoqLineForm
-            title={
-              lineForm.kind === 'heading'
-                ? t('admin.contracts.boq.addHeading')
-                : t('admin.contracts.boq.addItem')
-            }
-            values={lineForm}
-            errors={lineErrors}
-            duplicateLines={duplicate}
-            saving={busy}
-            onChange={setLineForm}
-            onSubmit={() => saveLine(false)}
-            onKeepSeparate={() => saveLine(true)}
-            onCancel={() => (duplicate ? setDuplicate(null) : setLineEdit(null))}
-          />
-        </Card>
-      ) : null}
-      <TextField
-        label={t('items.picker.search')}
-        value={search}
-        onChangeText={(value) => {
-          setSearch(value);
-          setShown(PAGE);
-        }}
-        testID="boq-search"
+      {/* Three inner pages side by side: the templates and attachments are seen without scrolling. */}
+      <TabBar
+        value={page}
+        onChange={setPage}
+        testID="contract-tabs"
+        tabs={[
+          { key: 'boq', label: t('mobilePeople.contractTabs.boq'), testID: 'contract-tab-boq' },
+          {
+            key: 'templates',
+            label: t('mobilePeople.contractTabs.templates'),
+            testID: 'contract-tab-templates',
+          },
+          {
+            key: 'attachments',
+            label: t('mobilePeople.contractTabs.attachments'),
+            testID: 'contract-tab-attachments',
+          },
+        ]}
       />
-      {contract.items.length === 0 ? (
-        <Card>
-          <Text style={{ color: theme.muted }}>{t('admin.contracts.boq.empty')}</Text>
-        </Card>
-      ) : (
-        <Card>
-          {lines.slice(0, shown).map(lineCard)}
-          {lines.length > shown ? (
+
+      {page === 'boq' ? (
+        <>
+          {draft ? (
             <Button
-              variant="outline"
-              label={t('mobilePeople.showMore', { count: lines.length - shown })}
-              onPress={() => setShown((count) => count + PAGE)}
-              testID="boq-more"
+              variant="secondary"
+              icon="upload"
+              label={t('admin.contracts.import.button')}
+              disabled={busy}
+              onPress={() => setImporting(true)}
+              testID="contract-import"
             />
           ) : null}
-          <Text style={{ color: theme.text, fontWeight: '800' }}>
-            {t('admin.contracts.boq.totalLabel')}:{' '}
-            <Text style={styles.ltr}>{money(contract.total, 3)}</Text> {contract.currency}
-          </Text>
-        </Card>
+          {contract.ungroupedItemCount > 0 ? (
+            <Card>
+              <Text style={{ color: theme.warning, fontWeight: '700' }}>
+                {t('admin.contracts.groups.summary', { count: contract.ungroupedItemCount })}
+              </Text>
+              <Button
+                variant="outline"
+                label={
+                  onlyUngrouped
+                    ? t('admin.contracts.groups.showAll')
+                    : t('admin.contracts.groups.showUngrouped')
+                }
+                onPress={() => setOnlyUngrouped((value) => !value)}
+                testID="boq-only-ungrouped"
+              />
+            </Card>
+          ) : null}
+          {draft && lineEdit?.mode !== 'add' ? (
+            <View style={styles.row}>
+              <Button
+                grow
+                icon="plus"
+                label={t('admin.contracts.boq.addItem')}
+                onPress={() => openLine({ mode: 'add' }, emptyLineForm('item'))}
+                testID="boq-add-item"
+              />
+              <Button
+                grow
+                variant="secondary"
+                icon="plus"
+                label={t('admin.contracts.boq.addHeading')}
+                onPress={() => openLine({ mode: 'add' }, emptyLineForm('heading'))}
+                testID="boq-add-heading"
+              />
+            </View>
+          ) : null}
+          {lineEdit?.mode === 'add' ? (
+            <Card>
+              <BoqLineForm
+                title={
+                  lineForm.kind === 'heading'
+                    ? t('admin.contracts.boq.addHeading')
+                    : t('admin.contracts.boq.addItem')
+                }
+                values={lineForm}
+                errors={lineErrors}
+                duplicateLines={duplicate}
+                saving={busy}
+                onChange={setLineForm}
+                onSubmit={() => saveLine(false)}
+                onKeepSeparate={() => saveLine(true)}
+                onCancel={() => (duplicate ? setDuplicate(null) : setLineEdit(null))}
+              />
+            </Card>
+          ) : null}
+          <TextField
+            label={t('items.picker.search')}
+            value={search}
+            onChangeText={(value) => {
+              setSearch(value);
+              setShown(PAGE);
+            }}
+            testID="boq-search"
+          />
+          {contract.items.length === 0 ? (
+            <Card>
+              <Text style={{ color: theme.muted }}>{t('admin.contracts.boq.empty')}</Text>
+            </Card>
+          ) : (
+            <Card>
+              {lines.slice(0, shown).map(lineCard)}
+              {lines.length > shown ? (
+                <Button
+                  variant="outline"
+                  label={t('mobilePeople.showMore', { count: lines.length - shown })}
+                  onPress={() => setShown((count) => count + PAGE)}
+                  testID="boq-more"
+                />
+              ) : null}
+              <Text style={{ color: theme.text, fontWeight: '800' }}>
+                {t('admin.contracts.boq.totalLabel')}:{' '}
+                <Text style={styles.ltr}>{money(contract.total, 3)}</Text> {contract.currency}
+              </Text>
+            </Card>
+          )}
+        </>
+      ) : (
+        <ContractFiles
+          contractId={contract.id}
+          attachments={contract.attachments}
+          api={filesApi}
+          pick={pick}
+          share={share}
+          onChanged={load}
+          part={page}
+        />
       )}
-      <ContractFiles
-        contractId={contract.id}
-        attachments={contract.attachments}
-        api={filesApi}
-        pick={pick}
-        share={share}
-        onChanged={load}
-      />
     </ScrollView>
   );
 }

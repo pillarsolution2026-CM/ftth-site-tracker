@@ -9,6 +9,7 @@ import type {
 } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { TabBar } from '../../../shared/ui/TabBar';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -130,22 +131,14 @@ export function ReviewScreen({
       </View>
 
       {asBuilt ? (
-        <View style={styles.row}>
-          <Button
-            grow
-            variant={tab === 'work' ? 'primary' : 'outline'}
-            label={t('mobileReview.tabWork')}
-            onPress={() => setTab('work')}
-            testID="review-tab-work"
-          />
-          <Button
-            grow
-            variant={tab === 'asbuilt' ? 'primary' : 'outline'}
-            label={t('mobileReview.tabAsBuilt')}
-            onPress={() => setTab('asbuilt')}
-            testID="review-tab-asbuilt"
-          />
-        </View>
+        <TabBar
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'work', label: t('mobileReview.tabWork'), testID: 'review-tab-work' },
+            { key: 'asbuilt', label: t('mobileReview.tabAsBuilt'), testID: 'review-tab-asbuilt' },
+          ]}
+        />
       ) : null}
 
       {tab === 'asbuilt' && asBuilt ? (

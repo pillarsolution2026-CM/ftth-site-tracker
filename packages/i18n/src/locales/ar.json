@@ -4768,7 +4768,12 @@
     "dateHint": "بالشكل ده: 2026-12-31",
     "vatMissing": "لسه ما اتكتبتش: المستخلصات مش هتتصدر من غيرها",
     "showMore": "اعرض كمان ({count} سطر)",
-    "shareAttachment": "فتح ومشاركة"
+    "shareAttachment": "فتح ومشاركة",
+    "contractTabs": {
+      "boq": "المقايسة وبنود العقد",
+      "templates": "القوالب",
+      "attachments": "المرفقات"
+    }
   },
   "mobileDrawings": {
     "open": "الرسومات",
