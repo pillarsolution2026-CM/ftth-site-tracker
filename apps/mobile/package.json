@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "update:staging": "eas update --channel staging --environment preview --non-interactive",
+    "update:staging": "node scripts/update-staging.js",
     "eas-build-post-install": "pnpm --dir ../.. --filter \"@ftth/mobile^...\" run build",
     "export:web": "FTTH_WEB_BASE_URL=/field expo export --platform web --output-dir ../web/public/field && node scripts/pwa.js ../web/public/field /field"
   },
