@@ -37,9 +37,7 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
           ]}
           testID={testID ? `${testID}-box` : undefined}
         >
-          <Text numberOfLines={1} style={[styles.boxText, { color: theme.text }]}>
-            {shown}
-          </Text>
+          <Text style={[styles.boxText, { color: theme.text }]}>{shown}</Text>
           <Icon name="chevronDown" size={18} color={theme.muted} />
         </Pressable>
       </View>
@@ -98,6 +96,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: 12,
     paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,

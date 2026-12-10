@@ -225,9 +225,7 @@ export function DrawingViewerScreen({
           testID="viewer-back"
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('design.viewer.title')}</Text>
-        <Text style={[ltrText, { color: theme.muted }]} numberOfLines={1}>
-          {fileName}
-        </Text>
+        <Text style={[ltrText, { color: theme.muted }]}>{fileName}</Text>
       </View>
 
       {phase === 'loading' ? (
@@ -405,10 +403,7 @@ export function DrawingViewerScreen({
                           testID={`viewer-layer-${index}`}
                         />
                         <View style={[styles.swatch, { backgroundColor: layer.color }]} />
-                        <Text
-                          style={[ltrText, styles.layerName, { color: theme.text }]}
-                          numberOfLines={1}
-                        >
+                        <Text style={[ltrText, styles.layerName, { color: theme.text }]}>
                           {layer.name}
                         </Text>
                       </View>

@@ -233,6 +233,33 @@ describe('contracts on the phone (ADR-074 part 4)', () => {
     expect(await screen.findByText('1-1, 1-2')).toBeTruthy();
   });
 
+  it('has three inner pages side by side: BOQ, templates, attachments (owner trial)', async () => {
+    await renderContract(fakeContractsApi({ getContract: jest.fn(async () => contractDetail()) }));
+    expect(screen.getByText('المقايسة وبنود العقد')).toBeTruthy();
+    expect(screen.getByText('القوالب')).toBeTruthy();
+    expect(screen.getByText('المرفقات')).toBeTruthy();
+    // The BOQ page opens first; the other pages are not below it any more.
+    expect(screen.getByTestId('contract-tab-boq')).toBeSelected();
+    expect(screen.getByTestId('boq-search')).toBeTruthy();
+    expect(screen.queryByTestId('invoice-template')).toBeNull();
+    expect(screen.queryByTestId('contract-attachments')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('contract-tab-templates'));
+    expect(await screen.findByTestId('invoice-template')).toBeTruthy();
+    expect(screen.getByTestId('document-templates')).toBeTruthy();
+    expect(screen.queryByTestId('boq-search')).toBeNull();
+    expect(screen.queryByTestId('contract-attachments')).toBeNull();
+    // Still the same page: the contract's header stays on top.
+    expect(screen.getByTestId('contract-summary')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('contract-tab-attachments'));
+    expect(screen.getByTestId('contract-attachments')).toBeTruthy();
+    expect(screen.queryByTestId('invoice-template')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('contract-tab-boq'));
+    expect(screen.getByTestId('boq-search')).toBeTruthy();
+  });
+
   it('an approved contract has a locked BOQ but groups stay editable', async () => {
     await renderContract(
       fakeContractsApi({

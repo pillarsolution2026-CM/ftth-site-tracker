@@ -4,6 +4,7 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import type { CertificateSummary } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { TabBar } from '../../../shared/ui/TabBar';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
@@ -78,29 +79,23 @@ export function FinanceScreen({
         <Text style={{ color: theme.muted }}>{t('mobileFinance.hint')}</Text>
       </View>
 
-      <View style={styles.row}>
-        <Button
-          grow
-          variant={tab === 'certificates' ? 'primary' : 'outline'}
-          label={t('mobileFinance.tabCertificates')}
-          onPress={() => setTab('certificates')}
-          testID="finance-tab-certificates"
-        />
-        <Button
-          grow
-          variant={tab === 'contractors' ? 'primary' : 'outline'}
-          label={t('mobileFinance.tabContractors')}
-          onPress={() => setTab('contractors')}
-          testID="finance-tab-contractors"
-        />
-        <Button
-          grow
-          variant={tab === 'takeoff' ? 'primary' : 'outline'}
-          label={t('mobileFinance.tabTakeoff')}
-          onPress={() => setTab('takeoff')}
-          testID="finance-tab-takeoff"
-        />
-      </View>
+      <TabBar
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            key: 'certificates',
+            label: t('mobileFinance.tabCertificates'),
+            testID: 'finance-tab-certificates',
+          },
+          {
+            key: 'contractors',
+            label: t('mobileFinance.tabContractors'),
+            testID: 'finance-tab-contractors',
+          },
+          { key: 'takeoff', label: t('mobileFinance.tabTakeoff'), testID: 'finance-tab-takeoff' },
+        ]}
+      />
 
       {tab === 'takeoff' ? (
         <TakeoffView projectId={projectId} api={api} />

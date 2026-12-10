@@ -4768,7 +4768,12 @@
     "dateHint": "Comme ceci : 2026-12-31",
     "vatMissing": "Pas encore saisie : les décomptes ne peuvent pas être émis sans elle",
     "showMore": "Afficher plus ({count} lignes)",
-    "shareAttachment": "Ouvrir / partager"
+    "shareAttachment": "Ouvrir / partager",
+    "contractTabs": {
+      "boq": "BOQ et articles du contrat",
+      "templates": "Modèles",
+      "attachments": "Pièces jointes"
+    }
   },
   "mobileDrawings": {
     "open": "Plans",
