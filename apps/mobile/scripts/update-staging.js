@@ -16,16 +16,27 @@ function apiUrlFor(env) {
   return url;
 }
 
+/**
+ * The `eas update` arguments. On Windows `eas` is a .cmd file, so it runs through the shell, which
+ * splits on spaces: each argument is quoted there, or `--message "two words"` reaches eas as two.
+ */
+function easArgs(args, platform) {
+  const all = ['update', '--channel', 'staging', '--environment', 'preview', '--non-interactive'];
+  all.push(...args);
+  if (platform !== 'win32') return all;
+  return all.map((arg) => `"${arg.replace(/"/g, '\\"')}"`);
+}
+
 function main(args) {
   const env = { ...process.env, EXPO_PUBLIC_API_URL: apiUrlFor(process.env) };
-  const result = spawnSync(
-    'eas',
-    ['update', '--channel', 'staging', '--environment', 'preview', '--non-interactive', ...args],
-    { stdio: 'inherit', env, shell: process.platform === 'win32' },
-  );
+  const result = spawnSync('eas', easArgs(args, process.platform), {
+    stdio: 'inherit',
+    env,
+    shell: process.platform === 'win32',
+  });
   process.exit(result.status ?? 1);
 }
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { apiUrlFor, STAGING_API_URL };
+module.exports = { apiUrlFor, easArgs, STAGING_API_URL };
