@@ -8,6 +8,7 @@ import {
   CadFileSummarySchema,
   CadImportJobSchema,
   CadInsertPageSchema,
+  CadOutlierListSchema,
   CadLayerListResponseSchema,
   CadTextPageSchema,
 } from '@ftth/shared';
@@ -214,7 +215,16 @@ describe('CAD access control', () => {
     const inB = await upload(DXF, 'b.dxf', admin, projectB);
     expect(inB.status).toBe(201);
     const id = inB.body.id as string;
-    for (const path of ['', '/content', '/log', '/layers', '/inserts', '/texts', '/curves']) {
+    for (const path of [
+      '',
+      '/content',
+      '/log',
+      '/layers',
+      '/inserts',
+      '/texts',
+      '/curves',
+      '/outliers',
+    ]) {
       const res = await as(pm)(http().get(`${base(projectA)}/${id}${path}`));
       expect(res.status, path).toBe(404);
       expect(res.body.code).toBe('NOT_FOUND');
@@ -353,6 +363,63 @@ describe('CAD reads', () => {
     });
     expect(layers.items[0]).toMatchObject({ trueColor: 16711680, isLocked: true, linetype: null });
     expect(layers.items[2]?.isOn).toBe(false);
+  });
+
+  it('finds blocks with a far base point and strays far outside the main area', async () => {
+    const id = await processedFile();
+    const point = (x: number, y: number) => `ST_GeomFromText('POINTZ(${x} ${y} 0)', 0)`;
+    // «New CH or HH» in «أ-1 رئيسي»: draws at (40, 50), base point ~5,000 km away.
+    await ctx.pool.query(
+      `INSERT INTO cad_inserts (project_id, cad_file_id, handle, layer, block_name, position, centre, rotation, scale_x, scale_y, scale_z, aci_color, attributes)
+       VALUES ($1, $2, 'F1', 'HANDHOLES NEW', 'New CH or HH', ${point(-3059295, -4236960)}, ${point(40, 50)}, 0, 5, 5, 5, 256, '[]'),
+              ($1, $2, 'S1', 'HANDHOLES NEW', 'New CH or HH', ${point(900000, 900000)}, ${point(900000, 900000)}, 0, 1, 1, 1, 256, '[]')`,
+      [projectA, id],
+    );
+    await ctx.pool.query(
+      `INSERT INTO cad_curves (project_id, cad_file_id, handle, entity_type, layer, geom, is_closed, flatten_tolerance, aci_color)
+       VALUES ($1, $2, 'S2', 'LINE', '0', ST_GeomFromText('LINESTRINGZ(500000 0 0, 500010 0 0)', 0), false, NULL, 256)`,
+      [projectA, id],
+    );
+    const res = await as(pm)(http().get(`${base(projectA)}/${id}/outliers`));
+    expect(res.status).toBe(200);
+    const list = CadOutlierListSchema.parse(res.body);
+    const byHandle = Object.fromEntries(list.items.map((i) => [i.handle, i]));
+    expect(Object.keys(byHandle).sort()).toEqual(['F1', 'S1', 'S2']);
+    expect(byHandle.F1).toMatchObject({
+      kind: 'far_base',
+      entity: 'insert',
+      layer: 'HANDHOLES NEW',
+      blockName: 'New CH or HH',
+      x: 40,
+      y: 50,
+      farX: -3059295,
+      farY: -4236960,
+    });
+    expect(byHandle.F1?.distance).toBeGreaterThan(5_000_000);
+    expect(byHandle.S1).toMatchObject({ kind: 'stray', entity: 'insert', x: 900000, y: 900000 });
+    expect(byHandle.S2).toMatchObject({ kind: 'stray', entity: 'curve', blockName: null });
+    expect(list.mainArea).not.toBeNull();
+    expect(list.mainArea?.maxX).toBeLessThan(1000);
+
+    // «تجاهل وكمّل» erases the strays: they are not asked about again.
+    const erased = await as(pm)(
+      http()
+        .post(`${base(projectA)}/${id}/corrections/batch`)
+        .send({
+          items: ['S1', 'S2'].map((handle) => ({ correction: { kind: 'erase_item', handle } })),
+        }),
+    );
+    expect(erased.status).toBe(201);
+    const after = CadOutlierListSchema.parse(
+      (await as(pm)(http().get(`${base(projectA)}/${id}/outliers`))).body,
+    );
+    expect(after.items.map((i) => i.handle)).toEqual(['F1']);
+
+    const clean = await processedFile();
+    const none = CadOutlierListSchema.parse(
+      (await as(pm)(http().get(`${base(projectA)}/${clean}/outliers`))).body,
+    );
+    expect(none.items).toEqual([]);
   });
 
   it('pages and filters inserts, ordered by layer then handle', async () => {

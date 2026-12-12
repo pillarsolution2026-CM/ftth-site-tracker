@@ -864,6 +864,23 @@
       "none": "No readable texts",
       "limited": "Only the most frequent texts are listed ({limit})"
     },
+    "outliers": {
+      "title": "Before saving: the file has items that would break the revision build",
+      "intro": "The program found these items in the drawing. Fix them yourself in CAD and upload the file again, or let the program handle them and save.",
+      "far_base": "{count} of block «{name}» on layer «{layer}»: the symbol is drawn in the right place, but its base point lies {distance} away from it.",
+      "far_baseIgnore": "If you ignore it: the program uses where the block is drawn; the file is not changed.",
+      "stray": "{count} of «{name}» on layer «{layer}» lie {distance} away from the rest of the drawing (probably copied by mistake).",
+      "strayIgnore": "If you ignore it: they are removed from the drawing with an «erase» correction, which you can undo on the drawing page.",
+      "show": "Show me on the drawing",
+      "next": "Next ({index} of {count})",
+      "drawingHint": "The red ring marks the place and the arrow points toward the far point. Drag to pan, use the wheel to zoom.",
+      "noView": "The drawing is still being prepared; you can continue without it.",
+      "fix": "I'll fix it myself in AutoCAD",
+      "fixHint": "«I'll fix it myself»: nothing is saved. Fix the file, upload it again, then save the mapping. «Ignore and continue»: the mapping is saved and the build works normally.",
+      "ignore": "Ignore and continue",
+      "m": "{value} m",
+      "km": "{value} km"
+    },
     "save": "Save mapping",
     "saving": "Saving…",
     "saved": "Mapping saved (version {version})",

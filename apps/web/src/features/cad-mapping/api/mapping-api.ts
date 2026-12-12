@@ -1,11 +1,15 @@
 import {
   CadMappingSchema,
+  CadOutlierListSchema,
+  DrawingCorrectionsSavedSchema,
+  MAX_CORRECTIONS_PER_SAVE,
   CadMappingViewSchema,
   PlacementDrawingSchema,
   SecondaryPlacementSuggestionSchema,
   type CadMapping,
   type CadMappingInput,
   type CadMappingView,
+  type CadOutlierList,
   type PlacementDrawing,
   type SecondaryPlacementSuggestion,
 } from '@ftth/shared';
@@ -49,4 +53,30 @@ export function getGeneralCabinets(
     ),
     SecondaryPlacementSuggestionSchema,
   );
+}
+
+/** Read problems that break a build, checked before «حفظ الربط». */
+export function getOutliers(projectId: string, cadFileId: string): Promise<CadOutlierList> {
+  return bffJson(
+    projectApiPath(projectId, `/cad-files/${encodeURIComponent(cadFileId)}/outliers`),
+    CadOutlierListSchema,
+  );
+}
+
+/** «تجاهل وكمّل»: strays far outside the drawing are erased (`erase_item`), so builds leave them out. */
+export async function eraseItems(
+  projectId: string,
+  cadFileId: string,
+  handles: readonly string[],
+): Promise<void> {
+  const path = projectApiPath(
+    projectId,
+    `/cad-files/${encodeURIComponent(cadFileId)}/corrections/batch`,
+  );
+  for (let start = 0; start < handles.length; start += MAX_CORRECTIONS_PER_SAVE) {
+    const items = handles
+      .slice(start, start + MAX_CORRECTIONS_PER_SAVE)
+      .map((handle) => ({ correction: { kind: 'erase_item' as const, handle } }));
+    await bffJson(path, DrawingCorrectionsSavedSchema, { method: 'POST', body: { items } });
+  }
 }

@@ -281,6 +281,7 @@ def test_far_base_point_is_reported_per_block_so_the_owner_can_fix_or_ignore_it(
     doc = new_dxf()
     far = doc.blocks.new("New CH or HH")
     far.add_lwpolyline([(0, 0), (17, 0), (17, 17), (0, 17)], close=True)
+    assert far.block is not None
     far.block.dxf.base_point = (-3_000_000, -4_000_000)  # base point a continent away
     near = doc.blocks.new("box")
     near.add_circle((0, 0), 1)

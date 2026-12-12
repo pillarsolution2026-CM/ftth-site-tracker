@@ -46,6 +46,7 @@ from cad_worker.domain.corrections import (
     apply_corrections,
     curve_handles,
     dismissed_places,
+    erased_handles,
     layer_aliases,
     merged_layers,
     parse_corrections,
@@ -185,7 +186,7 @@ def _build(job: CadBuildRevisionJob, deps: BuildDeps, started: float) -> Outcome
         )
         # Corrections made on the program page (ADR-038), before classification and checks: every
         # feature, text link and problem sees the corrected drawing. The background tile layer is
-        # rendered from the raw rows and does not show them.
+        # rendered from the raw rows and shows only their erasures.
         try:
             drawing = apply_corrections(
                 drawing,
@@ -211,7 +212,8 @@ def _build(job: CadBuildRevisionJob, deps: BuildDeps, started: float) -> Outcome
         )
         route_length = tx.write(design.rows)
         built_s = time.monotonic() - started
-        key, tiles_log = _tiles(job, tx, deps, design.background)
+        background = dataclasses.replace(design.background, erased=erased_handles(corrections))
+        key, tiles_log = _tiles(job, tx, deps, background)
         tx.finish(
             _summary(
                 inputs.drawing_unit,

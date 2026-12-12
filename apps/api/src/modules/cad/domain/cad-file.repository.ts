@@ -1,5 +1,6 @@
 import type {
   CadCurvePage,
+  CadOutlierList,
   CadCurveListQuery,
   CadInsertListQuery,
   CadInsertPage,
@@ -77,6 +78,7 @@ export interface CadExtractionQueries {
   inserts(projectId: string, cadFileId: string, query: CadInsertListQuery): Promise<CadInsertPage>;
   texts(projectId: string, cadFileId: string, query: CadTextListQuery): Promise<CadTextPage>;
   curves(projectId: string, cadFileId: string, query: CadCurveListQuery): Promise<CadCurvePage>;
+  outliers(projectId: string, cadFileId: string): Promise<CadOutlierList>;
 }
 
 export interface CadTx {

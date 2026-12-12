@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream';
 import {
   type CadCurveListQuery,
   type CadCurvePage,
+  type CadOutlierList,
   type CadInsertListQuery,
   type CadInsertPage,
   type CadLayer,
@@ -112,5 +113,12 @@ export class CadExtractionUseCases {
     return file.status === 'processed'
       ? this.queries.curves(projectId, cadFileId, query)
       : emptyPage(query);
+  }
+
+  async outliers(projectId: string, cadFileId: string): Promise<CadOutlierList> {
+    const file = await requireFile(this.files, projectId, cadFileId);
+    return file.status === 'processed'
+      ? this.queries.outliers(projectId, cadFileId)
+      : { items: [], mainArea: null };
   }
 }

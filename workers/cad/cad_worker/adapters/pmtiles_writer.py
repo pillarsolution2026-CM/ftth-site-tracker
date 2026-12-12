@@ -64,10 +64,12 @@ WITH src AS (
   SELECT c.layer, {placed("c.geom")} AS native
     FROM cad_curves c
    WHERE c.cad_file_id = %(file)s AND c.project_id = %(project)s AND c.layer = ANY(%(layers)s)
+     AND NOT c.handle = ANY(%(erased)s)
   UNION ALL
   SELECT i.layer, {placed("COALESCE(i.centre, i.position)")}
     FROM cad_inserts i
    WHERE i.cad_file_id = %(file)s AND i.project_id = %(project)s AND i.handle = ANY(%(handles)s)
+     AND NOT i.handle = ANY(%(erased)s)
 )
 SELECT layer, native, ST_Transform(native, 3857) AS geom FROM src
 """
@@ -154,6 +156,7 @@ def _prepare(conn: psycopg.Connection[Any], s: TileSource) -> None:
             "project": s.project_id,
             "layers": sorted(s.background.curve_layers),
             "handles": sorted(s.background.insert_handles),
+            "erased": sorted(s.background.erased),
         },
     )
     conn.execute("CREATE INDEX ON pm_network USING gist (geom)")

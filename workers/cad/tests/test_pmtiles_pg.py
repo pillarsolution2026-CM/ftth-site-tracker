@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -132,5 +133,23 @@ def test_background_block_with_a_far_base_point_is_tiled_where_it_draws(
         (seeded.cad_file_id,),
     )
     revision = queue_revision(db, seeded)
+    deps = BuildDeps(PostgresRevisionRepository(database_url), FsStorage(tmp_path))
+    assert run_build(revision.job(), deps, "w1") == "built"
+
+
+def test_stray_erased_on_the_page_is_left_out_of_the_background_tiles(
+    db: psycopg.Connection[Any], database_url: str, tmp_path: Path
+) -> None:
+    """A stray far outside the drawing on a background layer would stretch the tiles over a
+    continent; once the owner chose «تجاهل وكمّل» (an `erase_item`), the build leaves it out."""
+    seeded = seed_processed_file(db)
+    db.execute(
+        "INSERT INTO cad_curves (project_id, cad_file_id, handle, entity_type, layer, geom) "
+        "VALUES (%s, %s, 'FAR', 'LINE', 'building', "
+        "ST_GeomFromText('LINESTRINGZ(-3000000 -4000000 0, -2999990 -4000000 0)', 0))",
+        (seeded.project_id, seeded.cad_file_id),
+    )
+    erase = {"id": str(uuid.uuid4()), "correction": {"kind": "erase_item", "handle": "FAR"}}
+    revision = queue_revision(db, seeded, corrections=[erase])
     deps = BuildDeps(PostgresRevisionRepository(database_url), FsStorage(tmp_path))
     assert run_build(revision.job(), deps, "w1") == "built"

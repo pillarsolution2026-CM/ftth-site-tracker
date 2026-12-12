@@ -34,6 +34,16 @@ export interface PickerMark {
 }
 const NO_MARKS: readonly PickerMark[] = [];
 
+/** A problem place to show: zoomed on, ringed, with an arrow toward its far point. */
+export interface PickerFocus {
+  x: number;
+  y: number;
+  farX: number;
+  farY: number;
+  /** Half the width of the zoomed area, drawing units. */
+  radius: number;
+}
+
 export interface PickedPoint {
   x: number;
   y: number;
@@ -51,6 +61,8 @@ export function DrawingPicker({
   picked,
   onPick,
   marks = NO_MARKS,
+  focus = null,
+  hint,
 }: {
   view: DrawingView;
   snaps: readonly SnapPoint[];
@@ -58,6 +70,10 @@ export function DrawingPicker({
   onPick: (point: PickedPoint) => void;
   /** Points already paired (P1, P2…): drawn with their number on the drawing. */
   marks?: readonly PickerMark[];
+  /** Zoom on this place and point at its far end (the «قبل الحفظ» warning). */
+  focus?: PickerFocus | null;
+  /** Replaces the picking hint above the drawing. */
+  hint?: string;
 }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -78,15 +94,15 @@ export function DrawingPicker({
     };
     return { model: drawModel, cache: new PathCache(scene) };
   }, [view]);
-  const live = useRef({ model, cache, picked, width, marks });
-  live.current = { model, cache, picked, width, marks };
+  const live = useRef({ model, cache, picked, width, marks, focus });
+  live.current = { model, cache, picked, width, marks, focus };
 
   const draw = useCallback(() => {
     frame.current = null;
     const element = canvas.current;
     const tf = transform.current;
     const context = element?.getContext('2d');
-    const { width: w, model: m, cache: c, picked: chosen, marks: pins } = live.current;
+    const { width: w, model: m, cache: c, picked: chosen, marks: pins, focus: spot } = live.current;
     if (!element || !tf || !context || w <= 0) return;
     const dpr = window.devicePixelRatio || 1;
     const vp = { width: w, height: HEIGHT, dpr };
@@ -107,6 +123,8 @@ export function DrawingPicker({
       context.fillStyle = '#facc15';
       context.fillText(label, p.x + 10, p.y - 10);
     }
+    if (spot)
+      drawFocus(context, toScreen(tf, vp, spot.x, spot.y), toScreen(tf, vp, spot.farX, spot.farY));
     const snap = hover.current;
     if (snap) {
       const p = toScreen(tf, vp, snap.x, snap.y);
@@ -145,9 +163,16 @@ export function DrawingPicker({
 
   const fit = useCallback(() => {
     if (width <= 0) return;
-    transform.current = fitTransform(view.extents, { width, height: HEIGHT });
+    transform.current = fitTransform(focusBounds(focus) ?? view.extents, { width, height: HEIGHT });
     redraw();
-  }, [width, view, redraw]);
+  }, [width, view, focus, redraw]);
+
+  // A new problem place: zoom on it.
+  useEffect(() => {
+    if (!focus || width <= 0) return;
+    transform.current = fitTransform(focusBounds(focus) ?? view.extents, { width, height: HEIGHT });
+    redraw();
+  }, [focus, width, view, redraw]);
 
   // Follow the container's width; the canvas keeps a sharp backing store on HiDPI screens.
   useEffect(() => {
@@ -213,7 +238,7 @@ export function DrawingPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm">{t('mapping.placement.pick.hint')}</p>
+      <p className="text-sm">{hint ?? t('mapping.placement.pick.hint')}</p>
       <div className="w-full overflow-hidden rounded-md border border-(--color-border)" dir="ltr">
         <canvas
           ref={canvas}
@@ -284,4 +309,44 @@ export function DrawingPicker({
       </div>
     </div>
   );
+}
+
+function focusBounds(focus: PickerFocus | null) {
+  if (!focus) return null;
+  const r = focus.radius;
+  return { minX: focus.x - r, minY: focus.y - r, maxX: focus.x + r, maxY: focus.y + r };
+}
+
+/** A red ring on the place and an arrow from it toward the far point, clipped to the canvas. */
+function drawFocus(
+  context: CanvasRenderingContext2D,
+  at: { x: number; y: number },
+  far: { x: number; y: number },
+): void {
+  context.strokeStyle = '#ef4444';
+  context.fillStyle = '#ef4444';
+  context.lineWidth = 3;
+  context.setLineDash([]);
+  context.beginPath();
+  context.arc(at.x, at.y, 22, 0, Math.PI * 2);
+  context.stroke();
+  const dx = far.x - at.x;
+  const dy = far.y - at.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 30) return;
+  const ux = dx / length;
+  const uy = dy / length;
+  const reach = Math.min(length, 140);
+  const start = { x: at.x + ux * 26, y: at.y + uy * 26 };
+  const tip = { x: at.x + ux * reach, y: at.y + uy * reach };
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(tip.x, tip.y);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(tip.x, tip.y);
+  context.lineTo(tip.x - ux * 12 - uy * 7, tip.y - uy * 12 + ux * 7);
+  context.lineTo(tip.x - ux * 12 + uy * 7, tip.y - uy * 12 - ux * 7);
+  context.closePath();
+  context.fill();
 }

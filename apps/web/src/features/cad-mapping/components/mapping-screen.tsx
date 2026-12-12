@@ -15,6 +15,8 @@ import { useMappingScreen } from '../hooks/use-mapping-screen';
 import { useDrawingGeometry } from '../hooks/use-drawing-geometry';
 import { GpsProposalsPanel } from './gps-proposals-panel';
 import { MappingEditor } from './mapping-editor';
+import { OutliersWarning } from './outliers-warning';
+import { groupOutliers } from '../model/outliers';
 
 export function MappingScreen({
   projectId,
@@ -94,6 +96,16 @@ export function MappingScreen({
                 canWrite={screen.canBuild && !superseded}
               />
             </div>
+          ) : null}
+          {screen.warning ? (
+            <OutliersWarning
+              groups={groupOutliers(screen.warning.items, screen.warning.unit)}
+              unit={screen.warning.unit}
+              view={geometry.view ?? null}
+              busy={screen.answering}
+              onFix={screen.fixInCad}
+              onIgnore={() => void screen.ignoreAndSave()}
+            />
           ) : null}
           <MappingEditor
             key={screen.reloadCount}

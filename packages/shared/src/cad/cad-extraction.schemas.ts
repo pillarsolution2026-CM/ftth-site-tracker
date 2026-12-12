@@ -145,3 +145,39 @@ export const CadTextPageSchema = pageSchema(CadTextSchema);
 export type CadTextPage = z.infer<typeof CadTextPageSchema>;
 export const CadCurvePageSchema = pageSchema(CadCurveSchema);
 export type CadCurvePage = z.infer<typeof CadCurvePageSchema>;
+
+/**
+ * Read problems that break a revision build (checked when the mapping is saved): a block whose
+ * base point lies far from what it draws (`far_base`: placed where it draws, ADR-032), and an
+ * entity stray far outside the drawing's main area (`stray`: erased with an `erase_item`
+ * correction when the owner chooses to ignore it). Drawing coordinates, SRID 0.
+ */
+export const CadOutlierKindSchema = z.enum(['far_base', 'stray']);
+export type CadOutlierKind = z.infer<typeof CadOutlierKindSchema>;
+
+export const CadOutlierSchema = z.object({
+  kind: CadOutlierKindSchema,
+  entity: z.enum(['insert', 'curve', 'text']),
+  handle: z.string(),
+  layer: z.string(),
+  /** Block name of an insert, else null. */
+  blockName: z.string().nullable(),
+  /** Where the item draws (`far_base`: the drawn centre; `stray`: the item itself). */
+  x: z.number(),
+  y: z.number(),
+  /** `far_base`: the far insertion point; `stray`: the nearest point of the main area. */
+  farX: z.number(),
+  farY: z.number(),
+  /** Distance between the two points, drawing units. */
+  distance: z.number(),
+});
+export type CadOutlier = z.infer<typeof CadOutlierSchema>;
+
+export const CadOutlierListSchema = z.object({
+  items: z.array(CadOutlierSchema),
+  /** The drawing's main area (null when the file has nothing drawn). */
+  mainArea: z
+    .object({ minX: z.number(), minY: z.number(), maxX: z.number(), maxY: z.number() })
+    .nullable(),
+});
+export type CadOutlierList = z.infer<typeof CadOutlierListSchema>;

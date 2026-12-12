@@ -385,6 +385,8 @@ class BackgroundSelection:
 
     curve_layers: frozenset[str]
     insert_handles: frozenset[str]
+    # Erased on the page (`erase_item`): left out although their layer or block is background.
+    erased: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

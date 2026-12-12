@@ -1003,6 +1003,14 @@ def with_layer_aliases(raw_rules: object, aliases: Mapping[str, str]) -> object:
     return [*raw_rules, *extra]
 
 
+def erased_handles(corrections: Iterable[FrozenCorrection]) -> frozenset[str]:
+    """Handles erased on the page (`erase_item`): the background tile layer, rendered from the
+    raw rows, leaves them out too (a stray far outside the drawing the owner chose to drop)."""
+    return frozenset(
+        fc.correction.handle for fc in corrections if isinstance(fc.correction, EraseItem)
+    )
+
+
 def curve_handles(corrections: Iterable[FrozenCorrection]) -> frozenset[str]:
     """Handles a correction may name as a curve: the build reads these curves even when their
     layer has no rule (e.g. a line moved onto a route layer)."""

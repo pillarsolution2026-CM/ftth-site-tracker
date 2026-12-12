@@ -864,6 +864,23 @@
       "none": "Aucun texte lisible",
       "limited": "Seuls les textes les plus fréquents sont listés ({limit})"
     },
+    "outliers": {
+      "title": "Avant d'enregistrer : le fichier contient des éléments qui feraient échouer la révision",
+      "intro": "Le programme a trouvé ces éléments dans le dessin. Corrigez-les vous-même dans la CAO et téléversez à nouveau le fichier, ou laissez le programme les gérer et enregistrer.",
+      "far_base": "{count} du bloc «{name}» sur le calque «{layer}» : le symbole est dessiné au bon endroit, mais son point de base est à {distance} de lui.",
+      "far_baseIgnore": "Si vous ignorez : le programme utilise l'endroit où le bloc est dessiné ; le fichier n'est pas modifié.",
+      "stray": "{count} de «{name}» sur le calque «{layer}» sont à {distance} du reste du dessin (probablement copiés par erreur).",
+      "strayIgnore": "Si vous ignorez : ils sont retirés du dessin par une correction «effacer», annulable depuis la page du dessin.",
+      "show": "Me montrer sur le dessin",
+      "next": "Suivant ({index} sur {count})",
+      "drawingHint": "Le cercle rouge marque l'endroit et la flèche pointe vers le point éloigné. Glissez pour déplacer, molette pour zoomer.",
+      "noView": "Le dessin est encore en préparation ; vous pouvez continuer sans lui.",
+      "fix": "Je corrige moi-même dans AutoCAD",
+      "fixHint": "«Je corrige moi-même» : rien n'est enregistré. Corrigez le fichier, téléversez-le à nouveau, puis enregistrez la correspondance. «Ignorer et continuer» : la correspondance est enregistrée et la révision se construit normalement.",
+      "ignore": "Ignorer et continuer",
+      "m": "{value} m",
+      "km": "{value} km"
+    },
     "save": "Enregistrer le mapping",
     "saving": "Enregistrement…",
     "saved": "Mapping enregistré (version {version})",

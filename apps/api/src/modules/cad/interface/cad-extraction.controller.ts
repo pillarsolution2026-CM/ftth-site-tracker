@@ -6,6 +6,7 @@ import {
   CadInsertListQuerySchema,
   CadInsertPageSchema,
   CadLayerListResponseSchema,
+  CadOutlierListSchema,
   CadTextListQuerySchema,
   CadTextPageSchema,
   type CadCurveListQuery,
@@ -13,6 +14,7 @@ import {
   type CadInsertListQuery,
   type CadInsertPage,
   type CadLayerListResponse,
+  type CadOutlierList,
   type CadTextListQuery,
   type CadTextPage,
 } from '@ftth/shared';
@@ -71,5 +73,15 @@ export class CadExtractionController {
     @Query(new ZodValidationPipe(CadCurveListQuerySchema)) query: CadCurveListQuery,
   ): Promise<CadCurvePage> {
     return this.extraction.curves(projectId, cadFileId, query);
+  }
+
+  /** Read problems that break a build (checked when the mapping is saved). */
+  @Get('outliers')
+  @ApiOkResponse({ schema: openApiSchema(CadOutlierListSchema) })
+  outliers(
+    @ProjectIdParam() projectId: string,
+    @Param('cadFileId', UuidParamPipe) cadFileId: string,
+  ): Promise<CadOutlierList> {
+    return this.extraction.outliers(projectId, cadFileId);
   }
 }
