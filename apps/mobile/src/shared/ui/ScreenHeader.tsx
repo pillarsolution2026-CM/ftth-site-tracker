@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from './theme';
 import { ltrText } from './ltr-text';
+import { useSafeInsets } from './safe-insets';
 
 /** One place on the path «المشروع ‹ الموقع ‹ الرسمة»; pressing it goes there. */
 export interface Crumb {
@@ -44,9 +45,14 @@ export function ScreenHeader({
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  const insets = useSafeInsets();
   return (
     <View
-      style={[styles.top, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      style={[
+        styles.top,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        { paddingTop: spacing.lg + insets.top },
+      ]}
       testID="screen-header"
     >
       <View style={styles.titleRow}>
