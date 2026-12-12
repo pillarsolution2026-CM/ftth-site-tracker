@@ -360,9 +360,10 @@ function AddPointForm({
         )}
       </div>
       {itemHandle === PICK ? (
-        geometry?.geometry ? (
+        geometry?.geometry && geometry.view ? (
           <DrawingPicker
-            geometry={geometry.geometry}
+            view={geometry.view}
+            snaps={geometry.geometry.snaps}
             picked={picked}
             onPick={(point) => {
               setPicked(point);

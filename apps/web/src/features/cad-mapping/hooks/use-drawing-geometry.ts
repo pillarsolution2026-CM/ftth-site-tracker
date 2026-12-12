@@ -6,6 +6,7 @@ import {
   useDrawingViewState,
   useRequestDrawingView,
 } from '@/features/design-revisions/api/queries';
+import type { DrawingView } from '@ftth/shared';
 import { drawingGeometry, type DrawingGeometry } from '../model/drawing-geometry';
 
 /** loading → (preparing while the worker renders the view) → ready, or unavailable. */
@@ -14,6 +15,8 @@ export type DrawingGeometryStatus = 'loading' | 'preparing' | 'ready' | 'unavail
 export interface DrawingGeometryState {
   status: DrawingGeometryStatus;
   geometry: DrawingGeometry | null;
+  /** The view file itself: «اختار من الرسمة» draws it as AutoCAD shows it. */
+  view?: DrawingView | null;
 }
 
 /**
@@ -40,7 +43,7 @@ export function useDrawingGeometry(
   const view = useDrawingView(projectId, cadFileId, enabled && status === 'ready');
   const geometry = useMemo(() => (view.data ? drawingGeometry(view.data) : null), [view.data]);
 
-  if (geometry) return { status: 'ready', geometry };
+  if (geometry) return { status: 'ready', geometry, view: view.data ?? null };
   if (
     !enabled ||
     state.isError ||

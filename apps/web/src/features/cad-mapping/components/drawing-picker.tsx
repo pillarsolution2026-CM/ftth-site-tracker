@@ -1,25 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { DrawingView } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import {
-  fitView,
-  nearestSnap,
-  toDrawing,
+  drawBase,
+  PathCache,
+  type DrawModel,
+} from '@/features/design-revisions/model/drawing-draw';
+import { EMPTY_PREVIEW } from '@/features/design-revisions/model/drawing-preview';
+import { buildScene } from '@/features/design-revisions/model/drawing-scene';
+import {
+  fitTransform,
   toScreen,
-  zoomAt,
-  type DrawingGeometry,
-  type PickerView,
-  type SnapPoint,
-} from '../model/drawing-geometry';
+  toWorld,
+  type ViewTransform,
+} from '@/features/design-revisions/model/view-transform';
+import { nearestSnap, type SnapPoint } from '../model/drawing-geometry';
 
 const HEIGHT = 448;
 /** OSNAP aperture in screen pixels. */
 const APERTURE = 14;
 /** A press that moves less than this is a click, more is a pan. */
 const CLICK_SLOP = 4;
+const WHEEL_STEP = 1.25;
 
 export interface PickedPoint {
   x: number;
@@ -28,74 +34,80 @@ export interface PickedPoint {
 }
 
 /**
- * «اختار من الرسمة»: the CAD drawing itself in drawing units. A click snaps to the nearest line end
- * or block insertion point (AutoCAD OSNAP endpoint / insert); drag pans, the wheel zooms.
+ * «اختار من الرسمة»: the CAD drawing as AutoCAD shows it (the drawing viewer's own renderer:
+ * colours, texts, blocks, hatches, linetypes, arcs, on black). A click snaps to the nearest line end
+ * or block insertion point (OSNAP endpoint / insert); drag pans, the wheel zooms.
  */
 export function DrawingPicker({
-  geometry,
+  view,
+  snaps,
   picked,
   onPick,
 }: {
-  geometry: DrawingGeometry;
+  view: DrawingView;
+  snaps: readonly SnapPoint[];
   picked: PickedPoint | null;
   onPick: (point: PickedPoint) => void;
 }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(0);
-  const view = useRef<PickerView | null>(null);
+  const transform = useRef<ViewTransform | null>(null);
   const hover = useRef<SnapPoint | null>(null);
-  const press = useRef<{ sx: number; sy: number; view: PickerView; moved: boolean } | null>(null);
+  const press = useRef<{ sx: number; sy: number; tf: ViewTransform; moved: boolean } | null>(null);
   const frame = useRef<number | null>(null);
-  const live = useRef({ geometry, picked });
-  live.current = { geometry, picked };
+  const { model, cache } = useMemo(() => {
+    const scene = buildScene(view);
+    const drawModel: DrawModel = {
+      scene,
+      preview: EMPTY_PREVIEW,
+      layerShown: (index) => view.layers[index]?.visible ?? true,
+      markers: [],
+      highlighted: new Set(),
+      selected: null,
+    };
+    return { model: drawModel, cache: new PathCache(scene) };
+  }, [view]);
+  const live = useRef({ model, cache, picked, width });
+  live.current = { model, cache, picked, width };
 
   const draw = useCallback(() => {
     frame.current = null;
     const element = canvas.current;
-    const current = view.current;
+    const tf = transform.current;
     const context = element?.getContext('2d');
-    if (!element || !current || !context) return;
-    const ratio = window.devicePixelRatio || 1;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.fillStyle = '#1f2329';
-    context.fillRect(0, 0, element.width, element.height);
-    context.strokeStyle = '#c9d1d9';
-    context.lineWidth = 1;
-    context.beginPath();
-    for (const line of live.current.geometry.lines) {
-      line.forEach(([x, y], index) => {
-        const { sx, sy } = toScreen(current, x, y);
-        if (index === 0) context.moveTo(sx, sy);
-        else context.lineTo(sx, sy);
-      });
-    }
-    context.stroke();
+    const { width: w, model: m, cache: c, picked: chosen } = live.current;
+    if (!element || !tf || !context || w <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const vp = { width: w, height: HEIGHT, dpr };
+    drawBase(context, m, c, tf, vp);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
     const snap = hover.current;
     if (snap) {
-      const { sx, sy } = toScreen(current, snap.x, snap.y);
+      const p = toScreen(tf, vp, snap.x, snap.y);
       context.strokeStyle = '#22c55e';
       context.lineWidth = 2;
-      context.strokeRect(sx - 6, sy - 6, 12, 12);
+      context.setLineDash([]);
+      context.strokeRect(p.x - 6, p.y - 6, 12, 12);
       if (snap.kind === 'insert') {
         context.beginPath();
-        context.moveTo(sx - 6, sy);
-        context.lineTo(sx + 6, sy);
-        context.moveTo(sx, sy - 6);
-        context.lineTo(sx, sy + 6);
+        context.moveTo(p.x - 6, p.y);
+        context.lineTo(p.x + 6, p.y);
+        context.moveTo(p.x, p.y - 6);
+        context.lineTo(p.x, p.y + 6);
         context.stroke();
       }
     }
-    const chosen = live.current.picked;
     if (chosen) {
-      const { sx, sy } = toScreen(current, chosen.x, chosen.y);
+      const p = toScreen(tf, vp, chosen.x, chosen.y);
       context.strokeStyle = '#ef4444';
       context.lineWidth = 2;
+      context.setLineDash([]);
       context.beginPath();
-      context.moveTo(sx - 9, sy - 9);
-      context.lineTo(sx + 9, sy + 9);
-      context.moveTo(sx + 9, sy - 9);
-      context.lineTo(sx - 9, sy + 9);
+      context.moveTo(p.x - 9, p.y - 9);
+      context.lineTo(p.x + 9, p.y + 9);
+      context.moveTo(p.x + 9, p.y - 9);
+      context.lineTo(p.x - 9, p.y + 9);
       context.stroke();
     }
   }, []);
@@ -108,9 +120,9 @@ export function DrawingPicker({
 
   const fit = useCallback(() => {
     if (width <= 0) return;
-    view.current = fitView(live.current.geometry.extents, width, HEIGHT);
+    transform.current = fitTransform(view.extents, { width, height: HEIGHT });
     redraw();
-  }, [width, redraw]);
+  }, [width, view, redraw]);
 
   // Follow the container's width; the canvas keeps a sharp backing store on HiDPI screens.
   useEffect(() => {
@@ -126,30 +138,37 @@ export function DrawingPicker({
   useEffect(() => {
     const element = canvas.current;
     if (!element || width <= 0) return;
-    const ratio = window.devicePixelRatio || 1;
-    element.width = Math.round(width * ratio);
-    element.height = Math.round(HEIGHT * ratio);
-    if (!view.current) view.current = fitView(geometry.extents, width, HEIGHT);
+    const dpr = window.devicePixelRatio || 1;
+    element.width = Math.round(width * dpr);
+    element.height = Math.round(HEIGHT * dpr);
+    if (!transform.current)
+      transform.current = fitTransform(view.extents, { width, height: HEIGHT });
     redraw();
-  }, [width, geometry, redraw]);
+  }, [width, view, redraw]);
 
-  useEffect(redraw, [picked, redraw]);
+  useEffect(redraw, [picked, model, redraw]);
 
   // The wheel needs a non-passive listener to keep the page from scrolling.
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
-      if (!view.current) return;
+      const tf = transform.current;
+      const w = live.current.width;
+      if (!tf || w <= 0) return;
       event.preventDefault();
       const box = element.getBoundingClientRect();
-      const factor = event.deltaY < 0 ? 1.25 : 1 / 1.25;
-      view.current = zoomAt(
-        view.current,
-        event.clientX - box.left,
-        event.clientY - box.top,
-        factor,
-      );
+      const size = { width: w, height: HEIGHT };
+      const sx = event.clientX - box.left;
+      const sy = event.clientY - box.top;
+      const anchor = toWorld(tf, size, sx, sy);
+      const scale = tf.scale * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
+      // Keep the drawing point under the cursor in place.
+      transform.current = {
+        scale,
+        cx: anchor.x - (sx - w / 2) / scale,
+        cy: anchor.y - (HEIGHT / 2 - sy) / scale,
+      };
       redraw();
     };
     element.addEventListener('wheel', onWheel, { passive: false });
@@ -160,10 +179,11 @@ export function DrawingPicker({
     const box = event.currentTarget.getBoundingClientRect();
     return { sx: event.clientX - box.left, sy: event.clientY - box.top };
   };
+  const size = { width, height: HEIGHT };
   const snapAt = (sx: number, sy: number) => {
-    const current = view.current;
-    if (!current) return null;
-    return nearestSnap(geometry.snaps, toDrawing(current, sx, sy), APERTURE / current.scale);
+    const tf = transform.current;
+    if (!tf) return null;
+    return nearestSnap(snaps, toWorld(tf, size, sx, sy), APERTURE / tf.scale);
   };
 
   return (
@@ -174,13 +194,13 @@ export function DrawingPicker({
           ref={canvas}
           role="img"
           aria-label={t('mapping.placement.pick.title')}
-          className="block cursor-crosshair touch-none"
+          className="block cursor-crosshair touch-none bg-black"
           style={{ width: width > 0 ? `${width}px` : '100%', height: `${HEIGHT}px` }}
           onPointerDown={(event) => {
-            if (!view.current) return;
+            if (!transform.current) return;
             event.currentTarget.setPointerCapture?.(event.pointerId);
             const { sx, sy } = local(event);
-            press.current = { sx, sy, view: view.current, moved: false };
+            press.current = { sx, sy, tf: transform.current, moved: false };
           }}
           onPointerMove={(event) => {
             const { sx, sy } = local(event);
@@ -190,10 +210,10 @@ export function DrawingPicker({
               const dy = sy - down.sy;
               if (down.moved || Math.hypot(dx, dy) > CLICK_SLOP) {
                 down.moved = true;
-                view.current = {
-                  ...down.view,
-                  left: down.view.left - dx / down.view.scale,
-                  top: down.view.top + dy / down.view.scale,
+                transform.current = {
+                  ...down.tf,
+                  cx: down.tf.cx - dx / down.tf.scale,
+                  cy: down.tf.cy + dy / down.tf.scale,
                 };
                 redraw();
               }
@@ -208,10 +228,11 @@ export function DrawingPicker({
           onPointerUp={(event) => {
             const down = press.current;
             press.current = null;
-            if (!down || down.moved || !view.current) return;
+            const tf = transform.current;
+            if (!down || down.moved || !tf) return;
             const { sx, sy } = local(event);
             const snap = snapAt(sx, sy);
-            const at = snap ?? toDrawing(view.current, sx, sy);
+            const at = snap ?? toWorld(tf, size, sx, sy);
             onPick({ x: at.x, y: at.y, kind: snap?.kind ?? 'free' });
           }}
           onPointerLeave={() => {

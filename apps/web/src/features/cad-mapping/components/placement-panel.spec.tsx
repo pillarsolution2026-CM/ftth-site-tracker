@@ -3,7 +3,8 @@ import type { DrawingView } from '@ftth/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/test-utils/render';
 import { mappingView } from '../model/mapping-fixtures';
-import { drawingGeometry, fitView, toScreen } from '../model/drawing-geometry';
+import { fitTransform, toScreen } from '@/features/design-revisions/model/view-transform';
+import { drawingGeometry } from '../model/drawing-geometry';
 import { initialPlacementState, solveState } from '../model/placement-form';
 import { PlacementPanel, type PlacementPanelProps } from './placement-panel';
 
@@ -55,7 +56,7 @@ function props(overrides: Partial<PlacementPanelProps> = {}): PlacementPanelProp
     onUpdatePoint: vi.fn(),
     onRemovePoint: vi.fn(),
     onFitScaleChange: vi.fn(),
-    geometry: { status: 'ready', geometry },
+    geometry: { status: 'ready', geometry, view },
     ...overrides,
   };
 }
@@ -82,7 +83,8 @@ describe('PlacementPanel «اختار من الرسمة»', () => {
     choose('Pick on the drawing (click the point)');
     const canvas = await screen.findByRole('img', { name: 'Drawing' });
     // Click 5 px away from the block's insertion point: it snaps onto it.
-    const { sx, sy } = toScreen(fitView(geometry.extents, WIDTH, HEIGHT), 10, 10);
+    const size = { width: WIDTH, height: HEIGHT };
+    const { x: sx, y: sy } = toScreen(fitTransform(view.extents, size), size, 10, 10);
     fireEvent.pointerDown(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
     fireEvent.pointerUp(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
     await waitFor(() =>

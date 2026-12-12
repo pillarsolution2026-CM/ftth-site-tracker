@@ -1,14 +1,6 @@
 import type { DrawingView } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  drawingGeometry,
-  filterBlocks,
-  fitView,
-  nearestSnap,
-  toDrawing,
-  toScreen,
-  zoomAt,
-} from './drawing-geometry';
+import { drawingGeometry, filterBlocks, nearestSnap } from './drawing-geometry';
 
 const view = (overrides: Partial<DrawingView> = {}): DrawingView => ({
   version: 1,
@@ -99,28 +91,5 @@ describe('filterBlocks', () => {
     expect(filterBlocks(blocks, '1-7').map((block) => block.handle)).toEqual(['B1']);
     expect(filterBlocks(blocks, 'cab').map((block) => block.handle)).toEqual(['B1']);
     expect(filterBlocks(blocks, '  ')).toHaveLength(2);
-  });
-});
-
-describe('picker view', () => {
-  it('fits the drawing and maps screen ↔ drawing both ways', () => {
-    const fitted = fitView({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, 400, 400);
-    const { sx, sy } = toScreen(fitted, 50, 25);
-    expect(sx).toBeCloseTo(200, 6);
-    expect(sy).toBeCloseTo(200, 6);
-    const back = toDrawing(fitted, 100, 300);
-    const again = toScreen(fitted, back.x, back.y);
-    expect(again.sx).toBeCloseTo(100, 6);
-    expect(again.sy).toBeCloseTo(300, 6);
-  });
-
-  it('zooms around the cursor', () => {
-    const fitted = fitView({ minX: 0, minY: 0, maxX: 100, maxY: 100 }, 400, 400);
-    const before = toDrawing(fitted, 120, 80);
-    const zoomed = zoomAt(fitted, 120, 80, 2);
-    expect(zoomed.scale).toBeCloseTo(fitted.scale * 2, 9);
-    const after = toDrawing(zoomed, 120, 80);
-    expect(after.x).toBeCloseTo(before.x, 9);
-    expect(after.y).toBeCloseTo(before.y, 9);
   });
 });
