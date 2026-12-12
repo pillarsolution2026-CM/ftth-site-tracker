@@ -13,13 +13,13 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build a6e20673 (preview profile, channel staging, project @pillarsolution2026), 2026-12-12:
- * version 0.3.0 rebuilt from main a067c6a, so a fresh install already has the clearer navigation,
- * step-by-step drawings and dark mode. Same key and version code as 727ea7ed: it installs over it.
+ * EAS build 06835d76 (preview profile, channel staging, project @pillarsolution2026), 2026-12-12:
+ * version 0.3.0 rebuilt from main 63f1728, so a fresh install already keeps the header and bottom
+ * bar clear of the system bars. Same key and version code as a6e20673: it installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
   version: '0.3.0',
-  url: 'https://expo.dev/artifacts/eas/kcAgBj7-PN7hHDlFfBQFDQJkRmx7-4Ql4fpMYzrWJD4.apk',
+  url: 'https://expo.dev/artifacts/eas/tPshtYrrsbXI3xsx9eIifHjeVEJCzmwRTDMRnqA7sdk.apk',
 };
 
 /**
