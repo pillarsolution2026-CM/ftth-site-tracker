@@ -8,6 +8,7 @@ import { BottomBar, type BottomBarItem } from '../../../shared/ui/BottomBar';
 import { Button } from '../../../shared/ui/Button';
 import { Card, IconBadge, Pill, SectionTitle } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
+import { useSafeInsets } from '../../../shared/ui/safe-insets';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 import { homeProjects } from '../model/home-projects';
@@ -45,6 +46,7 @@ export function ProjectsScreen({
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  const insets = useSafeInsets();
   const { me } = useAuth();
   const name = me?.displayName ?? '';
   const forward = locale === 'ar' ? 'chevronBack' : 'chevronForward';
@@ -88,7 +90,12 @@ export function ProjectsScreen({
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.header, { backgroundColor: theme.brand }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: theme.brand, paddingTop: spacing.xxl + insets.top },
+          ]}
+        >
           <View style={[styles.avatar, { backgroundColor: theme.brandContrast }]}>
             <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
           </View>
