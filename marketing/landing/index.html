@@ -15,6 +15,8 @@ body{margin:0;background:#F3F5F7}
 html{scroll-behavior:smooth}
 *{box-sizing:border-box}
 @media(max-width:600px){.hero-ph img:first-child{display:none}}
+.vid-v{display:none}
+@media(max-width:640px){.vid-h{display:none}.vid-v{display:block}}
 a{color:#0B6B5D}a:hover{color:#0E1620}
 </style>
 <style>img{max-width:100%}</style>
@@ -25,6 +27,7 @@ a{color:#0B6B5D}a:hover{color:#0E1620}
     <div style="max-width: 1200px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px">
       <a href="#top" style="font-size: 26px; font-weight: 800; color: #EEF3F7; text-decoration: none">مستخلصي</a>
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+        <a href="#video" style="color: #C4D1DD; text-decoration: none; font-size: 16px">الفيديو</a>
         <a href="#how" style="color: #C4D1DD; text-decoration: none; font-size: 16px">بيشتغل إزاي</a>
         <a href="#features" style="color: #C4D1DD; text-decoration: none; font-size: 16px">المميزات</a>
         <a href="#pilot" style="color: #C4D1DD; text-decoration: none; font-size: 16px">التجربة المجانية</a>
@@ -38,7 +41,7 @@ a{color:#0B6B5D}a:hover{color:#0E1620}
         <p style="margin: 0; font-size: 20px; line-height: 1.8; color: #C4D1DD">كل متر اتنفّذ في الموقع: متسجّل، متصوّر بالإحداثيات، ومتحاسب عليه — من غير ما حد يعيد إدخاله، ومن غير شيتات متفرقة.</p>
         <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px">
           <a href="https://wa.me/201015998876" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 12px; background: #F2A900; color: #0E1620; font-weight: 800; font-size: 17px; text-decoration: none">كلّمنا على واتساب</a>
-          <a href="#how" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 12px; border: 2px solid #3FD0B5; color: #EEF3F7; font-weight: 700; font-size: 17px; text-decoration: none">شوف بيشتغل إزاي</a>
+          <a href="#video" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 12px; border: 2px solid #3FD0B5; color: #EEF3F7; font-weight: 700; font-size: 17px; text-decoration: none">▶ شوف الفيديو</a>
         </div>
         <p style="margin: 0; font-size: 15px; color: #8FA3B6">أسبوع تجربة مجاني على مشروع حقيقي · من <span dir="ltr">Pillar Solution</span></p>
       </div>
@@ -46,6 +49,15 @@ a{color:#0B6B5D}a:hover{color:#0E1620}
         <img loading="lazy" src="img/photos.webp" alt="شاشة الصور الإجبارية في تطبيق المشرف" style="width: 190px; height: 411px; border-radius: 28px; border: 7px solid #1C2A39; object-fit: cover; background: #0b121a; box-shadow: 0 20px 40px rgba(14,22,32,.25); opacity: .92">
         <img loading="lazy" src="img/main.webp" alt="شاشة الرسمة على موبايل المشرف" style="width: 230px; height: 498px; border-radius: 28px; border: 7px solid #1C2A39; object-fit: cover; background: #0b121a; box-shadow: 0 20px 40px rgba(14,22,32,.25)">
       </div>
+    </div>
+  </div>
+  <div id="video" style="background: #0E1620; border-top: 1px solid #1C2A39">
+    <div style="max-width: 1000px; margin: 0 auto; padding: 56px 24px 72px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center">
+      <p style="margin: 0; font-size: 15px; font-weight: 700; color: #3FD0B5; display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 4px; border-radius: 2px; background: #F2A900"></span>في دقيقة</p>
+      <h2 style="margin: 0; font-size: clamp(28px, 3.2vw, 40px); font-weight: 800; line-height: 1.35; color: #EEF3F7">شوف مستخلصي بيشتغل إزاي</h2>
+      <video class="vid-h" controls playsinline preload="metadata" poster="video/poster-16x9.webp" style="width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; background: #000; box-shadow: 0 24px 60px rgba(0,0,0,.45)"><source src="video/promo-16x9.mp4" type="video/mp4"></video>
+      <video class="vid-v" controls playsinline preload="metadata" poster="video/poster-9x16.webp" style="width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: 18px; background: #000; box-shadow: 0 24px 60px rgba(0,0,0,.45)"><source src="video/promo-9x16.mp4" type="video/mp4"></video>
+      <a href="https://wa.me/201015998876" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 12px; background: #F2A900; color: #0E1620; font-weight: 800; font-size: 17px; text-decoration: none">عاوز تجربه؟ كلّمنا على واتساب</a>
     </div>
   </div>
   <div style="max-width: 1200px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; padding-top: 88px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 20px">
