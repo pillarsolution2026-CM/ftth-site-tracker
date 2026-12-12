@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
@@ -22,6 +23,8 @@ WarningCode = Literal[
     "UNITS_UNSPECIFIED",
     "EMPTY_MODELSPACE",
     "CURVE_APPROXIMATED",
+    # A block's base point lies far from what it draws (params: block); placed where it draws.
+    "INSERT_BASE_FAR",
     # `$INSUNITS` declares a unit that disagrees with the CRS detected from the extents (ADR-018).
     "UNITS_CRS_MISMATCH",
 ]
@@ -64,6 +67,21 @@ class InsertRow:
     shape_preview: Mapping[str, object] | None = field(default=None, compare=False)
     # The symbol used up its explosion budget (shape not read, insertion point as position).
     too_complex: bool = False
+    # The block's base point lies far from what it draws (`base_point_is_far`): the symbol is
+    # placed at `centre`, and the file warns INSERT_BASE_FAR so the owner can fix it in CAD.
+    base_far: bool = False
+
+
+# A base point this far from the drawn symbol is a CAD mistake, not a design choice: at least
+# BASE_FAR_MIN drawing units and BASE_FAR_FACTOR times the symbol's size (a 17 m handhole drawn
+# with its base point 5,000 km away; a normal block keeps it on or next to what it draws).
+BASE_FAR_MIN = 50.0
+BASE_FAR_FACTOR = 20.0
+
+
+def base_point_is_far(position: Xyz, centre: Xyz, size: float) -> bool:
+    distance = math.hypot(position[0] - centre[0], position[1] - centre[1])
+    return distance > max(BASE_FAR_MIN, BASE_FAR_FACTOR * size)
 
 
 @dataclass(frozen=True, slots=True)

@@ -116,3 +116,21 @@ def test_temp_tables_never_touch_a_permanent_table_of_the_same_name(
         assert db.execute("SELECT to_regclass('public.pm_network')").fetchone() == ("pm_network",)
     finally:
         db.execute("DROP TABLE IF EXISTS public.pm_network")
+
+
+def test_background_block_with_a_far_base_point_is_tiled_where_it_draws(
+    db: psycopg.Connection[Any], database_url: str, tmp_path: Path
+) -> None:
+    """«New CH or HH» in «أ-1 رئيسي»: the base point lies ~5,000 km from what the block draws.
+    The background layer must use the drawn centre (ADR-032), or the extent covers a continent
+    and the build fails with too many seed tiles."""
+    seeded = seed_processed_file(db)
+    db.execute(
+        "UPDATE cad_inserts SET centre = position, "
+        "position = ST_Translate(position, -3000000, -4000000) "
+        "WHERE cad_file_id = %s AND handle = 'I5'",
+        (seeded.cad_file_id,),
+    )
+    revision = queue_revision(db, seeded)
+    deps = BuildDeps(PostgresRevisionRepository(database_url), FsStorage(tmp_path))
+    assert run_build(revision.job(), deps, "w1") == "built"

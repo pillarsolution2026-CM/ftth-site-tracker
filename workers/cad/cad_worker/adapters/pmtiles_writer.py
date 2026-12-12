@@ -65,7 +65,7 @@ WITH src AS (
     FROM cad_curves c
    WHERE c.cad_file_id = %(file)s AND c.project_id = %(project)s AND c.layer = ANY(%(layers)s)
   UNION ALL
-  SELECT i.layer, {placed("i.position")}
+  SELECT i.layer, {placed("COALESCE(i.centre, i.position)")}
     FROM cad_inserts i
    WHERE i.cad_file_id = %(file)s AND i.project_id = %(project)s AND i.handle = ANY(%(handles)s)
 )

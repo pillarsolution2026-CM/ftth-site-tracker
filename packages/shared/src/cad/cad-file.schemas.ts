@@ -61,6 +61,8 @@ export const CAD_WARNING_CODES = [
   'UNITS_UNSPECIFIED',
   'EMPTY_MODELSPACE',
   'CURVE_APPROXIMATED',
+  /** A block's base point lies far from what it draws (params: block); placed where it draws. */
+  'INSERT_BASE_FAR',
   /** `$INSUNITS` declares a unit that disagrees with the CRS detected from the extents (ADR-018). */
   'UNITS_CRS_MISMATCH',
 ] as const;

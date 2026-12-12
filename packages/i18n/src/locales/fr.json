@@ -674,6 +674,7 @@
       "UNITS_UNSPECIFIED": "Les unités du dessin ne sont pas précisées",
       "EMPTY_MODELSPACE": "Le dessin n'a pas de contenu dans l'espace objet",
       "CURVE_APPROXIMATED": "Certaines courbes ont été approchées par des segments droits",
+      "INSERT_BASE_FAR": "Le point de base du bloc {block} est très loin de son dessin ; il a été placé là où il est dessiné. Corrigez le point de base dans la CAO ou ignorez cet avertissement",
       "UNITS_CRS_MISMATCH": "Le fichier déclare {declared} ($INSUNITS) mais ses coordonnées correspondent à {implied} ; choisissez l'unité dans l'écran de mapping"
     },
     "layers": {

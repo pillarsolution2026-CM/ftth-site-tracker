@@ -315,27 +315,30 @@ def insert_geometry(e: Any, meter: _Meter) -> ShapeGeometry:
     return out.geometry()
 
 
-def drawn_centre(e: Any, budget: ExplosionBudget) -> tuple[Xyz | None, bool]:
-    """Centre of what the INSERT draws (ADR-032), within the budget: (centre, too_complex).
-    Attributes are left out: a long label must not pull the centre away."""
+def drawn_centre(e: Any, budget: ExplosionBudget) -> tuple[Xyz | None, bool, float]:
+    """Centre of what the INSERT draws (ADR-032), within the budget: (centre, too_complex, size),
+    size being the larger side of the drawn box. Attributes are left out: a long label must not
+    pull the centre away."""
     if budget.is_heavy(e):
-        return None, True
+        return None, True, 0.0
     try:
         leaves = [c for c in walk(e, budget.meter()) if c.dxftype() not in _NESTED]
     except SymbolTooComplexError:
         budget.mark_heavy(e)
-        return None, True
+        return None, True, 0.0
     except Exception:
-        return None, False
+        return None, False, 0.0
     try:
         box = bbox.extents(leaves, fast=True)
     except Exception:
-        return None, False
+        return None, False, 0.0
     if not box.has_data:
-        return None, False
+        return None, False, 0.0
     c = box.center
     point = (float(c.x), float(c.y), float(c.z))
-    return (point if all(math.isfinite(v) for v in point) else None), False
+    if not all(math.isfinite(v) for v in point):
+        return None, False, 0.0
+    return point, False, float(max(box.size.x, box.size.y))
 
 
 @dataclass(frozen=True, slots=True)

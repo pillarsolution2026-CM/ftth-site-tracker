@@ -25,6 +25,7 @@ from cad_worker.domain.model import (
     SkipReason,
     TextRow,
     Xyz,
+    base_point_is_far,
 )
 from cad_worker.domain.text_decoder import TextDecoder
 
@@ -92,12 +93,15 @@ class EzdxfSource:
         # explosion budget; a symbol too complex for it has no shape and keeps its insertion
         # point (security review M1).
         shape = self._shapes.read(e)
-        centre, heavy = (None, True) if shape.too_complex else drawn_centre(e, self._shapes.budget)
+        centre, heavy, size = (
+            (None, True, 0.0) if shape.too_complex else drawn_centre(e, self._shapes.budget)
+        )
+        position = _point(e, e.dxf.insert)
         return InsertRow(
             handle=str(e.dxf.handle),
             layer=_clean(str(e.dxf.layer)),
             block_name=_clean(str(e.dxf.name)),
-            position=_point(e, e.dxf.insert),
+            position=position,
             rotation=float(e.dxf.get("rotation", 0.0)),
             scale=(
                 float(e.dxf.get("xscale", 1.0)),
@@ -110,6 +114,7 @@ class EzdxfSource:
             shape_signature=shape.signature,
             shape_preview=shape.preview,
             too_complex=shape.too_complex or heavy,
+            base_far=centre is not None and base_point_is_far(position, centre, size),
         )
 
     def _attribute(self, a: Any) -> Attribute:

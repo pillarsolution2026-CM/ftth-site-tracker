@@ -674,6 +674,7 @@
       "UNITS_UNSPECIFIED": "Drawing units are not specified",
       "EMPTY_MODELSPACE": "The drawing has no model-space content",
       "CURVE_APPROXIMATED": "Some curves were approximated by straight segments",
+      "INSERT_BASE_FAR": "Block {block} has its base point far from what it draws; it was placed where it draws. Fix the base point in CAD or ignore this warning",
       "UNITS_CRS_MISMATCH": "The file declares {declared} ($INSUNITS) but its coordinates fit {implied}; choose the unit on the mapping screen"
     },
     "layers": {

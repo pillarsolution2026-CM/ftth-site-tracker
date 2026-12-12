@@ -270,3 +270,29 @@ def test_extents_use_the_drawn_centre_of_a_block_not_its_far_base_point(tmp_path
     assert ext is not None
     assert (ext.min_x, ext.min_y) == pytest.approx((0, 0), abs=1e-6)
     assert (ext.max_x, ext.max_y) == pytest.approx((100, 100), abs=1e-6)
+
+
+def test_far_base_point_is_reported_per_block_so_the_owner_can_fix_or_ignore_it(
+    tmp_path: Path,
+) -> None:
+    """«New CH or HH» in «أ-1 رئيسي»: 7 handholes whose base point lies ~5,000 km from what they
+    draw. They stay real symbols (placed where they draw); the file gets one warning naming the
+    block and how many inserts, so the owner can fix the base point in CAD or ignore it."""
+    doc = new_dxf()
+    far = doc.blocks.new("New CH or HH")
+    far.add_lwpolyline([(0, 0), (17, 0), (17, 17), (0, 17)], close=True)
+    far.block.dxf.base_point = (-3_000_000, -4_000_000)  # base point a continent away
+    near = doc.blocks.new("box")
+    near.add_circle((0, 0), 1)
+    msp = doc.modelspace()
+    msp.add_line((0, 0), (100, 100))
+    for x in (10, 40):
+        msp.add_blockref("New CH or HH", (x - 3_000_000, 50 - 4_000_000))
+    msp.add_blockref("box", (70, 70))
+    path = tmp_path / "far-base-warning.dxf"
+    doc.saveas(path)
+    sink, result = run(path)
+    far_warnings = [w for w in result.warnings if w.code == "INSERT_BASE_FAR"]
+    assert [(w.count, w.params) for w in far_warnings] == [(2, {"block": "New CH or HH"})]
+    centres = sorted(r.centre for r in sink.rows if isinstance(r, InsertRow) and r.centre)
+    assert centres[0][:2] == pytest.approx((3_000_018.5 - 3_000_000, 4_000_058.5 - 4_000_000))

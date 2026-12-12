@@ -112,6 +112,7 @@ function Overview({ file }: { file: CadFileDetail }) {
                   {t(`cad.warning.${warning.code}`, {
                     entityType: String(warning.params?.entityType ?? ''),
                     font: String(warning.params?.font ?? ''),
+                    block: String(warning.params?.block ?? ''),
                     declared: ltr(String(warning.params?.declared ?? '—')),
                     implied: ltr(String(warning.params?.implied ?? '—')),
                   })}
