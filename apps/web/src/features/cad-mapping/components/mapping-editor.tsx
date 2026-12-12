@@ -317,7 +317,7 @@ export function MappingEditor({
       {canWrite || canBuild ? (
         <div
           id="step-save"
-          className="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-3 rounded-t-lg border border-(--color-border) bg-(--color-surface) p-3 shadow-lg"
+          className="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-3 rounded-t-lg border border-(--color-border) bg-(--color-surface) p-3 text-(--color-text) shadow-lg"
         >
           {canWrite ? (
             <span className="text-sm font-medium" role="status">

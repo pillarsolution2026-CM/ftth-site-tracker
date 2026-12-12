@@ -27,7 +27,7 @@ export function MappingStepper({
   return (
     <nav
       aria-label={t('mapping.stepper.label')}
-      className="sticky top-0 z-30 -mx-2 rounded-b-lg border border-(--color-border) bg-(--color-surface) px-2 py-2 shadow-md"
+      className="sticky top-0 z-30 -mx-2 rounded-b-lg border border-(--color-border) bg-(--color-surface) px-2 py-2 text-(--color-text) shadow-md"
     >
       <ol className="flex items-stretch gap-1 overflow-x-auto">
         {items.map((item, index) => {
@@ -40,7 +40,9 @@ export function MappingStepper({
                 aria-label={`${index + 1}. ${item.title}: ${item.status}`}
                 onClick={() => onGo(item.anchor)}
                 className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) ${
-                  isCurrent ? 'bg-(--color-brand)/10 ring-1 ring-(--color-brand)' : ''
+                  isCurrent
+                    ? 'bg-(--color-brand)/10 ring-2 ring-(--color-brand)'
+                    : 'hover:bg-(--color-border)/40'
                 }`}
               >
                 <span
@@ -49,7 +51,7 @@ export function MappingStepper({
                     item.state === 'done'
                       ? 'bg-(--status-approved) text-white'
                       : item.state === 'todo'
-                        ? 'border-2 border-(--status-inProgress) text-(--status-inProgress)'
+                        ? 'bg-(--status-inProgress) text-(--color-text)'
                         : 'border-2 border-(--color-border)'
                   }`}
                 >
@@ -59,7 +61,16 @@ export function MappingStepper({
                   className={`min-w-0 flex-col leading-tight ${isCurrent ? 'flex' : 'hidden md:flex'}`}
                 >
                   <span className="truncate text-sm font-semibold">{item.title}</span>
-                  <span className="truncate text-xs opacity-80">{item.status}</span>
+                  <span
+                    className={`truncate text-xs ${
+                      item.state === 'todo'
+                        ? 'self-start rounded bg-(--status-inProgress)/25 px-1 font-medium'
+                        : ''
+                    }`}
+                  >
+                    {item.state === 'todo' ? <span aria-hidden="true">⚠ </span> : null}
+                    {item.status}
+                  </span>
                 </span>
               </button>
             </li>
