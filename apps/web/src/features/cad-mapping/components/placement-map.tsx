@@ -24,6 +24,7 @@ import {
   turnAdjust,
 } from '../model/placement-form';
 import type { PlacementPreview } from '../model/placement-preview';
+import type { DrawingGeometryStatus } from '../hooks/use-drawing-geometry';
 
 const WORKER_URL = '/maplibre-gl-worker.mjs';
 
@@ -56,6 +57,10 @@ export interface PlacementMapProps {
   adjust: PlacementAdjust;
   /** Number of route lines shown when the server cut the list. */
   truncatedAt: number | null;
+  /** The whole drawing under the mapped items: still loading, being prepared, ready… */
+  backgroundStatus?: DrawingGeometryStatus;
+  /** The whole drawing is too big: only its first curves are drawn. */
+  backgroundTruncated?: boolean;
   disabled: boolean;
   onAdjust: (adjust: PlacementAdjust) => void;
   onReset: () => void;
@@ -82,6 +87,14 @@ export function PlacementMap(props: PlacementMapProps) {
         <Notice kind="info">
           {t('mapping.placement.map.truncated', { count: props.truncatedAt })}
         </Notice>
+      ) : null}
+      {props.backgroundStatus === 'loading' || props.backgroundStatus === 'preparing' ? (
+        <p className="text-sm" role="status">
+          {t(`mapping.placement.map.background.${props.backgroundStatus}`)}
+        </p>
+      ) : null}
+      {props.backgroundTruncated ? (
+        <Notice kind="info">{t('mapping.placement.map.background.truncated')}</Notice>
       ) : null}
 
       {disabled ? null : (
@@ -293,6 +306,17 @@ function MapView({
         instance.on('load', () => {
           if (!instance) return;
           const colours = themeColours();
+          // The whole drawing, thin and faint under everything (owner: see it before any rule).
+          instance.addSource('drawing', {
+            type: 'geojson',
+            data: live.current.preview.background,
+          });
+          instance.addLayer({
+            id: 'drawing',
+            type: 'line',
+            source: 'drawing',
+            paint: { 'line-color': '#555555', 'line-width': 0.8, 'line-opacity': 0.55 },
+          });
           instance.addSource('lines', { type: 'geojson', data: live.current.preview.lines });
           instance.addSource('points', { type: 'geojson', data: live.current.preview.points });
           instance.addLayer({
@@ -366,6 +390,7 @@ function MapView({
   useEffect(() => {
     const instance = map.current;
     if (state !== 'ready' || !instance) return;
+    (instance.getSource('drawing') as GeoJSONSource | undefined)?.setData(preview.background);
     (instance.getSource('lines') as GeoJSONSource | undefined)?.setData(preview.lines);
     (instance.getSource('points') as GeoJSONSource | undefined)?.setData(preview.points);
     if (fittedFor.current !== fitKey && preview.bounds) {

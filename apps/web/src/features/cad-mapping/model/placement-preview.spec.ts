@@ -69,6 +69,32 @@ describe('placementPreview', () => {
     const preview = placementPreview(null, [], solved.solution, EPSG);
     expect(preview.bounds).toBeNull();
     expect(preview.centre).toBeNull();
+    expect(preview.background.features).toEqual([]);
+  });
+
+  it('draws the whole drawing through the same placement, even with no mapping saved', () => {
+    const state = initialPlacementState(mappingView());
+    const solved = solveState(state, EPSG, 1);
+    if (!solved.ok) throw new Error('expected a solution');
+    const background: [number, number][][] = [
+      [
+        [100, 200],
+        [300, 400],
+      ],
+    ];
+    const preview = placementPreview(null, [], solved.solution, EPSG, null, background);
+    const [line] = preview.background.features;
+    expect(line?.properties.kind).toBe('drawing');
+    const withRoute = placementPreview(
+      { mappingVersion: null, items: [], lines: background, truncated: false },
+      [],
+      solved.solution,
+      EPSG,
+    );
+    expect(line?.geometry.coordinates).toEqual(withRoute.lines.features[0]?.geometry.coordinates);
+    // «وصّلني للرسمة» works on it without extents.
+    expect(preview.drawingBounds).not.toBeNull();
+    expect(preview.bounds).toEqual(preview.drawingBounds);
   });
 });
 

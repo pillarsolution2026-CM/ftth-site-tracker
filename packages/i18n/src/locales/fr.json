@@ -1037,7 +1037,12 @@
         "dy": "Décalage nord (m)",
         "rotationDeg": "Rotation (°)",
         "scale": "Échelle",
-        "reset": "Retirer l'ajustement manuel"
+        "reset": "Retirer l'ajustement manuel",
+        "background": {
+          "loading": "Chargement du dessin entier…",
+          "preparing": "Préparation du dessin entier… il s’affichera sur la carte tout seul.",
+          "truncated": "Le dessin est grand : seule une partie de ses lignes est affichée sur la carte."
+        }
       },
       "cabinets": {
         "title": "Depuis les armoires du Général",
@@ -1074,6 +1079,32 @@
           "GENERAL_NOT_BUILT": "Aucun Général construit (brouillon ou publié). Téléversez-le et construisez-le d’abord.",
           "GENERAL_NOT_PLACED": "Le Général n’a aucun point de contrôle utilisé. Positionnez d’abord le Général."
         }
+      },
+      "itemPick": "Choisir sur le dessin (cliquer le point)",
+      "itemKmz": "Associer depuis un fichier KMZ",
+      "drawingStatus": {
+        "loading": "Chargement du dessin…",
+        "preparing": "Préparation du dessin… il s’affichera tout seul.",
+        "unavailable": "Le dessin n’est pas disponible. Saisissez X / Y à la main."
+      },
+      "pick": {
+        "title": "Dessin",
+        "hint": "Cliquez un point connu du dessin : il s’accroche à l’extrémité de ligne ou au point d’insertion de bloc le plus proche (comme OSNAP). Glissez pour déplacer, molette pour zoomer.",
+        "fit": "Tout le dessin",
+        "picked": "Choisi X = {x}, Y = {y}",
+        "endpoint": "Extrémité",
+        "insert": "Point d’insertion",
+        "free": "Exactement au clic"
+      },
+      "kmz": {
+        "hint": "Chargez un fichier KML / KMZ, choisissez un point du fichier d’un côté et l’armoire ou le boîtier correspondant du dessin par son nom de l’autre, puis « Associer les points ». Vous pouvez associer plusieurs points.",
+        "placemarks": "Points du fichier",
+        "blocks": "Éléments du dessin (par nom)",
+        "search": "Rechercher",
+        "pair": "Associer les points",
+        "added": "{count} points associés",
+        "noBlocks": "Le dessin n’a pas de blocs nommés.",
+        "more": "Seuls les {count} premiers sont affichés — recherchez pour trouver les autres."
       }
     },
     "supersededNotice": "Ce fichier est une ancienne version : on ne peut pas en construire une révision. Ouvrez la version plus récente et construisez à partir d'elle.",

@@ -16,6 +16,8 @@ type PointFeature = Feature<
 >;
 
 export interface PlacementPreview {
+  /** The whole drawing, faint under everything (drawing view file); empty until it is loaded. */
+  background: { type: 'FeatureCollection'; features: LineFeature[] };
   /** Route lines and error lines (control point placed ↔ its Lat/Lon). */
   lines: { type: 'FeatureCollection'; features: LineFeature[] };
   /** Items at their placed position, control points placed and at their Lat/Lon. */
@@ -72,6 +74,7 @@ export function placementPreview(
   solution: PlacementSolution,
   projectEpsg: number,
   extents: DrawingExtents | null = null,
+  background: readonly (readonly (readonly [number, number])[])[] = [],
 ): PlacementPreview {
   const toLonLat = projectToLonLat(projectEpsg);
   const box = new Bounds();
@@ -100,6 +103,19 @@ export function placementPreview(
       properties: { kind: item.featureType, label: item.code ?? item.names[0] ?? '' },
     });
   }
+  const backgroundBox = new Bounds();
+  const backgroundLines: LineFeature[] = background.map((line) => ({
+    type: 'Feature',
+    geometry: {
+      type: 'LineString',
+      coordinates: line.map(([x, y]) => {
+        const lonLat = place({ x, y });
+        backgroundBox.add(lonLat[0], lonLat[1]);
+        return lonLat;
+      }),
+    },
+    properties: { kind: 'drawing' },
+  }));
   const residuals = new Map(solution.residuals.map((residual) => [residual.id, residual]));
   for (const point of points) {
     const placed = place(point.drawing);
@@ -129,11 +145,12 @@ export function placementPreview(
     );
   }
   return {
+    background: { type: 'FeatureCollection', features: backgroundLines },
     lines: { type: 'FeatureCollection', features: lines },
     points: { type: 'FeatureCollection', features: pointFeatures },
     bounds: box.value(),
     centre: placedBox.centre(),
-    drawingBounds: extentBounds(extents, solution, projectEpsg),
+    drawingBounds: extentBounds(extents, solution, projectEpsg) ?? backgroundBox.value(),
   };
 }
 

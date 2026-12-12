@@ -34,6 +34,19 @@ const installationApi = vi.hoisted(() => ({
   withdrawTrenchMark: vi.fn(),
 }));
 vi.mock('@/features/installation/api/installation-api', () => installationApi);
+// The whole drawing (drawing view file): not rendered for these files.
+vi.mock('@/features/design-revisions/api/design-revisions-api', async (original) => ({
+  ...(await original<object>()),
+  getDrawingViewState: vi.fn().mockResolvedValue({
+    cadFileId: '00000000-0000-4000-8000-000000000000',
+    status: 'failed',
+    errorCode: null,
+    sizeBytes: null,
+    renderedAt: null,
+  }),
+  requestDrawingView: vi.fn(),
+  getDrawingView: vi.fn(),
+}));
 
 const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
