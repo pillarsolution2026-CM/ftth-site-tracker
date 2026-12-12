@@ -13,14 +13,13 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build 727ea7ed (preview profile, channel staging, project @pillarsolution2026), 2026-12-10:
- * version 0.3.0 rebuilt from main 58193b3, so a fresh install already has #118–#127 (the drawing
- * viewer included) without waiting for an update. Same key and version code as 978175a3: it
- * installs over it.
+ * EAS build a6e20673 (preview profile, channel staging, project @pillarsolution2026), 2026-12-12:
+ * version 0.3.0 rebuilt from main a067c6a, so a fresh install already has the clearer navigation,
+ * step-by-step drawings and dark mode. Same key and version code as 727ea7ed: it installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
   version: '0.3.0',
-  url: 'https://expo.dev/artifacts/eas/ZKy3PfVx2tAuKmDwCGUPKzJFmw3o-tro4q9MmyTPaTw.apk',
+  url: 'https://expo.dev/artifacts/eas/kcAgBj7-PN7hHDlFfBQFDQJkRmx7-4Ql4fpMYzrWJD4.apk',
 };
 
 /**
