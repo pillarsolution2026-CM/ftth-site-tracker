@@ -13,12 +13,14 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build 978175a3 (preview profile, channel staging, project @pillarsolution2026), 2026-12-06:
- * version 0.3.0 with the file picker of ADR-074 part 5. Same key as 0.2.0: it installs over it.
+ * EAS build 727ea7ed (preview profile, channel staging, project @pillarsolution2026), 2026-12-10:
+ * version 0.3.0 rebuilt from main 58193b3, so a fresh install already has #118–#127 (the drawing
+ * viewer included) without waiting for an update. Same key and version code as 978175a3: it
+ * installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
   version: '0.3.0',
-  url: 'https://expo.dev/artifacts/eas/vYTcLiztZ_T2yePMjjGTu0oIEoOv3wzn2S8NhLwJNUg.apk',
+  url: 'https://expo.dev/artifacts/eas/ZKy3PfVx2tAuKmDwCGUPKzJFmw3o-tro4q9MmyTPaTw.apk',
 };
 
 /**
