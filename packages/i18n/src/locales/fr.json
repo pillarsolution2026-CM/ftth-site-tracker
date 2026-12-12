@@ -1152,6 +1152,15 @@
     "bar": {
       "unsaved": "Modifications non enregistrées",
       "saved": "Tout est enregistré"
+    },
+    "stepper": {
+      "label": "Étapes du mappage",
+      "missing": "Manquant",
+      "needPoint": "Il manque un point",
+      "ok": "Fait",
+      "optional": "Facultatif",
+      "save": "Enregistrer et construire",
+      "ready": "Enregistré, prêt à construire"
     }
   },
   "design": {
