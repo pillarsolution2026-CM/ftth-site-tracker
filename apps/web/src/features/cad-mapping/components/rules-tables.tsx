@@ -42,14 +42,17 @@ function Section({
   id,
   title,
   children,
+  visibleTitle = false,
 }: {
   id: string;
   title: string;
+  /** The step header already names the layers / blocks; the texts keep their own title. */
+  visibleTitle?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-semibold">
+      <h2 id={id} className={visibleTitle ? 'font-semibold' : 'sr-only'}>
         {title}
       </h2>
       {children}
@@ -270,7 +273,7 @@ export function TextRulesTable({
     ...POINT_FEATURE_TYPES.map((type) => ({ value: type, label: t(`featureType.${type}`) })),
   ];
   return (
-    <Section id="mapping-texts" title={t('mapping.texts.title')}>
+    <Section id="mapping-texts" title={t('mapping.texts.title')} visibleTitle>
       <p className="text-sm opacity-80">{t('mapping.texts.hint')}</p>
       {truncated ? (
         <p className="text-sm">{t('mapping.texts.limited', { limit: MAPPING_TEXT_ROWS_LIMIT })}</p>

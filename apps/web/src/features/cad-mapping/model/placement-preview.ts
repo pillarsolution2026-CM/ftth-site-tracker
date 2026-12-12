@@ -15,6 +15,9 @@ type PointFeature = Feature<
   { kind: string; label: string; outlier?: boolean }
 >;
 
+/** The label of the point still being typed (before «أضف»): previewed, not saved. */
+export const DRAFT_LABEL = '+';
+
 export interface PlacementPreview {
   /** The whole drawing, faint under everything (drawing view file); empty until it is loaded. */
   background: { type: 'FeatureCollection'; features: LineFeature[] };

@@ -61,86 +61,77 @@ function props(overrides: Partial<PlacementPanelProps> = {}): PlacementPanelProp
   };
 }
 
-const choose = (label: string) =>
-  fireEvent.change(screen.getByLabelText('Drawing item'), {
-    target: {
-      value: Array.from(screen.getByLabelText<HTMLSelectElement>('Drawing item').options).find(
-        (option) => option.text === label,
-      )?.value,
-    },
-  });
+const ADD = { name: /^Add \W*P1/ };
 
-describe('PlacementPanel «اختار من الرسمة»', () => {
+/** Clicks 5 px away from the block's insertion point (10, 10): it snaps onto it. */
+async function clickInsert() {
+  const canvas = await screen.findByRole('img', { name: 'Drawing' });
+  const size = { width: WIDTH, height: HEIGHT };
+  const { x: sx, y: sy } = toScreen(fitTransform(view.extents, size), size, 10, 10);
+  fireEvent.pointerDown(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
+  fireEvent.pointerUp(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
+  await waitFor(() =>
+    expect(screen.getByLabelText<HTMLInputElement>('Drawing X').value).toBe('10.000'),
+  );
+}
+
+describe('PlacementPanel: click the drawing, then its Lat / Lon', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('opens the drawing and fills X / Y from the snapped point, then adds it', async () => {
+  it('fills X / Y from the snapped point, previews the pair, then adds it as P1', async () => {
     const onAddPoints = vi.fn();
-    renderScreen(<PlacementPanel {...props({ onAddPoints })} />);
-    choose('Pick on the drawing (click the point)');
-    const canvas = await screen.findByRole('img', { name: 'Drawing' });
-    // Click 5 px away from the block's insertion point: it snaps onto it.
-    const size = { width: WIDTH, height: HEIGHT };
-    const { x: sx, y: sy } = toScreen(fitTransform(view.extents, size), size, 10, 10);
-    fireEvent.pointerDown(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
-    fireEvent.pointerUp(canvas, { clientX: sx + 3, clientY: sy + 4, pointerId: 1 });
-    await waitFor(() =>
-      expect(screen.getByLabelText<HTMLInputElement>('Drawing X').value).toBe('10.000'),
-    );
+    const onDraft = vi.fn();
+    renderScreen(<PlacementPanel {...props({ onAddPoints, onDraft })} />);
+    await clickInsert();
     expect(screen.getByLabelText<HTMLInputElement>('Drawing Y').value).toBe('10.000');
-    expect(screen.getByRole('status')).toHaveTextContent('Insertion point');
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '30.1' } });
+    expect(screen.getByText(/Insertion point/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: `30°6'0"N` } });
     fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '31.2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add point' }));
+    // The map follows the pair before «Add».
+    expect(onDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ drawing: { x: 10, y: 10 }, lat: 30.1, lon: 31.2 }),
+    );
+    fireEvent.click(screen.getByRole('button', ADD));
     expect(onAddPoints).toHaveBeenCalledWith([
       expect.objectContaining({ drawing: { x: 10, y: 10 }, lat: 30.1, lon: 31.2, source: 'typed' }),
     ]);
+    expect(onDraft).toHaveBeenLastCalledWith(null);
   });
 
   it('says the drawing is being prepared until it is ready', () => {
     renderScreen(
       <PlacementPanel {...props({ geometry: { status: 'preparing', geometry: null } })} />,
     );
-    choose('Pick on the drawing (click the point)');
-    expect(screen.getByRole('status')).toHaveTextContent('Preparing the drawing');
+    expect(screen.getByText(/Preparing the drawing/)).toBeInTheDocument();
   });
-});
 
-describe('PlacementPanel «ربط من ملف KMZ»', () => {
-  it('pairs a file point with a drawing block by name, several times', async () => {
+  it('pairs a clicked drawing point with a KMZ point, and that KMZ point leaves the list', async () => {
     const onAddPoints = vi.fn();
     renderScreen(<PlacementPanel {...props({ onAddPoints })} />);
-    choose('Pair from a KMZ file');
-    expect(screen.queryByRole('img', { name: 'Drawing' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add point' })).toBeNull();
     const file = new File(['<kml/>'], 'site.kmz');
     Object.defineProperty(file, 'arrayBuffer', { value: async () => new ArrayBuffer(1) });
-    fireEvent.change(screen.getAllByLabelText('KML or KMZ file')[0] as HTMLElement, {
-      target: { files: [file] },
-    });
-    const placemarks = await screen.findByRole('listbox', { name: 'File points' });
-    fireEvent.change(placemarks, { target: { value: 'p0' } });
-    fireEvent.change(screen.getByRole('listbox', { name: 'Drawing items (by name)' }), {
-      target: { value: 'B1' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Pair the points' }));
+    fireEvent.change(screen.getByLabelText(/KMZ \/ KML file/), { target: { files: [file] } });
+    const kmz = await screen.findByLabelText(/KMZ point/);
+    await clickInsert();
+    fireEvent.change(kmz, { target: { value: 'p0' } });
+    expect(screen.getByLabelText('Latitude')).toHaveValue('30.1');
+    fireEvent.click(screen.getByRole('button', ADD));
     expect(onAddPoints).toHaveBeenCalledWith([
       {
         drawing: { x: 10, y: 10 },
-        handle: 'B1',
-        label: '1-7 ↔ CAB 1-7',
+        handle: null,
+        label: 'CAB 1-7',
         lat: 30.1,
         lon: 31.2,
         source: 'kml',
         excluded: false,
       },
     ]);
-    // The paired file point leaves the list; the other one can be paired next.
     expect(screen.queryByRole('option', { name: 'CAB 1-7' })).toBeNull();
     expect(screen.getByRole('option', { name: 'Pole 9' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/1.? points paired/);
   });
 });

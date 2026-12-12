@@ -10,9 +10,9 @@ import type {
 } from 'maplibre-gl';
 import type { PlacementAdjust } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Notice } from '@/shared/ui/notice';
+import { DRAFT_LABEL } from '../model/placement-preview';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import {
   MAX_HAND_SCALE,
@@ -51,6 +51,12 @@ const BASE_MAPS: Record<'osm', RasterSourceSpecification> = {
   },
 };
 
+interface MapPin {
+  setLngLat: (at: [number, number]) => MapPin;
+  addTo: (map: MapLibreMap) => MapPin;
+  remove: () => void;
+}
+
 export interface PlacementMapProps {
   preview: PlacementPreview;
   projectEpsg: number;
@@ -78,11 +84,11 @@ export function PlacementMap(props: PlacementMapProps) {
   };
 
   return (
-    <Card aria-labelledby="placement-map-title" role="region" className="flex flex-col gap-4">
-      <h2 id="placement-map-title" className="text-lg font-semibold">
+    <section aria-labelledby="placement-map-title" className="flex min-w-0 flex-col gap-3">
+      <h3 id="placement-map-title" className="font-semibold">
         {t('mapping.placement.map.title')}
-      </h2>
-      <p className="text-sm">{t('mapping.placement.map.hint')}</p>
+      </h3>
+      <p className="text-sm opacity-80">{t('mapping.placement.map.hint')}</p>
       {props.truncatedAt !== null ? (
         <Notice kind="info">
           {t('mapping.placement.map.truncated', { count: props.truncatedAt })}
@@ -184,7 +190,7 @@ export function PlacementMap(props: PlacementMapProps) {
           </div>
         )}
       </section>
-    </Card>
+    </section>
   );
 }
 
@@ -253,10 +259,13 @@ function MapView({
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   // Fit the view again whenever the set of control points changes (a placed drawing moves far).
   const fittedFor = useRef<string | null>(null);
-  const fitKey = preview.points.features
-    .filter((f) => f.properties.kind === 'placed')
-    .map((f) => f.properties.label)
-    .join(',');
+  // Keyed on the Lat/Lon targets (typed, picked or the draft point), not on the hand adjust.
+  const targets = preview.points.features.filter(
+    (f) => f.properties.kind === 'target' || f.properties.kind === 'target-excluded',
+  );
+  const fitKey = targets.map((f) => f.geometry.coordinates.join(' ')).join(',');
+  const pins = useRef<MapPin[]>([]);
+  const markerClass = useRef<(new (options: { element: HTMLElement }) => MapPin) | null>(null);
   // Latest values for the drag handlers registered once.
   const live = useRef({ preview, adjust, tool, onAdjust, projectEpsg });
   live.current = { preview, adjust, tool, onAdjust, projectEpsg };
@@ -268,6 +277,9 @@ function MapView({
       try {
         const maplibre = await import('maplibre-gl');
         if (cancelled || !container.current) return;
+        markerClass.current = maplibre.Marker as unknown as new (options: {
+          element: HTMLElement;
+        }) => MapPin;
         // Served from /public (scripts/copy-map-worker.mjs): bundling breaks the default URL.
         maplibre.setWorkerUrl(WORKER_URL);
         instance = new maplibre.Map({
@@ -393,10 +405,33 @@ function MapView({
     (instance.getSource('drawing') as GeoJSONSource | undefined)?.setData(preview.background);
     (instance.getSource('lines') as GeoJSONSource | undefined)?.setData(preview.lines);
     (instance.getSource('points') as GeoJSONSource | undefined)?.setData(preview.points);
-    if (fittedFor.current !== fitKey && preview.bounds) {
-      fittedFor.current = fitKey;
-      instance.fitBounds(preview.bounds, { padding: 40, duration: 0, maxZoom: 18 });
+    // Each pair's number at its Lat/Lon, like on the drawing.
+    for (const pin of pins.current) pin.remove();
+    pins.current = [];
+    const Marker = markerClass.current;
+    if (Marker) {
+      for (const target of targets) {
+        const element = document.createElement('div');
+        element.textContent = target.properties.label;
+        element.dir = 'ltr';
+        element.style.cssText =
+          'transform:translate(14px,-14px);padding:0 4px;border-radius:4px;font:bold 12px sans-serif;' +
+          (target.properties.label === DRAFT_LABEL
+            ? 'background:#16a34a;color:#fff'
+            : 'background:#111;color:#facc15');
+        pins.current.push(
+          new Marker({ element })
+            .setLngLat(target.geometry.coordinates as [number, number])
+            .addTo(instance),
+        );
+      }
     }
+    if (fittedFor.current !== fitKey && preview.bounds) {
+      const first = fittedFor.current === null;
+      fittedFor.current = fitKey;
+      instance.fitBounds(preview.bounds, { padding: 60, duration: first ? 0 : 900, maxZoom: 18 });
+    }
+    // `targets` follows `preview`.
   }, [preview, state, fitKey]);
 
   const drawingLabel = t('mapping.placement.map.zoomToDrawing');

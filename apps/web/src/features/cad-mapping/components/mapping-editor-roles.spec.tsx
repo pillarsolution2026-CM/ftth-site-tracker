@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CadMappingView } from '@ftth/shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,10 +59,13 @@ const savedMapping = (rules: NonNullable<CadMappingView['mapping']>['rules'], ve
   updatedAt: '2026-11-11T10:00:00.000Z',
 });
 
-const rowOf = (name: string) =>
-  within(screen.getByRole('table', { name: 'Layers' })).getByRole('row', {
+const rowOf = (name: string) => {
+  // Steps 3 and 4 (layers, blocks) start hidden.
+  for (const button of screen.queryAllByRole('button', { name: 'Show' })) fireEvent.click(button);
+  return within(screen.getByRole('table', { name: 'Layers' })).getByRole('row', {
     name: new RegExp(name),
   });
+};
 
 describe('MappingEditor text roles and ways (ADR-041)', () => {
   it('offers a Secondary file the Secondary roles only, with box_number pre-ticked', () => {

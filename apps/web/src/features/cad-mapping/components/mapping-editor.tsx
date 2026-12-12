@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MAPPING_TEXT_ROWS_LIMIT,
   type CadMappingInput,
@@ -8,17 +8,20 @@ import {
   type DrawingKind,
   type PlacementDrawing,
 } from '@ftth/shared';
-import type { MessageKey } from '@ftth/i18n';
+import { ltr, type MessageKey } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import type { GeneralCabinetsState } from '../hooks/use-general-cabinets';
 import { useMappingForm } from '../hooks/use-mapping-form';
-import { placementPreview, type DrawingExtents } from '../model/placement-preview';
+import { solveState } from '../model/placement-form';
+import { DRAFT_LABEL, placementPreview, type DrawingExtents } from '../model/placement-preview';
 import { CrsPanel } from './crs-panel';
 import type { DrawingGeometryState } from '../hooks/use-drawing-geometry';
+import { MappingStep } from './mapping-step';
 import { PlacementMap } from './placement-map';
 import { PlacementPanel } from './placement-panel';
+import type { DraftPoint } from './point-pairs';
 import { BlockRulesTable, LayerRulesTable, TextRulesTable } from './rules-tables';
 
 export interface MappingEditorProps {
@@ -69,20 +72,32 @@ export function MappingEditor({
   const form = useMappingForm(view, drawingKind);
   const processed = view.fileStatus === 'processed';
   const editable = canWrite && processed;
+  // The pair still being typed moves the preview at once (nothing is saved until «حفظ»).
+  const [draft, setDraft] = useState<DraftPoint | null>(null);
+  const placement = form.state.placement;
+  const { projectEpsg, metresPerUnit } = form;
+  const live = useMemo(() => {
+    if (!draft) return { points: placement.points, solved: form.solved };
+    const points = [...placement.points, { ...draft, id: DRAFT_LABEL }];
+    const solved = solveState({ ...placement, points }, projectEpsg, metresPerUnit);
+    return solved.ok ? { points, solved } : { points: placement.points, solved: form.solved };
+  }, [draft, placement, form.solved, projectEpsg, metresPerUnit]);
   const preview = useMemo(
     () =>
-      form.solved.ok
+      live.solved.ok
         ? placementPreview(
             drawing,
-            form.state.placement.points,
-            form.solved.solution,
-            form.projectEpsg,
+            live.points,
+            live.solved.solution,
+            projectEpsg,
             extents,
             geometry?.geometry?.lines,
           )
         : null,
-    [drawing, form.state.placement.points, form.solved, form.projectEpsg, extents, geometry],
+    [drawing, live, projectEpsg, extents, geometry],
   );
+  const usedPoints = placement.points.filter((point) => !point.excluded).length;
+  const rulesOk = form.missingRoles.length === 0 && form.badWays.length === 0;
 
   // The suggested points go into the form once; the PM saves as usual.
   const pending = cabinets?.pending ?? null;
@@ -112,72 +127,118 @@ export function MappingEditor({
       {!processed ? <Notice kind="info">{t('mapping.notProcessed')}</Notice> : null}
       {!canWrite ? <Notice kind="info">{t('mapping.readOnly')}</Notice> : null}
 
-      <CrsPanel
-        detection={view.crsDetection}
-        projectEpsg={view.projectEpsg}
-        insUnits={view.insUnits}
-        epsg={form.state.epsg}
-        epsgError={form.epsgError}
-        unit={form.state.unit}
-        disabled={!editable}
-        onEpsgChange={form.setEpsg}
-      />
+      <MappingStep
+        number={1}
+        title={t('mapping.crs.title')}
+        state={form.epsgError ? 'todo' : 'done'}
+        status={form.epsgError ? null : `EPSG ${ltr(projectEpsg)}`}
+      >
+        <CrsPanel
+          detection={view.crsDetection}
+          projectEpsg={view.projectEpsg}
+          insUnits={view.insUnits}
+          epsg={form.state.epsg}
+          epsgError={form.epsgError}
+          unit={form.state.unit}
+          disabled={!editable}
+          onEpsgChange={form.setEpsg}
+        />
+      </MappingStep>
       {processed ? (
-        <PlacementPanel
-          drawing={drawing}
-          state={form.state.placement}
-          solved={form.solved}
-          suggestedRedBelt={view.crsDetection?.suggestedSourceCrs === 'egypt_red_belt'}
-          disabled={!editable}
-          onSourceCrsChange={form.setSourceCrs}
-          onAddPoints={form.addPoints}
-          onUpdatePoint={form.updatePoint}
-          onRemovePoint={form.removePoint}
-          onFitScaleChange={form.setFitScaleWithTwoPoints}
-          cabinets={cabinets}
-          geometry={geometry}
-        />
+        <MappingStep
+          number={2}
+          title={t('mapping.placement.title')}
+          state={usedPoints > 0 && form.solved.ok ? 'done' : 'todo'}
+          status={
+            usedPoints > 0
+              ? t('mapping.step.points', { count: ltr(usedPoints) })
+              : t('mapping.step.noPoints')
+          }
+        >
+          <PlacementPanel
+            drawing={drawing}
+            state={placement}
+            solved={form.solved}
+            suggestedRedBelt={view.crsDetection?.suggestedSourceCrs === 'egypt_red_belt'}
+            disabled={!editable}
+            onSourceCrsChange={form.setSourceCrs}
+            onAddPoints={form.addPoints}
+            onUpdatePoint={form.updatePoint}
+            onRemovePoint={form.removePoint}
+            onFitScaleChange={form.setFitScaleWithTwoPoints}
+            cabinets={cabinets}
+            geometry={geometry}
+            onDraft={setDraft}
+            map={
+              preview ? (
+                <PlacementMap
+                  preview={preview}
+                  projectEpsg={projectEpsg}
+                  adjust={placement.adjust}
+                  truncatedAt={drawing?.truncated ? drawing.lines.length : null}
+                  backgroundStatus={geometry?.status ?? 'unavailable'}
+                  backgroundTruncated={geometry?.geometry?.truncated ?? false}
+                  disabled={!editable}
+                  onAdjust={form.setAdjust}
+                  onReset={form.resetAdjust}
+                />
+              ) : null
+            }
+          />
+          {canWrite ? (
+            <div className="flex flex-wrap items-center gap-3 border-t border-(--color-border) pt-4">
+              <Button type="submit" disabled={!editable || !form.canSave || saving || !form.dirty}>
+                {saving ? t('mapping.saving') : t('mapping.placement.done')}
+              </Button>
+              <span className="text-sm opacity-80">{t('mapping.placement.doneHint')}</span>
+            </div>
+          ) : null}
+        </MappingStep>
       ) : null}
-      {processed && preview ? (
-        <PlacementMap
-          preview={preview}
-          projectEpsg={form.projectEpsg}
-          adjust={form.state.placement.adjust}
-          truncatedAt={drawing?.truncated ? drawing.lines.length : null}
-          backgroundStatus={geometry?.status ?? 'unavailable'}
-          backgroundTruncated={geometry?.geometry?.truncated ?? false}
+      <MappingStep
+        number={3}
+        title={t('mapping.layers.title')}
+        state={rulesOk ? 'info' : 'todo'}
+        status={rulesOk ? null : t('mapping.step.missing')}
+        collapsible
+        defaultOpen={false}
+      >
+        <LayerRulesTable
+          view={view}
+          state={form.state}
+          kind={drawingKind}
           disabled={!editable}
-          onAdjust={form.setAdjust}
-          onReset={form.resetAdjust}
+          onChange={form.setLayerTarget}
+          onAttrsChange={form.setRuleAttrs}
+          onRolesChange={form.setLayerRoles}
+          onWaysChange={form.setLayerWays}
+          onAliasRemove={form.removeLayerAlias}
+          onSuggestMeaning={form.suggestMeaning}
         />
-      ) : null}
-      <LayerRulesTable
-        view={view}
-        state={form.state}
-        kind={drawingKind}
-        disabled={!editable}
-        onChange={form.setLayerTarget}
-        onAttrsChange={form.setRuleAttrs}
-        onRolesChange={form.setLayerRoles}
-        onWaysChange={form.setLayerWays}
-        onAliasRemove={form.removeLayerAlias}
-        onSuggestMeaning={form.suggestMeaning}
-      />
-      <BlockRulesTable
-        view={view}
-        state={form.state}
-        disabled={!editable}
-        onChange={form.setBlockChoice}
-        onAttrsChange={form.setRuleAttrs}
-      />
-      <TextRulesTable
-        rows={form.textRows}
-        state={form.state}
-        disabled={!editable}
-        truncated={view.texts.length >= MAPPING_TEXT_ROWS_LIMIT}
-        onChange={form.setTextChoice}
-        onAttrsChange={form.setRuleAttrs}
-      />
+      </MappingStep>
+      <MappingStep
+        number={4}
+        title={t('mapping.step.blocks')}
+        state="info"
+        collapsible
+        defaultOpen={false}
+      >
+        <BlockRulesTable
+          view={view}
+          state={form.state}
+          disabled={!editable}
+          onChange={form.setBlockChoice}
+          onAttrsChange={form.setRuleAttrs}
+        />
+        <TextRulesTable
+          rows={form.textRows}
+          state={form.state}
+          disabled={!editable}
+          truncated={view.texts.length >= MAPPING_TEXT_ROWS_LIMIT}
+          onChange={form.setTextChoice}
+          onAttrsChange={form.setRuleAttrs}
+        />
+      </MappingStep>
 
       {errorKey ? (
         <Notice kind="error">
@@ -194,7 +255,26 @@ export function MappingEditor({
       ) : null}
 
       {canWrite || canBuild ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-3 rounded-t-lg border border-(--color-border) bg-(--color-surface) p-3 shadow-lg">
+          {canWrite ? (
+            <span className="text-sm font-medium" role="status">
+              {form.dirty ? (
+                <>
+                  <span aria-hidden="true" className="text-(--status-inProgress)">
+                    ●{' '}
+                  </span>
+                  {t('mapping.bar.unsaved')}
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className="text-(--status-approved)">
+                    ✓{' '}
+                  </span>
+                  {t('mapping.bar.saved')}
+                </>
+              )}
+            </span>
+          ) : null}
           {canWrite ? (
             <Button type="submit" disabled={!editable || !form.canSave || saving}>
               {saving ? t('mapping.saving') : t('mapping.save')}

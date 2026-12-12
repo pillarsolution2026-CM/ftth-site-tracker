@@ -27,6 +27,13 @@ const APERTURE = 14;
 const CLICK_SLOP = 4;
 const WHEEL_STEP = 1.25;
 
+export interface PickerMark {
+  label: string;
+  x: number;
+  y: number;
+}
+const NO_MARKS: readonly PickerMark[] = [];
+
 export interface PickedPoint {
   x: number;
   y: number;
@@ -43,11 +50,14 @@ export function DrawingPicker({
   snaps,
   picked,
   onPick,
+  marks = NO_MARKS,
 }: {
   view: DrawingView;
   snaps: readonly SnapPoint[];
   picked: PickedPoint | null;
   onPick: (point: PickedPoint) => void;
+  /** Points already paired (P1, P2…): drawn with their number on the drawing. */
+  marks?: readonly PickerMark[];
 }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -68,20 +78,35 @@ export function DrawingPicker({
     };
     return { model: drawModel, cache: new PathCache(scene) };
   }, [view]);
-  const live = useRef({ model, cache, picked, width });
-  live.current = { model, cache, picked, width };
+  const live = useRef({ model, cache, picked, width, marks });
+  live.current = { model, cache, picked, width, marks };
 
   const draw = useCallback(() => {
     frame.current = null;
     const element = canvas.current;
     const tf = transform.current;
     const context = element?.getContext('2d');
-    const { width: w, model: m, cache: c, picked: chosen } = live.current;
+    const { width: w, model: m, cache: c, picked: chosen, marks: pins } = live.current;
     if (!element || !tf || !context || w <= 0) return;
     const dpr = window.devicePixelRatio || 1;
     const vp = { width: w, height: HEIGHT, dpr };
     drawBase(context, m, c, tf, vp);
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.font = 'bold 12px sans-serif';
+    context.textBaseline = 'middle';
+    for (const mark of pins) {
+      const p = toScreen(tf, vp, mark.x, mark.y);
+      context.fillStyle = '#facc15';
+      context.beginPath();
+      context.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      context.fill();
+      const label = mark.label;
+      const boxWidth = context.measureText(label).width + 8;
+      context.fillStyle = 'rgba(0,0,0,0.75)';
+      context.fillRect(p.x + 6, p.y - 18, boxWidth, 16);
+      context.fillStyle = '#facc15';
+      context.fillText(label, p.x + 10, p.y - 10);
+    }
     const snap = hover.current;
     if (snap) {
       const p = toScreen(tf, vp, snap.x, snap.y);
@@ -146,7 +171,7 @@ export function DrawingPicker({
     redraw();
   }, [width, view, redraw]);
 
-  useEffect(redraw, [picked, model, redraw]);
+  useEffect(redraw, [picked, model, marks, redraw]);
 
   // The wheel needs a non-passive listener to keep the page from scrolling.
   useEffect(() => {

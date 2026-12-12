@@ -95,18 +95,6 @@ export function MappingScreen({
               />
             </div>
           ) : null}
-          {screen.canWrite ? (
-            <div className="mb-6">
-              <GpsProposalsPanel
-                {...proposals}
-                photoUrl={(id) => gpsProposalPhotoUrl(projectId, id)}
-                onToggleHistory={proposals.toggleHistory}
-                onAccept={(id) => void proposals.accept(id)}
-                onReject={proposals.reject}
-                onReload={() => void proposals.reload()}
-              />
-            </div>
-          ) : null}
           <MappingEditor
             key={screen.reloadCount}
             view={screen.view}
@@ -125,6 +113,21 @@ export function MappingScreen({
             onReload={() => void screen.reload()}
             cabinets={cabinets.available ? cabinets : null}
           />
+          {screen.canWrite ? (
+            <details className="mt-6" open={proposals.pending.length > 0}>
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                {t('mapping.proposals.title')} (<bdi dir="ltr">{proposals.pending.length}</bdi>)
+              </summary>
+              <GpsProposalsPanel
+                {...proposals}
+                photoUrl={(id) => gpsProposalPhotoUrl(projectId, id)}
+                onToggleHistory={proposals.toggleHistory}
+                onAccept={(id) => void proposals.accept(id)}
+                onReject={proposals.reject}
+                onReload={() => void proposals.reload()}
+              />
+            </details>
+          ) : null}
         </>
       )}
     </div>

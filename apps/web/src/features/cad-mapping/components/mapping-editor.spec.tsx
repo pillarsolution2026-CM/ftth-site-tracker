@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { PlacementDrawing } from '@ftth/shared';
@@ -66,10 +66,10 @@ describe('MappingEditor', () => {
     renderScreen(<MappingEditor {...props({ onSave, drawing: DRAWING })} />);
     expect(screen.getByText(/No control points yet/)).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Drawing item'), 'C1');
+    await user.selectOptions(screen.getByLabelText('Or choose an item'), 'C1');
     await user.type(screen.getByLabelText('Latitude'), '30.984506906326853');
     await user.type(screen.getByLabelText('Longitude'), '32.78324905782938');
-    await user.click(screen.getByRole('button', { name: 'Add point' }));
+    await user.click(screen.getByRole('button', { name: /^Add \W*P\d/ }));
 
     const table = screen.getByRole('table', { name: 'Control points' });
     expect(within(table).getByText('#C1 (22U · 1-7)')).toBeInTheDocument();
@@ -99,11 +99,11 @@ describe('MappingEditor', () => {
   it('refuses a point without a valid Lat/Lon and says why', async () => {
     const user = userEvent.setup();
     renderScreen(<MappingEditor {...props({ drawing: DRAWING })} />);
-    await user.selectOptions(screen.getByLabelText('Drawing item'), 'H1');
+    await user.selectOptions(screen.getByLabelText('Or choose an item'), 'H1');
     await user.type(screen.getByLabelText('Latitude'), '95');
     await user.type(screen.getByLabelText('Longitude'), '31');
-    await user.click(screen.getByRole('button', { name: 'Add point' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/latitude between -90 and 90/);
+    await user.click(screen.getByRole('button', { name: /^Add \W*P\d/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Lat between -90 and 90/);
     expect(screen.queryByRole('table', { name: 'Control points' })).not.toBeInTheDocument();
   });
 
@@ -139,9 +139,25 @@ describe('MappingEditor', () => {
     renderScreen(<Later />);
     expect(screen.getByLabelText('Drawing X')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'load' }));
-    expect(screen.getByLabelText('Drawing item')).toHaveValue('');
-    expect(screen.queryByLabelText('Drawing X')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add point' })).toBeDisabled();
+    expect(screen.getByLabelText('Or choose an item')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^Add \W*P\d/ })).toBeDisabled();
+  });
+
+  it('reads a Google Earth DMS pair pasted into Latitude and adds the point', async () => {
+    const user = userEvent.setup();
+    renderScreen(<MappingEditor {...props({ drawing: DRAWING })} />);
+    await user.click(screen.getByLabelText('Drawing X'));
+    await user.paste('7275.471');
+    await user.click(screen.getByLabelText('Drawing Y'));
+    await user.paste('4089.292');
+    await user.click(screen.getByLabelText('Latitude'));
+    await user.paste(`30°59'4.22"N 32°46'59.70"E`);
+    expect(screen.getByLabelText('Latitude')).toHaveValue('30.98450556');
+    expect(screen.getByLabelText('Longitude')).toHaveValue('32.78325');
+    expect(screen.getByText(/The map shows where this point goes/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Add \W*P\d/ }));
+    const table = screen.getByRole('table', { name: 'Control points' });
+    expect(within(table).getByText(/30\.9845056, 32\.7832500/)).toBeInTheDocument();
   });
 
   it('asks to save the rules first when no mapping is saved (ADR-037), never to build', () => {
@@ -165,7 +181,7 @@ describe('MappingEditor', () => {
   it('lists items without a code by handle and the texts around them', async () => {
     const user = userEvent.setup();
     renderScreen(<MappingEditor {...props({ drawing: DRAWING })} />);
-    await user.selectOptions(screen.getByLabelText('Drawing item'), 'C1');
+    await user.selectOptions(screen.getByLabelText('Or choose an item'), 'C1');
     expect(screen.getByRole('option', { name: /#C1 \(22U · 1-7\)/ })).toBeInTheDocument();
   });
 
@@ -223,6 +239,7 @@ describe('MappingEditor', () => {
 
   it('prefills the layer targets from the suggestion with a "Suggested" badge', () => {
     renderScreen(<MappingEditor {...props()} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show' })[0] as HTMLElement);
     const layers = screen.getByRole('table', { name: 'Layers' });
     const route = within(layers).getByRole('row', { name: /N_DUC_CBL/ });
     expect(within(route).getByRole('combobox', { name: /^Becomes/ })).toHaveValue('route');
@@ -296,7 +313,7 @@ describe('MappingEditor', () => {
     expect(screen.queryByRole('button', { name: 'Build revision' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('EPSG code')).toBeDisabled();
     expect(screen.getByLabelText('Drawing coordinates')).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Add point' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add \W*P\d/ })).not.toBeInTheDocument();
     expect(screen.getByText(/view this mapping but not change it/)).toBeInTheDocument();
   });
 

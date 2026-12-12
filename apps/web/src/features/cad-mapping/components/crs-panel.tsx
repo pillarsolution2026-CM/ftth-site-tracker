@@ -2,7 +2,6 @@
 
 import { ltr } from '@ftth/i18n';
 import { METRES_PER_UNIT, type CrsDetection, type DrawingUnit } from '@ftth/shared';
-import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -39,8 +38,8 @@ export function CrsPanel({
     [t('mapping.crs.impliedUnit'), <Ltr key="m">{detection?.impliedUnit ?? none}</Ltr>],
   ];
   return (
-    <Card aria-labelledby="crs-title" role="region" className="flex flex-col gap-4">
-      <h2 id="crs-title" className="text-lg font-semibold">
+    <div aria-labelledby="crs-title" role="region" className="flex flex-col gap-4">
+      <h2 id="crs-title" className="sr-only">
         {t('mapping.crs.title')}
       </h2>
       {detection ? (
@@ -92,6 +91,6 @@ export function CrsPanel({
           </p>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

@@ -948,7 +948,7 @@
     },
     "placement": {
       "title": "Place the drawing on the map",
-      "intro": "Give the true Lat/Lon of a few drawing items. 1 point moves the drawing, 2 points also turn it, 3 or more give the best fit. The drawing file itself never changes.",
+      "intro": "Pair a few drawing points with their real location. One point moves the drawing; 3 or more give the best fit.",
       "sourceCrs": "Drawing coordinates",
       "source": {
         "project": "Already in the project's UTM zone",
@@ -983,7 +983,7 @@
       "lat": "Latitude",
       "lon": "Longitude",
       "addPoint": "Add point",
-      "latLonInvalid": "Enter a latitude between -90 and 90 and a longitude between -180 and 180",
+      "latLonInvalid": "Type a Lat between -90 and 90 and a Long between -180 and 180 (e.g. 30.98 or 30°59'4.22\"N).",
       "xyInvalid": "Enter the drawing X and Y",
       "noMapping": "Save the rules first so the drawing items appear. Until then type the drawing X / Y by hand.",
       "itemType": {
@@ -1005,7 +1005,8 @@
         "noMatch": "Not used",
         "suggested": "Matched by name",
         "addMatched": "Add {count} matched points",
-        "count": "{count} placemarks read"
+        "count": "{count} placemarks read",
+        "auto": "Automatic match by names from a KMZ file"
       },
       "fitScale": "With two points, also fit the scale",
       "summary": {
@@ -1080,8 +1081,6 @@
           "GENERAL_NOT_PLACED": "The General has no control point in use. Place the General first."
         }
       },
-      "itemPick": "Pick on the drawing (click the point)",
-      "itemKmz": "Pair from a KMZ file",
       "drawingStatus": {
         "loading": "Loading the drawing…",
         "preparing": "Preparing the drawing… it will show by itself.",
@@ -1096,15 +1095,22 @@
         "insert": "Insertion point",
         "free": "Exactly where you clicked"
       },
-      "kmz": {
-        "hint": "Upload a KML / KMZ file, pick a point of the file on one side and the matching cabinet or box of the drawing by name on the other, then press “Pair the points”. You can pair several points.",
-        "placemarks": "File points",
-        "blocks": "Drawing items (by name)",
-        "search": "Search",
-        "pair": "Pair the points",
-        "added": "{count} points paired",
-        "noBlocks": "The drawing has no named blocks.",
-        "more": "Showing the first {count} only — search to find the rest."
+      "done": "Save placement",
+      "doneHint": "When the points are added and the drawing sits right on the map, press here.",
+      "pair": {
+        "drawingTitle": "Drawing: click the point",
+        "title": "Point {id}",
+        "cadPoint": "1) Point on the CAD drawing",
+        "realPoint": "2) Its real location",
+        "orItem": "Or choose an item",
+        "kmzPoint": "KMZ point ({count} left)",
+        "kmzNone": "— Choose a point —",
+        "kmzFile": "KMZ / KML file (optional)",
+        "add": "Add {id}",
+        "added": "{id} added. Click the next point on the drawing.",
+        "draft": "The map shows where this point goes. Press «Add» if it is right.",
+        "needLatLon": "Type Lat / Long or choose a KMZ point.",
+        "needCad": "Click a point on the drawing or type X / Y."
       }
     },
     "supersededNotice": "This file is an old version, so a revision cannot be built from it. Open the newer version and build from that.",
@@ -1133,6 +1139,18 @@
         "handhole_type": "Handhole type",
         "cabinet_info": "Cabinet data (name / type / box count)"
       }
+    },
+    "step": {
+      "show": "Show",
+      "hide": "Hide",
+      "points": "{count} points",
+      "noPoints": "No points yet",
+      "missing": "Some choices are missing",
+      "blocks": "Blocks and texts"
+    },
+    "bar": {
+      "unsaved": "Changes not saved yet",
+      "saved": "Everything is saved"
     }
   },
   "design": {

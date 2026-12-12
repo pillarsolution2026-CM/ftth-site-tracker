@@ -948,7 +948,7 @@
     },
     "placement": {
       "title": "Placer le dessin sur la carte",
-      "intro": "Indiquez la vraie Lat/Lon de quelques éléments du dessin. 1 point déplace le dessin, 2 points le tournent aussi, 3 ou plus donnent le meilleur ajustement. Le fichier du dessin ne change jamais.",
+      "intro": "Associez quelques points du dessin à leur position réelle. Un point déplace le dessin ; 3 ou plus donnent le meilleur ajustement.",
       "sourceCrs": "Coordonnées du dessin",
       "source": {
         "project": "Déjà dans la zone UTM du projet",
@@ -983,7 +983,7 @@
       "lat": "Latitude",
       "lon": "Longitude",
       "addPoint": "Ajouter le point",
-      "latLonInvalid": "Saisissez une latitude entre -90 et 90 et une longitude entre -180 et 180",
+      "latLonInvalid": "Saisissez une Lat entre -90 et 90 et une Long entre -180 et 180 (ex. 30.98 ou 30°59'4.22\"N).",
       "xyInvalid": "Saisissez le X et le Y du dessin",
       "noMapping": "Enregistrez d'abord les règles pour afficher les éléments du dessin. En attendant, saisissez X / Y à la main.",
       "itemType": {
@@ -1005,7 +1005,8 @@
         "noMatch": "Non utilisé",
         "suggested": "Associé par le nom",
         "addMatched": "Ajouter {count} points associés",
-        "count": "{count} repères lus"
+        "count": "{count} repères lus",
+        "auto": "Correspondance automatique par nom depuis un KMZ"
       },
       "fitScale": "Avec deux points, ajuster aussi l'échelle",
       "summary": {
@@ -1080,8 +1081,6 @@
           "GENERAL_NOT_PLACED": "Le Général n’a aucun point de contrôle utilisé. Positionnez d’abord le Général."
         }
       },
-      "itemPick": "Choisir sur le dessin (cliquer le point)",
-      "itemKmz": "Associer depuis un fichier KMZ",
       "drawingStatus": {
         "loading": "Chargement du dessin…",
         "preparing": "Préparation du dessin… il s’affichera tout seul.",
@@ -1096,15 +1095,22 @@
         "insert": "Point d’insertion",
         "free": "Exactement au clic"
       },
-      "kmz": {
-        "hint": "Chargez un fichier KML / KMZ, choisissez un point du fichier d’un côté et l’armoire ou le boîtier correspondant du dessin par son nom de l’autre, puis « Associer les points ». Vous pouvez associer plusieurs points.",
-        "placemarks": "Points du fichier",
-        "blocks": "Éléments du dessin (par nom)",
-        "search": "Rechercher",
-        "pair": "Associer les points",
-        "added": "{count} points associés",
-        "noBlocks": "Le dessin n’a pas de blocs nommés.",
-        "more": "Seuls les {count} premiers sont affichés — recherchez pour trouver les autres."
+      "done": "Enregistrer le placement",
+      "doneHint": "Quand les points sont ajoutés et que le dessin est bien placé sur la carte, appuyez ici.",
+      "pair": {
+        "drawingTitle": "Dessin : cliquez le point",
+        "title": "Point {id}",
+        "cadPoint": "1) Point sur le dessin CAO",
+        "realPoint": "2) Sa position réelle",
+        "orItem": "Ou choisissez un élément",
+        "kmzPoint": "Point KMZ ({count} restants)",
+        "kmzNone": "— Choisir un point —",
+        "kmzFile": "Fichier KMZ / KML (facultatif)",
+        "add": "Ajouter {id}",
+        "added": "{id} ajouté. Cliquez le point suivant sur le dessin.",
+        "draft": "La carte montre où va ce point. Appuyez sur « Ajouter » s'il est juste.",
+        "needLatLon": "Saisissez Lat / Long ou choisissez un point KMZ.",
+        "needCad": "Cliquez un point du dessin ou saisissez X / Y."
       }
     },
     "supersededNotice": "Ce fichier est une ancienne version : on ne peut pas en construire une révision. Ouvrez la version plus récente et construisez à partir d'elle.",
@@ -1133,6 +1139,18 @@
         "handhole_type": "Type de chambre",
         "cabinet_info": "Données de l’armoire (nom / type / nombre de boîtes)"
       }
+    },
+    "step": {
+      "show": "Afficher",
+      "hide": "Masquer",
+      "points": "{count} points",
+      "noPoints": "Aucun point",
+      "missing": "Des choix manquent",
+      "blocks": "Blocs et textes"
+    },
+    "bar": {
+      "unsaved": "Modifications non enregistrées",
+      "saved": "Tout est enregistré"
     }
   },
   "design": {
