@@ -111,7 +111,7 @@ export function MappingScreen({
   } | null>(null);
   const [offerReload, setOfferReload] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
-  const [layersOpen, setLayersOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [readOpen, setReadOpen] = useState(false);
 
   const load = useCallback(async () => {

@@ -351,6 +351,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     await setup(drawingsApi, true, jest.fn(), fakePublishApi(), mappingApi);
     await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
+    await fireEvent.press(await screen.findByTestId('mapping-layers-toggle'));
     expect(await screen.findByTestId('layer-ROUTE-12W')).toBeTruthy();
     // An empty layer is hidden until asked for.
     expect(screen.queryByTestId('layer-EMPTY')).toBeNull();
@@ -436,14 +437,16 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     await setup(api(), true, jest.fn(), fakePublishApi(), mappingApi);
     await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
-    expect(await screen.findByTestId('layer-ROUTE-12W')).toBeTruthy();
+    // The list starts closed (owner, 2026-12-12): the screen opens short.
+    expect(await screen.findByTestId('mapping-layers-toggle')).toHaveTextContent(/إظهار الطبقات/);
+    expect(screen.queryByTestId('layer-ROUTE-12W')).toBeNull();
+    expect(screen.getByTestId('step-progress')).toHaveTextContent(/خطوة 2 من 5/);
+    await fireEvent.press(screen.getByTestId('mapping-layers-toggle'));
+    expect(screen.getByTestId('layer-ROUTE-12W')).toBeTruthy();
     expect(screen.getByTestId('mapping-layers-hint')).toHaveTextContent(
       'مقترح من اسم الطبقة؛ لا يُحفظ إلا عند الضغط على حفظ',
     );
-    expect(screen.getByTestId('step-progress')).toHaveTextContent(/خطوة 2 من 5/);
     await fireEvent.press(screen.getByTestId('mapping-layers-toggle'));
     expect(screen.queryByTestId('layer-ROUTE-12W')).toBeNull();
-    await fireEvent.press(screen.getByTestId('mapping-layers-toggle'));
-    expect(screen.getByTestId('layer-ROUTE-12W')).toBeTruthy();
   });
 });
