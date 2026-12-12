@@ -176,7 +176,7 @@ export function MappingScreen({
   if (!view || !form || !placement || !solved) {
     return (
       <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
-        <ScreenHeader title={t('mobileUx.steps.map')} onBack={onBack} crumbs={crumbs} />
+        <ScreenHeader title={t('mobileUx.mappingTitle')} onBack={onBack} crumbs={crumbs} />
         {loadFailed ? (
           <MessageCard messageKey="siteDrawings.loadFailed" onRetry={() => void load()} />
         ) : (
@@ -367,7 +367,7 @@ export function MappingScreen({
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>
       <ScreenHeader
-        title={t(onBuildStep ? 'mobileUx.steps.build' : 'mobileUx.steps.map')}
+        title={t('mobileUx.mappingTitle')}
         onBack={onBack}
         crumbs={crumbs}
         step={{

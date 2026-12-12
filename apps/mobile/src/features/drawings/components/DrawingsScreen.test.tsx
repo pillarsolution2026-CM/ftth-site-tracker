@@ -422,8 +422,9 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     await setup(api(), true, jest.fn(), fakePublishApi({ siteReadiness }));
     // Site A has its General only: the next action is to upload the missing Secondary.
     expect(await screen.findByTestId(`steps-${SITE1}-1-current`)).toBeTruthy();
-    expect(screen.getByTestId(`site-next-${SITE1}`)).toHaveTextContent(/ناقص رسمة/);
-    expect(screen.getByTestId(`drawings-upload-${SITE1}`)).toBeTruthy();
+    // The one next action is the button itself, said once.
+    expect(screen.getByTestId(`drawings-upload-${SITE1}`)).toHaveTextContent(/ناقص رسمة/);
+    expect(screen.queryByTestId(`site-next-${SITE1}`)).toBeNull();
     // The checklist is always there, and says to build first instead of empty «()» counts.
     expect(await screen.findByTestId(`publish-not-built-${SITE1}`)).toBeTruthy();
     expect(screen.queryByTestId('check-control_point')).toBeNull();

@@ -108,9 +108,16 @@ export function ProjectsScreen({
               <Text style={{ color: theme.muted, fontWeight: '700' }}>
                 {t('mobileUx.home.continue')}
               </Text>
-              <Text style={[styles.projectName, { color: theme.text }]}>
-                {lastProject.projectName} ‹ {t(`mobileUx.project.${last.section}`)}
-              </Text>
+              {/* Separate pieces, so a Latin project name never swaps places with the section. */}
+              <View style={styles.place} testID="home-continue-place">
+                <Text style={[styles.projectName, { color: theme.text }]}>
+                  {lastProject.projectName}
+                </Text>
+                <Text style={{ color: theme.muted }}>‹</Text>
+                <Text style={[styles.projectName, { color: theme.text }]}>
+                  {t(`mobileUx.project.${last.section}`)}
+                </Text>
+              </View>
               <Button
                 icon={forward}
                 label={t('mobileUx.home.continueButton')}
@@ -187,6 +194,7 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   title: { fontSize: typography.size.xl, fontWeight: '800' },
   body: { padding: spacing.lg, gap: spacing.md },
+  place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   projectRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   projectText: { flex: 1, gap: spacing.xs + 2 },
   projectName: { fontSize: typography.size.lg, fontWeight: '800' },

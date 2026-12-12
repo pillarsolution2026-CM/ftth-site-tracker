@@ -418,12 +418,14 @@ export function DrawingsScreen({
           />
         </View>
         <StepTracker labels={stepLabels} current={progress.index} testID={`steps-${site.siteId}`} />
-        <Text
-          style={[styles.nextLine, { color: progress.failed ? theme.danger : theme.text }]}
-          testID={`site-next-${site.siteId}`}
-        >
-          {line}
-        </Text>
+        {action && uploadingTo !== site.siteId ? null : (
+          <Text
+            style={[styles.nextLine, { color: progress.failed ? theme.danger : theme.text }]}
+            testID={`site-next-${site.siteId}`}
+          >
+            {line}
+          </Text>
+        )}
         {action && uploadingTo !== site.siteId ? (
           <Button
             label={line}
@@ -461,7 +463,7 @@ export function DrawingsScreen({
             />
           ) : null
         ) : null}
-        {site.drawings.length > 0 ? (
+        {site.drawings.length > 0 && !done ? (
           <SitePublishPanel
             projectId={projectId}
             siteId={site.siteId}

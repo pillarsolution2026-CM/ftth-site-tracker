@@ -4957,6 +4957,7 @@
       "appearanceHint": "«Like the phone» turns dark by itself when the phone is dark.",
       "account": "Account"
     },
-    "withdraw": "Remove from the site"
+    "withdraw": "Remove from the site",
+    "mappingTitle": "Map layers and build"
   }
 }
