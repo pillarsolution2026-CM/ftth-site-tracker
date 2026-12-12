@@ -58,10 +58,8 @@ export function PlacementPanel(props: PlacementPanelProps) {
   const used = state.points.filter((point) => !point.excluded).length;
 
   return (
-    <div aria-labelledby="placement-title" role="region" className="flex flex-col gap-4">
-      <h2 id="placement-title" className="sr-only">
-        {t('mapping.placement.title')}
-      </h2>
+    // The step header (MappingStep) names this region.
+    <div className="flex flex-col gap-4">
       <p className="text-sm opacity-80">{t('mapping.placement.intro')}</p>
 
       <div className="max-w-xl">

@@ -205,6 +205,8 @@ test('mapping to a published design revision: unit, save, build, review, publish
   );
   await expect(page.getByRole('button', { name: 'From the General’s cabinets' })).toHaveCount(0);
 
+  // Step 3 (layers) starts hidden under its «Show» toggle.
+  await page.getByRole('button', { name: 'Show' }).first().click();
   await page.getByLabel('Becomes: ROUTE-MAIN').selectOption('route');
   await expect(page.getByRole('button', { name: 'Build revision' })).toBeDisabled();
   await page.getByRole('button', { name: 'Save mapping' }).click();
@@ -285,6 +287,7 @@ test('mapping to a published design revision: unit, save, build, review, publish
   await expect(secondaryRow.getByText('Processed')).toBeVisible({ timeout: 20_000 });
   await secondaryRow.getByRole('link', { name: 'secondary-1.dxf' }).click();
   await page.getByRole('link', { name: 'Mapping', exact: true }).click();
+  await page.getByRole('button', { name: 'Show' }).first().click();
   await page.getByLabel('Becomes: ROUTE-MAIN').selectOption('route');
 
   // ADR-042: a Secondary is not asked; its placement is filled from the General’s cabinets.
