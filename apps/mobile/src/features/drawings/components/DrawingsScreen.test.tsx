@@ -85,6 +85,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       view: jest.fn(async () => drawingView()),
     });
     await setup(drawingsApi, false);
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-view-${D1}`));
     expect(await screen.findByTestId('viewer-area')).toBeTruthy();
     expect(drawingsApi.view).toHaveBeenCalledWith(P1, F1);
@@ -107,7 +108,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     const pick = jest.fn(async () => ({ file: PICKED }));
     await setup(drawingsApi, true, pick);
     expect(await screen.findByText('Site A')).toBeTruthy();
-    expect(screen.getByText('تمت المعالجة')).toBeTruthy();
+    expect(screen.getByTestId(`site-step-${SITE1}`)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`drawings-upload-${SITE1}`));
     // The site has its General: only a new Secondary or a version of it.
     expect(screen.queryByTestId('upload-target-new-general')).toBeNull();
@@ -172,12 +173,22 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
         warnings: [{ code: 'UNSUPPORTED_ENTITY', count: 2, params: { entityType: 'HATCH' } }],
       }),
     );
-    await setup(api({ getFile }), false);
-    await fireEvent.press(await screen.findByTestId(`drawing-details-${D1}`));
-    expect(await screen.findByText(/تم تخطي نوع كيان غير مدعوم: HATCH/)).toBeTruthy();
+    await setup(
+      api({ getFile }),
+      false,
+      jest.fn(),
+      fakePublishApi(),
+      fakeMappingApi({ getMapping: jest.fn(async () => mappingView()) }),
+    );
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     expect(screen.queryByTestId(`drawings-upload-${SITE1}`)).toBeNull();
-    expect(screen.queryByTestId(`cad-reprocess-${F1}`)).toBeNull();
     expect(screen.queryByTestId(`drawing-withdraw-${D1}`)).toBeNull();
+    await fireEvent.press(screen.getByTestId(`drawing-mapping-${D1}`));
+    // «نتيجة القراءة» is folded under the layers, and the converter's log is never offered.
+    await fireEvent.press(await screen.findByTestId('mapping-read-toggle'));
+    expect(await screen.findByText(/تم تخطي نوع كيان غير مدعوم: HATCH/)).toBeTruthy();
+    expect(screen.queryByTestId(`cad-reprocess-${F1}`)).toBeNull();
+    expect(screen.queryByTestId(`cad-log-${F1}`)).toBeNull();
   });
 
   it('shows why a file failed, and reprocesses it', async () => {
@@ -185,8 +196,14 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     const getFile = jest.fn(async () =>
       fileDetail({ status: 'failed', errorCode: 'DXF_UNREADABLE', counts: null }),
     );
-    await setup(api({ getFile, reprocess }), true);
-    await fireEvent.press(await screen.findByTestId(`drawing-details-${D1}`));
+    await setup(
+      api({
+        getFile,
+        reprocess,
+        listFiles: jest.fn(async () => ({ items: [fileSummary({ status: 'failed' })] })),
+      }),
+      true,
+    );
     expect(await screen.findByText('تعذّرت قراءة ملف DXF')).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`cad-reprocess-${F1}`));
     await waitFor(() => expect(reprocess).toHaveBeenCalledWith(P1, F1));
@@ -197,6 +214,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       throw new ApiError('CONFLICT', 409, 'x', { reason: 'DRAWING_PUBLISHED' });
     });
     await setup(api({ withdraw }), true);
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-withdraw-${D1}`));
     await fireEvent.press(screen.getByTestId(`drawing-withdraw-yes-${D1}`));
     await waitFor(() => expect(withdraw).toHaveBeenCalledWith(P1, D1));
@@ -229,8 +247,9 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     const siteReadiness = jest.fn(async () => readiness({ needsAcknowledgement: true }));
     const drawingsApi = api();
     await setup(drawingsApi, true, jest.fn(), fakePublishApi({ siteReadiness, publish }));
-    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
-    expect(await screen.findByTestId('check-no_problems')).toBeTruthy();
+    await screen.findByTestId(`publish-${SITE1}`);
+    expect(await screen.findByTestId(`publish-summary-${SITE1}`)).toHaveTextContent(/جاهز للنشر/);
+    expect(screen.getByTestId(`publish-done-toggle-${SITE1}`)).toBeTruthy();
     expect(screen.getByTestId(`publish-yes-${SITE1}`).props.accessibilityState?.disabled).toBe(
       true,
     );
@@ -256,7 +275,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       jest.fn(),
       fakePublishApi({ siteReadiness: jest.fn(async () => readiness()), publish }),
     );
-    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
+    await screen.findByTestId(`publish-${SITE1}`);
     await fireEvent.press(await screen.findByTestId(`publish-yes-${SITE1}`));
     expect((await screen.findByTestId(`publish-message-${SITE1}`)).props.children).toMatch(/4/);
   });
@@ -274,8 +293,12 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       jest.fn(),
       fakePublishApi({ siteReadiness: jest.fn(async () => locked) }),
     );
-    await fireEvent.press(await screen.findByTestId(`drawings-checklist-${SITE1}`));
-    expect(await screen.findByText(/لا أخطاء في الرسمة \(المتبقي \W?2\W?\)/)).toBeTruthy();
+    await screen.findByTestId(`publish-${SITE1}`);
+    expect(await screen.findByText(/لسه مش جاهز للنشر/)).toBeTruthy();
+    expect(screen.getByTestId('check-no_problems')).toHaveTextContent(/فيه أخطاء في الرسمة/);
+    expect(screen.getByTestId('check-no_problems')).toHaveTextContent(/2/);
+    // The done checks are folded into one line, and no count is ever empty.
+    expect(screen.queryByText(/\(\s*\)/)).toBeNull();
     expect(screen.queryByTestId(`publish-yes-${SITE1}`)).toBeNull();
   });
 
@@ -307,6 +330,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       jest.fn(),
       publishApi,
     );
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-revision-${D1}`));
     expect(await screen.findByText(/خطوط مسار مقطوعة/)).toBeTruthy();
     expect(screen.getByText(/طول المسارات \(م\): \W?120\.500/)).toBeTruthy();
@@ -325,6 +349,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       build,
     });
     await setup(drawingsApi, true, jest.fn(), fakePublishApi(), mappingApi);
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
     expect(await screen.findByTestId('layer-ROUTE-12W')).toBeTruthy();
     // An empty layer is hidden until asked for.
@@ -383,9 +408,41 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       fakePublishApi(),
       mappingApi,
     );
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
     await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
     await fireEvent.press(await screen.findByTestId('mapping-build'));
     await waitFor(() => expect(rebuild).toHaveBeenCalledWith(P1, R1, 3));
     expect(await screen.findByText('إعادة التحميل')).toBeTruthy();
+  });
+
+  it('marks the site on step 1 with one next action, and judges nothing before a build', async () => {
+    const siteReadiness = jest.fn(async () =>
+      readiness({ siteRevisionIds: [], canPublish: false }),
+    );
+    await setup(api(), true, jest.fn(), fakePublishApi({ siteReadiness }));
+    // Site A has its General only: the next action is to upload the missing Secondary.
+    expect(await screen.findByTestId(`steps-${SITE1}-1-current`)).toBeTruthy();
+    expect(screen.getByTestId(`site-next-${SITE1}`)).toHaveTextContent(/ناقص رسمة/);
+    expect(screen.getByTestId(`drawings-upload-${SITE1}`)).toBeTruthy();
+    // The checklist is always there, and says to build first instead of empty «()» counts.
+    expect(await screen.findByTestId(`publish-not-built-${SITE1}`)).toBeTruthy();
+    expect(screen.queryByTestId('check-control_point')).toBeNull();
+    expect(screen.queryByText(/\(\s*\)/)).toBeNull();
+  });
+
+  it('the layers list has a short hint and a button that hides and shows it', async () => {
+    const mappingApi = fakeMappingApi({ getMapping: jest.fn(async () => mappingView()) });
+    await setup(api(), true, jest.fn(), fakePublishApi(), mappingApi);
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
+    await fireEvent.press(await screen.findByTestId(`drawing-mapping-${D1}`));
+    expect(await screen.findByTestId('layer-ROUTE-12W')).toBeTruthy();
+    expect(screen.getByTestId('mapping-layers-hint')).toHaveTextContent(
+      'مقترح من اسم الطبقة؛ لا يُحفظ إلا عند الضغط على حفظ',
+    );
+    expect(screen.getByTestId('step-progress')).toHaveTextContent(/خطوة 2 من 5/);
+    await fireEvent.press(screen.getByTestId('mapping-layers-toggle'));
+    expect(screen.queryByTestId('layer-ROUTE-12W')).toBeNull();
+    await fireEvent.press(screen.getByTestId('mapping-layers-toggle'));
+    expect(screen.getByTestId('layer-ROUTE-12W')).toBeTruthy();
   });
 });

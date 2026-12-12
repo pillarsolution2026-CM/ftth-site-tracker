@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAuth } from '../../auth/hooks/AuthProvider';
+import type { LastPlace } from '../../projects/model/last-place';
 import { ProjectsScreen } from '../../projects/components/ProjectsScreen';
 import type { PortalCache } from '../model/portal-cache';
 import { ContractorScreen, type PortalSource } from './ContractorScreen';
@@ -10,28 +11,19 @@ import { ContractorScreen, type PortalSource } from './ContractorScreen';
  */
 export function HomeSwitch({
   onOpenProject,
-  onReviewProject,
-  onFinanceProject,
-  onTeamProject,
-  onDrawingsProject,
-  onWorkOrderProject,
+  onContinue,
   onAdmin,
+  onSettings,
   portalApi,
   portalCache,
   refreshKey = 0,
 }: {
+  /** Opens the project page (or the map straight away when it is the user's only section). */
   onOpenProject: (projectId: string) => void;
-  /** «مراجعة الشغل» (ADR-073 step 2), offered to reviewers only. */
-  onReviewProject?: (projectId: string) => void;
-  /** «المستخلصات والحصر» (ADR-074 part 2), offered to admins and PMs only. */
-  onFinanceProject?: (projectId: string) => void;
-  /** «فريق المشروع» (ADR-074 part 3-A), offered to admins and PMs only. */
-  onTeamProject?: (projectId: string) => void;
-  onDrawingsProject?: (projectId: string) => void;
-  /** «أمر التكليف» (ADR-075), offered to admins and PMs only. */
-  onWorkOrderProject?: (projectId: string) => void;
+  onContinue?: (place: LastPlace) => void;
   /** «الإدارة» (ADR-074 part 3), platform admin only. */
   onAdmin?: () => void;
+  onSettings?: () => void;
   portalApi: PortalSource;
   portalCache: PortalCache;
   /** Changes when home comes back into view (useReturnCount): the projects are read again. */
@@ -45,12 +37,9 @@ export function HomeSwitch({
   return (
     <ProjectsScreen
       onOpen={onOpenProject}
-      onReview={onReviewProject}
-      onFinance={onFinanceProject}
-      onTeam={onTeamProject}
-      onDrawings={onDrawingsProject}
-      onWorkOrder={onWorkOrderProject}
+      onContinue={onContinue}
       onAdmin={onAdmin}
+      onSettings={onSettings}
     />
   );
 }

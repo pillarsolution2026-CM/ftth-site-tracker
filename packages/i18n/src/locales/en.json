@@ -4830,5 +4830,133 @@
     "clear": "Clear the date",
     "close": "Close",
     "empty": "Not set"
+  },
+  "mobileUx": {
+    "back": "Back",
+    "youAreHere": "You are here",
+    "stepOf": "Step {n} of {total}: {label}",
+    "thenNext": "Next: {next}",
+    "stepPill": "Step {n} of {total}",
+    "published": "Published ✓",
+    "steps": {
+      "upload": "Upload",
+      "map": "Map layers",
+      "build": "Build",
+      "review": "Review",
+      "publish": "Publish"
+    },
+    "next": {
+      "uploadFirst": "Upload this site's general and secondary drawings",
+      "uploadMissing": "A drawing is missing: {kinds}. Upload it",
+      "uploadAgain": "«{drawing}» could not be read. Upload it again",
+      "reading": "Reading «{drawing}»… about a minute",
+      "map": "Map the layers of «{drawing}»",
+      "building": "Building «{drawing}»… about a minute",
+      "review": "Review «{drawing}»",
+      "publish": "Everything is ready. Publish the site below",
+      "done": "The site is published and supervisors can see it"
+    },
+    "uploadNew": "Upload a new drawing",
+    "moreActions": "More options",
+    "lessActions": "Hide options",
+    "buildStarted": "The drawing is being built. It will be ready to review in about a minute",
+    "mappingSaved": "Mapping saved. Next step: build the drawing",
+    "mappingNextSave": "After saving, you build the drawing",
+    "mappingNextBuild": "After building, you go back to the drawings to review it",
+    "layersShow": "Show layers",
+    "layersHide": "Hide layers",
+    "layersHint": "Suggested from the layer name; saved only when you press Save",
+    "readResult": "File reading result",
+    "show": "Show",
+    "hide": "Hide",
+    "reread": "Read the file again",
+    "publish": {
+      "title": "Before publishing",
+      "noDraft": "No drawing of this site is built yet. Map the layers and build the drawing first; then this list shows what is left before publishing.",
+      "ready": "Ready to publish",
+      "notReady": "Not ready to publish · {count} left",
+      "notReadyHint": "Fix these and come back. The list updates by itself.",
+      "doneCount": "{count} items ready",
+      "publishes": "Publishing sends the site to the supervisors so they can start work.",
+      "published": "Site published. Supervisors will see it the next time they open the app",
+      "drawingNotReady": "«{drawing}» is not ready yet",
+      "drawingNotReadyFix": "Finish its steps above: map it and build it.",
+      "missing": {
+        "crs_known": "The drawing's place on the map is not set",
+        "control_point": "No reference point",
+        "no_problems": "The drawing has errors",
+        "open_items": "Open items not reviewed yet",
+        "site_drawings": "The site's drawings are incomplete",
+        "cabinets_match": "Cabinets differ between the general and secondary drawings",
+        "cabinets_other_site": "Cabinet names repeated in another site",
+        "installation": "Installation method (pulling / digging) is unclear",
+        "box_types": "Some box types have no work order item",
+        "other_drawing": "The other drawing is not ready yet"
+      },
+      "fix": {
+        "crs_known": "Open «Map layers» and set where the drawing sits on the map.",
+        "control_point": "So the drawing lands in the right place, set at least one reference point in «Map layers».",
+        "no_problems": "Fix them from the drawing's «Review».",
+        "open_items": "Review them, or confirm below that you want to publish with them.",
+        "site_drawings": "A general and at least one secondary drawing are needed, all built.",
+        "cabinets_match": "Make cabinet names and counts the same in both drawings.",
+        "cabinets_other_site": "Rename it in the drawing or in the other site.",
+        "installation": "Mark the routes in the drawing as pulling or digging.",
+        "box_types": "Add the item to the work order or correct the box type.",
+        "other_drawing": "Finish the other drawing's steps."
+      },
+      "done": {
+        "crs_known": "The drawing's place on the map is set",
+        "control_point": "Reference point set",
+        "no_problems": "No errors in the drawing",
+        "open_items": "Open items reviewed",
+        "site_drawings": "The site's drawings are complete and built",
+        "cabinets_match": "Cabinets match in both drawings",
+        "cabinets_other_site": "No repeated cabinet names",
+        "installation": "Installation method is clear",
+        "box_types": "Every box type has an item",
+        "other_drawing": "The other drawing is ready"
+      }
+    },
+    "home": {
+      "hello": "Hello {name}",
+      "projectsCount": "You have {count} projects",
+      "continue": "Continue where you left off",
+      "continueButton": "Continue",
+      "noSitesShort": "No sites"
+    },
+    "tabs": {
+      "projects": "Projects",
+      "admin": "Admin",
+      "settings": "Settings"
+    },
+    "project": {
+      "sections": "Project sections",
+      "waiting": "Waiting for you",
+      "siteNext": "Site {site}: {action}",
+      "openDrawings": "Open drawings",
+      "map": "Site map",
+      "mapHint": "Work in the street",
+      "drawings": "Drawings",
+      "drawingsHint": "Upload, prepare, publish",
+      "review": "Review work",
+      "reviewHint": "Supervisors' updates",
+      "workOrder": "Work order",
+      "workOrderHint": "Items and quantities",
+      "finance": "Certificates",
+      "financeHint": "and takeoff",
+      "team": "Team",
+      "teamHint": "Who works where"
+    },
+    "settings": {
+      "title": "Settings",
+      "appearance": "Appearance",
+      "system": "Like the phone",
+      "light": "Light",
+      "dark": "Dark",
+      "appearanceHint": "«Like the phone» turns dark by itself when the phone is dark.",
+      "account": "Account"
+    },
+    "withdraw": "Remove from the site"
   }
 }

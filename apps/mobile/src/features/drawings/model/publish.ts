@@ -33,6 +33,31 @@ export function visibleChecks(readiness: PublishReadiness): PublishCheck[] {
   );
 }
 
+/**
+ * The checklist as the phone shows it (owner, 2026-12-12): nothing is judged until a drawing of
+ * the site is built (before that every count is empty and every check would read «done»); then
+ * the drawings not ready and the checks not done, each with what to do, and the done ones apart.
+ */
+export function checklistSummary(readiness: PublishReadiness): {
+  built: boolean;
+  notReadyDrawings: PublishReadiness['drawings'];
+  missing: PublishCheck[];
+  done: PublishCheck[];
+  missingCount: number;
+} {
+  const built = readiness.siteRevisionIds.length > 0;
+  const checks = built ? visibleChecks(readiness) : [];
+  const notReadyDrawings = built ? readiness.drawings.filter((d) => d.state === 'not_ready') : [];
+  const missing = checks.filter((check) => !check.ok);
+  return {
+    built,
+    notReadyDrawings,
+    missing,
+    done: checks.filter((check) => check.ok),
+    missingCount: missing.length + notReadyDrawings.length,
+  };
+}
+
 /** The revision «نشر الموقع» sends (the server publishes its whole site), or null. */
 export const publishTarget = (readiness: PublishReadiness): string | null =>
   readiness.siteRevisionIds[0] ?? null;

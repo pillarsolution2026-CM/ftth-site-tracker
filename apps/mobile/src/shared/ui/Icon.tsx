@@ -36,7 +36,12 @@ export type IconName =
   | 'mail'
   | 'lock'
   | 'list'
-  | 'ruler';
+  | 'ruler'
+  | 'settings'
+  | 'more'
+  | 'home'
+  | 'users'
+  | 'money';
 
 const PATHS: Record<IconName, string[]> = {
   check: ['M5 12.5l4.5 4.5L19 7.5'],
@@ -102,6 +107,20 @@ const PATHS: Record<IconName, string[]> = {
   lock: ['M8 11V8a4 4 0 0 1 8 0v3'],
   list: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4.5 6h.01', 'M4.5 12h.01', 'M4.5 18h.01'],
   ruler: ['M3 17L17 3l4 4L7 21l-4-4z', 'M7 13l2 2', 'M10 10l2 2', 'M13 7l2 2'],
+  settings: [
+    'M12 3v2.5',
+    'M12 18.5V21',
+    'M3 12h2.5',
+    'M18.5 12H21',
+    'M5.6 5.6l1.8 1.8',
+    'M16.6 16.6l1.8 1.8',
+    'M5.6 18.4l1.8-1.8',
+    'M16.6 7.4l1.8-1.8',
+  ],
+  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5', 'M10 20v-5h4v5'],
+  users: ['M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5', 'M15.5 14.8c2.9.2 5.5 1.9 5.5 4.7'],
+  money: ['M3 6h18v12H3z', 'M6 9v.01', 'M18 15v.01'],
 };
 
 export function Icon({
@@ -127,6 +146,21 @@ export function Icon({
     >
       {name === 'user' ? (
         <Circle cx={12} cy={8} r={4} stroke={color} strokeWidth={strokeWidth} />
+      ) : null}
+      {name === 'settings' || name === 'money' ? (
+        <Circle
+          cx={12}
+          cy={12}
+          r={name === 'settings' ? 3.5 : 2.5}
+          stroke={color}
+          strokeWidth={strokeWidth}
+        />
+      ) : null}
+      {name === 'users' ? (
+        <>
+          <Circle cx={9} cy={8} r={3.2} stroke={color} strokeWidth={strokeWidth} />
+          <Circle cx={16.5} cy={9} r={2.5} stroke={color} strokeWidth={strokeWidth} />
+        </>
       ) : null}
       {name === 'clock' ? (
         <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={strokeWidth} />

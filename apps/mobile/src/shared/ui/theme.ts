@@ -1,8 +1,10 @@
 import { useColorScheme, type ViewStyle } from 'react-native';
 import { colors, statusTokens } from '@ftth/ui-tokens';
+import { isDarkFor } from './theme-choice';
+import { useThemeChoice } from './ThemeProvider';
 
 /**
- * The supervisor app's palette, day and night (follows the phone). Built for the field: strong
+ * The supervisor app's palette, day and night (the settings choice, or the phone). Built for the field: strong
  * contrast in sunlight, calm surfaces, one brand blue for what to do next. Status colours are
  * the shared tokens and always come with an icon or a word, never colour alone.
  */
@@ -79,6 +81,7 @@ const dark: Omit<Theme, 'dark'> = {
 };
 
 export function useTheme(): Theme {
-  const isDark = useColorScheme() === 'dark';
+  const phone = useColorScheme();
+  const isDark = isDarkFor(useThemeChoice().choice, phone);
   return { dark: isDark, ...(isDark ? dark : light) };
 }

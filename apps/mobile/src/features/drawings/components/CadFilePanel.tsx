@@ -14,6 +14,7 @@ import { ltrText } from '../../../shared/ui/ltr-text';
 /**
  * What the server read from one file (ADR-013, ADR-074 part 5-A): its status, counts, warnings,
  * the failure reason, and a reprocess for whoever may write. Asked again while it is being read.
+ * The converter's technical log is never shown in the app (owner, 2026-12-12).
  */
 export function CadFilePanel({
   projectId,
@@ -32,7 +33,6 @@ export function CadFilePanel({
   const theme = useTheme();
   const [file, setFile] = useState<CadFileDetail | null>(null);
   const [problem, setProblem] = useState<MessageKey | null>(null);
-  const [log, setLog] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -119,31 +119,13 @@ export function CadFilePanel({
           <Button
             variant="outline"
             icon="refresh"
-            label={t('cad.reprocess')}
+            label={t('mobileUx.reread')}
             busy={busy}
             onPress={() => void reprocess()}
             testID={`cad-reprocess-${cadFileId}`}
           />
         ) : null}
-        <Button
-          variant="ghost"
-          label={log === null ? t('cad.tabs.log') : t('mobileDrawings.hideLog')}
-          onPress={() =>
-            log === null
-              ? void api
-                  .fileLog(projectId, cadFileId)
-                  .then(setLog)
-                  .catch(() => setProblem('siteDrawings.loadFailed'))
-              : setLog(null)
-          }
-          testID={`cad-log-${cadFileId}`}
-        />
       </View>
-      {log !== null ? (
-        <Text style={[styles.log, { color: theme.muted, borderColor: theme.border }]}>
-          {log.trim() === '' ? t('cad.logEmpty') : log.slice(-4000)}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -152,5 +134,4 @@ const styles = StyleSheet.create({
   panel: { gap: spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   ltr: ltrText,
-  log: { fontFamily: 'monospace', fontSize: 11, borderWidth: 1, padding: spacing.sm },
 });

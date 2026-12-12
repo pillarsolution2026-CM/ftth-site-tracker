@@ -1,19 +1,17 @@
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
+import { ltr } from '@ftth/i18n';
 import { useAuth } from '../../auth/hooks/AuthProvider';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { BottomBar, type BottomBarItem } from '../../../shared/ui/BottomBar';
 import { Button } from '../../../shared/ui/Button';
 import { Card, IconBadge, Pill, SectionTitle } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
-import { LanguageSwitcher } from '../../../shared/ui/LanguageSwitcher';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
 import { homeProjects } from '../model/home-projects';
-import { mayReviewProject } from '../../review/model/review-inbox';
-import { mayUseFinance } from '../../finance/model/finance';
-import { mayManageTeam } from '../../people/model/people';
-import { mayReadDrawings } from '../../drawings/model/drawings';
-import { mayManageWorkOrder } from '../../work-orders/model/work-orders';
+import { readLastPlace, type LastPlace } from '../model/last-place';
 
 /** First letters of the name, for the round avatar. */
 function initialsOf(name: string): string {
@@ -28,159 +26,145 @@ function initialsOf(name: string): string {
 }
 
 /**
- * Home: the projects the user is assigned to, and every project for a platform admin (ADR-073);
- * opening one goes to its CAD screen.
+ * Home (owner's UX round, 2026-12-12): «كمّل من مكان ما وقفت», then one clean card per project
+ * that says what waits in it; opening a card goes to the project page. Admin and settings sit in
+ * the bar at the bottom, always in the same place.
  */
 export function ProjectsScreen({
   onOpen,
-  onReview,
-  onFinance,
-  onTeam,
-  onDrawings,
-  onWorkOrder,
+  onContinue,
   onAdmin,
+  onSettings,
 }: {
   onOpen: (projectId: string) => void;
-  /** «مراجعة الشغل» (ADR-073 step 2): shown on a project the user may review. */
-  onReview?: ((projectId: string) => void) | undefined;
-  /** «المستخلصات والحصر» (ADR-074 part 2): shown to a platform admin or the project's admin / PM. */
-  onFinance?: ((projectId: string) => void) | undefined;
-  /** «فريق المشروع» (ADR-074 part 3-A): a platform admin or the project's admin / PM. */
-  onTeam?: ((projectId: string) => void) | undefined;
-  /** «الرسومات» (ADR-074 part 5-A): whoever reads the drawings (admin, PM, QC). */
-  onDrawings?: ((projectId: string) => void) | undefined;
-  /** «أمر التكليف» (ADR-075): whoever may write work orders (platform admin, admin, PM). */
-  onWorkOrder?: ((projectId: string) => void) | undefined;
+  /** Back to the last section the user opened, if one is remembered. */
+  onContinue?: ((place: LastPlace) => void) | undefined;
   /** «الإدارة» (ADR-074 part 3): users and contractors, platform admin only. */
   onAdmin?: (() => void) | undefined;
+  onSettings?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { me, logout } = useAuth();
+  const { me } = useAuth();
   const name = me?.displayName ?? '';
   const forward = locale === 'ar' ? 'chevronBack' : 'chevronForward';
   const cards = me ? homeProjects(me) : [];
+  const [last, setLast] = useState<LastPlace | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readLastPlace().then((place) => {
+      if (live) setLast(place);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const lastProject = last ? cards.find((card) => card.projectId === last.projectId) : undefined;
+  const tabs: BottomBarItem[] = [
+    { key: 'projects', label: t('mobileUx.tabs.projects'), icon: 'home' },
+    ...(onAdmin && me?.isAdmin
+      ? [
+          {
+            key: 'admin',
+            label: t('mobileUx.tabs.admin'),
+            icon: 'lock' as const,
+            onPress: onAdmin,
+            testID: 'open-admin',
+          },
+        ]
+      : []),
+    ...(onSettings
+      ? [
+          {
+            key: 'settings',
+            label: t('mobileUx.tabs.settings'),
+            icon: 'settings' as const,
+            onPress: onSettings,
+            testID: 'open-settings',
+          },
+        ]
+      : []),
+  ];
   return (
-    <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
-      <View style={[styles.header, { backgroundColor: theme.brand }]}>
-        <View style={[styles.avatar, { backgroundColor: theme.brandContrast }]}>
-          <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
+    <View style={[styles.root, { backgroundColor: theme.canvas }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={[styles.header, { backgroundColor: theme.brand }]}>
+          <View style={[styles.avatar, { backgroundColor: theme.brandContrast }]}>
+            <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
+          </View>
+          <View style={styles.headerText}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.brandContrast }]}>
+              {t('mobileUx.home.hello', { name })}
+            </Text>
+            <Text style={{ color: theme.brandContrast, opacity: 0.85 }}>
+              {t('mobileUx.home.projectsCount', { count: ltr(cards.length) })}
+            </Text>
+          </View>
         </View>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.brandContrast }]}>
-            {t('auth.welcome', { name })}
-          </Text>
-        </View>
-      </View>
 
-      <View style={styles.body}>
-        {onAdmin && me?.isAdmin ? (
-          <Button
-            variant="secondary"
-            icon="lock"
-            label={t('admin.title')}
-            onPress={onAdmin}
-            testID="open-admin"
-          />
-        ) : null}
-        <SectionTitle>{t('field.chooseProject')}</SectionTitle>
-        {cards.length > 0 ? (
-          cards.map((membership) => (
-            <Card
-              key={`${membership.projectId}-${membership.role}`}
-              onPress={() => onOpen(membership.projectId)}
-              testID={`project-${membership.projectId}`}
-              accessibilityLabel={membership.projectName}
-            >
-              <View style={styles.projectRow}>
-                <IconBadge name="map" />
-                <View style={styles.projectText}>
-                  <Text style={[styles.projectName, { color: theme.text }]}>
-                    {membership.projectName}
-                  </Text>
-                  <Pill label={t(`roles.${membership.role}`)} tone="brand" icon="user" />
-                </View>
-                <Icon name={forward} size={22} color={theme.muted} />
-              </View>
-              {membershipHasNoSites(membership) ? (
-                <View style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
-                  <Icon name="alert" size={18} color={theme.warning} />
-                  <Text
-                    style={[styles.warningText, { color: theme.warning }]}
-                    testID={`no-sites-${membership.projectId}`}
-                  >
-                    {t('mobileSites.noSites')}
-                  </Text>
-                </View>
-              ) : null}
-              {onReview && me && mayReviewProject(me, membership.projectId) ? (
-                <Button
-                  variant="secondary"
-                  icon="checkCircle"
-                  label={t('mobileReview.open')}
-                  onPress={() => onReview(membership.projectId)}
-                  testID={`review-${membership.projectId}`}
-                />
-              ) : null}
-              {onWorkOrder && me && mayManageWorkOrder(me, membership.projectId) ? (
-                <Button
-                  variant="secondary"
-                  icon="list"
-                  label={t('workOrders.singleTitle')}
-                  onPress={() => onWorkOrder(membership.projectId)}
-                  testID={`work-order-${membership.projectId}`}
-                />
-              ) : null}
-              {onFinance && me && mayUseFinance(me, membership.projectId) ? (
-                <Button
-                  variant="secondary"
-                  icon="list"
-                  label={t('mobileFinance.open')}
-                  onPress={() => onFinance(membership.projectId)}
-                  testID={`finance-${membership.projectId}`}
-                />
-              ) : null}
-              {onDrawings && me && mayReadDrawings(me, membership.projectId) ? (
-                <Button
-                  variant="secondary"
-                  icon="layers"
-                  label={t('mobileDrawings.open')}
-                  onPress={() => onDrawings(membership.projectId)}
-                  testID={`drawings-${membership.projectId}`}
-                />
-              ) : null}
-              {onTeam && me && mayManageTeam(me, membership.projectId) ? (
-                <Button
-                  variant="secondary"
-                  icon="user"
-                  label={t('mobilePeople.teamTitle')}
-                  onPress={() => onTeam(membership.projectId)}
-                  testID={`team-${membership.projectId}`}
-                />
-              ) : null}
+        <View style={styles.body}>
+          {last && lastProject && onContinue ? (
+            <Card style={{ backgroundColor: theme.brandSoft, borderColor: theme.brand }}>
+              <Text style={{ color: theme.muted, fontWeight: '700' }}>
+                {t('mobileUx.home.continue')}
+              </Text>
+              <Text style={[styles.projectName, { color: theme.text }]}>
+                {lastProject.projectName} ‹ {t(`mobileUx.project.${last.section}`)}
+              </Text>
+              <Button
+                icon={forward}
+                label={t('mobileUx.home.continueButton')}
+                onPress={() => onContinue(last)}
+                testID="home-continue"
+              />
             </Card>
-          ))
-        ) : (
-          <Card>
-            <Text style={{ color: theme.muted }}>{t('auth.noMemberships')}</Text>
-          </Card>
-        )}
-
-        <Card style={styles.settings}>
-          <LanguageSwitcher />
-        </Card>
-        <Button
-          variant="outline"
-          icon="logout"
-          label={t('common.logout')}
-          onPress={() => void logout()}
-        />
-      </View>
-    </ScrollView>
+          ) : null}
+          <SectionTitle>{t('field.chooseProject')}</SectionTitle>
+          {cards.length > 0 ? (
+            cards.map((membership) => (
+              <Card
+                key={`${membership.projectId}-${membership.role}`}
+                onPress={() => onOpen(membership.projectId)}
+                testID={`project-${membership.projectId}`}
+                accessibilityLabel={membership.projectName}
+              >
+                <View style={styles.projectRow}>
+                  <IconBadge name="map" />
+                  <View style={styles.projectText}>
+                    <Text style={[styles.projectName, { color: theme.text }]}>
+                      {membership.projectName}
+                    </Text>
+                    <Pill label={t(`roles.${membership.role}`)} tone="brand" icon="user" />
+                  </View>
+                  <Icon name={forward} size={22} color={theme.muted} />
+                </View>
+                {membershipHasNoSites(membership) ? (
+                  <View style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
+                    <Icon name="alert" size={18} color={theme.warning} />
+                    <Text
+                      style={[styles.warningText, { color: theme.warning }]}
+                      testID={`no-sites-${membership.projectId}`}
+                    >
+                      {t('mobileSites.noSites')}
+                    </Text>
+                  </View>
+                ) : null}
+              </Card>
+            ))
+          ) : (
+            <Card>
+              <Text style={{ color: theme.muted }}>{t('auth.noMemberships')}</Text>
+            </Card>
+          )}
+        </View>
+      </ScrollView>
+      {tabs.length > 1 ? <BottomBar items={tabs} current="projects" /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { paddingBottom: spacing.xxl },
   header: {
     flexDirection: 'row',
@@ -214,5 +198,4 @@ const styles = StyleSheet.create({
     padding: spacing.sm + 2,
   },
   warningText: { flex: 1, fontWeight: '600' },
-  settings: { marginTop: spacing.sm },
 });

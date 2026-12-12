@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import { ltr, type MessageKey } from '@ftth/i18n';
@@ -14,6 +14,7 @@ import { pickFile, readPickedBytes } from '../../../shared/device/pick-file';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
+import { Notice, ScreenHeader, type Crumb } from '../../../shared/ui/ScreenHeader';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
@@ -68,6 +69,8 @@ export function MappingScreen({
   canWrite,
   api,
   device = PHONE,
+  crumbs = [],
+  readResult,
   onBack,
   onBuilt,
 }: {
@@ -82,6 +85,10 @@ export function MappingScreen({
   canWrite: boolean;
   api: MappingApi;
   device?: PlacementDevice;
+  /** «المشروع ‹ الرسومات ‹ الموقع ‹ الرسمة» at the top. */
+  crumbs?: readonly Crumb[];
+  /** What the server read from the file (counts, warnings), shown folded under the layers. */
+  readResult?: ReactNode;
   onBack: () => void;
   onBuilt: () => void;
 }) {
@@ -104,6 +111,8 @@ export function MappingScreen({
   } | null>(null);
   const [offerReload, setOfferReload] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [readOpen, setReadOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -167,12 +176,7 @@ export function MappingScreen({
   if (!view || !form || !placement || !solved) {
     return (
       <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
-        <Button
-          variant="ghost"
-          icon="chevronBack"
-          label={t('mobileFinance.back')}
-          onPress={onBack}
-        />
+        <ScreenHeader title={t('mobileUx.steps.map')} onBack={onBack} crumbs={crumbs} />
         {loadFailed ? (
           <MessageCard messageKey="siteDrawings.loadFailed" onRetry={() => void load()} />
         ) : (
@@ -359,170 +363,202 @@ export function MappingScreen({
     );
   };
 
+  const onBuildStep = savedVersion !== null && !changed;
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.canvas }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.header}>
-        <Button
-          variant="ghost"
-          icon="chevronBack"
-          label={t('mobileFinance.back')}
-          onPress={onBack}
-        />
-        <Text style={[styles.title, { color: theme.text }]}>{t('mapping.title')}</Text>
+    <View style={[styles.root, { backgroundColor: theme.canvas }]}>
+      <ScreenHeader
+        title={t(onBuildStep ? 'mobileUx.steps.build' : 'mobileUx.steps.map')}
+        onBack={onBack}
+        crumbs={crumbs}
+        step={{
+          index: onBuildStep ? 3 : 2,
+          total: 5,
+          label: t(onBuildStep ? 'mobileUx.steps.build' : 'mobileUx.steps.map'),
+          next: t(onBuildStep ? 'mobileUx.steps.review' : 'mobileUx.steps.build'),
+        }}
+      />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={[styles.ltr, { color: theme.muted }]}>
           {fileName} · {t(`drawingKind.${kind}`)}
         </Text>
-      </View>
-      {view.fileStatus !== 'processed' ? (
-        <Card>
-          <Text style={{ color: theme.warning }}>{t('mapping.notProcessed')}</Text>
-        </Card>
-      ) : null}
-      {superseded ? (
-        <Card>
-          <Text style={{ color: theme.warning }}>{t('mapping.supersededNotice')}</Text>
-        </Card>
-      ) : null}
-      {!canWrite ? (
-        <Card>
-          <Text style={{ color: theme.muted }}>{t('mapping.readOnly')}</Text>
-        </Card>
-      ) : null}
-
-      <Card>
-        <Text style={[styles.section, { color: theme.text }]}>{t('mapping.crs.title')}</Text>
-        {view.crsDetection?.suggestedEpsg ? (
-          <Text style={{ color: theme.muted }}>
-            {t('mapping.crs.suggestedEpsg')}: {ltr(view.crsDetection.suggestedEpsg)}
-          </Text>
+        {view.fileStatus !== 'processed' ? (
+          <Card>
+            <Text style={{ color: theme.warning }}>{t('mapping.notProcessed')}</Text>
+          </Card>
         ) : null}
-        <Text style={{ color: theme.muted }}>
-          {t('mapping.crs.projectEpsg')}: {ltr(view.projectEpsg)}
-        </Text>
-        {editable ? (
-          <TextField
-            label={t('mapping.crs.epsgLabel')}
-            value={form.epsg}
-            onChangeText={(epsg) => setForm({ ...form, epsg })}
-            keyboardType="number-pad"
-            ltr
-            testID="mapping-epsg"
-          />
-        ) : (
-          <Text style={{ color: theme.text }}>EPSG {ltr(form.epsg)}</Text>
-        )}
-        <Text style={{ color: theme.muted }}>{t('mapping.crs.epsgHint')}</Text>
-      </Card>
+        {superseded ? (
+          <Card>
+            <Text style={{ color: theme.warning }}>{t('mapping.supersededNotice')}</Text>
+          </Card>
+        ) : null}
+        {!canWrite ? (
+          <Card>
+            <Text style={{ color: theme.muted }}>{t('mapping.readOnly')}</Text>
+          </Card>
+        ) : null}
 
-      <Text style={[styles.section, { color: theme.text }]}>
-        {t('mapping.layers.title')} ({ltr(view.layers.length)})
-      </Text>
-      {view.mapping === null ? (
-        <Text style={{ color: theme.muted }}>{t('mapping.layers.suggestedHint')}</Text>
-      ) : null}
-      <TextField
-        label={t('mobileDrawings.searchLayer')}
-        value={search}
-        onChangeText={setSearch}
-        ltr
-      />
-      <View style={styles.row}>
-        <Switch value={showEmpty} onValueChange={setShowEmpty} testID="mapping-show-empty" />
-        <Text style={{ color: theme.text }}>{t('mobileDrawings.showEmptyLayers')}</Text>
-      </View>
-      {layers.length === 0 ? (
-        <Text style={{ color: theme.muted }}>{t('mapping.layers.none')}</Text>
-      ) : null}
-      {layers.slice(0, shown).map(layerCard)}
-      {layers.length > shown ? (
+        <Card>
+          <Text style={[styles.section, { color: theme.text }]}>{t('mapping.crs.title')}</Text>
+          {view.crsDetection?.suggestedEpsg ? (
+            <Text style={{ color: theme.muted }}>
+              {t('mapping.crs.suggestedEpsg')}: {ltr(view.crsDetection.suggestedEpsg)}
+            </Text>
+          ) : null}
+          <Text style={{ color: theme.muted }}>
+            {t('mapping.crs.projectEpsg')}: {ltr(view.projectEpsg)}
+          </Text>
+          {editable ? (
+            <TextField
+              label={t('mapping.crs.epsgLabel')}
+              value={form.epsg}
+              onChangeText={(epsg) => setForm({ ...form, epsg })}
+              keyboardType="number-pad"
+              ltr
+              testID="mapping-epsg"
+            />
+          ) : (
+            <Text style={{ color: theme.text }}>EPSG {ltr(form.epsg)}</Text>
+          )}
+          <Text style={{ color: theme.muted }}>{t('mapping.crs.epsgHint')}</Text>
+        </Card>
+
+        <View style={styles.row}>
+          <Text style={[styles.section, styles.grow, { color: theme.text }]}>
+            {t('mapping.layers.title')} ({ltr(view.layers.length)})
+          </Text>
+        </View>
         <Button
           variant="outline"
-          label={t('mobilePeople.showMore', { count: ltr(layers.length - shown) })}
-          onPress={() => setShown(shown + PAGE)}
+          icon={layersOpen ? 'minus' : 'chevronDown'}
+          label={layersOpen ? t('mobileUx.layersHide') : t('mobileUx.layersShow')}
+          onPress={() => setLayersOpen((value) => !value)}
+          testID="mapping-layers-toggle"
         />
-      ) : null}
-      {view.mapping !== null && view.mapping.rules.some((rule) => rule.source !== 'layer') ? (
-        <Text style={{ color: theme.muted }}>{t('mobileDrawings.otherRulesKept')}</Text>
-      ) : null}
-
-      <PlacementSection
-        form={placement}
-        onChange={setPlacement}
-        drawing={drawing}
-        solved={solved}
-        projectEpsg={view.projectEpsg}
-        editable={editable}
-        isSecondary={kind === 'secondary'}
-        suggestedRedBelt={
-          view.mapping === null && view.crsDetection?.suggestedSourceCrs === 'egypt_red_belt'
-        }
-        loadCabinets={() => api.generalCabinets(projectId, cadFileId)}
-        device={device}
-      />
-
-      {editable ? (
-        <Card>
-          {!check.ok ? (
-            <Text style={{ color: theme.danger }} testID="mapping-invalid">
-              {t(check.key, check.params)}
+        {layersOpen ? (
+          <>
+            <Text style={{ color: theme.muted }} testID="mapping-layers-hint">
+              {t('mobileUx.layersHint')}
             </Text>
-          ) : null}
-          {message ? (
-            <Text style={{ color: theme.danger, fontWeight: '700' }} testID="mapping-message">
-              {t(message.key, message.params)}
-            </Text>
-          ) : null}
-          {offerReload ? (
-            <Button
-              variant="outline"
-              icon="refresh"
-              label={t('mapping.error.reload')}
-              onPress={() => void load()}
+            <TextField
+              label={t('mobileDrawings.searchLayer')}
+              value={search}
+              onChangeText={setSearch}
+              ltr
             />
-          ) : null}
-          {saved !== null && !changed ? (
-            <Text style={{ color: theme.success }}>
-              {t('mapping.saved', { version: ltr(saved) })}
+            <View style={styles.row}>
+              <Switch value={showEmpty} onValueChange={setShowEmpty} testID="mapping-show-empty" />
+              <Text style={{ color: theme.text }}>{t('mobileDrawings.showEmptyLayers')}</Text>
+            </View>
+            {layers.length === 0 ? (
+              <Text style={{ color: theme.muted }}>{t('mapping.layers.none')}</Text>
+            ) : null}
+            {layers.slice(0, shown).map(layerCard)}
+            {layers.length > shown ? (
+              <Button
+                variant="outline"
+                label={t('mobilePeople.showMore', { count: ltr(layers.length - shown) })}
+                onPress={() => setShown(shown + PAGE)}
+              />
+            ) : null}
+          </>
+        ) : null}
+        {readResult ? (
+          <Card testID="mapping-read-result">
+            <View style={styles.row}>
+              <Text style={[styles.name, styles.grow, { color: theme.text }]}>
+                {t('mobileUx.readResult')}
+              </Text>
+              <Button
+                variant="ghost"
+                icon={readOpen ? 'minus' : 'chevronDown'}
+                label={readOpen ? t('mobileUx.hide') : t('mobileUx.show')}
+                onPress={() => setReadOpen((value) => !value)}
+                testID="mapping-read-toggle"
+              />
+            </View>
+            {readOpen ? readResult : null}
+          </Card>
+        ) : null}
+        {view.mapping !== null && view.mapping.rules.some((rule) => rule.source !== 'layer') ? (
+          <Text style={{ color: theme.muted }}>{t('mobileDrawings.otherRulesKept')}</Text>
+        ) : null}
+
+        <PlacementSection
+          form={placement}
+          onChange={setPlacement}
+          drawing={drawing}
+          solved={solved}
+          projectEpsg={view.projectEpsg}
+          editable={editable}
+          isSecondary={kind === 'secondary'}
+          suggestedRedBelt={
+            view.mapping === null && view.crsDetection?.suggestedSourceCrs === 'egypt_red_belt'
+          }
+          loadCabinets={() => api.generalCabinets(projectId, cadFileId)}
+          device={device}
+        />
+
+        {editable ? (
+          <Card>
+            {!check.ok ? (
+              <Text style={{ color: theme.danger }} testID="mapping-invalid">
+                {t(check.key, check.params)}
+              </Text>
+            ) : null}
+            {message ? (
+              <Text style={{ color: theme.danger, fontWeight: '700' }} testID="mapping-message">
+                {t(message.key, message.params)}
+              </Text>
+            ) : null}
+            {offerReload ? (
+              <Button
+                variant="outline"
+                icon="refresh"
+                label={t('mapping.error.reload')}
+                onPress={() => void load()}
+              />
+            ) : null}
+            {saved !== null && !changed ? (
+              <Notice text={t('mobileUx.mappingSaved')} testID="mapping-saved" />
+            ) : null}
+            <Text style={{ color: theme.muted }} testID="mapping-next-hint">
+              {onBuildStep ? t('mobileUx.mappingNextBuild') : t('mobileUx.mappingNextSave')}
             </Text>
-          ) : null}
-          <Button
-            icon="check"
-            label={busy === 'save' ? t('mapping.saving') : t('mapping.save')}
-            busy={busy === 'save'}
-            disabled={!check.ok || (!changed && savedVersion !== null) || busy !== null}
-            onPress={() => void save()}
-            testID="mapping-save"
-          />
-          {savedVersion === null ? (
-            <Text style={{ color: theme.muted }}>{t('mapping.noSavedMapping')}</Text>
-          ) : changed ? (
-            <Text style={{ color: theme.muted }}>{t('mapping.unsaved')}</Text>
-          ) : null}
-          <Button
-            variant="secondary"
-            icon="layers"
-            label={
-              busy === 'build'
-                ? t('mapping.building')
-                : draftRevisionId
-                  ? t('mobileDrawings.rebuild')
-                  : t('mapping.build')
-            }
-            busy={busy === 'build'}
-            disabled={savedVersion === null || changed || busy !== null}
-            onPress={() => void build()}
-            testID="mapping-build"
-          />
-          {draftRevisionId ? (
-            <Text style={{ color: theme.muted }}>{t('mobileDrawings.rebuildHint')}</Text>
-          ) : null}
-        </Card>
-      ) : null}
-    </ScrollView>
+            <Button
+              icon="check"
+              label={busy === 'save' ? t('mapping.saving') : t('mapping.save')}
+              busy={busy === 'save'}
+              disabled={!check.ok || (!changed && savedVersion !== null) || busy !== null}
+              onPress={() => void save()}
+              testID="mapping-save"
+            />
+            {savedVersion === null ? (
+              <Text style={{ color: theme.muted }}>{t('mapping.noSavedMapping')}</Text>
+            ) : changed ? (
+              <Text style={{ color: theme.muted }}>{t('mapping.unsaved')}</Text>
+            ) : null}
+            <Button
+              variant="secondary"
+              icon="layers"
+              label={
+                busy === 'build'
+                  ? t('mapping.building')
+                  : draftRevisionId
+                    ? t('mobileDrawings.rebuild')
+                    : t('mapping.build')
+              }
+              busy={busy === 'build'}
+              disabled={savedVersion === null || changed || busy !== null}
+              onPress={() => void build()}
+              testID="mapping-build"
+            />
+            {draftRevisionId ? (
+              <Text style={{ color: theme.muted }}>{t('mobileDrawings.rebuildHint')}</Text>
+            ) : null}
+          </Card>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -530,9 +566,9 @@ const signature = (form: MappingForm, placement: PlacementForm) =>
   `${formSignature(form)}|${placementSignature(placement)}`;
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  header: { gap: spacing.xs },
-  title: { fontSize: typography.size.xl, fontWeight: '800' },
+  grow: { flex: 1, minWidth: 0 },
   section: { fontSize: typography.size.lg, fontWeight: '800' },
   name: { fontSize: typography.size.md, fontWeight: '800', flexShrink: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },

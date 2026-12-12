@@ -6,8 +6,10 @@ export default function AppLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="settings" />
       {/* A contractor account (ADR-053) never reaches projects, drawings, updates or sync. */}
       <Stack.Protected guard={!me?.contractor}>
+        <Stack.Screen name="overview/[projectId]" />
         <Stack.Screen name="project/[projectId]" />
         <Stack.Screen name="finance/[projectId]" />
         <Stack.Screen name="team/[projectId]" />

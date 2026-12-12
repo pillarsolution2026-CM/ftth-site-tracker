@@ -6,6 +6,7 @@ import { createDrawingsApi } from '../../../src/features/drawings/api/drawings-a
 import { createMappingApi } from '../../../src/features/drawings/api/mapping-api';
 import { createPublishApi } from '../../../src/features/drawings/api/publish-api';
 import { DrawingsScreen } from '../../../src/features/drawings/components/DrawingsScreen';
+import { projectNameOf } from '../../../src/features/projects/model/project-sections';
 import { mayWriteDrawings } from '../../../src/features/drawings/model/drawings';
 
 /**
@@ -26,6 +27,7 @@ export default function Drawings() {
       api={api}
       publishApi={publishApi}
       mappingApi={mappingApi}
+      projectName={projectNameOf(me, projectId)}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

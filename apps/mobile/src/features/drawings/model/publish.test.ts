@@ -1,5 +1,6 @@
 import { ApiError } from '../../auth/api/api-client';
 import {
+  checklistSummary,
   isBuilding,
   mayDiscard,
   mayPublish,
@@ -69,5 +70,28 @@ describe('publish model (ADR-074 part 5-B)', () => {
       'errors.FORBIDDEN',
     );
     expect(revisionErrorMessage(new Error('x'), t as never).key).toBe('errors.INTERNAL');
+  });
+});
+
+describe('checklistSummary', () => {
+  it('judges nothing before a drawing of the site is built (no empty counts, no false ✓)', () => {
+    const summary = checklistSummary(readiness({ siteRevisionIds: [], canPublish: false }));
+    expect(summary).toMatchObject({ built: false, missing: [], done: [], missingCount: 0 });
+  });
+
+  it('lists only what is missing, with the done checks apart', () => {
+    const r = readiness({
+      canPublish: false,
+      checks: readiness().checks.map((c) =>
+        c.key === 'no_problems' ? { ...c, ok: false, count: 3 } : c,
+      ),
+      drawings: readiness().drawings.map((d) => ({ ...d, state: 'not_ready' as const })),
+    });
+    const summary = checklistSummary(r);
+    expect(summary.missing.map((c) => c.key)).toEqual(['no_problems']);
+    expect(summary.missing[0]?.count).toBe(3);
+    expect(summary.notReadyDrawings).toHaveLength(1);
+    expect(summary.missingCount).toBe(2);
+    expect(summary.done.length).toBe(r.checks.length - 1);
   });
 });

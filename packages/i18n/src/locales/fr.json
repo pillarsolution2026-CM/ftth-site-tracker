@@ -4830,5 +4830,133 @@
     "clear": "Effacer la date",
     "close": "Fermer",
     "empty": "Non définie"
+  },
+  "mobileUx": {
+    "back": "Retour",
+    "youAreHere": "Vous êtes ici",
+    "stepOf": "Étape {n} sur {total} : {label}",
+    "thenNext": "Ensuite : {next}",
+    "stepPill": "Étape {n} sur {total}",
+    "published": "Publié ✓",
+    "steps": {
+      "upload": "Importer",
+      "map": "Calques",
+      "build": "Construire",
+      "review": "Vérifier",
+      "publish": "Publier"
+    },
+    "next": {
+      "uploadFirst": "Importez les plans général et secondaire de ce site",
+      "uploadMissing": "Un plan manque : {kinds}. Importez-le",
+      "uploadAgain": "«{drawing}» n'a pas pu être lu. Importez-le à nouveau",
+      "reading": "Lecture de «{drawing}»… environ une minute",
+      "map": "Associez les calques de «{drawing}»",
+      "building": "Construction de «{drawing}»… environ une minute",
+      "review": "Vérifiez «{drawing}»",
+      "publish": "Tout est prêt. Publiez le site ci-dessous",
+      "done": "Le site est publié et visible par les superviseurs"
+    },
+    "uploadNew": "Importer un nouveau plan",
+    "moreActions": "Plus d'options",
+    "lessActions": "Masquer les options",
+    "buildStarted": "Le plan est en construction. Il sera prêt à vérifier dans une minute environ",
+    "mappingSaved": "Association enregistrée. Étape suivante : construire le plan",
+    "mappingNextSave": "Après l'enregistrement, vous construisez le plan",
+    "mappingNextBuild": "Après la construction, vous revenez aux plans pour le vérifier",
+    "layersShow": "Afficher les calques",
+    "layersHide": "Masquer les calques",
+    "layersHint": "Suggéré d'après le nom du calque ; enregistré seulement en appuyant sur Enregistrer",
+    "readResult": "Résultat de la lecture du fichier",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "reread": "Relire le fichier",
+    "publish": {
+      "title": "Avant la publication",
+      "noDraft": "Aucun plan de ce site n'est encore construit. Associez les calques et construisez le plan ; ensuite cette liste indique ce qui manque.",
+      "ready": "Prêt à publier",
+      "notReady": "Pas encore prêt · {count} restant(s)",
+      "notReadyHint": "Corrigez ces points puis revenez. La liste se met à jour toute seule.",
+      "doneCount": "{count} points prêts",
+      "publishes": "La publication envoie le site aux superviseurs pour qu'ils commencent.",
+      "published": "Site publié. Les superviseurs le verront à la prochaine ouverture de l'application",
+      "drawingNotReady": "«{drawing}» n'est pas encore prêt",
+      "drawingNotReadyFix": "Terminez ses étapes ci-dessus : calques puis construction.",
+      "missing": {
+        "crs_known": "L'emplacement du plan sur la carte n'est pas défini",
+        "control_point": "Aucun point de référence",
+        "no_problems": "Le plan contient des erreurs",
+        "open_items": "Des points ouverts ne sont pas vérifiés",
+        "site_drawings": "Les plans du site sont incomplets",
+        "cabinets_match": "Les armoires diffèrent entre le plan général et le secondaire",
+        "cabinets_other_site": "Des noms d'armoires existent dans un autre site",
+        "installation": "Le mode de pose (tirage / tranchée) n'est pas clair",
+        "box_types": "Des types de boîtes n'ont pas d'article dans l'ordre de travail",
+        "other_drawing": "L'autre plan n'est pas encore prêt"
+      },
+      "fix": {
+        "crs_known": "Ouvrez «Calques» et placez le plan sur la carte.",
+        "control_point": "Pour placer le plan au bon endroit, définissez au moins un point de référence dans «Calques».",
+        "no_problems": "Corrigez-les depuis «Vérifier».",
+        "open_items": "Vérifiez-les, ou confirmez ci-dessous que vous publiez avec.",
+        "site_drawings": "Il faut un plan général et au moins un secondaire, tous construits.",
+        "cabinets_match": "Mettez les mêmes noms et nombres d'armoires dans les deux plans.",
+        "cabinets_other_site": "Renommez-la dans le plan ou dans l'autre site.",
+        "installation": "Indiquez dans le plan les tracés en tirage ou en tranchée.",
+        "box_types": "Ajoutez l'article à l'ordre de travail ou corrigez le type de boîte.",
+        "other_drawing": "Terminez les étapes de l'autre plan."
+      },
+      "done": {
+        "crs_known": "L'emplacement du plan est défini",
+        "control_point": "Point de référence défini",
+        "no_problems": "Aucune erreur dans le plan",
+        "open_items": "Points ouverts vérifiés",
+        "site_drawings": "Les plans du site sont complets et construits",
+        "cabinets_match": "Les armoires correspondent",
+        "cabinets_other_site": "Aucun nom d'armoire répété",
+        "installation": "Le mode de pose est clair",
+        "box_types": "Chaque type de boîte a un article",
+        "other_drawing": "L'autre plan est prêt"
+      }
+    },
+    "home": {
+      "hello": "Bonjour {name}",
+      "projectsCount": "Vous avez {count} projets",
+      "continue": "Reprendre là où vous étiez",
+      "continueButton": "Reprendre",
+      "noSitesShort": "Aucun site"
+    },
+    "tabs": {
+      "projects": "Projets",
+      "admin": "Administration",
+      "settings": "Paramètres"
+    },
+    "project": {
+      "sections": "Sections du projet",
+      "waiting": "En attente de vous",
+      "siteNext": "Site {site} : {action}",
+      "openDrawings": "Ouvrir les plans",
+      "map": "Carte du site",
+      "mapHint": "Travaux sur le terrain",
+      "drawings": "Plans",
+      "drawingsHint": "Importer, préparer, publier",
+      "review": "Vérifier les travaux",
+      "reviewHint": "Mises à jour des superviseurs",
+      "workOrder": "Ordre de travail",
+      "workOrderHint": "Articles et quantités",
+      "finance": "Décomptes",
+      "financeHint": "et métrés",
+      "team": "Équipe",
+      "teamHint": "Qui travaille où"
+    },
+    "settings": {
+      "title": "Paramètres",
+      "appearance": "Apparence",
+      "system": "Comme le téléphone",
+      "light": "Clair",
+      "dark": "Sombre",
+      "appearanceHint": "«Comme le téléphone» passe en sombre tout seul si le téléphone l'est.",
+      "account": "Compte"
+    },
+    "withdraw": "Retirer du site"
   }
 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
-import { spacing } from '@ftth/ui-tokens';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { spacing, typography } from '@ftth/ui-tokens';
 import { ltr } from '@ftth/i18n';
-import type { PublishReadiness } from '@ftth/shared';
+import type { PublishCheck, PublishReadiness } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
@@ -12,8 +12,8 @@ import {
   installationIssueMessage,
   mayPublish,
   publishTarget,
+  checklistSummary,
   revisionErrorMessage,
-  visibleChecks,
   type Message,
 } from '../model/publish';
 import { ltrText } from '../../../shared/ui/ltr-text';
@@ -29,6 +29,7 @@ export function SitePublishPanel({
   canPublish,
   api,
   reloadKey,
+  onReady,
   onPublished,
 }: {
   projectId: string;
@@ -38,6 +39,8 @@ export function SitePublishPanel({
   api: PublishApi;
   /** Changes when the drawings change, so the checklist is read again. */
   reloadKey: number;
+  /** Told whether the site may be published, so the step tracker moves to «نشر». */
+  onReady?: (ready: boolean) => void;
   onPublished: () => void;
 }) {
   const { t } = useI18n();
@@ -48,6 +51,7 @@ export function SitePublishPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [done, setDone] = useState(false);
+  const [showDone, setShowDone] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +65,10 @@ export function SitePublishPanel({
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
+
+  useEffect(() => {
+    if (readiness) onReady?.(readiness.canPublish && readiness.siteRevisionIds.length > 0);
+  }, [readiness, onReady]);
 
   const publish = async () => {
     if (!readiness) return;
@@ -95,99 +103,166 @@ export function SitePublishPanel({
   const boxTypes = readiness.drawings.find((d) => d.boxTypes && !d.boxTypes.ok)?.boxTypes;
   const cabinets = readiness.cabinets;
 
-  return (
-    <View style={[styles.panel, { borderColor: theme.border }]} testID={`publish-${siteId}`}>
-      <Text style={{ color: theme.text, fontWeight: '800' }}>{t('design.publish.title')}</Text>
-      {readiness.drawings.length > 0 ? (
-        <View style={styles.panel}>
-          <Text style={{ color: theme.text, fontWeight: '700' }}>
-            {t('siteDrawings.publish.drawings')}
+  const summary = checklistSummary(readiness);
+  const drawingName = (drawing: PublishReadiness['drawings'][number]) =>
+    drawing.drawingKind === 'general'
+      ? t('siteDrawings.label.general')
+      : t('siteDrawings.label.secondary', { n: ltr(drawing.ordinal) });
+
+  const details = (check: PublishCheck) => (
+    <>
+      {check.key === 'installation' && installation
+        ? installation.issues.map((issue, index) => {
+            const m = installationIssueMessage(issue);
+            return (
+              <Text key={`${issue.code}-${String(index)}`} style={{ color: theme.muted }}>
+                • {t(m.key, m.params)}
+              </Text>
+            );
+          })
+        : null}
+      {check.key === 'box_types' && boxTypes
+        ? boxTypes.issues.map((issue, index) => {
+            const m = boxTypeIssueMessage(issue);
+            return (
+              <Text key={`${issue.code}-${String(index)}`} style={{ color: theme.muted }}>
+                • {t(m.key, m.params)}
+              </Text>
+            );
+          })
+        : null}
+      {check.key === 'cabinets_match' && cabinets ? (
+        <View>
+          <Text style={{ color: theme.muted }}>
+            {t('siteDrawings.cabinets.counts', {
+              general: ltr(cabinets.general.count),
+              secondary: ltr(cabinets.secondaries.reduce((sum, s) => sum + s.side.count, 0)),
+            })}
           </Text>
-          {readiness.drawings.map((drawing) => (
-            <Text
-              key={drawing.drawingId}
-              style={{ color: drawing.state === 'not_ready' ? theme.danger : theme.text }}
-            >
-              {drawing.state === 'not_ready' ? '❌' : drawing.state === 'draft' ? '✎' : '✓'}{' '}
-              {drawing.drawingKind === 'general'
-                ? t('siteDrawings.label.general')
-                : t('siteDrawings.label.secondary', { n: ltr(drawing.ordinal) })}
-              {' · '}
-              {t(`siteDrawings.publish.drawingState.${drawing.state}`)}
-            </Text>
-          ))}
+          {(
+            [
+              ['onlyGeneral', cabinets.missingInSecondaries],
+              ['onlySecondary', cabinets.missingInGeneral],
+              ['inSeveral', cabinets.inSeveralSecondaries],
+            ] as const
+          ).map(([key, list]) =>
+            list.length > 0 ? (
+              <Text key={key} style={[styles.ltrList, { color: theme.muted }]}>
+                {t(`siteDrawings.cabinets.${key}`)}: {list.join(', ')}
+              </Text>
+            ) : null,
+          )}
         </View>
       ) : null}
-      {visibleChecks(readiness).map((check) => (
-        <View key={check.key} style={styles.check} testID={`check-${check.key}`}>
-          <Text style={{ color: check.ok ? theme.success : theme.danger }}>
-            {check.ok ? '✅' : '❌'}{' '}
-            {t(`design.publish.checks.${check.key}`, {
-              count: check.count === null ? '' : ltr(check.count),
-            })}{' '}
-            ({check.ok ? t('design.publish.done') : t('design.publish.notDone')})
-          </Text>
-          {check.key === 'installation' && !check.ok && installation
-            ? installation.issues.map((issue, index) => {
-                const m = installationIssueMessage(issue);
-                return (
-                  <Text key={`${issue.code}-${String(index)}`} style={{ color: theme.muted }}>
-                    ⚠ {t(m.key, m.params)}
-                  </Text>
-                );
-              })
-            : null}
-          {check.key === 'box_types' && !check.ok && boxTypes
-            ? boxTypes.issues.map((issue, index) => {
-                const m = boxTypeIssueMessage(issue);
-                return (
-                  <Text key={`${issue.code}-${String(index)}`} style={{ color: theme.muted }}>
-                    ⚠ {t(m.key, m.params)}
-                  </Text>
-                );
-              })
-            : null}
-          {check.key === 'cabinets_match' && !check.ok && cabinets ? (
-            <View>
-              <Text style={{ color: theme.muted }}>
-                {t('siteDrawings.cabinets.counts', {
-                  general: ltr(cabinets.general.count),
-                  secondary: ltr(cabinets.secondaries.reduce((sum, s) => sum + s.side.count, 0)),
-                })}
+      {check.key === 'cabinets_other_site'
+        ? readiness.cabinetsInOtherSites.map((cabinet) => (
+            <Text key={`${cabinet.name}-${cabinet.otherSiteId}`} style={{ color: theme.muted }}>
+              {t('siteDrawings.cabinets.otherSite', {
+                name: ltr(cabinet.name),
+                site: cabinet.otherSiteName,
+              })}
+            </Text>
+          ))
+        : null}
+    </>
+  );
+
+  const ready = summary.built && readiness.canPublish;
+  return (
+    <View style={[styles.panel, { borderColor: theme.border }]} testID={`publish-${siteId}`}>
+      <Text style={[styles.title, { color: theme.text }]}>{t('mobileUx.publish.title')}</Text>
+      {!summary.built ? (
+        <Text style={{ color: theme.muted }} testID={`publish-not-built-${siteId}`}>
+          {t('mobileUx.publish.noDraft')}
+        </Text>
+      ) : (
+        <>
+          <View
+            style={[
+              styles.summary,
+              { backgroundColor: ready ? theme.successSoft : theme.dangerSoft },
+            ]}
+            testID={`publish-summary-${siteId}`}
+          >
+            <Text style={{ color: ready ? theme.success : theme.danger, fontWeight: '800' }}>
+              {ready
+                ? `✓ ${t('mobileUx.publish.ready')}`
+                : t('mobileUx.publish.notReady', { count: ltr(Math.max(summary.missingCount, 1)) })}
+            </Text>
+            {!ready ? (
+              <Text style={{ color: theme.muted }}>{t('mobileUx.publish.notReadyHint')}</Text>
+            ) : null}
+          </View>
+          {summary.notReadyDrawings.map((drawing, index) => (
+            <View
+              key={drawing.drawingId}
+              style={[styles.item, { borderColor: theme.border }]}
+              testID={`missing-drawing-${drawing.drawingId}`}
+            >
+              <Text style={[styles.itemTitle, { color: theme.text }]}>
+                {ltr(index + 1)}.{' '}
+                {t('mobileUx.publish.drawingNotReady', { drawing: drawingName(drawing) })}
               </Text>
-              {(
-                [
-                  ['onlyGeneral', cabinets.missingInSecondaries],
-                  ['onlySecondary', cabinets.missingInGeneral],
-                  ['inSeveral', cabinets.inSeveralSecondaries],
-                ] as const
-              ).map(([key, list]) =>
-                list.length > 0 ? (
-                  <Text key={key} style={[styles.ltrList, { color: theme.muted }]}>
-                    {t(`siteDrawings.cabinets.${key}`)}: {list.join(', ')}
-                  </Text>
-                ) : null,
-              )}
+              <Text style={{ color: theme.muted }}>{t('mobileUx.publish.drawingNotReadyFix')}</Text>
             </View>
+          ))}
+          {summary.missing.map((check, index) => (
+            <View
+              key={check.key}
+              style={[styles.item, { borderColor: theme.border }]}
+              testID={`check-${check.key}`}
+            >
+              <View style={styles.row}>
+                <Text style={[styles.itemTitle, { color: theme.text, flex: 1 }]}>
+                  {ltr(summary.notReadyDrawings.length + index + 1)}.{' '}
+                  {t(`mobileUx.publish.missing.${check.key}`)}
+                </Text>
+                {check.count !== null && check.count > 0 ? (
+                  <Text
+                    style={[
+                      styles.count,
+                      { color: theme.danger, backgroundColor: theme.dangerSoft },
+                    ]}
+                  >
+                    {ltr(check.count)}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={{ color: theme.muted }}>{t(`mobileUx.publish.fix.${check.key}`)}</Text>
+              {details(check)}
+            </View>
+          ))}
+          {summary.done.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showDone }}
+              onPress={() => setShowDone((value) => !value)}
+              style={styles.row}
+              testID={`publish-done-toggle-${siteId}`}
+            >
+              <Text style={{ color: theme.success, fontWeight: '800', flex: 1 }}>
+                ✓ {t('mobileUx.publish.doneCount', { count: ltr(summary.done.length) })}
+              </Text>
+              <Text style={{ color: theme.dark ? theme.text : theme.brand, fontWeight: '700' }}>
+                {showDone ? t('mobileUx.hide') : t('mobileUx.show')}
+              </Text>
+            </Pressable>
           ) : null}
-          {check.key === 'cabinets_other_site' && !check.ok
-            ? readiness.cabinetsInOtherSites.map((cabinet) => (
-                <Text key={`${cabinet.name}-${cabinet.otherSiteId}`} style={{ color: theme.muted }}>
-                  {t('siteDrawings.cabinets.otherSite', {
-                    name: ltr(cabinet.name),
-                    site: cabinet.otherSiteName,
-                  })}
+          {showDone
+            ? summary.done.map((check) => (
+                <Text key={check.key} style={{ color: theme.muted }} testID={`done-${check.key}`}>
+                  ✓ {t(`mobileUx.publish.done.${check.key}`)}
                 </Text>
               ))
             : null}
-        </View>
-      ))}
-      {readiness.warningCount > 0 ? (
-        <Text style={{ color: theme.warning }}>
-          ⚠ {t('design.publish.warnings', { count: ltr(readiness.warningCount) })}
-        </Text>
-      ) : null}
-      {canPublish && readiness.needsAcknowledgement ? (
+          {readiness.warningCount > 0 ? (
+            <Text style={{ color: theme.warning }}>
+              ⚠ {t('design.publish.warnings', { count: ltr(readiness.warningCount) })}
+            </Text>
+          ) : null}
+        </>
+      )}
+      {canPublish && summary.built && readiness.needsAcknowledgement ? (
         <View style={styles.panel}>
           <Text style={{ color: theme.text }}>{t('design.publish.openItemsText')}</Text>
           <View style={styles.row}>
@@ -202,16 +277,6 @@ export function SitePublishPanel({
           </View>
         </View>
       ) : null}
-      {readiness.siteRevisionIds.length === 0 ? (
-        <Text style={{ color: theme.muted }}>{t('siteDrawings.publish.noDraft')}</Text>
-      ) : (
-        <Text style={{ color: theme.text, fontWeight: '700' }}>
-          {t('siteDrawings.publish.note')}
-        </Text>
-      )}
-      {!readiness.canPublish && readiness.siteRevisionIds.length > 0 ? (
-        <Text style={{ color: theme.muted }}>{t('design.publish.lockedHint')}</Text>
-      ) : null}
       {message ? (
         <Text
           style={{ color: theme.danger, fontWeight: '700' }}
@@ -221,27 +286,34 @@ export function SitePublishPanel({
         </Text>
       ) : null}
       {done ? (
-        <Text style={{ color: theme.success, fontWeight: '700' }}>
-          {t('mobileDrawings.published')}
+        <Text style={{ color: theme.success, fontWeight: '700' }} testID={`published-${siteId}`}>
+          ✓ {t('mobileUx.publish.published')}
         </Text>
       ) : null}
-      {canPublish ? (
-        <Button
-          icon="upload"
-          label={busy ? t('siteDrawings.publish.busy') : t('siteDrawings.publish.button')}
-          busy={busy}
-          disabled={!mayPublish(readiness, acknowledged)}
-          onPress={() => void publish()}
-          testID={`publish-yes-${siteId}`}
-        />
+      {canPublish && summary.built ? (
+        <>
+          <Text style={{ color: theme.muted }}>{t('mobileUx.publish.publishes')}</Text>
+          <Button
+            icon="upload"
+            label={busy ? t('siteDrawings.publish.busy') : t('siteDrawings.publish.button')}
+            busy={busy}
+            disabled={!mayPublish(readiness, acknowledged)}
+            onPress={() => void publish()}
+            testID={`publish-yes-${siteId}`}
+          />
+        </>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: spacing.xs },
-  check: { gap: 2 },
+  panel: { gap: spacing.sm, paddingTop: spacing.sm },
+  title: { fontSize: typography.size.md, fontWeight: '800' },
+  summary: { borderRadius: 12, padding: spacing.md, gap: 2 },
+  item: { gap: 2, borderTopWidth: 1, paddingTop: spacing.sm },
+  itemTitle: { fontWeight: '800' },
+  count: { fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ltrList: ltrText,
 });

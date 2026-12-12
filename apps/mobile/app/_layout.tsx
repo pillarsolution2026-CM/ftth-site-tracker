@@ -10,6 +10,7 @@ import {
 import { AuthProvider, useAuth } from '../src/features/auth/hooks/AuthProvider';
 import { I18nProvider } from '../src/shared/i18n/I18nProvider';
 import { useTheme } from '../src/shared/ui/theme';
+import { ThemeProvider } from '../src/shared/ui/ThemeProvider';
 
 function Routes() {
   const { status } = useAuth();
@@ -37,16 +38,18 @@ function Routes() {
 
 export default function RootLayout() {
   return (
-    <I18nProvider>
-      <AuthProvider
-        api={authApi}
-        onSignedOut={clearPortalCache}
-        offlineMe={offlineProfile}
-        rememberMe={rememberProfile}
-      >
-        <StatusBar style="auto" />
-        <Routes />
-      </AuthProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <AuthProvider
+          api={authApi}
+          onSignedOut={clearPortalCache}
+          offlineMe={offlineProfile}
+          rememberMe={rememberProfile}
+        >
+          <StatusBar style="auto" />
+          <Routes />
+        </AuthProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
