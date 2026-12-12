@@ -19,6 +19,7 @@ import { DRAFT_LABEL, placementPreview, type DrawingExtents } from '../model/pla
 import { CrsPanel } from './crs-panel';
 import type { DrawingGeometryState } from '../hooks/use-drawing-geometry';
 import { MappingStep } from './mapping-step';
+import { MappingStepper } from './mapping-stepper';
 import { PlacementMap } from './placement-map';
 import { PlacementPanel } from './placement-panel';
 import type { DraftPoint } from './point-pairs';
@@ -98,6 +99,56 @@ export function MappingEditor({
   );
   const usedPoints = placement.points.filter((point) => !point.excluded).length;
   const rulesOk = form.missingRoles.length === 0 && form.badWays.length === 0;
+  const placed = usedPoints > 0 && form.solved.ok;
+  const [openLayers, setOpenLayers] = useState(false);
+  const [openBlocks, setOpenBlocks] = useState(false);
+  const go = (anchor: string) => {
+    if (anchor === 'step-layers') setOpenLayers(true);
+    if (anchor === 'step-blocks') setOpenBlocks(true);
+    // After the step has opened.
+    requestAnimationFrame(() =>
+      document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    );
+  };
+  const stepper = [
+    {
+      anchor: 'step-crs',
+      title: t('mapping.crs.title'),
+      state: form.epsgError ? ('todo' as const) : ('done' as const),
+      status: form.epsgError ? t('mapping.stepper.missing') : `EPSG ${ltr(projectEpsg)}`,
+    },
+    {
+      anchor: 'step-placement',
+      title: t('mapping.placement.title'),
+      state: placed ? ('done' as const) : ('todo' as const),
+      status:
+        usedPoints > 0
+          ? t('mapping.step.points', { count: ltr(usedPoints) })
+          : t('mapping.stepper.needPoint'),
+    },
+    {
+      anchor: 'step-layers',
+      title: t('mapping.layers.title'),
+      state: rulesOk ? ('done' as const) : ('todo' as const),
+      status: rulesOk ? t('mapping.stepper.ok') : t('mapping.step.missing'),
+    },
+    {
+      anchor: 'step-blocks',
+      title: t('mapping.step.blocks'),
+      state: 'info' as const,
+      status: t('mapping.stepper.optional'),
+    },
+    {
+      anchor: 'step-save',
+      title: t('mapping.stepper.save'),
+      state: form.dirty ? ('todo' as const) : ('done' as const),
+      status: form.dirty
+        ? t('mapping.bar.unsaved')
+        : form.canBuild
+          ? t('mapping.stepper.ready')
+          : t('mapping.bar.saved'),
+    },
+  ];
 
   // The suggested points go into the form once; the PM saves as usual.
   const pending = cabinets?.pending ?? null;
@@ -127,7 +178,9 @@ export function MappingEditor({
       {!processed ? <Notice kind="info">{t('mapping.notProcessed')}</Notice> : null}
       {!canWrite ? <Notice kind="info">{t('mapping.readOnly')}</Notice> : null}
 
+      {processed ? <MappingStepper items={stepper} onGo={go} /> : null}
       <MappingStep
+        anchor="step-crs"
         number={1}
         title={t('mapping.crs.title')}
         state={form.epsgError ? 'todo' : 'done'}
@@ -146,6 +199,7 @@ export function MappingEditor({
       </MappingStep>
       {processed ? (
         <MappingStep
+          anchor="step-placement"
           number={2}
           title={t('mapping.placement.title')}
           state={usedPoints > 0 && form.solved.ok ? 'done' : 'todo'}
@@ -196,6 +250,9 @@ export function MappingEditor({
         </MappingStep>
       ) : null}
       <MappingStep
+        anchor="step-layers"
+        open={openLayers}
+        onOpenChange={setOpenLayers}
         number={3}
         title={t('mapping.layers.title')}
         state={rulesOk ? 'info' : 'todo'}
@@ -217,6 +274,9 @@ export function MappingEditor({
         />
       </MappingStep>
       <MappingStep
+        anchor="step-blocks"
+        open={openBlocks}
+        onOpenChange={setOpenBlocks}
         number={4}
         title={t('mapping.step.blocks')}
         state="info"
@@ -255,7 +315,10 @@ export function MappingEditor({
       ) : null}
 
       {canWrite || canBuild ? (
-        <div className="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-3 rounded-t-lg border border-(--color-border) bg-(--color-surface) p-3 shadow-lg">
+        <div
+          id="step-save"
+          className="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-3 rounded-t-lg border border-(--color-border) bg-(--color-surface) p-3 shadow-lg"
+        >
           {canWrite ? (
             <span className="text-sm font-medium" role="status">
               {form.dirty ? (

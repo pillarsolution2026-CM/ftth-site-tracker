@@ -1151,6 +1151,15 @@
     "bar": {
       "unsaved": "Changes not saved yet",
       "saved": "Everything is saved"
+    },
+    "stepper": {
+      "label": "Mapping steps",
+      "missing": "Missing",
+      "needPoint": "Needs a point",
+      "ok": "Done",
+      "optional": "Optional",
+      "save": "Save and build",
+      "ready": "Saved, ready to build"
     }
   },
   "design": {

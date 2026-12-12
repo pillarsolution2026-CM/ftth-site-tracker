@@ -67,8 +67,10 @@ describe('MappingEditor', () => {
     expect(screen.getByText(/No control points yet/)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Or choose an item'), 'C1');
-    await user.type(screen.getByLabelText('Latitude'), '30.984506906326853');
-    await user.type(screen.getByLabelText('Longitude'), '32.78324905782938');
+    await user.click(screen.getByLabelText('Latitude'));
+    await user.paste('30.984506906326853');
+    await user.click(screen.getByLabelText('Longitude'));
+    await user.paste('32.78324905782938');
     await user.click(screen.getByRole('button', { name: /^Add \W*P\d/ }));
 
     const table = screen.getByRole('table', { name: 'Control points' });

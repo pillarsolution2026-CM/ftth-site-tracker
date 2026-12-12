@@ -14,6 +14,9 @@ export function MappingStep({
   status,
   collapsible = false,
   defaultOpen = true,
+  open: openProp,
+  onOpenChange,
+  anchor,
   children,
 }: {
   number?: number;
@@ -23,14 +26,29 @@ export function MappingStep({
   /** A «اعرض / اخفي» button under the title; closed steps keep their edits. */
   collapsible?: boolean;
   defaultOpen?: boolean;
+  /** Controlled open state (the stepper opens a step before scrolling to it). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The element id the stepper scrolls to. */
+  anchor?: string;
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(defaultOpen);
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const id = useId();
   const shown = !collapsible || open;
   return (
-    <Card aria-labelledby={`${id}-title`} role="region" className="flex flex-col gap-4">
+    <Card
+      id={anchor}
+      aria-labelledby={`${id}-title`}
+      role="region"
+      className="flex scroll-mt-28 flex-col gap-4"
+    >
       <div className="flex flex-wrap items-center gap-3">
         {number !== undefined ? (
           <span
@@ -64,7 +82,7 @@ export function MappingStep({
             aria-expanded={open}
             aria-controls={`${id}-body`}
             className="inline-flex min-h-11 items-center gap-1 text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setOpen(!open)}
           >
             <span aria-hidden="true">{open ? '▾' : '▸'}</span>
             {t(open ? 'mapping.step.hide' : 'mapping.step.show')}
