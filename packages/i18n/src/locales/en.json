@@ -1037,7 +1037,12 @@
         "dy": "Shift north (m)",
         "rotationDeg": "Rotation (°)",
         "scale": "Scale",
-        "reset": "Remove hand adjustment"
+        "reset": "Remove hand adjustment",
+        "background": {
+          "loading": "Loading the whole drawing…",
+          "preparing": "Preparing the whole drawing… it will show on the map by itself.",
+          "truncated": "The drawing is large: only part of its lines is shown on the map."
+        }
       },
       "cabinets": {
         "title": "From the General’s cabinets",
@@ -1074,6 +1079,32 @@
           "GENERAL_NOT_BUILT": "There is no built General (draft or published). Upload and build it first.",
           "GENERAL_NOT_PLACED": "The General has no control point in use. Place the General first."
         }
+      },
+      "itemPick": "Pick on the drawing (click the point)",
+      "itemKmz": "Pair from a KMZ file",
+      "drawingStatus": {
+        "loading": "Loading the drawing…",
+        "preparing": "Preparing the drawing… it will show by itself.",
+        "unavailable": "The drawing is not available now. Type X / Y by hand."
+      },
+      "pick": {
+        "title": "Drawing",
+        "hint": "Click a point you know on the drawing: it snaps to the nearest line end or block insertion point (like OSNAP). Drag to pan, use the wheel to zoom.",
+        "fit": "Whole drawing",
+        "picked": "Picked X = {x}, Y = {y}",
+        "endpoint": "Endpoint",
+        "insert": "Insertion point",
+        "free": "Exactly where you clicked"
+      },
+      "kmz": {
+        "hint": "Upload a KML / KMZ file, pick a point of the file on one side and the matching cabinet or box of the drawing by name on the other, then press “Pair the points”. You can pair several points.",
+        "placemarks": "File points",
+        "blocks": "Drawing items (by name)",
+        "search": "Search",
+        "pair": "Pair the points",
+        "added": "{count} points paired",
+        "noBlocks": "The drawing has no named blocks.",
+        "more": "Showing the first {count} only — search to find the rest."
       }
     },
     "supersededNotice": "This file is an old version, so a revision cannot be built from it. Open the newer version and build from that.",

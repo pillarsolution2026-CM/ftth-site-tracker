@@ -22,6 +22,10 @@ import { GeneralCabinetsSection } from './general-cabinets-section';
 import { readKmlBytes, type KmlError, type Placemark } from '../model/kml';
 import type { PlacementFormState, PlacementSolved } from '../model/placement-form';
 import { itemLabel, itemOption, suggestMatches } from '../model/placement-match';
+import type { DrawingGeometryState, DrawingGeometryStatus } from '../hooks/use-drawing-geometry';
+import type { NamedBlock } from '../model/drawing-geometry';
+import { DrawingPicker, type PickedPoint } from './drawing-picker';
+import { KmzPairs } from './kmz-pairs';
 
 export interface PlacementPanelProps {
   drawing: PlacementDrawing | null;
@@ -37,9 +41,16 @@ export interface PlacementPanelProps {
   onFitScaleChange: (value: boolean) => void;
   /** «من كبائن الرئيسي» of a Secondary (ADR-042 part G); null/omitted for a General. */
   cabinets?: GeneralCabinetsState | null;
+  /** The whole drawing: «اختار من الرسمة» and «ربط من ملف KMZ» before any rule is saved. */
+  geometry?: DrawingGeometryState | null;
 }
 
 const MANUAL = '__manual__';
+/** «اختار من الرسمة»: X / Y from a click on the drawing itself. */
+const PICK = '__pick__';
+/** «ربط من ملف KMZ»: a file point paired with a drawing block by name. */
+const KMZ = '__kmz__';
+const OWN_CHOICES = new Set([MANUAL, PICK, KMZ]);
 
 /** Control points from typed Lat/Lon or a KML / KMZ, with their errors (ADR-035). */
 export function PlacementPanel(props: PlacementPanelProps) {
@@ -185,6 +196,7 @@ export function PlacementPanel(props: PlacementPanelProps) {
         <>
           <AddPointForm
             items={items}
+            geometry={props.geometry ?? null}
             mappingSaved={props.drawing === null || props.drawing.mappingVersion !== null}
             onAdd={props.onAddPoints}
           />
@@ -232,10 +244,12 @@ function PlacementSummary({ solved }: { solved: PlacementSolved }) {
 
 function AddPointForm({
   items,
+  geometry,
   mappingSaved,
   onAdd,
 }: {
   items: readonly PlacementItem[];
+  geometry: DrawingGeometryState | null;
   /** False when the file has no saved mapping: its rules classify the items (ADR-037). */
   mappingSaved: boolean;
   onAdd: PlacementPanelProps['onAddPoints'];
@@ -243,7 +257,13 @@ function AddPointForm({
   const { t } = useI18n();
   const [chosenHandle, setItemHandle] = useState('');
   // Items may arrive after the form: without any, only a typed drawing X / Y is possible.
-  const itemHandle = items.length === 0 ? MANUAL : chosenHandle;
+  const itemHandle = items.length === 0 && !OWN_CHOICES.has(chosenHandle) ? MANUAL : chosenHandle;
+  const [picked, setPicked] = useState<PickedPoint | null>(null);
+  // The drawing's named blocks, plus the mapped items (their codes) when rules are saved.
+  const blocks = useMemo(
+    () => kmzBlocks(items, geometry?.geometry?.blocks ?? []),
+    [items, geometry],
+  );
   const [x, setX] = useState('');
   const [y, setY] = useState('');
   const [lat, setLat] = useState('');
@@ -295,8 +315,10 @@ function AddPointForm({
             </option>
           ))}
           <option value={MANUAL}>{t('mapping.placement.itemManual')}</option>
+          <option value={PICK}>{t('mapping.placement.itemPick')}</option>
+          <option value={KMZ}>{t('mapping.placement.itemKmz')}</option>
         </Select>
-        {itemHandle === MANUAL ? (
+        {itemHandle === KMZ ? null : itemHandle === MANUAL || itemHandle === PICK ? (
           <>
             <Input
               id="placement-x"
@@ -316,34 +338,66 @@ function AddPointForm({
             />
           </>
         ) : null}
-        <Input
-          id="placement-lat"
-          dir="ltr"
-          inputMode="decimal"
-          label={t('mapping.placement.lat')}
-          value={lat}
-          onChange={(event) => setLat(event.target.value)}
-        />
-        <Input
-          id="placement-lon"
-          dir="ltr"
-          inputMode="decimal"
-          label={t('mapping.placement.lon')}
-          value={lon}
-          onChange={(event) => setLon(event.target.value)}
-        />
+        {itemHandle === KMZ ? null : (
+          <>
+            <Input
+              id="placement-lat"
+              dir="ltr"
+              inputMode="decimal"
+              label={t('mapping.placement.lat')}
+              value={lat}
+              onChange={(event) => setLat(event.target.value)}
+            />
+            <Input
+              id="placement-lon"
+              dir="ltr"
+              inputMode="decimal"
+              label={t('mapping.placement.lon')}
+              value={lon}
+              onChange={(event) => setLon(event.target.value)}
+            />
+          </>
+        )}
       </div>
+      {itemHandle === PICK ? (
+        geometry?.geometry ? (
+          <DrawingPicker
+            geometry={geometry.geometry}
+            picked={picked}
+            onPick={(point) => {
+              setPicked(point);
+              setX(point.x.toFixed(3));
+              setY(point.y.toFixed(3));
+            }}
+          />
+        ) : (
+          <p className="text-sm" role="status">
+            {t(`mapping.placement.drawingStatus.${waitKey(geometry?.status)}`)}
+          </p>
+        )
+      ) : null}
+      {itemHandle === KMZ ? (
+        blocks.length === 0 && waitKey(geometry?.status) !== 'unavailable' ? (
+          <p className="text-sm" role="status">
+            {t(`mapping.placement.drawingStatus.${waitKey(geometry?.status)}`)}
+          </p>
+        ) : (
+          <KmzPairs blocks={blocks} onAdd={onAdd} />
+        )
+      ) : null}
       {error ? (
         <p className="flex items-center gap-1 text-sm text-(--status-rejected)" role="alert">
           <span aria-hidden="true">⚠</span>
           {t(error === 'xy' ? 'mapping.placement.xyInvalid' : 'mapping.placement.latLonInvalid')}
         </p>
       ) : null}
-      <div>
-        <Button variant="outline" disabled={itemHandle === ''} onClick={add}>
-          {t('mapping.placement.addPoint')}
-        </Button>
-      </div>
+      {itemHandle === KMZ ? null : (
+        <div>
+          <Button variant="outline" disabled={itemHandle === ''} onClick={add}>
+            {t('mapping.placement.addPoint')}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -492,3 +546,22 @@ function KmlImport({
 
 const num = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim()));
 const fixed = (value: number, digits: number) => value.toFixed(digits);
+
+/** Mapped items first (their code is known), then the drawing's other named blocks. */
+function kmzBlocks(items: readonly PlacementItem[], blocks: readonly NamedBlock[]): NamedBlock[] {
+  const seen = new Set(items.map((item) => item.handle));
+  return [
+    ...items.map((item) => ({
+      handle: item.handle,
+      name: itemOption(item),
+      block: item.layer,
+      x: item.x,
+      y: item.y,
+    })),
+    ...blocks.filter((block) => !seen.has(block.handle)),
+  ];
+}
+
+/** What to say while the drawing is not shown yet. */
+const waitKey = (status: DrawingGeometryStatus | undefined) =>
+  status === 'loading' || status === 'preparing' ? status : 'unavailable';

@@ -16,6 +16,7 @@ import type { GeneralCabinetsState } from '../hooks/use-general-cabinets';
 import { useMappingForm } from '../hooks/use-mapping-form';
 import { placementPreview, type DrawingExtents } from '../model/placement-preview';
 import { CrsPanel } from './crs-panel';
+import type { DrawingGeometryState } from '../hooks/use-drawing-geometry';
 import { PlacementMap } from './placement-map';
 import { PlacementPanel } from './placement-panel';
 import { BlockRulesTable, LayerRulesTable, TextRulesTable } from './rules-tables';
@@ -28,6 +29,8 @@ export interface MappingEditorProps {
   drawing: PlacementDrawing | null;
   /** The CAD file's extents in drawing units: «وصّلني للرسمة» on the preview map. */
   extents?: DrawingExtents | null;
+  /** The whole drawing (drawing view file): map background, «اختار من الرسمة», KMZ pairs. */
+  geometry?: DrawingGeometryState | null;
   /** `cad_files:write` */
   canWrite: boolean;
   /** `design:write` */
@@ -60,6 +63,7 @@ export function MappingEditor({
   drawingKind = null,
   cabinets = null,
   extents = null,
+  geometry = null,
 }: MappingEditorProps) {
   const { t } = useI18n();
   const form = useMappingForm(view, drawingKind);
@@ -74,9 +78,10 @@ export function MappingEditor({
             form.solved.solution,
             form.projectEpsg,
             extents,
+            geometry?.geometry?.lines,
           )
         : null,
-    [drawing, form.state.placement.points, form.solved, form.projectEpsg, extents],
+    [drawing, form.state.placement.points, form.solved, form.projectEpsg, extents, geometry],
   );
 
   // The suggested points go into the form once; the PM saves as usual.
@@ -130,6 +135,7 @@ export function MappingEditor({
           onRemovePoint={form.removePoint}
           onFitScaleChange={form.setFitScaleWithTwoPoints}
           cabinets={cabinets}
+          geometry={geometry}
         />
       ) : null}
       {processed && preview ? (
@@ -138,6 +144,8 @@ export function MappingEditor({
           projectEpsg={form.projectEpsg}
           adjust={form.state.placement.adjust}
           truncatedAt={drawing?.truncated ? drawing.lines.length : null}
+          backgroundStatus={geometry?.status ?? 'unavailable'}
+          backgroundTruncated={geometry?.geometry?.truncated ?? false}
           disabled={!editable}
           onAdjust={form.setAdjust}
           onReset={form.resetAdjust}

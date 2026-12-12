@@ -12,6 +12,7 @@ import { gpsProposalPhotoUrl } from '../api/proposals-api';
 import { useGeneralCabinets } from '../hooks/use-general-cabinets';
 import { useGpsProposalsPanel } from '../hooks/use-gps-proposals';
 import { useMappingScreen } from '../hooks/use-mapping-screen';
+import { useDrawingGeometry } from '../hooks/use-drawing-geometry';
 import { GpsProposalsPanel } from './gps-proposals-panel';
 import { MappingEditor } from './mapping-editor';
 
@@ -33,6 +34,13 @@ export function MappingScreen({
   );
 
   const cadFile = useCadFile(projectId, cadFileId, screen.canRead);
+  // The whole drawing: shown under the placement and clicked for «اختار من الرسمة».
+  const geometry = useDrawingGeometry(
+    projectId,
+    cadFileId,
+    screen.canRead && screen.view?.fileStatus === 'processed',
+    screen.canWrite,
+  );
   const superseded = cadFile.data?.supersededAt != null;
 
   // «من كبائن الرئيسي»: a Secondary only; fetched by itself while its saved placement has no point.
@@ -105,6 +113,7 @@ export function MappingScreen({
             drawingKind={cadFile.data?.drawingKind ?? null}
             drawing={drawing.data ?? null}
             extents={cadFile.data?.extents ?? null}
+            geometry={geometry}
             canWrite={screen.canWrite}
             canBuild={screen.canBuild && !superseded}
             saving={screen.saving}
