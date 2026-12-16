@@ -23,7 +23,7 @@ interface DesignRevisionListViewProps {
 }
 
 type Group = 'active' | 'published' | 'discarded';
-const GROUPS: readonly Group[] = ['active', 'published', 'discarded'];
+const GROUPS: readonly Group[] = ['published', 'active', 'discarded'];
 const groupOf = (status: DesignRevisionStatus): Group =>
   status === 'published' ? 'published' : status === 'discarded' ? 'discarded' : 'active';
 
