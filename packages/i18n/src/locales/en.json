@@ -5035,5 +5035,64 @@
     },
     "withdraw": "Remove from the site",
     "mappingTitle": "Map layers and build"
+  },
+  "flow": {
+    "label": "Steps of this drawing",
+    "nextLabel": "Next step",
+    "step": {
+      "upload": "Upload",
+      "mapping": "Mapping",
+      "build": "Build revision",
+      "review": "Review problems",
+      "publish": "Publish"
+    },
+    "state": {
+      "done": "done",
+      "current": "to do now",
+      "running": "in progress",
+      "failed": "failed",
+      "todo": "not started"
+    },
+    "next": {
+      "upload": "Upload the file",
+      "wait": "Working… this page refreshes by itself",
+      "fixFile": "Open the file to see the problem",
+      "mapping": "Map the file and build the revision",
+      "review": "Review the problems",
+      "done": "Open the published revision"
+    }
+  },
+  "cadPage": {
+    "lead": "Upload the drawings of each site here, then map them, build a design revision, review its problems and publish the site.",
+    "uploadAction": "Upload a CAD file",
+    "hideUpload": "Hide upload",
+    "emptyTitle": "No drawings yet",
+    "emptyText": "Start by uploading the General drawing of the site (.dwg or .dxf), then follow the numbered steps under each drawing.",
+    "siteSummary": "{n} drawings",
+    "siteReady": "A draft is ready: review it, then publish the site",
+    "siteDone": "All drawings are published",
+    "more": "More actions",
+    "fileLead": "Details of the uploaded file. Once it is ready, press «Mapping» to continue."
+  },
+  "designPage": {
+    "lead": "Each revision is a version of the site design built from a CAD file. Open the draft, review its problems, then publish.",
+    "emptyTitle": "No revisions yet",
+    "emptyText": "Revisions are built from the «CAD files» page: upload the file, map it, then press «Build revision».",
+    "emptyAction": "Go to CAD files",
+    "groups": {
+      "active": "Needs attention",
+      "published": "Published",
+      "discarded": "Discarded"
+    },
+    "open": "Open the revision",
+    "detailLead": "Review the drawing and the problems list, fix what is needed, then publish the site from the publishing checklist below.",
+    "problems": {
+      "title": "Problems summary",
+      "blocking": "{n} problems must be fixed before publishing",
+      "warnings": "{n} warnings do not block publishing",
+      "none": "No problems block publishing",
+      "notBuilt": "Problems appear once the build is finished"
+    },
+    "details": "Revision details"
   }
 }

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -8,7 +7,8 @@ import { ErrorNotice } from '@/shared/ui/error-notice';
 import { DrawingKindBadge } from '@/shared/ui/drawing-kind-badge';
 import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
-import { PageHeader } from '@/shared/ui/table';
+import { FlowSteps } from '@/shared/ui/flow-steps';
+import { PageIntro } from '@/shared/ui/page-intro';
 import { BoxTypesSection } from '@/features/box-types/components/box-types-section';
 import { InstallationQuestionCard } from '@/features/installation/components/installation-question-card';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -16,11 +16,13 @@ import type { ShowPlace } from '../hooks/use-drawing-viewer';
 import { useDiffView } from '../hooks/use-diff-view';
 import { useRevisionDetail } from '../hooks/use-revision-detail';
 import { useTextReview } from '../hooks/use-text-review';
-import { isBuilding } from '../model/revision-status';
+import { FLOW_STEPS } from '@/features/cad-files/model/drawing-flow';
+import { isBuilding, revisionFlowStates } from '../model/revision-status';
 import { CorrectionsSection } from './corrections-panel';
 import { DiffSection } from './diff-section';
 import { DrawingViewer } from './drawing-viewer';
 import { ProblemsSection } from './problems-section';
+import { ProblemsSummary } from './problems-summary';
 import { PublishChecklist } from './publish-checklist';
 import { RefreshProblemsButton } from './refresh-problems-button';
 import { RevisionStatusBadge } from './revision-status-badge';
@@ -52,37 +54,76 @@ export function DesignRevisionDetailScreen({
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
   const revision = state.revision;
   if (!revision) return <p role="status">{t('common.loading')}</p>;
+  const flowStates = revisionFlowStates(revision.status);
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader className="mb-0">
-        <h1 className="text-xl font-semibold">
-          {t('design.detailTitle')}{' '}
-          {revision.revNo !== null ? <Ltr>#{revision.revNo}</Ltr> : t('design.draftLabel')}
-        </h1>
-        <Link
-          href={listPath}
-          className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-        >
-          {t('design.backToList')}
-        </Link>
-      </PageHeader>
-      <div className="flex flex-wrap items-center gap-3">
-        <DrawingKindBadge kind={revision.drawingKind} />
-        <RevisionStatusBadge status={revision.status} />
-        {isBuilding(revision.status) ? (
-          <span aria-live="polite">{t('design.autoRefresh')}</span>
-        ) : null}
-        {state.canDiscard ? (
-          <Button
-            variant="outline"
-            onClick={state.askDiscard}
-            disabled={state.discarding || state.confirmingDiscard}
-          >
-            {state.discarding ? t('design.actions.discarding') : t('design.actions.discard')}
-          </Button>
-        ) : null}
-      </div>
+      <PageIntro
+        icon="🔎"
+        back={{ href: listPath, label: t('design.backToList') }}
+        title={
+          <>
+            {t('design.detailTitle')}{' '}
+            {revision.revNo !== null ? <Ltr>#{revision.revNo}</Ltr> : t('design.draftLabel')}
+          </>
+        }
+        lead={t('designPage.detailLead')}
+        meta={
+          <>
+            <DrawingKindBadge kind={revision.drawingKind} />
+            <RevisionStatusBadge status={revision.status} />
+            {isBuilding(revision.status) ? (
+              <span aria-live="polite" className="text-sm opacity-80">
+                {t('design.autoRefresh')}
+              </span>
+            ) : null}
+          </>
+        }
+        action={
+          <>
+            {state.canPublish ? (
+              <Button
+                onClick={() =>
+                  document
+                    .getElementById('publish-checklist')
+                    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                }
+              >
+                <span aria-hidden="true">🚀&nbsp;</span>
+                {t('siteDrawings.publish.show')}
+              </Button>
+            ) : null}
+            {state.canDiscard ? (
+              <Button
+                variant="outline"
+                onClick={state.askDiscard}
+                disabled={state.discarding || state.confirmingDiscard}
+              >
+                {state.discarding ? t('design.actions.discarding') : t('design.actions.discard')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {flowStates ? (
+        <div className="rounded-xl border border-(--color-border) px-2 py-3 dark:border-white/15">
+          <FlowSteps
+            label={t('flow.label')}
+            items={FLOW_STEPS.map((key, index) => ({
+              key,
+              label: t(`flow.step.${key}`),
+              state: flowStates[index] ?? 'todo',
+            }))}
+          />
+        </div>
+      ) : null}
+      {state.built ? (
+        <ProblemsSummary
+          projectId={projectId}
+          revisionId={revisionId}
+          enabled={state.canRead && state.built}
+        />
+      ) : null}
       {revision.drawingKind === 'general' ? (
         <InstallationQuestionCard
           projectId={projectId}
@@ -146,19 +187,21 @@ export function DesignRevisionDetailScreen({
         <Notice kind="error">{t(state.actionMessage.key, state.actionMessage.params)}</Notice>
       ) : null}
       {state.canPublish ? (
-        <PublishChecklist
-          readiness={state.readiness}
-          loading={state.readinessLoading}
-          failed={state.readinessFailed}
-          acknowledged={state.acknowledged}
-          publishing={state.publishing}
-          allowed={state.publishAllowed}
-          mappingHref={`${cadFilesPath}/${revision.cadFileId}/mapping`}
-          revisionHref={(id) => (id === revision.id ? null : `${listPath}/${id}`)}
-          onAcknowledgedChange={state.setAcknowledged}
-          onPublish={state.publish}
-          onShowRoute={(handle) => showOnDrawing({ code: null, handle, x: null, y: null })}
-        />
+        <div id="publish-checklist" className="scroll-mt-4">
+          <PublishChecklist
+            readiness={state.readiness}
+            loading={state.readinessLoading}
+            failed={state.readinessFailed}
+            acknowledged={state.acknowledged}
+            publishing={state.publishing}
+            allowed={state.publishAllowed}
+            mappingHref={`${cadFilesPath}/${revision.cadFileId}/mapping`}
+            revisionHref={(id) => (id === revision.id ? null : `${listPath}/${id}`)}
+            onAcknowledgedChange={state.setAcknowledged}
+            onPublish={state.publish}
+            onShowRoute={(handle) => showOnDrawing({ code: null, handle, x: null, y: null })}
+          />
+        </div>
       ) : null}
       {state.confirmingDiscard ? (
         <div
@@ -183,6 +226,7 @@ export function DesignRevisionDetailScreen({
         </div>
       ) : null}
       <Card>
+        <h2 className="mb-4 text-lg font-bold">{t('designPage.details')}</h2>
         <RevisionSummary revision={revision} />
       </Card>
       {state.built ? (

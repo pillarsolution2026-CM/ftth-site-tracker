@@ -9,7 +9,7 @@ import { Card } from '@/shared/ui/card';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
-import { PageHeader } from '@/shared/ui/table';
+import { FOCUS, LINK_TEXT, PageIntro } from '@/shared/ui/page-intro';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatBytes, formatDateTime, formatNumber } from '@/shared/lib/format';
 import { CAD_TABS, useCadDetail, type CadTab } from '../hooks/use-cad-detail';
@@ -170,48 +170,56 @@ export function CadFileDetailScreen({
 
   return (
     <div>
-      <PageHeader>
-        <h1 className="text-xl font-semibold">
-          <Ltr className="break-all">{file.originalName}</Ltr>
-        </h1>
-        <Link
-          href={listPath}
-          className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-        >
-          {t('cad.backToList')}
-        </Link>
-      </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <span className="font-semibold">{t(`drawingKind.${file.drawingKind}`)}</span>
-        <CadStatusBadge status={file.status} />
-        {inFlight ? <span aria-live="polite">{t('cad.autoRefresh')}</span> : null}
-        <a
-          href={state.downloadUrl}
-          download
-          className="inline-flex min-h-11 items-center rounded-md border border-(--color-brand) px-4 font-semibold text-(--color-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-        >
-          {t('cad.downloadOriginal')}
-        </a>
-        {state.processed ? (
-          <Link
-            href={`${listPath}/${cadFileId}/mapping`}
-            className="inline-flex min-h-11 items-center rounded-md border border-(--color-brand) px-4 font-semibold text-(--color-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-          >
-            {t('cad.mappingLink')}
-          </Link>
-        ) : null}
-        {state.canWrite ? (
-          <Button
-            variant="outline"
-            onClick={state.reprocess}
-            disabled={
-              state.reprocessing || file.status === 'queued' || file.status === 'processing'
-            }
-          >
-            {state.reprocessing ? t('common.loading') : t('cad.reprocess')}
-          </Button>
-        ) : null}
-      </div>
+      <PageIntro
+        icon="📄"
+        back={{ href: listPath, label: t('cad.backToList') }}
+        title={<Ltr className="break-all">{file.originalName}</Ltr>}
+        lead={t('cadPage.fileLead')}
+        meta={
+          <>
+            <span className="font-semibold">{t(`drawingKind.${file.drawingKind}`)}</span>
+            <CadStatusBadge status={file.status} />
+            {inFlight ? (
+              <span aria-live="polite" className="text-sm opacity-80">
+                {t('cad.autoRefresh')}
+              </span>
+            ) : null}
+          </>
+        }
+        action={
+          <>
+            {state.processed ? (
+              <Link
+                href={`${listPath}/${cadFileId}/mapping`}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-md bg-(--color-brand) px-4 font-semibold text-(--color-brandContrast) shadow-sm ${FOCUS}`}
+              >
+                {t('cad.mappingLink')}
+                <span aria-hidden="true" className="rtl:-scale-x-100">
+                  →
+                </span>
+              </Link>
+            ) : null}
+            <a
+              href={state.downloadUrl}
+              download
+              className={`inline-flex min-h-11 items-center rounded-md border border-current px-4 font-semibold ${LINK_TEXT} ${FOCUS}`}
+            >
+              {t('cad.downloadOriginal')}
+            </a>
+            {state.canWrite ? (
+              <Button
+                variant="outline"
+                onClick={state.reprocess}
+                disabled={
+                  state.reprocessing || file.status === 'queued' || file.status === 'processing'
+                }
+              >
+                {state.reprocessing ? t('common.loading') : t('cad.reprocess')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {file.supersededAt !== null ? (
         <Notice kind="info" className="mb-3">
           <p>{t('cad.supersededNotice')}</p>

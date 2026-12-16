@@ -1,9 +1,10 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CadFileSummary, SiteDrawingsResponse } from '@ftth/shared';
 import { ErrorNotice } from '@/shared/ui/error-notice';
-import { PageHeader } from '@/shared/ui/table';
+import { Button } from '@/shared/ui/button';
+import { PageIntro } from '@/shared/ui/page-intro';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { errorCodeOf, type ClientErrorCode } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
@@ -45,12 +46,48 @@ export function CadFileListView({
   renderPublish,
 }: CadFileListViewProps) {
   const { t } = useI18n();
+  const [openChoice, setOpenChoice] = useState<boolean | null>(null);
+  const hasDrawings =
+    data !== null &&
+    (data.unassigned.length > 0 || data.sites.some((site) => site.drawings.length > 0));
+  // Open by itself while there is nothing to look at yet; afterwards the header button decides.
+  const uploadOpen = canWrite && (openChoice ?? (data !== null && !hasDrawings));
+  const openUpload = (siteId?: string) => {
+    setOpenChoice(true);
+    if (siteId) upload.onSiteChange(siteId);
+    requestAnimationFrame(() => {
+      const target = document.getElementById('cad-upload');
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      document.getElementById('upload-site')?.focus({ preventScroll: true });
+    });
+  };
   return (
-    <div>
-      <PageHeader>
-        <h1 className="text-xl font-semibold">{t('cad.listTitle')}</h1>
-      </PageHeader>
-      {canWrite ? <CadUploadView {...upload} /> : null}
+    <div className="flex flex-col gap-5">
+      <PageIntro
+        icon="📐"
+        title={t('cad.listTitle')}
+        lead={t('cadPage.lead')}
+        action={
+          canWrite ? (
+            <Button
+              aria-expanded={uploadOpen}
+              aria-controls="cad-upload"
+              variant={uploadOpen ? 'outline' : 'primary'}
+              onClick={() => (uploadOpen ? setOpenChoice(false) : openUpload())}
+            >
+              {uploadOpen ? (
+                t('cadPage.hideUpload')
+              ) : (
+                <>
+                  <span aria-hidden="true">＋&nbsp;</span>
+                  {t('cadPage.uploadAction')}
+                </>
+              )}
+            </Button>
+          ) : null
+        }
+      />
+      {uploadOpen ? <CadUploadView {...upload} /> : null}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
       {!errorCode && data === null ? <p role="status">{t('common.loading')}</p> : null}
       {data ? (
@@ -62,6 +99,7 @@ export function CadFileListView({
           canManage={canManage}
           actions={actions}
           renderPublish={renderPublish}
+          onUploadFor={canWrite ? openUpload : null}
         />
       ) : null}
     </div>

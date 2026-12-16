@@ -5035,5 +5035,64 @@
     },
     "withdraw": "Retirer du site",
     "mappingTitle": "Calques et construction"
+  },
+  "flow": {
+    "label": "Étapes de ce dessin",
+    "nextLabel": "Étape suivante",
+    "step": {
+      "upload": "Téléversement",
+      "mapping": "Correspondance",
+      "build": "Construire la révision",
+      "review": "Revoir les problèmes",
+      "publish": "Publication"
+    },
+    "state": {
+      "done": "terminée",
+      "current": "à faire maintenant",
+      "running": "en cours",
+      "failed": "échouée",
+      "todo": "pas commencée"
+    },
+    "next": {
+      "upload": "Téléverser le fichier",
+      "wait": "En cours… la page se met à jour seule",
+      "fixFile": "Ouvrir le fichier pour voir le problème",
+      "mapping": "Faire la correspondance et construire la révision",
+      "review": "Revoir les problèmes",
+      "done": "Ouvrir la révision publiée"
+    }
+  },
+  "cadPage": {
+    "lead": "Téléversez ici les dessins de chaque site, puis faites la correspondance, construisez une révision, revoyez ses problèmes et publiez le site.",
+    "uploadAction": "Téléverser un fichier CAO",
+    "hideUpload": "Masquer le téléversement",
+    "emptyTitle": "Aucun dessin pour l’instant",
+    "emptyText": "Commencez par téléverser le dessin général du site (.dwg ou .dxf), puis suivez les étapes numérotées sous chaque dessin.",
+    "siteSummary": "{n} dessins",
+    "siteReady": "Un brouillon est prêt : revoyez-le, puis publiez le site",
+    "siteDone": "Tous les dessins sont publiés",
+    "more": "Autres actions",
+    "fileLead": "Détails du fichier téléversé. Une fois prêt, appuyez sur « Mapping » pour continuer."
+  },
+  "designPage": {
+    "lead": "Chaque révision est une version du design du site construite à partir d’un fichier CAO. Ouvrez le brouillon, revoyez ses problèmes, puis publiez.",
+    "emptyTitle": "Aucune révision pour l’instant",
+    "emptyText": "Les révisions se construisent depuis la page « Fichiers CAO » : téléversez le fichier, faites la correspondance, puis appuyez sur « Construire la révision ».",
+    "emptyAction": "Aller aux fichiers CAO",
+    "groups": {
+      "active": "À suivre",
+      "published": "Publiées",
+      "discarded": "Abandonnées"
+    },
+    "open": "Ouvrir la révision",
+    "detailLead": "Revoyez le dessin et la liste des problèmes, corrigez ce qu’il faut, puis publiez le site depuis la liste de contrôle ci-dessous.",
+    "problems": {
+      "title": "Résumé des problèmes",
+      "blocking": "{n} problèmes à corriger avant publication",
+      "warnings": "{n} avertissements ne bloquent pas la publication",
+      "none": "Aucun problème ne bloque la publication",
+      "notBuilt": "Les problèmes apparaissent une fois la construction terminée"
+    },
+    "details": "Détails de la révision"
   }
 }

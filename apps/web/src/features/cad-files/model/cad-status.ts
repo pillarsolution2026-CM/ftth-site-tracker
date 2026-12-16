@@ -1,5 +1,6 @@
 import type { MessageKey } from '@ftth/i18n';
 import type { CadFileStatus } from '@ftth/shared';
+import type { Tone } from '@/shared/ui/status-pill';
 
 export const CAD_POLL_MS = 3000;
 
@@ -11,25 +12,25 @@ export function isInFlight(status: CadFileStatus): boolean {
 /** Status is always shown as icon + text; the colour class is only a reinforcement. */
 export const STATUS_PRESENTATION: Record<
   CadFileStatus,
-  { icon: string; labelKey: MessageKey; className: string }
+  { icon: string; labelKey: MessageKey; tone: Tone }
 > = {
   uploaded: {
     icon: '↑',
     labelKey: 'cad.status.uploaded',
-    className: 'border-(--status-notStarted)',
+    tone: 'neutral',
   },
-  queued: { icon: '…', labelKey: 'cad.status.queued', className: 'border-(--status-notStarted)' },
+  queued: { icon: '…', labelKey: 'cad.status.queued', tone: 'neutral' },
   processing: {
     icon: '⟳',
     labelKey: 'cad.status.processing',
-    className: 'border-(--status-inProgress)',
+    tone: 'progress',
   },
   processed: {
     icon: '✓',
     labelKey: 'cad.status.processed',
-    className: 'border-(--status-approved)',
+    tone: 'success',
   },
-  failed: { icon: '✕', labelKey: 'cad.status.failed', className: 'border-(--status-rejected)' },
+  failed: { icon: '✕', labelKey: 'cad.status.failed', tone: 'danger' },
 };
 
 const CAD_EXTENSIONS = ['.dwg', '.dxf'];

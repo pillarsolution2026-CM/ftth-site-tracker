@@ -1,5 +1,7 @@
 import type { MessageKey } from '@ftth/i18n';
 import type { DesignRevisionStatus } from '@ftth/shared';
+import type { FlowStepState } from '@/shared/ui/flow-steps';
+import type { Tone } from '@/shared/ui/status-pill';
 
 export const REVISION_POLL_MS = 3000;
 
@@ -16,28 +18,47 @@ export function isBuilt(status: DesignRevisionStatus): boolean {
 /** Status is always icon + text; the border colour only reinforces it. */
 export const REVISION_STATUS_PRESENTATION: Record<
   DesignRevisionStatus,
-  { icon: string; labelKey: MessageKey; className: string }
+  { icon: string; labelKey: MessageKey; tone: Tone }
 > = {
   queued: {
     icon: '…',
     labelKey: 'design.status.queued',
-    className: 'border-(--status-notStarted)',
+    tone: 'neutral',
   },
   building: {
     icon: '⟳',
     labelKey: 'design.status.building',
-    className: 'border-(--status-inProgress)',
+    tone: 'progress',
   },
-  draft: { icon: '✎', labelKey: 'design.status.draft', className: 'border-(--status-executed)' },
-  failed: { icon: '✕', labelKey: 'design.status.failed', className: 'border-(--status-rejected)' },
+  draft: { icon: '✎', labelKey: 'design.status.draft', tone: 'info' },
+  failed: { icon: '✕', labelKey: 'design.status.failed', tone: 'danger' },
   published: {
     icon: '✓',
     labelKey: 'design.status.published',
-    className: 'border-(--status-approved)',
+    tone: 'success',
   },
   discarded: {
     icon: '⊘',
     labelKey: 'design.status.discarded',
-    className: 'border-(--status-notStarted)',
+    tone: 'neutral',
   },
 };
+
+/** The five steps (رفع → ربط → بناء → مراجعة → نشر) of a revision; null for a discarded one. */
+export function revisionFlowStates(
+  status: DesignRevisionStatus,
+): ['done', 'done', FlowStepState, FlowStepState, FlowStepState] | null {
+  switch (status) {
+    case 'queued':
+    case 'building':
+      return ['done', 'done', 'running', 'todo', 'todo'];
+    case 'failed':
+      return ['done', 'done', 'failed', 'todo', 'todo'];
+    case 'draft':
+      return ['done', 'done', 'done', 'current', 'todo'];
+    case 'published':
+      return ['done', 'done', 'done', 'done', 'done'];
+    case 'discarded':
+      return null;
+  }
+}

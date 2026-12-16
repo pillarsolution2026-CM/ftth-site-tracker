@@ -78,17 +78,33 @@ describe('drawings grouped by site (ADR-049 part B)', () => {
     });
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
     const site = await screen.findByRole('region', { name: 'Site A' });
-    const rows = within(site).getAllByRole('row');
-    expect(rows).toHaveLength(4); // header + General + Secondary 1 + Secondary 2
-    expect(rows[1]).toHaveTextContent('General');
-    expect(rows[1]).toHaveTextContent('Published, revision');
-    expect(rows[1]).toHaveTextContent('Processed');
-    expect(rows[2]).toHaveTextContent(/Secondary \u20661\u2069/);
-    expect(rows[2]).toHaveTextContent('Draft, not published');
-    expect(rows[3]).toHaveTextContent(/Secondary \u20662\u2069/);
-    expect(rows[3]).toHaveTextContent('Not built yet');
+    const rows = within(site).getAllByRole('article');
+    expect(rows).toHaveLength(3); // General + Secondary 1 + Secondary 2
+    expect(rows[0]).toHaveTextContent('General');
+    expect(rows[0]).toHaveTextContent('Published, revision');
+    expect(rows[0]).toHaveTextContent('Processed');
+    expect(rows[1]).toHaveTextContent(/Secondary \u20661\u2069/);
+    expect(rows[1]).toHaveTextContent('Draft, not published');
+    expect(rows[2]).toHaveTextContent(/Secondary \u20662\u2069/);
+    expect(rows[2]).toHaveTextContent('Not built yet');
     // The state has an icon and a word, not colour alone.
-    expect(within(rows[2] as HTMLElement).getByText('✎')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(rows[1] as HTMLElement).getByText('✎')).toHaveAttribute('aria-hidden', 'true');
+    // Each drawing shows its steps and one main button for the step to do now.
+    const draftSteps = within(rows[1] as HTMLElement).getByRole('list', {
+      name: 'Steps of this drawing',
+    });
+    expect(within(draftSteps).getAllByRole('listitem')).toHaveLength(5);
+    expect(
+      within(draftSteps)
+        .getByText(/Review problems/)
+        .closest('li'),
+    ).toHaveAttribute('aria-current', 'step');
+    expect(
+      within(rows[1] as HTMLElement).getByRole('link', { name: /Review the problems/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(rows[2] as HTMLElement).getByRole('link', { name: /Map the file and build/ }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/mapping$/));
     expect(screen.getByRole('region', { name: 'Site B' })).toHaveTextContent(
       'This site has no drawings yet',
     );
@@ -110,7 +126,7 @@ describe('drawings grouped by site (ADR-049 part B)', () => {
     const site = await screen.findByRole('region', { name: 'Site A' });
     // General is published: no button. The two Secondaries were never published.
     expect(within(site).getAllByRole('button', { name: 'Withdraw from the site' })).toHaveLength(2);
-    const row = within(site).getByRole('row', { name: /Secondary \u20662\u2069/ });
+    const row = within(site).getByRole('article', { name: /Secondary \u20662\u2069/ });
     await user.click(within(row).getByRole('button', { name: 'Withdraw from the site' }));
     const dialog = within(row).getByRole('alertdialog');
     expect(api.withdrawDrawing).not.toHaveBeenCalled();
@@ -184,6 +200,14 @@ describe('drawings grouped by site (ADR-049 part B)', () => {
 
 describe('upload dialog (ADR-049 part B)', () => {
   const picked = () => new File(['0'], 'route.dxf');
+  /** The form opens from the page's main button once drawings exist. */
+  const openUpload = async (user: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByRole('region', { name: 'Site A' });
+    expect(screen.queryByLabelText('CAD file (.dwg or .dxf)')).not.toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('button', { name: /Upload a CAD file/ }),
+    );
+  };
 
   it('says so and links to the work order when it has no sites', async () => {
     api.listSiteDrawings.mockResolvedValue({ sites: [], unassigned: [] });
@@ -198,6 +222,7 @@ describe('upload dialog (ADR-049 part B)', () => {
   it('locks the file input until site, kind and target are chosen', async () => {
     const user = userEvent.setup();
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     const input = await screen.findByLabelText('CAD file (.dwg or .dxf)');
     expect(input).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('Site'), SITE_A);
@@ -211,6 +236,7 @@ describe('upload dialog (ADR-049 part B)', () => {
   it('a General that exists offers only a new version of it', async () => {
     const user = userEvent.setup();
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_A);
     await user.click(screen.getByRole('radio', { name: 'General (main)' }));
     expect(screen.getByText(/already has its General/)).toBeInTheDocument();
@@ -222,6 +248,7 @@ describe('upload dialog (ADR-049 part B)', () => {
   it('a site without a General offers a new General', async () => {
     const user = userEvent.setup();
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_B);
     await user.click(screen.getByRole('radio', { name: 'General (main)' }));
     expect(screen.getByRole('radio', { name: 'The General drawing of the site' })).toBeChecked();
@@ -231,6 +258,7 @@ describe('upload dialog (ADR-049 part B)', () => {
     const user = userEvent.setup();
     api.uploadCadFile.mockResolvedValue(file('f', 'route.dxf', 'queued'));
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_A);
     await user.click(screen.getByRole('radio', { name: 'Secondary' }));
     await user.click(screen.getByRole('radio', { name: /new version of Secondary \u20662\u2069/ }));
@@ -251,6 +279,7 @@ describe('upload dialog (ADR-049 part B)', () => {
     const user = userEvent.setup();
     api.uploadCadFile.mockResolvedValue(file('f', 'route.dxf', 'queued'));
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_B);
     await user.click(screen.getByRole('radio', { name: 'Secondary' }));
     // Nothing to version in an empty site: «new drawing» is already chosen.
@@ -274,6 +303,7 @@ describe('upload dialog (ADR-049 part B)', () => {
       }),
     );
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_B);
     await user.click(screen.getByRole('radio', { name: 'General (main)' }));
     await user.upload(screen.getByLabelText('CAD file (.dwg or .dxf)'), picked());
@@ -286,6 +316,7 @@ describe('upload dialog (ADR-049 part B)', () => {
     const user = userEvent.setup();
     api.uploadCadFile.mockRejectedValue(new ApiClientError('FILE_TOO_LARGE', 413));
     renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    await openUpload(user);
     await user.selectOptions(await screen.findByLabelText('Site'), SITE_B);
     await user.click(screen.getByRole('radio', { name: 'General (main)' }));
     await user.upload(screen.getByLabelText('CAD file (.dwg or .dxf)'), picked());
@@ -294,9 +325,27 @@ describe('upload dialog (ADR-049 part B)', () => {
     );
   });
 
+  it('an empty site opens the form with that site chosen', async () => {
+    const user = userEvent.setup();
+    renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    const siteB = await screen.findByRole('region', { name: 'Site B' });
+    await user.click(within(siteB).getByRole('button', { name: /Upload a CAD file/ }));
+    expect(screen.getByLabelText('Site')).toHaveValue(SITE_B);
+  });
+
+  it('opens by itself when there are no drawings yet', async () => {
+    api.listSiteDrawings.mockResolvedValue({
+      sites: [{ siteId: SITE_A, name: 'Site A', drawings: [] }],
+      unassigned: [],
+    });
+    renderScreen(<CadFileList projectId={PROJECT_ID} />);
+    expect(await screen.findByLabelText('CAD file (.dwg or .dxf)')).toBeDisabled();
+  });
+
   it('is hidden without cad_files:write', async () => {
     renderScreen(<CadFileList projectId={PROJECT_ID} />, { access: QC_ACCESS });
     await screen.findByRole('region', { name: 'Site A' });
     expect(screen.queryByLabelText('CAD file (.dwg or .dxf)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Upload a CAD file/ })).not.toBeInTheDocument();
   });
 });
