@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ltr } from '@ftth/i18n';
 import type { DesignRevisionStatus, DesignRevisionSummary } from '@ftth/shared';
 import { DrawingKindBadge } from '@/shared/ui/drawing-kind-badge';
 import { Ltr } from '@/shared/ui/ltr';
@@ -89,17 +90,28 @@ export function DesignRevisionListView({
 function RevisionCard({ revision, href }: { revision: DesignRevisionSummary; href: string }) {
   const { t, locale } = useI18n();
   const needsWork = revision.status === 'draft';
+  // The drawing names the card («الرئيسي» / «ثانوي 2»); the number comes only with publishing.
+  const drawing =
+    revision.drawingKind === 'general'
+      ? t('siteDrawings.label.general')
+      : t('siteDrawings.label.secondary', { n: ltr(revision.drawingOrdinal) });
+  const title = revision.revNo !== null ? `${drawing} #${revision.revNo}` : drawing;
   return (
     <article
-      aria-label={revision.revNo !== null ? `#${revision.revNo}` : t('design.draftLabel')}
+      aria-label={title}
       data-revision={revision.id}
       className={`${PANEL} flex h-full flex-col gap-3 p-4 ${
         needsWork ? 'border-s-4 border-s-(--status-executed)' : ''
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="me-auto text-xl font-bold">
-          {revision.revNo !== null ? <Ltr>#{revision.revNo}</Ltr> : t('design.draftLabel')}
+        <span className="me-auto flex flex-col">
+          <span className="text-lg font-bold">{drawing}</span>
+          {revision.revNo !== null ? (
+            <span className="text-sm opacity-80">
+              {t('design.revision')} <Ltr>#{revision.revNo}</Ltr>
+            </span>
+          ) : null}
         </span>
         <DrawingKindBadge kind={revision.drawingKind} />
         <RevisionStatusBadge status={revision.status} />
@@ -113,9 +125,7 @@ function RevisionCard({ revision, href }: { revision: DesignRevisionSummary; hre
           <Ltr className="break-all">{revision.cadFileName}</Ltr>
         </dd>
         <dt className="opacity-70">{t('design.createdAt')}</dt>
-        <dd className="m-0">
-          <Ltr>{formatDateTime(revision.createdAt, locale)}</Ltr>
-        </dd>
+        <dd className="m-0">{formatDateTime(revision.createdAt, locale)}</dd>
         <dt className="opacity-70">{t('design.crs')}</dt>
         <dd className="m-0 inline-flex flex-wrap items-center gap-2">
           <Ltr>{revision.crsEpsg}</Ltr>
