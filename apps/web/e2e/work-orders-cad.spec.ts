@@ -57,7 +57,7 @@ test('upload a DXF and watch it go queued, processing, processed; inspect layers
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF\n'),
   });
-  const row = page.getByRole('row', { name: /route-14\.dxf/ });
+  const row = page.getByRole('article').filter({ hasText: /route-14\.dxf/ });
   await expect(row.getByText('Queued')).toBeVisible();
   await expect(row.getByText('Processing')).toBeVisible({ timeout: 15_000 });
   await expect(row.getByText('Processed')).toBeVisible({ timeout: 15_000 });
@@ -171,6 +171,11 @@ test('mapping to a published design revision: unit, save, build, review, publish
 
   // The site already has a General (big.dxf): only a new version of it is offered (ADR-049 part B).
   const dxf = Buffer.from('0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF\n');
+  // Drawings exist, so the upload form opens from the page's main button.
+  await page
+    .getByRole('button', { name: /Upload a CAD file/ })
+    .first()
+    .click();
   await page.locator('#upload-site').selectOption(await ensureSite(page));
   await page.getByRole('radio', { name: 'General (main)' }).check();
   await expect(page.getByText(/already has its General/)).toBeVisible();
@@ -181,8 +186,8 @@ test('mapping to a published design revision: unit, save, build, review, publish
     buffer: dxf,
   });
   // The older General stays as history in the system but is no longer listed (owner 2026-11-11).
-  await expect(page.getByRole('row', { name: /big\.dxf/ })).toHaveCount(0);
-  const row = page.getByRole('row', { name: /mapping-1\.dxf/ });
+  await expect(page.getByRole('article').filter({ hasText: /big\.dxf/ })).toHaveCount(0);
+  const row = page.getByRole('article').filter({ hasText: /mapping-1\.dxf/ });
   await expect(row.getByText('Processed')).toBeVisible({ timeout: 20_000 });
   await row.getByRole('link', { name: 'mapping-1.dxf' }).click();
 
@@ -235,7 +240,8 @@ test('mapping to a published design revision: unit, save, build, review, publish
   await page.getByRole('button', { name: 'Discard revision' }).click();
   await page.getByRole('link', { name: 'CAD files', exact: true }).click();
   await page
-    .getByRole('row', { name: /mapping-1\.dxf/ })
+    .getByRole('article')
+    .filter({ hasText: /mapping-1\.dxf/ })
     .getByRole('link', { name: 'mapping-1.dxf' })
     .click();
   await page.getByRole('link', { name: 'Mapping', exact: true }).click();
@@ -276,6 +282,10 @@ test('mapping to a published design revision: unit, save, build, review, publish
 
   // Upload the Secondary, map it and build its draft.
   await page.getByRole('link', { name: 'CAD files', exact: true }).click();
+  await page
+    .getByRole('button', { name: /Upload a CAD file/ })
+    .first()
+    .click();
   await page.locator('#upload-site').selectOption(await ensureSite(page));
   await page.getByRole('radio', { name: 'Secondary', exact: true }).check();
   await page.locator('#cad-file-input').setInputFiles({
@@ -283,7 +293,7 @@ test('mapping to a published design revision: unit, save, build, review, publish
     mimeType: 'application/octet-stream',
     buffer: dxf,
   });
-  const secondaryRow = page.getByRole('row', { name: /secondary-1\.dxf/ });
+  const secondaryRow = page.getByRole('article').filter({ hasText: /secondary-1\.dxf/ });
   await expect(secondaryRow.getByText('Processed')).toBeVisible({ timeout: 20_000 });
   await secondaryRow.getByRole('link', { name: 'secondary-1.dxf' }).click();
   await page.getByRole('link', { name: 'Mapping', exact: true }).click();
@@ -350,7 +360,8 @@ test('mapping to a published design revision: unit, save, build, review, publish
   await page.getByRole('button', { name: 'Discard revision' }).click();
   await page.getByRole('link', { name: 'CAD files', exact: true }).click();
   await page
-    .getByRole('row', { name: /secondary-1\.dxf/ })
+    .getByRole('article')
+    .filter({ hasText: /secondary-1\.dxf/ })
     .getByRole('link', { name: 'secondary-1.dxf' })
     .click();
   await page.getByRole('link', { name: 'Mapping', exact: true }).click();
@@ -382,13 +393,15 @@ test('mapping to a published design revision: unit, save, build, review, publish
   await expect(page.getByRole('button', { name: 'Publish the site', exact: true })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Design revisions', exact: true }).first().click();
-  const revisionTable = page.getByRole('table', { name: 'Design revisions' });
-  await expect(revisionTable).toContainText('Published');
-  // Both drawings were published together and each row names its kind.
+  // Both drawings were published together and each card names its kind.
+  const published = page.getByRole('list', { name: 'Published' });
+  await expect(published.getByRole('article')).toHaveCount(2);
+  await expect(published).toContainText('Published');
   // …and two drafts discarded to be built again: the General (installation unanswered) and the
   // Secondary (box types chosen after the build, ADR-043).
-  await expect(revisionTable.getByRole('row')).toHaveCount(5);
-  await expect(revisionTable).toContainText('Discarded');
-  await expect(revisionTable.locator('[data-kind="general"]').first()).toContainText('Main');
-  await expect(revisionTable.locator('[data-kind="secondary"]').first()).toContainText('Secondary');
+  const discarded = page.getByRole('list', { name: 'Discarded' });
+  await expect(discarded.getByRole('article')).toHaveCount(2);
+  await expect(discarded).toContainText('Discarded');
+  await expect(published.locator('[data-kind="general"]').first()).toContainText('Main');
+  await expect(published.locator('[data-kind="secondary"]').first()).toContainText('Secondary');
 });
