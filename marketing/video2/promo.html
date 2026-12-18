@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" style="direction:ltr">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="cairo.css">
+<style>
+/* Format comes from ?f= : w 16:9 · v 9:16 · s 1:1 · p 4:5 */
+:root{--lockb:-6%;--ink:#0B1219;--ink2:#132130;--teal:#0F8C7A;--tealD:#0A5E52;--tealL:#3FE0C2;--amber:#FFB400;--red:#FF5A4E;--bodyD:#A9BCCD}
+html[data-f=w]{--W:1920px;--H:1080px;--top:70px;--bot:200px;--side:110px;--cap:62px;--h1:150px;--h2:84px;--sub:38px;--vh:760px;--dir:row;--tw:720px;--capf:52px}
+html[data-f=v]{--W:1080px;--H:1920px;--top:240px;--bot:560px;--side:80px;--cap:420px;--h1:150px;--h2:86px;--sub:40px;--vh:640px;--dir:column;--tw:920px;--capf:56px}
+html[data-f=s]{--W:1080px;--H:1080px;--top:56px;--bot:190px;--side:70px;--cap:46px;--h1:118px;--h2:66px;--sub:32px;--vh:470px;--dir:column;--tw:940px;--capf:46px}
+html[data-f=p]{--W:1080px;--H:1350px;--top:70px;--bot:230px;--side:70px;--cap:66px;--h1:130px;--h2:76px;--sub:36px;--vh:650px;--dir:column;--tw:940px;--capf:50px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--W);height:var(--H);overflow:clip;background:var(--ink);font-family:Cairo,sans-serif;color:#fff}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+#bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 85% 10%,#17324a 0%,var(--ink) 60%)}
+#grid{position:absolute;inset:-80px;background-image:linear-gradient(#1a2a3a 1.5px,transparent 1.5px),linear-gradient(90deg,#1a2a3a 1.5px,transparent 1.5px);background-size:80px 80px;opacity:.55}
+.blob{position:absolute;width:900px;height:900px;border-radius:50%;filter:blur(120px);opacity:.35}
+#tealFlash{position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,#16b39a 0%,var(--teal) 45%,var(--tealD) 100%);opacity:0}
+.stage{position:absolute;top:var(--top);bottom:var(--bot);left:var(--side);right:var(--side)}
+.scene{position:absolute;inset:0;opacity:0;display:flex;align-items:center;justify-content:center}
+.center{flex-direction:column;text-align:center}
+.split{flex-direction:var(--dir);gap:56px}
+html[data-f=s] .split,html[data-f=p] .split{gap:34px}
+.txt{width:var(--tw);flex:none}
+html[data-f=w] .txt{text-align:right}
+html:not([data-f=w]) .txt{text-align:center}
+.vis{position:relative;height:var(--vh);flex:none;display:flex;align-items:center;justify-content:center}
+.h1{font-weight:900;font-size:var(--h1);line-height:1.15}
+.h2{font-weight:900;font-size:var(--h2);line-height:1.25}
+.sub{font-weight:600;font-size:var(--sub);line-height:1.5;color:var(--bodyD)}
+.amber{color:var(--amber)}.tealT{color:var(--tealL)}
+.step{display:inline-flex;align-items:center;gap:18px;font-weight:800;font-size:calc(var(--sub)*.95);color:var(--tealL);margin-bottom:14px}
+.step b{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--teal);color:#fff;font-size:36px}
+.w{display:inline-block}
+.cal{width:calc(var(--vh)*.62);height:calc(var(--vh)*.66);border-radius:44px;background:#fff;color:var(--ink);overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.cal .top{height:22%;background:var(--red);display:flex;align-items:center;justify-content:center;gap:60px}
+.cal .top i{width:26px;height:56px;border-radius:13px;background:#fff;display:block;margin-top:-40px}
+.cal .num{flex:1;display:grid;place-items:center;font-weight:900;font-size:calc(var(--vh)*.3);line-height:1}
+.cal .lbl{font-weight:800;font-size:calc(var(--vh)*.06);color:#6B7785;padding-bottom:26px;text-align:center}
+.lock{position:absolute;display:flex;align-items:center;gap:16px;padding:20px 34px;border-radius:24px;background:#2a1d08;border:3px solid var(--amber);color:var(--amber);font-weight:900;font-size:calc(var(--sub)*1.15);white-space:nowrap;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.mark{display:grid;place-items:center;background:#fff;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.phones{display:flex;align-items:center;justify-content:center;height:100%}
+.phone{height:calc(var(--vh)*.9);aspect-ratio:780/1688;border-radius:44px;background:#05080c;padding:11px;box-shadow:0 30px 70px rgba(0,0,0,.5);flex:none}
+.phone.mid{height:100%;z-index:2;margin:0 -40px}
+.phone img{width:100%;height:100%;object-fit:cover;border-radius:34px;display:block}
+.laptop{display:flex;flex-direction:column;align-items:center;max-height:100%}
+.laptop .scr{background:#05080c;border-radius:22px 22px 0 0;padding:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.laptop img{display:block;border-radius:8px;height:calc(var(--vh) - 70px);aspect-ratio:1.6;max-width:calc(var(--W) - 2*var(--side) - 30px);object-fit:cover;object-position:top}
+html[data-f=w] .laptop img{max-width:860px}
+html[data-f=w] .vis{max-width:900px}
+html[data-f=w]{--lockb:0%}
+html[data-f=w] .txt{width:700px}
+.nw{display:none}html:not([data-f=w]) .nw{display:inline}html:not([data-f=w]) .dash{display:none}
+.laptop .base{height:26px;width:108%;background:linear-gradient(#cfd5dc,#9aa3ad);border-radius:0 0 26px 26px}
+.badge{position:absolute;display:flex;align-items:center;gap:12px;padding:14px 26px;border-radius:18px;background:#fff;color:var(--ink);font-weight:800;font-size:calc(var(--sub)*.8);white-space:nowrap;box-shadow:0 16px 40px rgba(0,0,0,.35);z-index:5}
+.dot{width:16px;height:16px;border-radius:50%;flex:none}
+.stamp{position:absolute;display:grid;place-items:center;width:120px;height:120px;border-radius:50%;background:#1E9E5A;color:#fff;font-size:70px;font-weight:900;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:6}
+.note{position:absolute;bottom:-34px;left:0;right:0;text-align:center;font-size:19px;font-weight:600;color:#6f8193}
+.pill{padding:20px 40px;border-radius:999px;font-weight:800;font-size:calc(var(--sub)*1.05);white-space:nowrap}
+.tags{display:flex;gap:14px;margin-top:22px}
+html:not([data-f=w]) .tags{justify-content:center}
+.tag{padding:10px 24px;border-radius:14px;font-weight:800;font-size:calc(var(--sub)*.8)}
+#caps{position:absolute;left:var(--side);right:var(--side);bottom:var(--cap);display:flex;justify-content:center;pointer-events:none}
+.cap{position:absolute;bottom:0;left:0;right:0;margin:0 auto;width:fit-content;max-width:100%;padding:12px 30px 16px;border-radius:22px;background:rgba(5,10,15,.78);font-weight:900;font-size:var(--capf);line-height:1.4;text-align:center;opacity:0}
+.cap span{transition:none}
+.cap span.on{color:var(--amber)}
+#bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--amber);transform-origin:right;transform:scaleX(0);z-index:20}
+</style>
+</head>
+<body dir="rtl" style="direction:rtl;position:relative">
+<div id="bg"><div id="grid"></div><div class="blob" id="b1" style="background:#0F8C7A"></div><div class="blob" id="b2" style="background:#2F5BFF"></div><div id="tealFlash"></div></div>
+
+<div class="stage">
+
+<!-- S1 hook -->
+<section class="scene center" id="s1">
+  <div class="h1"><span class="w" id="s1a">المستخلص</span></div>
+  <div class="h2" style="margin-top:10px"><span class="w" id="s1b">بياخد كام يوم</span> <span class="w amber" id="s1c">عندك؟</span></div>
+</section>
+
+<!-- S2 pain -->
+<section class="scene split" id="s2">
+  <div class="txt">
+    <div class="h2"><span class="w" id="s2a">أسبوعين؟</span> <span class="w amber" id="s2b">تلاتة؟</span></div>
+    <div class="h2" style="margin-top:16px"><span class="w" id="s2c">وفلوسك <span style="color:var(--red)">محبوسة</span></span></div>
+    <div class="sub" style="margin-top:10px"><span class="w" id="s2d">لحد ما المستخلص يتقبل</span></div>
+  </div>
+  <div class="vis" id="s2v">
+    <div class="cal" id="cal"><div class="top"><i></i><i></i></div><div class="num ltr" id="calN">1</div><div class="lbl">يوم</div></div>
+    <div class="lock" id="lock" style="bottom:var(--lockb);left:50%;margin-left:-170px">🔒 فلوسك محبوسة</div>
+  </div>
+</section>
+
+<!-- S3 brand -->
+<section class="scene center" id="s3">
+  <div id="s3logo" style="display:flex;align-items:center;gap:30px;justify-content:center">
+    <div class="mark" style="width:150px;height:150px;border-radius:40px">
+      <svg width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="#0F8C7A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 14.5l2.5 2.5 4.5-5"/></svg>
+    </div>
+    <div style="font-weight:900;font-size:calc(var(--h1)*1.05);line-height:1">مستخلصي</div>
+  </div>
+  <div class="h2" style="margin-top:40px"><span class="w" id="s3a">الموضوع اتغيّر</span></div>
+  <div class="sub" style="color:#d4f5ee;margin-top:8px"><span class="w" id="s3b">من رسمة الأوتوكاد… للمستخلص</span></div>
+</section>
+
+<!-- S4 CAD -->
+<section class="scene split" id="s4">
+  <div class="txt">
+    <div class="step" id="s4s"><b>1</b>ارفع الرسمة</div>
+    <div class="h2"><span class="w" id="s4a">رسمة الأوتوكاد</span><br><span class="w tealT" id="s4b">زي ما هي</span></div>
+    <div class="tags" id="s4t"><span class="tag ltr" style="background:#e3f4f0;color:var(--tealD)">DWG</span><span class="tag ltr" style="background:#e3f4f0;color:var(--tealD)">DXF</span><span class="tag ltr" style="background:#fff4d6;color:#8a6200">KMZ</span></div>
+  </div>
+  <div class="vis" id="s4v">
+    <svg style="height:100%;border-radius:36px;box-shadow:0 30px 80px rgba(0,0,0,.5)" viewBox="0 0 900 780">
+      <defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#1c2b38" stroke-width="1"/></pattern></defs>
+      <rect width="900" height="780" rx="36" fill="#0f1a24"/><rect width="900" height="780" rx="36" fill="url(#g)"/>
+      <g fill="none" stroke-width="8" stroke-linecap="round">
+        <path id="p1" stroke="#3FE0C2" d="M140 640 L140 420 L420 420 L420 180 L760 180"/>
+        <path id="p2" stroke="#3FE0C2" d="M420 420 L760 420 L760 620"/>
+        <path id="p3" stroke="#FFB400" d="M140 420 L140 180 L300 180"/>
+      </g>
+      <g font-family="Cairo" font-weight="700" font-size="28" fill="#d8e3ec">
+        <g id="n0"><rect x="100" y="600" width="80" height="80" rx="14" fill="#0F8C7A"/><text x="140" y="735" text-anchor="middle">كابينة</text></g>
+        <g id="n1"><circle cx="420" cy="420" r="26" fill="#3FE0C2"/></g>
+        <g id="n2"><circle cx="760" cy="180" r="26" fill="#3FE0C2"/><text x="760" y="130" text-anchor="middle">بوكس</text></g>
+        <g id="n3"><circle cx="760" cy="620" r="26" fill="#3FE0C2"/><text x="760" y="690" text-anchor="middle">بوكس</text></g>
+        <g id="n4"><circle cx="300" cy="180" r="26" fill="#FFB400"/><text x="300" y="130" text-anchor="middle">بوكس</text></g>
+      </g>
+      <g id="n5"><rect x="455" y="458" width="300" height="66" rx="16" fill="#132130" stroke="#3FE0C2" stroke-width="2"/><text x="605" y="501" text-anchor="middle" font-family="Cairo" font-weight="800" font-size="29" fill="#3FE0C2">مسار ← بند مقايسة</text></g>
+    </svg>
+  </div>
+</section>
+
+<!-- S5 field -->
+<section class="scene split" id="s5">
+  <div class="txt">
+    <div class="step" id="s5s"><b>2</b>المشرف في الموقع</div>
+    <div class="h2"><span class="w" id="s5a">يسجل الشغل</span><br><span class="w tealT" id="s5b">بصورة وموقع</span></div>
+    <div class="sub" style="margin-top:10px"><span class="w" id="s5c">حتى من غير نت</span></div>
+  </div>
+  <div class="vis" id="s5v">
+    <div class="phones">
+      <div class="phone" id="ph1" style="rotate:-7deg"><img src="update.webp"></div>
+      <div class="phone mid" id="ph2"><img src="main.webp"></div>
+      <div class="phone" id="ph3" style="rotate:7deg"><img src="photos.webp"></div>
+    </div>
+    <div class="badge" id="bd1" style="top:6%;right:-4%"><span class="dot" style="background:var(--teal)"></span>صورة عليها GPS</div>
+    <div class="badge" id="bd2" style="bottom:8%;left:-4%"><span class="dot" style="background:#8A94A6"></span>يشتغل أوفلاين</div>
+    <div class="note">شاشات توضيحية ببيانات تجريبية</div>
+  </div>
+</section>
+
+<!-- S6 QC -->
+<section class="scene split" id="s6">
+  <div class="txt">
+    <div class="step" id="s6s"><b>3</b>المكتب الفني</div>
+    <div class="h2"><span class="w" id="s6a">يراجع</span> <span class="w tealT" id="s6b">ويقبل</span></div>
+    <div class="sub" style="margin-top:10px"><span class="w" id="s6c">كل كمية ليها صورة ومكان</span></div>
+  </div>
+  <div class="vis" id="s6v">
+    <div class="laptop"><div class="scr"><img id="qcimg" src="qc.webp"></div><div class="base"></div></div>
+    <div class="stamp" id="st1" style="top:12%;right:6%">✔</div>
+    <div class="stamp" id="st2" style="top:44%;left:8%">✔</div>
+    <div class="note">شاشات توضيحية ببيانات تجريبية</div>
+  </div>
+</section>
+
+<!-- S7 invoice -->
+<section class="scene split" id="s7">
+  <div class="txt">
+    <div class="step" id="s7s"><b>4</b>المستخلص جاهز</div>
+    <div class="h2"><span class="w" id="s7a">من نفس</span> <span class="w tealT" id="s7b">البيانات</span></div>
+    <div class="h2 amber" style="margin-top:18px"><span class="w" id="s7c">كل متر… ليه أصل.</span></div>
+  </div>
+  <div class="vis" id="s7v">
+    <div class="laptop"><div class="scr"><img id="invimg" src="invoice.webp"></div><div class="base"></div></div>
+    <div class="badge" id="bf1" style="top:4%;right:2%"><span class="dot" style="background:#1f6f45"></span>المستخلص · <span class="ltr">Excel</span></div>
+    <div class="badge" id="bf2" style="top:40%;left:-2%"><span class="dot" style="background:var(--teal)"></span><span class="ltr">As-Built · DXF</span></div>
+    <div class="badge" id="bf3" style="bottom:12%;right:6%"><span class="dot" style="background:#2F80ED"></span>المستندات · <span class="ltr">Word / PDF</span></div>
+    <div class="note">شاشات توضيحية ببيانات تجريبية</div>
+  </div>
+</section>
+
+<!-- S8 CTA -->
+<section class="scene center" id="s8">
+  <div id="s8logo" style="display:flex;align-items:center;gap:26px;justify-content:center">
+    <div class="mark" style="width:118px;height:118px;border-radius:32px">
+      <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#0F8C7A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 14.5l2.5 2.5 4.5-5"/></svg>
+    </div>
+    <div style="font-weight:900;font-size:calc(var(--h1)*.85);line-height:1">مستخلصي</div>
+  </div>
+  <div class="h2 amber" style="margin-top:44px"><span class="w" id="s8a">جرّب أسبوع كامل<span class="nw"><br></span><span class="dash"> — </span>مجاناً</span></div>
+  <div class="sub" style="margin-top:6px"><span class="w" id="s8b">على مشروعك انت، وبرسوماتك</span></div>
+  <div id="s8c" style="margin-top:44px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center;align-items:center">
+    <span class="pill ltr" id="url" style="background:var(--teal);color:#fff">mostakhlasy.pillar-solution.com</span>
+    <span class="pill ltr" style="border:2px solid #2d4457;color:#fff">01015998876</span>
+  </div>
+  <div class="sub" style="margin-top:34px;font-size:calc(var(--sub)*.75);color:#7f91a3"><span class="w" id="s8d"><span class="ltr">Pillar Solution</span></span></div>
+</section>
+
+</div>
+
+<div id="caps"></div>
+<div id="bar"></div>
+
+<script>
+const F = new URLSearchParams(location.search).get('f') || 'w';
+document.documentElement.dataset.f = F;
+const O = 0.3;             // voice starts at 0.3 s of video
+const DUR = 28;            // video length
+// word timings from the voice-over (seconds in the audio file); bracket tags and "..." left out
+const WORDS = [["المستخلص",.227],["بياخد",.64],["كام",.96],["يوم",1.12],["عندك؟",1.28,1],
+["أسبوعين؟",1.893],["تلاتة؟",2.64,1],
+["وفلوسك",3.44],["محبوسة",3.96],["لحد",4.4],["ما",4.76],["يتقبل.",4.92,1],
+["مع",5.9],["مستخلصي،",6.08],["الموضوع",6.88],["اتغير.",7.36,1],
+["ارفع",8.267],["رسمة",8.6],["الأوتوكاد",8.84],["زي",9.36],["ما",9.6],["هي.",9.76,1],
+["المشرف",10.32],["يسجل",10.92],["الشغل",11.24],["من",11.6],["الموقع،",11.76,1],
+["بصورة",12.32],["وموقع،",12.92],["حتى",13.64],["من",13.84],["غير",14],["نت.",14.28,1],
+["المكتب",14.98],["الفني",15.32],["يراجع",15.8],["ويقبل.",16.36,1],
+["والمستخلص",17.02],["يطلع",17.76],["من",18.16],["نفس",18.36],["البيانات.",18.52,1],
+["كل",19.54],["متر،",19.68],["ليه",20.24],["أصل.",20.48,1]];
+const CAP_END = 21.2 + O;
+// build caption chunks (a third value 1 ends a chunk)
+const caps = document.getElementById('caps'); const chunks = []; let cur = [];
+for (const w of WORDS) { cur.push(w); if (w[2]) { chunks.push(cur); cur = []; } }
+for (const ch of chunks) {
+  const el = document.createElement('div'); el.className = 'cap';
+  ch.forEach((w, i) => { const s = document.createElement('span'); s.textContent = w[0]; el.appendChild(s); if (i < ch.length - 1) el.appendChild(document.createTextNode(' ')); });
+  caps.appendChild(el); ch.el = el;
+}
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const E = { out: p => 1 - Math.pow(1 - p, 3), back: p => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }, lin: p => p, io: p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3)/2 };
+const $ = s => document.querySelector(s);
+const T = [];
+// a(el, start (voice time), duration, kind)
+const a = (sel, start, dur, kind, opt = {}) => T.push({ el: typeof sel === 'string' ? $(sel) : sel, start: start + O, dur, kind, opt });
+const SC = [];
+const sc = (sel, start, end) => SC.push({ el: $(sel), start: start + O, end: end + O });
+
+sc('#s1', -0.3, 1.86); a('#s1a', -0.25, .45, 'slam'); a('#s1b', .62, .4, 'up'); a('#s1c', 1.26, .5, 'pop');
+sc('#s2', 1.86, 5.85); a('#s2a', 1.88, .4, 'pop'); a('#s2b', 2.62, .45, 'pop'); a('#s2c', 3.42, .5, 'up'); a('#s2d', 4.38, .5, 'up');
+a('#cal', 1.86, .55, 'pop'); a('#lock', 3.9, .45, 'pop');
+sc('#s3', 5.85, 8.2); a('#s3logo', 5.95, .6, 'pop'); a('#s3a', 6.86, .45, 'up'); a('#s3b', 7.3, .5, 'fade');
+sc('#s4', 8.2, 10.3); a('#s4s', 8.2, .4, 'right'); a('#s4a', 8.55, .45, 'up'); a('#s4b', 9.3, .45, 'up'); a('#s4t', 9.6, .4, 'fade'); a('#s4v', 8.2, .55, 'left');
+a('#p1', 8.4, 1.0, 'draw', { len: 1100 }); a('#p2', 8.8, .8, 'draw', { len: 600 }); a('#p3', 9.1, .7, 'draw', { len: 450 });
+['#n0','#n1','#n2','#n3','#n4'].forEach((n, i) => a(n, 8.4 + i * .25, .35, 'popS'));
+a('#n5', 9.6, .4, 'fade');
+sc('#s5', 10.3, 14.9); a('#s5s', 10.3, .4, 'right'); a('#s5a', 10.85, .45, 'up'); a('#s5b', 12.3, .45, 'up'); a('#s5c', 13.62, .45, 'pop');
+a('#ph1', 10.35, .6, 'up'); a('#ph2', 10.5, .6, 'up'); a('#ph3', 10.65, .6, 'up'); a('#bd1', 12.3, .4, 'pop'); a('#bd2', 13.62, .4, 'pop');
+sc('#s6', 14.9, 16.95); a('#s6s', 14.9, .4, 'right'); a('#s6a', 15.78, .4, 'up'); a('#s6b', 16.3, .4, 'pop'); a('#s6c', 15.3, .5, 'fade'); a('#s6v', 14.9, .55, 'left');
+a('#st1', 15.85, .35, 'stamp'); a('#st2', 16.35, .35, 'stamp'); a('#qcimg', 14.9, 2.2, 'zoom');
+sc('#s7', 16.95, 21.25); a('#s7s', 16.95, .4, 'right'); a('#s7a', 17.0, .45, 'up'); a('#s7b', 18.5, .45, 'pop'); a('#s7c', 19.5, .55, 'slam'); a('#s7v', 16.95, .55, 'left');
+a('#bf1', 17.75, .35, 'pop'); a('#bf2', 18.15, .35, 'pop'); a('#bf3', 18.55, .35, 'pop'); a('#invimg', 16.95, 4.3, 'zoom');
+sc('#s8', 21.25, DUR - O + 1); a('#s8logo', 21.3, .6, 'pop'); a('#s8a', 22.3, .5, 'up'); a('#s8b', 24.0, .5, 'fade'); a('#s8c', 24.6, .5, 'up'); a('#s8d', 25.0, .5, 'fade');
+
+function apply(tr, t) {
+  const { el, start, dur, kind, opt } = tr; if (!el) return;
+  const raw = clamp((t - start) / dur);
+  switch (kind) {
+    case 'up': { const p = E.out(raw); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 70}px)`; break; }
+    case 'fade': el.style.opacity = E.out(raw); break;
+    case 'left': { const p = E.out(raw); el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * -140}px)`; break; }
+    case 'right': { const p = E.out(raw); el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * 140}px)`; break; }
+    case 'pop': { const p = E.back(raw); el.style.opacity = clamp(raw * 3); el.style.transform = `scale(${0.3 + 0.7 * p})`; break; }
+    case 'popS': { const p = E.back(raw); el.style.opacity = clamp(raw * 3); const b = el.getBBox(); el.style.transformOrigin = `${b.x + b.width/2}px ${b.y + b.height/2}px`; el.style.transform = `scale(${0.2 + 0.8 * p})`; break; }
+    case 'slam': { const p = E.out(raw); el.style.opacity = clamp(raw * 4); el.style.transform = `scale(${1.8 - 0.8 * p})`; el.style.filter = `blur(${(1 - p) * 10}px)`; break; }
+    case 'stamp': { const p = E.back(raw); el.style.opacity = clamp(raw * 4); el.style.transform = `scale(${2.2 - 1.2 * p}) rotate(${(1 - p) * -25}deg)`; break; }
+    case 'draw': el.style.strokeDasharray = opt.len; el.style.strokeDashoffset = (1 - E.io(raw)) * opt.len; break;
+    case 'zoom': el.style.transform = `scale(${1 + 0.12 * E.io(raw)})`; el.style.transformOrigin = '70% 20%'; break;
+  }
+}
+
+window.seek = t => {
+  // background drift
+  $('#grid').style.transform = `translate(${(t * 18) % 80}px, ${(t * 10) % 80}px)`;
+  const W = innerWidth, H = innerHeight;
+  $('#b1').style.transform = `translate(${W * .55 + Math.sin(t * .5) * 200 - 450}px, ${H * .1 + Math.cos(t * .4) * 150 - 450}px)`;
+  $('#b2').style.transform = `translate(${W * .05 + Math.cos(t * .35) * 200 - 450}px, ${H * .85 + Math.sin(t * .45) * 150 - 450}px)`;
+  // teal flash for the brand reveal
+  const f0 = 5.85 + O, f1 = 8.2 + O;
+  $('#tealFlash').style.opacity = t < f0 ? 0 : t < f0 + .25 ? (t - f0) / .25 : t < f1 - .25 ? 1 : t < f1 ? (f1 - t) / .25 : 0;
+  // scenes: fade + settle
+  for (const s of SC) {
+    const fi = clamp((t - s.start) / .22), fo = clamp((s.end - t) / .22);
+    const o = Math.min(fi, fo);
+    s.el.style.opacity = o;
+    s.el.style.transform = `scale(${1.05 - .05 * E.out(fi)})`;
+    s.el.style.visibility = o > 0 ? 'visible' : 'hidden';
+  }
+  for (const tr of T) apply(tr, t);
+  // calendar counter 1 → 21 while "أسبوعين؟ تلاتة؟" is spoken
+  const cp = clamp((t - (1.9 + O)) / 1.6);
+  $('#calN').textContent = Math.max(1, Math.round(1 + 20 * E.out(cp)));
+  $('#cal').style.rotate = `${Math.sin(t * 3) * 1.5}deg`;
+  // lock shake
+  const lk = t - (4.4 + O); $('#lock').style.rotate = lk > 0 && lk < .8 ? `${Math.sin(lk * 40) * 4 * (1 - lk / .8)}deg` : '0deg';
+  // captions
+  chunks.forEach((ch, i) => {
+    const st = ch[0][1] + O, nx = i < chunks.length - 1 ? chunks[i + 1][0][1] + O : CAP_END;
+    const on = t >= st - .05 && t < nx - .02;
+    ch.el.style.opacity = on ? 1 : 0;
+    ch.el.style.transform = on ? `translateY(${(1 - E.out(clamp((t - st + .05) / .2))) * 20}px)` : '';
+    [...ch.el.querySelectorAll('span')].forEach((sp, j) => sp.classList.toggle('on', t >= ch[j][1] + O - .02 && (j === ch.length - 1 || t < ch[j + 1][1] + O)));
+  });
+  $('#bar').style.transform = `scaleX(${clamp(t / DUR)})`;
+};
+seek(0);
+</script>
+</body>
+</html>
