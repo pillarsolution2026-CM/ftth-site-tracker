@@ -29,3 +29,23 @@ export function useRefreshBundle(projectId: string) {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: bundleRootKey(projectId) });
 }
+
+/**
+ * The drawing under the picked revision (owner 2026-12-20: the element map looks like the CAD
+ * screen). Several MB, read once per revision; a missing view (404) leaves the map without it.
+ */
+export function useRevisionViewQuery(
+  api: RecordingApi,
+  projectId: string,
+  revisionId: string | null,
+) {
+  return useQuery({
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: revisionId !== null,
+    queryKey: ['recording-view', projectId, revisionId],
+    queryFn: () => api.revisionView(projectId, revisionId ?? ''),
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+  });
+}

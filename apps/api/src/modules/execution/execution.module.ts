@@ -44,6 +44,7 @@ import { PushSyncUseCase } from './application/push-sync.use-case.js';
 import { GetUpdatePhotoUseCase, ListUpdatesUseCase } from './application/update-list.use-cases.js';
 import {
   GetOfflineBundleUseCase,
+  GetRevisionViewUseCase,
   GetSyncChangesUseCase,
 } from './application/sync-queries.use-cases.js';
 import {
@@ -135,6 +136,12 @@ const providers: Provider[] = [
       clock: Clock,
       asBuilt: AsBuiltStateReader,
     ) => new GetOfflineBundleUseCase(queries, caps, clock, asBuilt),
+  },
+  {
+    provide: GetRevisionViewUseCase,
+    inject: [EXECUTION_READ_QUERIES, OBJECT_STORAGE],
+    useFactory: (queries: ExecutionReadQueries, storage: ObjectStorage) =>
+      new GetRevisionViewUseCase(queries, storage),
   },
   {
     provide: GetSyncChangesUseCase,

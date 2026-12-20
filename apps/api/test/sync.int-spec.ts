@@ -481,6 +481,20 @@ describe('GET /projects/:projectId/sync/bootstrap', () => {
     expect((await bootstrap(fx.tokens.contractor)).status).toBe(403);
   });
 
+  it('names the drawing entity of each feature, and serves the drawing view only in scope', async () => {
+    const bundle = OfflineBundleSchema.parse((await bootstrap(fx.tokens.supervisorA)).body);
+    for (const feature of bundle.features) expect(feature.sourceHandle).toMatch(/^\S+$/);
+    const view = (token: string, revisionId: string) =>
+      http()
+        .get(`/projects/${fx.projectId}/sync/revisions/${revisionId}/view`)
+        .set('Authorization', `Bearer ${token}`);
+    // Another site's revision answers like an unknown id; a view never rendered is 404 too.
+    expect((await view(fx.tokens.supervisorA, fx.revisionB)).status).toBe(404);
+    expect((await view(fx.tokens.supervisorA, randomUUID())).status).toBe(404);
+    expect((await view(fx.tokens.supervisorA, fx.revisionId)).status).toBe(404);
+    expect((await view(fx.tokens.contractor, fx.revisionId)).status).toBe(403);
+  });
+
   it('reports the recorded quantity of each item from non-rejected updates', async () => {
     const bundle = OfflineBundleSchema.parse((await bootstrap(fx.tokens.supervisorA)).body);
     const item = bundle.catalog.find((i) => i.id === fx.items.civilMetres);

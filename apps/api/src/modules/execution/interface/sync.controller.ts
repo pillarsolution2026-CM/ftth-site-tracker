@@ -10,8 +10,10 @@ import {
   Put,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   EXECUTION_LIMITS,
@@ -52,6 +54,7 @@ import {
 import { PushSyncUseCase } from '../application/push-sync.use-case.js';
 import {
   GetOfflineBundleUseCase,
+  GetRevisionViewUseCase,
   GetSyncChangesUseCase,
 } from '../application/sync-queries.use-cases.js';
 import { EXECUTION_CLOCK } from '../execution.tokens.js';
@@ -108,6 +111,7 @@ export class SyncController {
     @Inject(PushSyncUseCase) private readonly push: PushSyncUseCase,
     @Inject(GetOfflineBundleUseCase) private readonly bundle: GetOfflineBundleUseCase,
     @Inject(GetSyncChangesUseCase) private readonly changes: GetSyncChangesUseCase,
+    @Inject(GetRevisionViewUseCase) private readonly revisionView: GetRevisionViewUseCase,
     @Inject(GetPhotoUploadStatusUseCase) private readonly photoStatus: GetPhotoUploadStatusUseCase,
     @Inject(PutPhotoChunkUseCase) private readonly photoChunk: PutPhotoChunkUseCase,
     @Inject(EXECUTION_CLOCK) private readonly clock: Clock,
@@ -152,6 +156,33 @@ export class SyncController {
       scope: scopeOf(request, 'execution:read'),
       asBuiltScope: scopeOrNull(request, 'asbuilt:read'),
     });
+  }
+
+  /**
+   * The drawing view (ADR-039, gzip JSON `DrawingView`) under a revision the caller's bundle
+   * carries, so the field viewers draw the drawing as the CAD screen does (owner, 2026-12-20).
+   */
+  @Get('revisions/:revisionId/view')
+  @SyncRateLimit('sync')
+  @RequirePermission('execution:read')
+  async getRevisionView(
+    @ProjectIdParam() projectId: string,
+    @Param('revisionId', UuidParamPipe) revisionId: string,
+    @Req() request: AuthenticatedRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { stream, sizeBytes } = await this.revisionView.execute({
+      projectId: canonical(projectId),
+      revisionId: canonical(revisionId),
+      scope: scopeOf(request, 'execution:read'),
+    });
+    response.setHeader('Content-Type', 'application/json');
+    response.setHeader('Content-Encoding', 'gzip');
+    response.setHeader('Content-Length', String(sizeBytes));
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    stream.on('error', (error) => response.destroy(error));
+    stream.pipe(response);
   }
 
   @Get('changes')

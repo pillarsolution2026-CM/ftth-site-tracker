@@ -248,6 +248,16 @@ describe('upstreamPath (allow-list)', () => {
     expect(upstreamPath([PROJECT, 'sync', 'changes'])).toBeNull();
   });
 
+  it('allows the drawing view of a revision for the element map (GET only), nothing near it', () => {
+    const R = '7a000000-0000-4000-8000-000000000002';
+    expect(upstreamPath([PROJECT, 'sync', 'revisions', R, 'view'])).toBe(
+      `/projects/${PROJECT}/sync/revisions/${R}/view`,
+    );
+    expect(upstreamPath([PROJECT, 'sync', 'revisions', 'abc', 'view'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'sync', 'revisions', R])).toBeNull();
+    expect(upstreamPath([PROJECT, 'sync', 'revisions', R, 'view', 'x'])).toBeNull();
+  });
+
   it('allows only the two supervisor-sites routes (ADR-054)', () => {
     const U = '7a000000-0000-4000-8000-000000000001';
     expect(upstreamPath([PROJECT, 'supervisor-sites'])).toBe(

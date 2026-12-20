@@ -1,6 +1,8 @@
+import type { Readable } from 'node:stream';
 import type { OfflineBundle, SyncChangesResponse } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { Clock } from '../../../common/clock.js';
+import type { ObjectStorage } from '../../../common/object-storage.port.js';
 import type { AsBuiltEditFeed, AsBuiltStateReader } from '../../asbuilt/application/ports.js';
 import type { ExecutionCapabilities, ExecutionReadQueries, ExecutionScope } from './ports.js';
 
@@ -143,5 +145,33 @@ export class GetSyncChangesUseCase {
       updates: page.flatMap((item) => (item.kind === 'update' ? [item.update] : [])),
       asBuiltEdits: page.flatMap((item) => (item.kind === 'edit' ? [item.edit] : [])),
     };
+  }
+}
+
+/**
+ * The drawing view (ADR-039) under a published revision, for the drawing viewers of the field
+ * screens (web «العنصر» map, the phone's site map). Only a revision the caller's bundle may carry:
+ * the latest published revision of a drawing in his scope (ADR-054); anything else answers 404 like
+ * an unknown id. A view that is not rendered yet answers 404 too (the viewer then draws the
+ * features alone).
+ */
+export class GetRevisionViewUseCase {
+  constructor(
+    private readonly queries: ExecutionReadQueries,
+    private readonly storage: ObjectStorage,
+  ) {}
+
+  async execute(input: {
+    projectId: string;
+    revisionId: string;
+    scope: ExecutionScope;
+  }): Promise<{ stream: Readable; sizeBytes: number }> {
+    const drawings = await this.queries.publishedDrawings(input.projectId, input.scope);
+    if (!drawings.some((d) => d.revision.id === input.revisionId)) {
+      throw new AppError('NOT_FOUND', 'No published revision in your scope');
+    }
+    const view = await this.queries.revisionView(input.projectId, input.revisionId);
+    if (!view) throw new AppError('NOT_FOUND', 'The drawing view is not ready');
+    return { stream: await this.storage.get(view.storageKey), sizeBytes: view.sizeBytes };
   }
 }

@@ -135,9 +135,10 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
       geojson: string;
       length_m: string | null;
       has_cabinet: boolean;
+      source_handle: string;
     }>(
       this.db,
-      sql`SELECT df.feature_id, df.feature_type, df.code, df.layer,
+      sql`SELECT df.feature_id, df.feature_type, df.code, df.layer, df.source_handle,
                  ST_AsGeoJSON(df.geom, 3) AS geojson, df.length_m::text AS length_m,
                  ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet
           FROM design_features df
@@ -161,8 +162,26 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         geometry,
         lengthM: toDecimalTextOrNull(row.length_m),
         hasCabinet: row.has_cabinet,
+        sourceHandle: row.source_handle,
       };
     });
+  }
+
+  async revisionView(
+    projectId: string,
+    revisionId: string,
+  ): Promise<{ storageKey: string; sizeBytes: number } | null> {
+    const [row] = await rowsOf<{ view_storage_key: string | null; view_size_bytes: number | null }>(
+      this.db,
+      sql`SELECT f.view_storage_key, f.view_size_bytes
+          FROM design_revisions r
+          JOIN cad_files f ON f.project_id = r.project_id AND f.id = r.cad_file_id
+          WHERE r.project_id = ${projectId} AND r.id = ${revisionId} AND r.status = 'published'
+            AND f.view_status = 'ready'`,
+    );
+    return row?.view_storage_key && row.view_size_bytes !== null
+      ? { storageKey: row.view_storage_key, sizeBytes: row.view_size_bytes }
+      : null;
   }
 
   async catalog(projectId: string, scope: ExecutionScope): Promise<CatalogItem[]> {

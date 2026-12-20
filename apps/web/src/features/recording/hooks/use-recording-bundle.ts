@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { errorCodeOf } from '@/shared/api/bff-client';
-import { useRecordingBundleQuery, useRefreshBundle } from '../api/queries';
+import { useRecordingBundleQuery, useRefreshBundle, useRevisionViewQuery } from '../api/queries';
 import type { RecordingApi } from '../api/recording-api';
 import {
   bundleHasNoSites,
@@ -10,6 +10,7 @@ import {
   groupBySite,
   currentDrawing,
 } from '../model/drawing-picker';
+import { buildBackground } from '../model/drawing-background';
 import { mapFeatures } from '../model/map-model';
 
 /** The bundle of the picked drawing, and the site › drawing choice that moves it. */
@@ -24,6 +25,13 @@ export function useRecordingBundle(api: RecordingApi, projectId: string) {
   const features = useMemo(
     () => (bundle ? mapFeatures(bundle.features, bundle.asBuilt) : []),
     [bundle],
+  );
+
+  // The drawing itself under the map, laid on the design features (never the As-Built ones).
+  const view = useRevisionViewQuery(api, projectId, bundle?.revision?.id ?? null);
+  const background = useMemo(
+    () => (view.data && bundle?.revision ? buildBackground(view.data, bundle.features) : null),
+    [view.data, bundle],
   );
 
   // The server found no General to open: take the first drawing, as the phone does.
@@ -43,6 +51,8 @@ export function useRecordingBundle(api: RecordingApi, projectId: string) {
     sites,
     drawing,
     features,
+    /** The drawing under the element map; null while missing (the map draws the features alone). */
+    background,
     noSites: bundle ? bundleHasNoSites(bundle) : false,
     nothingPublished: bundle ? bundle.drawings.length === 0 && bundle.revision === null : false,
     selectDrawing: (drawingId: string) => setPicked(drawingId),

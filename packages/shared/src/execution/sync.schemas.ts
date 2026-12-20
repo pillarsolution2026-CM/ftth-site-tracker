@@ -241,6 +241,12 @@ export const OfflineFeatureSchema = z.object({
   lengthM: DecimalStringSchema.nullable(),
   /** ADR-066: the element belongs to a cabinet (`materialDetailRule`). */
   hasCabinet: z.boolean().optional(),
+  /**
+   * The drawing entity the feature was read from (`design_features.source_handle`), so a viewer
+   * can lay the drawing view (ADR-039, drawing units) under the features (project CRS) with
+   * `fitDrawingToCrs`. Absent from an older server.
+   */
+  sourceHandle: z.string().min(1).max(64).optional(),
 });
 export type OfflineFeature = z.infer<typeof OfflineFeatureSchema>;
 
