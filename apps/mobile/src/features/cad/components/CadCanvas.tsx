@@ -12,6 +12,11 @@ interface CadCanvasProps {
   selectedId: string | null;
   /** Features with at least one update; drawn with a marker (never colour alone). */
   updatedIds: ReadonlySet<string>;
+  /**
+   * The drawing itself is drawn underneath (owner 2026-12-20): no background of its own, thinner
+   * marks and no code labels (the drawing has its own texts).
+   */
+  overDrawing?: boolean;
 }
 
 const POINT_RADIUS = 7;
@@ -24,12 +29,15 @@ export const CadCanvas = memo(function CadCanvas({
   mode,
   selectedId,
   updatedIds,
+  overDrawing = false,
 }: CadCanvasProps) {
   const palette = cadPalette[mode];
   const shown = visibleFeatures(features, viewport, visible);
   return (
     <Svg width={viewport.widthPx} height={viewport.heightPx} testID="cad-canvas">
-      <Rect width={viewport.widthPx} height={viewport.heightPx} fill={palette.background} />
+      {overDrawing ? null : (
+        <Rect width={viewport.widthPx} height={viewport.heightPx} fill={palette.background} />
+      )}
       {shown.map((feature) => {
         const color = palette[feature.type];
         const selected = feature.id === selectedId;
@@ -46,7 +54,7 @@ export const CadCanvas = memo(function CadCanvas({
               testID={`feature-${feature.id}`}
               points={points}
               stroke={color}
-              strokeWidth={selected ? 5 : 2.5}
+              strokeWidth={selected ? 5 : overDrawing ? 1.5 : 2.5}
               strokeDasharray={updatedIds.has(feature.id) ? undefined : '8 4'}
               fill="none"
             />
@@ -60,12 +68,12 @@ export const CadCanvas = memo(function CadCanvas({
             testID={`feature-${feature.id}`}
             cx={sx}
             cy={sy}
-            r={selected ? POINT_RADIUS + 3 : POINT_RADIUS}
+            r={selected ? POINT_RADIUS + 3 : overDrawing ? POINT_RADIUS - 2 : POINT_RADIUS}
             stroke={color}
-            strokeWidth={2.5}
+            strokeWidth={overDrawing && !selected ? 1.5 : 2.5}
             fill={updatedIds.has(feature.id) ? color : 'none'}
           />,
-          feature.code ? (
+          feature.code && !overDrawing ? (
             <SvgText
               key={`${feature.id}-code`}
               x={sx + POINT_RADIUS + 4}

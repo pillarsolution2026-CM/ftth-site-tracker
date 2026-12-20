@@ -3165,6 +3165,15 @@
       "updatesOnFeature": "{count} mises à jour sur cet élément",
       "sendPoint": "Envoyer mon point"
     },
+    "cadView": {
+      "fullScreen": "Plein écran",
+      "closeFullScreen": "Fermer",
+      "drawing": "Dessin",
+      "loading": "Chargement du dessin…",
+      "notReady": "La vue du dessin n'est pas encore prête sur le serveur ; seuls les éléments sont affichés.",
+      "tooLarge": "Le dessin est trop grand pour être gardé sur le téléphone ; seuls les éléments sont affichés.",
+      "unavailable": "Le dessin n'a pas pu être chargé ; seuls les éléments sont affichés. Nouvel essai au retour du réseau."
+    },
     "steps": {
       "activity": "Activité",
       "work": "Travaux",

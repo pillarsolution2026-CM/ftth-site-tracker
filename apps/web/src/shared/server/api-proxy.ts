@@ -185,6 +185,10 @@ function syncMethod(segments: readonly string[]): string | null {
   if (area === 'revisions') {
     return segments.length === 5 && UUID.test(id ?? '') && tail === 'view' ? 'GET' : null;
   }
+  // «خريطة الموقع»: the state of the drawing under the features (owner 2026-12-20).
+  if (area === 'drawings') {
+    return segments.length === 5 && UUID.test(id ?? '') && tail === 'background' ? 'GET' : null;
+  }
   if (area !== 'photos' || id === undefined || !UUID.test(id)) return null;
   if (segments.length === 4) return 'GET';
   return segments.length === 5 && tail === 'content' ? 'PUT' : null;

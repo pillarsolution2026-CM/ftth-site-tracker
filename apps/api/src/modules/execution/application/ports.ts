@@ -14,6 +14,7 @@ import type {
   OfflineFeature,
   OpResult,
   PhotoRequirement,
+  Placement,
   UpdateFlag,
   UpdateLineRole,
   UpdateListItem,
@@ -58,6 +59,17 @@ export interface LatestRevision {
   revNo: number;
   publishedAt: Date;
   hasTiles: boolean;
+}
+
+/** The drawing under the features on the phone (owner 2026-12-20): a revision's file view. */
+export interface DrawingBackgroundSource {
+  cadFileId: string;
+  crsEpsg: number;
+  metresPerUnit: string;
+  placement: Placement | null;
+  viewStatus: 'none' | 'queued' | 'ready' | 'failed';
+  viewStorageKey: string | null;
+  viewSizeBytes: number | null;
 }
 
 /** A contractor line as locked for a push (ADR-052). */
@@ -342,6 +354,8 @@ export interface ExecutionReadQueries {
     projectId: string,
     revisionId: string,
   ): Promise<{ storageKey: string; sizeBytes: number } | null>;
+  /** The revision's file, unit factor, placement and file view; null when unknown. */
+  drawingBackground(projectId: string, revisionId: string): Promise<DrawingBackgroundSource | null>;
   /** Work-order lines; for a site scope only the lines of work orders that have one of his sites. */
   catalog(projectId: string, scope: ExecutionScope): Promise<CatalogItem[]>;
   /** ADR-056: the system map element → main groups (every element, map order). */

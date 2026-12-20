@@ -1,6 +1,7 @@
 import {
   ELEMENT_KEYS,
   lineNeedsDimensions,
+  PlacementSchema,
   type CatalogItem,
   type ElementGroups,
   type ExecutionUpdate,
@@ -24,6 +25,7 @@ import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/driz
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import type {
+  DrawingBackgroundSource,
   ExecutionReadQueries,
   ExecutionScope,
   LatestRevision,
@@ -119,6 +121,39 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
           (a.siteName ?? '￿').localeCompare(b.siteName ?? '￿') ||
           (a.kind === b.kind ? a.ordinal - b.ordinal : a.kind === 'general' ? -1 : 1),
       );
+  }
+
+  async drawingBackground(
+    projectId: string,
+    revisionId: string,
+  ): Promise<DrawingBackgroundSource | null> {
+    const [row] = await rowsOf<{
+      cad_file_id: string;
+      crs_epsg: number;
+      metres_per_unit: string;
+      placement: unknown;
+      view_status: DrawingBackgroundSource['viewStatus'];
+      view_storage_key: string | null;
+      view_size_bytes: number | null;
+    }>(
+      this.db,
+      sql`SELECT r.cad_file_id, r.crs_epsg, r.metres_per_unit, r.placement,
+                 f.view_status, f.view_storage_key, f.view_size_bytes
+          FROM design_revisions r
+          JOIN cad_files f ON f.project_id = r.project_id AND f.id = r.cad_file_id
+          WHERE r.project_id = ${projectId} AND r.id = ${revisionId}`,
+    );
+    if (!row) return null;
+    const placement = row.placement === null ? null : PlacementSchema.safeParse(row.placement);
+    return {
+      cadFileId: row.cad_file_id,
+      crsEpsg: row.crs_epsg,
+      metresPerUnit: toDecimalText(row.metres_per_unit),
+      placement: placement?.success ? placement.data : null,
+      viewStatus: row.view_status,
+      viewStorageKey: row.view_storage_key,
+      viewSizeBytes: row.view_size_bytes,
+    };
   }
 
   async featuresInScope(

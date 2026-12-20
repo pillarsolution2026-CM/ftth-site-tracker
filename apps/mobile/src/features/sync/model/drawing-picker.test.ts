@@ -190,7 +190,11 @@ describe('drawings taken away (ADR-054)', () => {
       { [B_GEN.drawingId]: 1 },
       bundleOf(A_GEN, [A_GEN]),
     );
-    expect(deleted).toEqual([`bundle-${USER}-${PROJECT}-${B_GEN.drawingId}.json`]);
+    // The drawing under its features goes with it (owner 2026-12-20).
+    expect(deleted).toEqual([
+      `bundle-${USER}-${PROJECT}-${B_GEN.drawingId}.json`,
+      `background-${USER}-${PROJECT}-${B_GEN.drawingId}.json`,
+    ]);
   });
 });
 

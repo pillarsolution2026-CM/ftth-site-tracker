@@ -13,8 +13,8 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   EXECUTION_LIMITS,
   OfflineBundleSchema,
@@ -22,6 +22,7 @@ import {
   SyncBootstrapQuerySchema,
   SyncChangesQuerySchema,
   SyncChangesResponseSchema,
+  SyncDrawingBackgroundSchema,
   SyncPushRequestSchema,
   SyncPushResponseSchema,
   UPLOAD_OFFSET_HEADER,
@@ -31,6 +32,7 @@ import {
   type SyncBootstrapQuery,
   type SyncChangesQuery,
   type SyncChangesResponse,
+  type SyncDrawingBackground,
   type SyncPushRequest,
   type SyncPushResponse,
 } from '@ftth/shared';
@@ -46,6 +48,7 @@ import { scopeForPermission } from '../../identity/domain/membership.js';
 import type { AuthenticatedRequest } from '../../identity/interface/auth-request.js';
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
+import { GetDrawingBackgroundUseCase } from '../application/drawing-background.use-cases.js';
 import type { ExecutionScope } from '../application/ports.js';
 import {
   GetPhotoUploadStatusUseCase,
@@ -112,6 +115,7 @@ export class SyncController {
     @Inject(GetOfflineBundleUseCase) private readonly bundle: GetOfflineBundleUseCase,
     @Inject(GetSyncChangesUseCase) private readonly changes: GetSyncChangesUseCase,
     @Inject(GetRevisionViewUseCase) private readonly revisionView: GetRevisionViewUseCase,
+    @Inject(GetDrawingBackgroundUseCase) private readonly background: GetDrawingBackgroundUseCase,
     @Inject(GetPhotoUploadStatusUseCase) private readonly photoStatus: GetPhotoUploadStatusUseCase,
     @Inject(PutPhotoChunkUseCase) private readonly photoChunk: PutPhotoChunkUseCase,
     @Inject(EXECUTION_CLOCK) private readonly clock: Clock,
@@ -185,6 +189,24 @@ export class SyncController {
     stream.pipe(response);
   }
 
+  /** The drawing under the features of «خريطة الموقع» (owner 2026-12-20). */
+  @Get('drawings/:drawingId/background')
+  @SyncRateLimit('sync')
+  @RequirePermission('execution:read')
+  @ApiOkResponse({ schema: openApiSchema(SyncDrawingBackgroundSchema) })
+  getBackground(
+    @ProjectIdParam() projectId: string,
+    @Param('drawingId', UuidParamPipe) drawingId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<SyncDrawingBackground> {
+    return this.background.meta({
+      projectId: canonical(projectId),
+      drawingId: canonical(drawingId),
+      scope: scopeOf(request, 'execution:read'),
+    });
+  }
+
+  /** The stored gzip JSON (`DrawingView`), streamed as is; the phone decodes `content-encoding`. */
   @Get('changes')
   @SyncRateLimit('sync')
   @RequirePermission('execution:read')
