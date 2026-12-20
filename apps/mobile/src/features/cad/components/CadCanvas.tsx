@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeatureType, OfflineFeature } from '@ftth/shared';
 import { cadPalette, type CadMode } from '@ftth/ui-tokens';
 import { toScreen, visibleFeatures, type Viewport } from '../model/viewport';
@@ -16,7 +16,7 @@ interface CadCanvasProps {
 
 const POINT_RADIUS = 7;
 
-/** Network features in project-CRS metres drawn as vectors, with the crosshair on top. */
+/** Network features in project-CRS metres drawn as vectors; selection is by tapping. */
 export const CadCanvas = memo(function CadCanvas({
   features,
   viewport,
@@ -27,8 +27,6 @@ export const CadCanvas = memo(function CadCanvas({
 }: CadCanvasProps) {
   const palette = cadPalette[mode];
   const shown = visibleFeatures(features, viewport, visible);
-  const cx = viewport.widthPx / 2;
-  const cy = viewport.heightPx / 2;
   return (
     <Svg width={viewport.widthPx} height={viewport.heightPx} testID="cad-canvas">
       <Rect width={viewport.widthPx} height={viewport.heightPx} fill={palette.background} />
@@ -80,31 +78,6 @@ export const CadCanvas = memo(function CadCanvas({
           ) : null,
         ];
       })}
-      <Line
-        x1={cx - 18}
-        y1={cy}
-        x2={cx + 18}
-        y2={cy}
-        stroke={palette.crosshair}
-        strokeWidth={1.5}
-      />
-      <Line
-        x1={cx}
-        y1={cy - 18}
-        x2={cx}
-        y2={cy + 18}
-        stroke={palette.crosshair}
-        strokeWidth={1.5}
-      />
-      <Rect
-        x={cx - 6}
-        y={cy - 6}
-        width={12}
-        height={12}
-        stroke={palette.crosshair}
-        strokeWidth={1.5}
-        fill="none"
-      />
     </Svg>
   );
 });

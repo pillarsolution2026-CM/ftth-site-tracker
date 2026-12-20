@@ -3159,7 +3159,7 @@
       "night": "ليل",
       "fit": "عرض الكل",
       "coordinates": "E {e}   N {n}",
-      "nothingUnderCrosshair": "حرّك الرسمة حتى يقع العنصر تحت علامة التصويب",
+      "tapToSelect": "اضغط على أي عنصر في الرسمة لاختياره",
       "update": "تحديث",
       "designLength": "الطول التصميمي {length} م",
       "updatesOnFeature": "{count} تحديث على العنصر",

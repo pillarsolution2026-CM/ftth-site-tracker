@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType } from '@ftth/shared';
 import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
@@ -18,7 +18,10 @@ import {
   boundsOf,
   fitBounds,
   formatEastingNorthing,
-  pickAtCrosshair,
+  liveTransform,
+  pickAt,
+  selectionPoint,
+  toWorld,
   type Viewport,
 } from '../model/viewport';
 import { CadCanvas } from './CadCanvas';
@@ -36,7 +39,7 @@ interface CadScreenProps {
   asBuilt?: AsBuiltDeps;
 }
 
-/** Main screen of the supervisor app (plan): the drawing, crosshair, E/N, layers, day/night. */
+/** Main screen of the supervisor app (plan): the drawing, tap to select, E/N, layers, day/night. */
 export function CadScreen({
   onUpdate,
   onOpenPending,
@@ -65,6 +68,11 @@ export function CadScreen({
   const [visible, setVisible] = useState<ReadonlySet<FeatureType>>(new Set(FEATURE_TYPES));
   const [layersOpen, setLayersOpen] = useState(false);
   const [asBuiltOn, setAsBuiltOn] = useState(false);
+  /** The element the supervisor tapped, and where (project CRS); no crosshair any more. */
+  const [selection, setSelection] = useState<{
+    id: string;
+    at: { x: number; y: number };
+  } | null>(null);
   const features = useMemo(() => bundle?.features ?? [], [bundle]);
 
   const fit = () => {
@@ -72,8 +80,8 @@ export function CadScreen({
     if (bounds && size) setViewport(fitBounds(bounds, size.width, size.height));
   };
   // Fit once per drawing. Later size changes (the element card showing under the drawing, the
-  // web's address bar) keep the point under the crosshair and the scale: re-fitting there threw
-  // the supervisor's pan away and the element slipped from under the crosshair (ADR-072).
+  // web's address bar) keep the drawing's centre and the scale: re-fitting there threw the
+  // supervisor's pan away (ADR-072).
   const fittedFor = useRef<readonly unknown[] | null>(null);
   useEffect(() => {
     if (!size) return;
@@ -90,8 +98,46 @@ export function CadScreen({
     // `fit` reads the same features and size.
   }, [features, size]);
 
-  const gestures = useViewportGestures(viewport, setViewport, origin);
-  const picked = viewport ? pickAtCrosshair(features, viewport, visible) : null;
+  // Hit-testing runs once per tap, never per pan frame (the crosshair picked on every frame and
+  // the card's resize under a moving finger froze the drawing on a real secondary).
+  const latest = useRef({ features, viewport, visible });
+  latest.current = { features, viewport, visible };
+  const onTap = useCallback((x: number, y: number) => {
+    const { features: all, viewport: vp, visible: shown } = latest.current;
+    if (!vp) return;
+    const hit = pickAt(all, vp, shown, x, y);
+    setSelection(hit ? { id: hit.id, at: toWorld(vp, x, y) } : null);
+  }, []);
+  // While a finger moves, the drawn picture is only moved (a native transform, no React render
+  // of hundreds of SVG elements per frame); the drawing is redrawn once when the finger lifts.
+  const shift = useRef({
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    k: new Animated.Value(1),
+  }).current;
+  const onLive = useCallback(
+    (next: Viewport) => {
+      const drawn = latest.current.viewport;
+      if (!drawn) return;
+      const { translateX, translateY, scale } = liveTransform(drawn, next);
+      shift.x.setValue(translateX);
+      shift.y.setValue(translateY);
+      shift.k.setValue(scale);
+    },
+    [shift],
+  );
+  // The new drawing and the cleared transform reach the screen in the same frame.
+  useLayoutEffect(() => {
+    shift.x.setValue(0);
+    shift.y.setValue(0);
+    shift.k.setValue(1);
+  }, [viewport, shift]);
+  const gestures = useViewportGestures(viewport, setViewport, origin, { onTap, onLive });
+  const picked = useMemo(() => {
+    if (!selection) return null;
+    const feature = features.find((f) => f.id === selection.id);
+    return feature && visible.has(feature.type) ? feature : null;
+  }, [features, selection, visible]);
   const updatedIds = useMemo(
     () =>
       new Set(
@@ -164,7 +210,8 @@ export function CadScreen({
     );
   }
 
-  const coords = viewport ? formatEastingNorthing(viewport) : null;
+  const coords =
+    picked && selection ? formatEastingNorthing(selectionPoint(picked, selection.at)) : null;
   const palette = cadPalette[mode];
   return (
     <View style={[styles.root, { backgroundColor: palette.background }]}>
@@ -301,14 +348,20 @@ export function CadScreen({
             {...gestures.panHandlers}
           >
             {viewport ? (
-              <CadCanvas
-                features={features}
-                viewport={viewport}
-                visible={visible}
-                mode={mode}
-                selectedId={picked?.id ?? null}
-                updatedIds={updatedIds}
-              />
+              <Animated.View
+                style={{
+                  transform: [{ translateX: shift.x }, { translateY: shift.y }, { scale: shift.k }],
+                }}
+              >
+                <CadCanvas
+                  features={features}
+                  viewport={viewport}
+                  visible={visible}
+                  mode={mode}
+                  selectedId={picked?.id ?? null}
+                  updatedIds={updatedIds}
+                />
+              </Animated.View>
             ) : null}
           </View>
           <View style={[styles.bottom, { backgroundColor: theme.surface }, theme.shadow]}>
@@ -339,9 +392,9 @@ export function CadScreen({
               </View>
             ) : (
               <View style={styles.card}>
-                <IconBadge name="fit" tone="warning" />
+                <IconBadge name="pin" tone="warning" />
                 <Text style={[styles.cardHint, { color: theme.muted }]}>
-                  {t('field.cad.nothingUnderCrosshair')}
+                  {t('field.cad.tapToSelect')}
                 </Text>
               </View>
             )}
@@ -496,7 +549,8 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
     textAlign: 'center',
   },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // A steady height: the canvas above must not resize when an element is selected.
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   cardText: { flex: 1, gap: spacing.xs + 2 },
   cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   cardTitle: { fontSize: typography.size.lg + 1, fontWeight: '800' },

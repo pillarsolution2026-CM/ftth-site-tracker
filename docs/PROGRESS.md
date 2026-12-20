@@ -879,3 +879,8 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The lint rule was checked on a sample file with a line limit: it is refused.
 - **Checked:** in a local preview at an iPhone width (390 px): the «الإدارة» tabs as 2 × 2 with whole names; «مشروع جديد» with a long contract name written over 4 lines; the contract page's three tabs, each opening its part.
 - **Not checked:** on a real iPhone or Android phone against staging.
+
+### Phone drawing: tap to select, no crosshair, smooth pan (owner, 2026-12-20; part 3 of 3)
+- **Done:** «خريطة الموقع» on the phone has no crosshair any more. Tapping an element selects it (28 px finger tolerance; on overlap the nearest wins, a box beats the route under it on an exact tie) and opens the same card (code, type, E/N, «تحديث», «التخطيط», «ابعت نقطتي»); a tap on empty drawing clears it; a drag never selects. Hit-testing runs once per tap, never per frame. While a finger pans or pinches, the drawn picture is only moved by a native transform and the SVG is redrawn once when the finger lifts (the crosshair picked on every frame and the card resized the canvas under the moving finger — the freeze on a box). Feature bounds are cached instead of recomputed on every frame. As-Built mode keeps its own crosshair.
+- **Not done:** not profiled on an Android emulator with the real Al-Fath secondary (no Android SDK on this machine); release of the app is left to part 2.
+- **Test report:** `apps/mobile` jest 92 suites / 554 tests passed; tsc and eslint clean.

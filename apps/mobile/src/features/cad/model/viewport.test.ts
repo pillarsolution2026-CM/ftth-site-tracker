@@ -4,7 +4,9 @@ import {
   fitBounds,
   formatEastingNorthing,
   pan,
-  pickAtCrosshair,
+  isTap,
+  liveTransform,
+  pickAt,
   toScreen,
   toWorld,
   visibleFeatures,
@@ -76,10 +78,52 @@ describe('viewport', () => {
     expect(zoomAt(vp, 0, 0, 0)).toBe(vp);
   });
 
-  it('picks the box under the crosshair before the route under it, and nothing when far', () => {
-    expect(pickAtCrosshair([route, box], vp, all)?.id).toBe(box.id);
-    expect(pickAtCrosshair([route, box], vp, new Set<FeatureType>(['route']))?.id).toBe(route.id);
-    expect(pickAtCrosshair([route, box], { ...vp, centerY: N + 500 }, all)).toBeNull();
+  it('picks what the finger taps: the box on top of the route, the route alone, nothing far', () => {
+    // The box (E+50, N+3) is 6 px above the screen centre; the route runs through the centre.
+    expect(pickAt([route, box], vp, all, 200, 394)?.id).toBe(box.id);
+    expect(pickAt([route, box], vp, new Set<FeatureType>(['route']), 200, 394)?.id).toBe(route.id);
+    // On the route 40 px left of the box: the route is nearer than the box.
+    expect(pickAt([route, box], vp, all, 160, 400)?.id).toBe(route.id);
+    expect(pickAt([route, box], vp, all, 200, 100)).toBeNull();
+  });
+
+  it('forgives a fat finger: within the touch tolerance, nearest wins', () => {
+    // 20 px from the box and 26 px from the route (both within 28 px): the box is nearer.
+    expect(pickAt([route, box], vp, all, 200, 374)?.id).toBe(box.id);
+    // 30 px off everything: out of reach.
+    expect(pickAt([route, box], vp, all, 200, 364)).toBeNull();
+    const twin = { ...box, id: '00000000-0000-4000-8000-000000000004', code: '1-2' };
+    const right = {
+      ...twin,
+      geometry: { type: 'Point' as const, coordinates: [E + 54, N + 3] as [number, number] },
+    };
+    // Two boxes 8 px apart: the one nearer the finger wins, whatever the list order.
+    expect(pickAt([box, right], vp, all, 206, 394)?.id).toBe(right.id);
+    expect(pickAt([right, box], vp, all, 201, 394)?.id).toBe(box.id);
+  });
+
+  it('moves the drawn picture to where a live pan or zoom would draw it', () => {
+    const live = zoomAt(pan(vp, 30, -12), 2, 120, 260);
+    const { translateX, translateY, scale } = liveTransform(vp, live);
+    for (const [x, y] of [
+      [E, N],
+      [E + 100, N + 40],
+    ] as const) {
+      const drawn = toScreen(vp, x, y);
+      const want = toScreen(live, x, y);
+      // About the centre: p' = centre + translate + scale * (p - centre).
+      expect(200 + translateX + scale * (drawn.sx - 200)).toBeCloseTo(want.sx, 6);
+      expect(400 + translateY + scale * (drawn.sy - 400)).toBeCloseTo(want.sy, 6);
+    }
+    const still = liveTransform(vp, vp);
+    expect([Math.abs(still.translateX), Math.abs(still.translateY), still.scale]).toEqual([
+      0, 0, 1,
+    ]);
+  });
+
+  it('tells a tap from a drag', () => {
+    expect(isTap({ x: 100, y: 100 }, { x: 104, y: 97 })).toBe(true);
+    expect(isTap({ x: 100, y: 100 }, { x: 130, y: 100 })).toBe(false);
   });
 
   it('culls features outside the screen and hidden layers', () => {
@@ -96,7 +140,7 @@ describe('viewport', () => {
   });
 
   it('formats E/N to the centimetre', () => {
-    expect(formatEastingNorthing({ ...vp, centerX: 330050.123, centerY: 3340000.5 })).toEqual({
+    expect(formatEastingNorthing({ x: 330050.123, y: 3340000.5 })).toEqual({
       e: '330050.12',
       n: '3340000.50',
     });

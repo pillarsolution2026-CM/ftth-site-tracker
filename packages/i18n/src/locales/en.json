@@ -3159,7 +3159,7 @@
       "night": "Night",
       "fit": "Show all",
       "coordinates": "E {e}   N {n}",
-      "nothingUnderCrosshair": "Move the drawing until a feature is under the crosshair",
+      "tapToSelect": "Tap any element on the drawing to select it",
       "update": "Update",
       "designLength": "Design length {length} m",
       "updatesOnFeature": "{count} updates on this feature",
