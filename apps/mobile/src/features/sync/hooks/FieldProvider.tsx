@@ -198,7 +198,8 @@ export function FieldProvider({
     });
     return {
       meta: (drawingId) => withToken((token) => fetchBackgroundMeta(base(drawingId, token))),
-      view: (drawingId) => withToken((token) => fetchBackgroundView(base(drawingId, token))),
+      view: (drawingId, revisionId) =>
+        withToken((token) => fetchBackgroundView({ ...base(drawingId, token), revisionId })),
     };
   }, [deps, projectId]);
 

@@ -1,19 +1,15 @@
-import type { Readable } from 'node:stream';
 import type { SyncDrawingBackground } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import type { ObjectStorage } from '../../../common/object-storage.port.js';
 import type { DrawingBackgroundSource, ExecutionReadQueries, ExecutionScope } from './ports.js';
 
 /**
  * The drawing under the features of «خريطة الموقع» (owner 2026-12-20): the server's view of the
  * file of the drawing's latest published revision. Same reach as the bundle (ADR-054): a drawing
  * outside the caller's sites answers 404 exactly like an unknown id, so ids cannot be probed.
+ * The file itself comes from `GET …/sync/revisions/:revisionId/view` (shared with the web).
  */
 export class GetDrawingBackgroundUseCase {
-  constructor(
-    private readonly queries: ExecutionReadQueries,
-    private readonly storage: ObjectStorage,
-  ) {}
+  constructor(private readonly queries: ExecutionReadQueries) {}
 
   private async source(input: {
     projectId: string;
@@ -45,25 +41,6 @@ export class GetDrawingBackgroundUseCase {
       crsEpsg: source.crsEpsg,
       metresPerUnit: source.metresPerUnit,
       placement: source.placement,
-    };
-  }
-
-  async content(input: {
-    projectId: string;
-    drawingId: string;
-    scope: ExecutionScope;
-  }): Promise<{ stream: Readable; sizeBytes: number }> {
-    const { source } = await this.source(input);
-    if (
-      source.viewStatus !== 'ready' ||
-      source.viewStorageKey === null ||
-      source.viewSizeBytes === null
-    ) {
-      throw new AppError('NOT_FOUND', 'The drawing view is not ready');
-    }
-    return {
-      stream: await this.storage.get(source.viewStorageKey),
-      sizeBytes: source.viewSizeBytes,
     };
   }
 }

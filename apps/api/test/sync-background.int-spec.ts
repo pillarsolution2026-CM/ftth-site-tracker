@@ -9,7 +9,8 @@ import { createTestContext, type TestContext } from './support/test-app.js';
 
 /**
  * «خريطة الموقع» on the phone draws the drawing itself under the features (owner 2026-12-20):
- * `GET …/sync/drawings/:drawingId/background` and `…/content`, with the bundle's reach (ADR-054).
+ * `GET …/sync/drawings/:drawingId/background`, then the file from `…/sync/revisions/:id/view`,
+ * with the bundle's reach (ADR-054).
  */
 
 let ctx: TestContext;
@@ -27,6 +28,8 @@ afterAll(async () => {
 const http = () => request(ctx.app.getHttpServer());
 const url = (drawingId: string, tail = '', project = fx.projectId) =>
   `/projects/${project}/sync/drawings/${drawingId}/background${tail}`;
+const viewUrl = (revisionId: string) =>
+  `/projects/${fx.projectId}/sync/revisions/${revisionId}/view`;
 const get = (token: string, path: string) =>
   http()
     .get(path)
@@ -62,7 +65,7 @@ describe('GET /projects/:projectId/sync/drawings/:drawingId/background', () => {
       sizeBytes: null,
       crsEpsg: 32636,
     });
-    await get(fx.tokens.supervisorA, url(fx.drawingA, '/content')).expect(404);
+    await get(fx.tokens.supervisorA, viewUrl(meta.revisionId)).expect(404);
 
     const view = { version: 1, cadFileId, entities: [] };
     const gz = gzipSync(Buffer.from(JSON.stringify(view)));
@@ -79,7 +82,7 @@ describe('GET /projects/:projectId/sync/drawings/:drawingId/background', () => {
       body(await get(fx.tokens.supervisorA, url(fx.drawingA)).expect(200)),
     );
     expect(ready).toMatchObject({ status: 'ready', sizeBytes: gz.length });
-    const res = await get(fx.tokens.supervisorA, url(fx.drawingA, '/content')).expect(200);
+    const res = await get(fx.tokens.supervisorA, viewUrl(ready.revisionId)).expect(200);
     expect(res.headers['content-encoding']).toBe('gzip');
     expect(res.headers['cache-control']).toBe('private, no-store');
     expect((res.body as Buffer).equals(gunzipSync(gz))).toBe(true);
@@ -87,7 +90,6 @@ describe('GET /projects/:projectId/sync/drawings/:drawingId/background', () => {
 
   it('answers 404 for another site, as for an unknown drawing; 403 without execution:read', async () => {
     await get(fx.tokens.supervisorA, url(fx.drawingB)).expect(404);
-    await get(fx.tokens.supervisorA, url(fx.drawingB, '/content')).expect(404);
     await get(fx.tokens.supervisorA, url('00000000-0000-4000-8000-000000000999')).expect(404);
     // A project-wide role reaches every drawing.
     await get(fx.tokens.pm, url(fx.drawingB)).expect(200);

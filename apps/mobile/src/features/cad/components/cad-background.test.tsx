@@ -117,7 +117,7 @@ function setup(server: SyncDrawingBackground = meta) {
     calls.push(url);
     if (url.includes('/sync/bootstrap')) return json(200, bundle);
     if (url.endsWith(`/sync/drawings/${DRAWING}/background`)) return json(200, server);
-    if (url.endsWith(`/sync/drawings/${DRAWING}/background/content`)) return json(200, view);
+    if (url.endsWith(`/sync/revisions/${REVISION}/view`)) return json(200, view);
     if (url.endsWith('/sync/push'))
       return json(200, { serverTime: bundle.serverTime, results: [] });
     if (url.includes('/sync/changes')) {
@@ -239,7 +239,7 @@ describe('«خريطة الموقع» like the CAD screen', () => {
     expect(await screen.findByText(t('field.cadView.notReady'))).toBeTruthy();
     expect(screen.queryByTestId('cad-background')).toBeNull();
     expect(screen.getByTestId(`feature-${BOX}`)).toBeTruthy();
-    expect(calls.some((url) => url.endsWith('/background/content'))).toBe(false);
+    expect(calls.some((url) => url.endsWith('/view'))).toBe(false);
   });
 
   it('opens full screen with the tools, and closes it', async () => {

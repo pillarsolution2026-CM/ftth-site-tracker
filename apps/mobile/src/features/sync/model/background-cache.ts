@@ -65,7 +65,7 @@ export async function deleteBackground(
 
 export interface BackgroundSource {
   meta(drawingId: string): Promise<SyncDrawingBackground>;
-  view(drawingId: string): Promise<DrawingView>;
+  view(drawingId: string, revisionId: string): Promise<DrawingView>;
 }
 
 /**
@@ -92,7 +92,7 @@ export async function obtainBackground(input: {
   if (meta.sizeBytes !== null && meta.sizeBytes > BACKGROUND_MAX_GZIP_BYTES) {
     return { state: 'tooLarge', background: null };
   }
-  const view = placeView(await source.view(drawingId), drawingPlacement(meta));
+  const view = placeView(await source.view(drawingId, revisionId), drawingPlacement(meta));
   const background = { drawingId, revisionId, view };
   try {
     await saveBackground(files, vault, userId, projectId, background);

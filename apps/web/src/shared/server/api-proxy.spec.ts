@@ -510,16 +510,12 @@ describe('createApiProxy', () => {
     it('exposes the drawing background of «خريطة الموقع» (GET only)', async () => {
       const drawing = '7a000000-0000-4000-8000-00000000000b';
       const meta = [PROJECT, 'sync', 'drawings', drawing, 'background'];
-      const file = [...meta, 'content'];
       expect(upstreamPath(meta)).toBe(`/projects/${PROJECT}/sync/drawings/${drawing}/background`);
-      expect(upstreamPath(file)).toBe(
-        `/projects/${PROJECT}/sync/drawings/${drawing}/background/content`,
-      );
+      expect(upstreamPath([...meta, 'content'])).toBeNull();
       expect(upstreamPath([PROJECT, 'sync', 'drawings', drawing])).toBeNull();
       expect(upstreamPath([PROJECT, 'sync', 'drawings', 'abc', 'background'])).toBeNull();
       expect(upstreamPath([PROJECT, 'sync', 'drawings', drawing, 'other'])).toBeNull();
       expect(upstreamPath([...meta, 'x'])).toBeNull();
-      expect(upstreamPath([...file, 'x'])).toBeNull();
       const post = await proxy()(
         request('POST', meta.join('/'), { headers: jsonHeaders, body: '{}' }),
         meta,

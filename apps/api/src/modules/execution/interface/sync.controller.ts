@@ -207,29 +207,6 @@ export class SyncController {
   }
 
   /** The stored gzip JSON (`DrawingView`), streamed as is; the phone decodes `content-encoding`. */
-  @Get('drawings/:drawingId/background/content')
-  @SyncRateLimit('sync')
-  @RequirePermission('execution:read')
-  async getBackgroundContent(
-    @ProjectIdParam() projectId: string,
-    @Param('drawingId', UuidParamPipe) drawingId: string,
-    @Req() request: AuthenticatedRequest,
-    @Res() response: Response,
-  ): Promise<void> {
-    const { stream, sizeBytes } = await this.background.content({
-      projectId: canonical(projectId),
-      drawingId: canonical(drawingId),
-      scope: scopeOf(request, 'execution:read'),
-    });
-    response.setHeader('Content-Type', 'application/json');
-    response.setHeader('Content-Encoding', 'gzip');
-    response.setHeader('Content-Length', String(sizeBytes));
-    response.setHeader('Cache-Control', 'private, no-store');
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-    stream.on('error', (error) => response.destroy(error));
-    stream.pipe(response);
-  }
-
   @Get('changes')
   @SyncRateLimit('sync')
   @RequirePermission('execution:read')

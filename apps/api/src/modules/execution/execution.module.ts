@@ -152,9 +152,8 @@ const providers: Provider[] = [
   },
   {
     provide: GetDrawingBackgroundUseCase,
-    inject: [EXECUTION_READ_QUERIES, OBJECT_STORAGE],
-    useFactory: (queries: ExecutionReadQueries, storage: ObjectStorage) =>
-      new GetDrawingBackgroundUseCase(queries, storage),
+    inject: [EXECUTION_READ_QUERIES],
+    useFactory: (queries: ExecutionReadQueries) => new GetDrawingBackgroundUseCase(queries),
   },
   {
     provide: GetPhotoUploadStatusUseCase,

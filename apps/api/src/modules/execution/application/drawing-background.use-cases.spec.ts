@@ -1,7 +1,4 @@
-import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../../../common/app-error.js';
-import type { ObjectStorage } from '../../../common/object-storage.port.js';
 import { GetDrawingBackgroundUseCase } from './drawing-background.use-cases.js';
 import type {
   DrawingBackgroundSource,
@@ -43,7 +40,7 @@ const ready: DrawingBackgroundSource = {
 };
 
 function setup(source: DrawingBackgroundSource | null = ready) {
-  const asked: { scope?: ExecutionScope; revisionId?: string; key?: string } = {};
+  const asked: { scope?: ExecutionScope; revisionId?: string } = {};
   const queries = {
     publishedDrawings: async (_p: string, scope: ExecutionScope) => {
       asked.scope = scope;
@@ -55,13 +52,7 @@ function setup(source: DrawingBackgroundSource | null = ready) {
       return source;
     },
   } as unknown as ExecutionReadQueries;
-  const storage = {
-    get: async (key: string) => {
-      asked.key = key;
-      return Readable.from(['x']);
-    },
-  } as unknown as ObjectStorage;
-  return { useCase: new GetDrawingBackgroundUseCase(queries, storage), asked };
+  return { useCase: new GetDrawingBackgroundUseCase(queries), asked };
 }
 
 const mine: ExecutionScope = { kind: 'sites', siteIds: [SITE] };
@@ -90,21 +81,11 @@ describe('GetDrawingBackgroundUseCase', () => {
       useCase.meta({ projectId: PROJECT, drawingId: DRAWING, scope: other }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(
-      useCase.content({ projectId: PROJECT, drawingId: DRAWING, scope: other }),
-    ).rejects.toBeInstanceOf(AppError);
-    await expect(
       useCase.meta({ projectId: PROJECT, drawingId: OTHER, scope: { kind: 'project' } }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('streams the stored view when ready', async () => {
-    const { useCase, asked } = setup();
-    const out = await useCase.content({ projectId: PROJECT, drawingId: DRAWING, scope: mine });
-    expect(out.sizeBytes).toBe(1234);
-    expect(asked.key).toBe('views/x.json.gz');
-  });
-
-  it('says not ready, and refuses the content, while the view is missing', async () => {
+  it('says not ready while the view is missing', async () => {
     const { useCase } = setup({
       ...ready,
       viewStatus: 'none',
@@ -114,9 +95,6 @@ describe('GetDrawingBackgroundUseCase', () => {
     const meta = await useCase.meta({ projectId: PROJECT, drawingId: DRAWING, scope: mine });
     expect(meta.status).toBe('none');
     expect(meta.sizeBytes).toBeNull();
-    await expect(
-      useCase.content({ projectId: PROJECT, drawingId: DRAWING, scope: mine }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('reads a ready row without its file as not ready', async () => {
