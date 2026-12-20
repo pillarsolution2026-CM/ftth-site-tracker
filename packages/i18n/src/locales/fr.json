@@ -3159,7 +3159,7 @@
       "night": "Nuit",
       "fit": "Tout afficher",
       "coordinates": "E {e}   N {n}",
-      "nothingUnderCrosshair": "Déplacez le plan jusqu'à placer un élément sous le réticule",
+      "tapToSelect": "Touchez un élément du plan pour le sélectionner",
       "update": "Mise à jour",
       "designLength": "Longueur de conception {length} m",
       "updatesOnFeature": "{count} mises à jour sur cet élément",

@@ -26,7 +26,7 @@ import { pickDate, shownDate } from '../../../shared/ui/date-field-testing';
 
 /**
  * The supervisor's flow on the real components and the real local database (LokiJS adapter of
- * WatermelonDB), against a fake API: download the drawing, pick the box under the crosshair, go
+ * WatermelonDB), against a fake API: download the drawing, tap the box to pick it, go
  * through the 5 steps, save offline, then sync when the network returns.
  */
 
@@ -273,8 +273,35 @@ function wizardDeps(): UpdateWizardDeps {
 // small CI runner with every other package's tests; one hit Jest's 5 s default there (PR #22 CI).
 jest.setTimeout(30_000);
 
+/** A one-finger touch at (x, y) for PanResponder, with the touch history it reads. */
+function tapEvent(pageX: number, pageY: number, timestamp: number) {
+  const touch = { pageX, pageY, locationX: pageX, locationY: pageY, identifier: 0, timestamp };
+  return {
+    nativeEvent: { touches: [touch], changedTouches: [touch], pageX, pageY, timestamp },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: timestamp,
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: pageX,
+          startPageY: pageY,
+          startTimeStamp: 0,
+          currentPageX: pageX,
+          currentPageY: pageY,
+          currentTimeStamp: timestamp,
+          previousPageX: pageX,
+          previousPageY: pageY,
+          previousTimeStamp: timestamp,
+        },
+      ],
+    },
+  };
+}
+
 describe('supervisor field flow', () => {
-  it('downloads the drawing and shows the box under the crosshair with its E/N', async () => {
+  it('downloads the drawing and selects the box the supervisor taps, with its E/N', async () => {
     const { deps, files } = setup();
     const onUpdate = jest.fn();
     await render(
@@ -295,14 +322,23 @@ describe('supervisor field flow', () => {
       nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } },
     });
     expect(await screen.findByTestId('cad-canvas')).toBeTruthy();
+    // No crosshair: nothing is chosen until the supervisor taps an element.
+    expect(screen.queryByTestId('feature-card')).toBeNull();
+    expect(screen.getByText(t('field.cad.tapToSelect'))).toBeTruthy();
+    expect(screen.getByTestId('update-button').props.accessibilityState.disabled).toBe(true);
+    // A tap 10 px beside the box (a fat finger) still selects it.
+    await act(async () => {
+      area.props.onResponderGrant(tapEvent(210, 300, 1));
+      area.props.onResponderRelease(tapEvent(210, 300, 2));
+    });
     expect(await screen.findByTestId('feature-card')).toBeTruthy();
     expect(screen.getByTestId('coordinates').props.children).toContain('330000.00');
     await fireEvent.press(screen.getByTestId('update-button'));
     expect(onUpdate).toHaveBeenCalledWith(BOX);
-    // Layers: hiding boxes leaves nothing under the crosshair.
+    // Layers: hiding boxes drops the selection.
     await fireEvent.press(screen.getByTestId('layers-toggle'));
     await fireEvent.press(screen.getByTestId('layer-box'));
-    expect(await screen.findByText(t('field.cad.nothingUnderCrosshair'))).toBeTruthy();
+    expect(await screen.findByText(t('field.cad.tapToSelect'))).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mode-toggle'));
   });
 
@@ -430,8 +466,52 @@ describe('supervisor field flow', () => {
       await screen.findByTestId('cad-canvas');
       return area;
     }
-    const easting = () =>
-      Number(/E ([\d.]+)/.exec(String(screen.getByTestId('coordinates').props.children))?.[1]);
+    /** The drawing's offset: the box's x on screen moves with every pan. */
+    const easting = () => -Number(screen.getByTestId(`feature-${BOX}`).props.cx);
+
+    it('selects on a tap only: a drag never selects, a tap on empty drawing clears', async () => {
+      const area = await openDrawing();
+      // A drag that starts and ends on the box moves the drawing and selects nothing.
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(200, 300, 1));
+        area.props.onResponderMove(touchEvent(260, 300, 2));
+        area.props.onResponderMove(touchEvent(200, 300, 3));
+        area.props.onResponderRelease(touchEvent(200, 300, 4));
+      });
+      expect(screen.queryByTestId('feature-card')).toBeNull();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(200, 300, 5));
+        area.props.onResponderRelease(touchEvent(200, 300, 6));
+      });
+      expect(await screen.findByTestId('feature-card')).toBeTruthy();
+      // Panning keeps the selection; a tap on empty drawing clears it.
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 7));
+        area.props.onResponderMove(touchEvent(130, 100, 8));
+        area.props.onResponderRelease(touchEvent(130, 100, 9));
+      });
+      expect(screen.getByTestId('feature-card')).toBeTruthy();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(20, 20, 10));
+        area.props.onResponderRelease(touchEvent(20, 20, 11));
+      });
+      expect(screen.queryByTestId('feature-card')).toBeNull();
+    });
+
+    it('does not redraw the drawing on every move: once, when the finger lifts', async () => {
+      const area = await openDrawing();
+      const before = easting();
+      await act(async () => {
+        area.props.onResponderGrant(touchEvent(100, 100, 1));
+        for (let i = 1; i <= 30; i++) area.props.onResponderMove(touchEvent(100 + i, 100, 1 + i));
+      });
+      // Mid-drag the SVG is untouched (only its native transform moves).
+      expect(easting()).toBe(before);
+      await act(async () => {
+        area.props.onResponderRelease(touchEvent(130, 100, 40));
+      });
+      expect(before - easting()).toBeCloseTo(30, 0);
+    });
 
     it('keeps every step of a drag when moves come faster than renders', async () => {
       const area = await openDrawing();
@@ -439,20 +519,20 @@ describe('supervisor field flow', () => {
       await act(async () => {
         area.props.onResponderGrant(touchEvent(100, 100, 1));
         // Two moves before React draws again: the second must build on the first.
-        area.props.onResponderMove(touchEvent(200, 100, 2));
-        area.props.onResponderMove(touchEvent(300, 100, 3));
+        area.props.onResponderMove(touchEvent(120, 100, 2));
+        area.props.onResponderMove(touchEvent(140, 100, 3));
       });
       await act(async () => {
-        area.props.onResponderMove(touchEvent(400, 100, 4));
-        area.props.onResponderRelease(touchEvent(400, 100, 5));
+        area.props.onResponderMove(touchEvent(160, 100, 4));
+        area.props.onResponderRelease(touchEvent(160, 100, 5));
       });
       const movedOnce = before - easting();
       expect(movedOnce).toBeGreaterThan(0);
-      // 300 px in 3 steps of 100 px, then one step of 100 px: a third of it (E is shown to 1 cm).
+      // 60 px in 3 steps of 20 px, then one step of 20 px: a third of it.
       await act(async () => {
         area.props.onResponderGrant(touchEvent(100, 100, 6));
-        area.props.onResponderMove(touchEvent(200, 100, 7));
-        area.props.onResponderRelease(touchEvent(200, 100, 8));
+        area.props.onResponderMove(touchEvent(120, 100, 7));
+        area.props.onResponderRelease(touchEvent(120, 100, 8));
       });
       const oneStep = before - movedOnce - easting();
       expect(movedOnce).toBeCloseTo(oneStep * 3, 1);
@@ -475,7 +555,7 @@ describe('supervisor field flow', () => {
       expect(easting()).toBe(panned);
     });
 
-    it('keeps the point under the crosshair when the drawing area gets shorter', async () => {
+    it('keeps the pan when the drawing area gets shorter', async () => {
       const area = await openDrawing();
       await act(async () => {
         area.props.onResponderGrant(touchEvent(100, 100, 1));

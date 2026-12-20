@@ -121,27 +121,58 @@ export function distanceToFeature(feature: OfflineFeature, p: Point): number {
   return best;
 }
 
+/** How far (px) a finger may slip and still count as a tap, not a drag. */
+export const TAP_SLOP_PX = 10;
+
+/** A touch that ends within the slop of where it started is a tap. */
+export function isTap(start: Point, end: Point, slopPx = TAP_SLOP_PX): boolean {
+  return Math.hypot(end.x - start.x, end.y - start.y) <= slopPx;
+}
+
 /**
- * The feature under the crosshair (screen centre): nearest within `tolerancePx`; point features
- * win close calls against routes because they sit on top of them.
+ * The feature the finger tapped at screen (sx, sy): the nearest within `tolerancePx` (a
+ * fingertip, not a mouse pointer). A point sitting on a route wins an exact tie, since it is
+ * drawn on top. Runs once per tap, never per pan frame.
  */
-export function pickAtCrosshair(
+export function pickAt(
   features: readonly OfflineFeature[],
   vp: Viewport,
   visible: ReadonlySet<FeatureType>,
-  tolerancePx = 22,
+  sx: number,
+  sy: number,
+  tolerancePx = 28,
 ): OfflineFeature | null {
-  const centre = { x: vp.centerX, y: vp.centerY };
+  const at = toWorld(vp, sx, sy);
   const tolerance = tolerancePx * vp.metresPerPixel;
+  const tie = vp.metresPerPixel; // 1 px
   let best: { feature: OfflineFeature; score: number } | null = null;
   for (const feature of features) {
     if (!visible.has(feature.type)) continue;
-    const d = distanceToFeature(feature, centre);
+    const b = boundsCache(feature);
+    if (
+      at.x < b.minX - tolerance ||
+      at.x > b.maxX + tolerance ||
+      at.y < b.minY - tolerance ||
+      at.y > b.maxY + tolerance
+    )
+      continue;
+    const d = distanceToFeature(feature, at);
     if (d > tolerance) continue;
-    const score = d + (feature.geometry.type === 'LineString' ? tolerance / 2 : 0);
+    const score = d + (feature.geometry.type === 'LineString' ? tie : 0);
     if (!best || score < best.score) best = { feature, score };
   }
   return best?.feature ?? null;
+}
+
+// Bounds per feature, computed once: culling ran boundsOf on every feature on every pan frame.
+const featureBounds = new WeakMap<OfflineFeature, Bounds>();
+function boundsCache(feature: OfflineFeature): Bounds {
+  let b = featureBounds.get(feature);
+  if (!b) {
+    b = boundsOf([feature]) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+    featureBounds.set(feature, b);
+  }
+  return b;
 }
 
 /** Features of the visible types whose bounds touch the screen (culling before drawing). */
@@ -154,9 +185,8 @@ export function visibleFeatures(
   const halfH = (vp.heightPx / 2) * vp.metresPerPixel;
   return features.filter((feature) => {
     if (!visible.has(feature.type)) return false;
-    const b = boundsOf([feature]);
+    const b = boundsCache(feature);
     return (
-      !!b &&
       b.maxX >= vp.centerX - halfW &&
       b.minX <= vp.centerX + halfW &&
       b.maxY >= vp.centerY - halfH &&
@@ -165,7 +195,32 @@ export function visibleFeatures(
   });
 }
 
-/** Easting/northing of the crosshair to the centimetre (shown LTR). */
-export function formatEastingNorthing(vp: Viewport): { e: string; n: string } {
-  return { e: vp.centerX.toFixed(2), n: vp.centerY.toFixed(2) };
+/** Easting/northing to the centimetre (shown LTR). */
+export function formatEastingNorthing(p: Point): { e: string; n: string } {
+  return { e: p.x.toFixed(2), n: p.y.toFixed(2) };
+}
+
+/** Where a selected feature is: a point's own position, or where the route was tapped. */
+export function selectionPoint(feature: OfflineFeature, tapped: Point): Point {
+  if (feature.geometry.type === 'Point') {
+    const [x, y] = feature.geometry.coordinates;
+    return { x, y };
+  }
+  return tapped;
+}
+
+/**
+ * The transform that shows a picture drawn for `drawn` as `live` would draw it: translate, then
+ * scale about the view's centre (React Native's transform origin). Used while a finger moves so
+ * the drawing is not re-rendered on every frame.
+ */
+export function liveTransform(
+  drawn: Viewport,
+  live: Viewport,
+): { translateX: number; translateY: number; scale: number } {
+  return {
+    translateX: (drawn.centerX - live.centerX) / live.metresPerPixel,
+    translateY: -(drawn.centerY - live.centerY) / live.metresPerPixel,
+    scale: drawn.metresPerPixel / live.metresPerPixel,
+  };
 }
