@@ -507,6 +507,26 @@ describe('createApiProxy', () => {
       expect(upstreamPath(content)).toBe(`/projects/${PROJECT}/sync/photos/${PHOTO}/content`);
     });
 
+    it('exposes the drawing background of «خريطة الموقع» (GET only)', async () => {
+      const drawing = '7a000000-0000-4000-8000-00000000000b';
+      const meta = [PROJECT, 'sync', 'drawings', drawing, 'background'];
+      const file = [...meta, 'content'];
+      expect(upstreamPath(meta)).toBe(`/projects/${PROJECT}/sync/drawings/${drawing}/background`);
+      expect(upstreamPath(file)).toBe(
+        `/projects/${PROJECT}/sync/drawings/${drawing}/background/content`,
+      );
+      expect(upstreamPath([PROJECT, 'sync', 'drawings', drawing])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'drawings', 'abc', 'background'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'drawings', drawing, 'other'])).toBeNull();
+      expect(upstreamPath([...meta, 'x'])).toBeNull();
+      expect(upstreamPath([...file, 'x'])).toBeNull();
+      const post = await proxy()(
+        request('POST', meta.join('/'), { headers: jsonHeaders, body: '{}' }),
+        meta,
+      );
+      expect(post.status).toBe(405);
+    });
+
     it('does not expose anything else (changes, traversal, bad ids, extra segments)', () => {
       expect(upstreamPath([PROJECT, 'sync'])).toBeNull();
       expect(upstreamPath([PROJECT, 'sync', 'changes'])).toBeNull();

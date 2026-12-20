@@ -26,6 +26,7 @@ import {
   CorrectReturnedLineUseCase,
   ReviewLinesUseCase,
 } from './application/line-review.use-cases.js';
+import { GetDrawingBackgroundUseCase } from './application/drawing-background.use-cases.js';
 import { Phase2UnavailableCapabilities } from './application/phase2-capabilities.js';
 import {
   DiscardIdleUploadsUseCase,
@@ -148,6 +149,12 @@ const providers: Provider[] = [
     inject: [EXECUTION_READ_QUERIES, EXECUTION_CLOCK, ASBUILT_EDIT_FEED],
     useFactory: (queries: ExecutionReadQueries, clock: Clock, feed: AsBuiltEditFeed) =>
       new GetSyncChangesUseCase(queries, clock, feed),
+  },
+  {
+    provide: GetDrawingBackgroundUseCase,
+    inject: [EXECUTION_READ_QUERIES, OBJECT_STORAGE],
+    useFactory: (queries: ExecutionReadQueries, storage: ObjectStorage) =>
+      new GetDrawingBackgroundUseCase(queries, storage),
   },
   {
     provide: GetPhotoUploadStatusUseCase,

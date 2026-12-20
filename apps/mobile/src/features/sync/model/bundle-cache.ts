@@ -1,5 +1,6 @@
 import { OfflineBundleSchema, type OfflineBundle, type OfflineDrawing } from '@ftth/shared';
 import type { Vault } from '../../../shared/crypto/vault';
+import { backgroundFileName } from './background-cache';
 import type { DrawingChoice } from './drawing-picker';
 
 /** Text files in the app's private storage; the bundle is stored sealed (ADR-025). */
@@ -131,12 +132,17 @@ export async function pruneRemovedDrawings(
   const listed = new Set(bundle.drawings.map((d) => d.drawingId));
   for (const drawingId of Object.keys(downloaded)) {
     if (listed.has(drawingId)) continue;
-    const name = fileName(userId, projectId, drawingId);
-    try {
-      if (files.deleteText) await files.deleteText(name);
-      else await files.writeText(name, '');
-    } catch {
-      // Best effort: the next download tries again.
+    // The drawing under its features goes with it (owner 2026-12-20).
+    for (const name of [
+      fileName(userId, projectId, drawingId),
+      backgroundFileName(userId, projectId, drawingId),
+    ]) {
+      try {
+        if (files.deleteText) await files.deleteText(name);
+        else await files.writeText(name, '');
+      } catch {
+        // Best effort: the next download tries again.
+      }
     }
   }
 }

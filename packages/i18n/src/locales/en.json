@@ -3165,6 +3165,15 @@
       "updatesOnFeature": "{count} updates on this feature",
       "sendPoint": "Send my point"
     },
+    "cadView": {
+      "fullScreen": "Full screen",
+      "closeFullScreen": "Close",
+      "drawing": "Drawing",
+      "loading": "Loading the drawing…",
+      "notReady": "The drawing view is not ready on the server yet; only the elements are shown.",
+      "tooLarge": "The drawing is too large to keep on the phone; only the elements are shown.",
+      "unavailable": "The drawing could not be loaded; only the elements are shown. It will be tried again when online."
+    },
     "steps": {
       "activity": "Activity",
       "work": "Work items",

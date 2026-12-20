@@ -4,7 +4,9 @@ import {
   AsBuiltFeatureStateSchema,
   RecordAsBuiltEditOpSchema,
 } from '../asbuilt/asbuilt.schemas.js';
+import { DrawingViewStatusSchema } from '../cad/drawing-view.schemas.js';
 import { ProposePlacementPointOpSchema } from '../cad/gps-proposal.schemas.js';
+import { PlacementSchema } from '../cad/placement.schemas.js';
 import { DecimalStringSchema } from '../common/decimal.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
@@ -388,6 +390,31 @@ export const OfflineBundleSchema = z.object({
   }),
 });
 export type OfflineBundle = z.infer<typeof OfflineBundleSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Drawing background (owner 2026-12-20: «خريطة الموقع» draws the drawing as the web CAD screen)
+
+/**
+ * `GET …/sync/drawings/:drawingId/background`: what the phone needs to draw the drawing itself
+ * under the network features. The drawing is the server's view of the file of the drawing's latest
+ * published revision (`DrawingView`, ADR-039), in DRAWING units; the phone places it in the project
+ * CRS with the revision's frozen unit factor and placement (`solvePlacement`, as the build does).
+ * `GET …/background/content` streams the view (gzip JSON) when `status` is `ready`.
+ * Same reach as the bundle (ADR-054): a drawing outside the caller's sites answers 404.
+ */
+export const SyncDrawingBackgroundSchema = z.object({
+  drawingId: z.uuid(),
+  revisionId: z.uuid(),
+  cadFileId: z.uuid(),
+  status: DrawingViewStatusSchema,
+  /** Size of the stored gzip view when ready (the phone skips one too large to keep). */
+  sizeBytes: z.number().int().min(0).nullable(),
+  crsEpsg: z.number().int(),
+  metresPerUnit: DecimalStringSchema,
+  /** The revision's frozen placement (ADR-035); null = as drawn. */
+  placement: PlacementSchema.nullable(),
+});
+export type SyncDrawingBackground = z.infer<typeof SyncDrawingBackgroundSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Resumable photo upload

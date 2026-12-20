@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Animated,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType } from '@ftth/shared';
 import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
@@ -7,6 +15,7 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { useSafeInsets } from '../../../shared/ui/safe-insets';
 import { useTheme } from '../../../shared/ui/theme';
 import { SyncStatusBar } from '../../sync/components/SyncStatusBar';
 import { useField } from '../../sync/hooks/FieldProvider';
@@ -24,6 +33,8 @@ import {
   toWorld,
   type Viewport,
 } from '../model/viewport';
+import { buildScene } from '../../drawings/model/drawing-viewer';
+import { CadBackground } from './CadBackground';
 import { CadCanvas } from './CadCanvas';
 import { DrawingPicker } from '../../sync/components/DrawingPicker';
 import { bundleHasNoSites } from '../../sync/model/drawing-picker';
@@ -59,12 +70,23 @@ export function CadScreen({
     selectDrawing,
     autoProgress,
     drawingUnavailable,
+    background,
+    backgroundState,
   } = useField();
+  const insets = useSafeInsets();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const [mode, setMode] = useState<CadMode>(theme.dark ? 'night' : 'day');
+  // Dark as the web CAD screen and AutoCAD (owner 2026-12-20); day stays one tap away.
+  const [mode, setMode] = useState<CadMode>('night');
+  /** «ملء الشاشة»: the same viewer over everything, with its own close button. */
+  const [fullScreen, setFullScreen] = useState(false);
+  /** The drawing itself under the features (a switch in the layers panel). */
+  const [drawingOn, setDrawingOn] = useState(true);
+  // Built once per downloaded drawing: boxes and colours for culling every frame.
+  const scene = useMemo(() => (background ? buildScene(background.view) : null), [background]);
+  const shownScene = drawingOn ? scene : null;
   const [visible, setVisible] = useState<ReadonlySet<FeatureType>>(new Set(FEATURE_TYPES));
   const [layersOpen, setLayersOpen] = useState(false);
   const [asBuiltOn, setAsBuiltOn] = useState(false);
@@ -76,7 +98,7 @@ export function CadScreen({
   const features = useMemo(() => bundle?.features ?? [], [bundle]);
 
   const fit = () => {
-    const bounds = boundsOf(features);
+    const bounds = boundsOf(features) ?? (scene ? scene.view.extents : null);
     if (bounds && size) setViewport(fitBounds(bounds, size.width, size.height));
   };
   // Fit once per drawing. Later size changes (the element card showing under the drawing, the
@@ -97,6 +119,13 @@ export function CadScreen({
     );
     // `fit` reads the same features and size.
   }, [features, size]);
+
+  // A drawing with no features in reach (a «التخطيط» drawing, say) is framed by the drawing itself.
+  useEffect(() => {
+    if (!viewport && size && scene && features.length === 0) {
+      setViewport(fitBounds(scene.view.extents, size.width, size.height));
+    }
+  }, [features.length, scene, size, viewport]);
 
   // Hit-testing runs once per tap, never per pan frame (the crosshair picked on every frame and
   // the card's resize under a moving finger froze the drawing on a real secondary).
@@ -213,9 +242,16 @@ export function CadScreen({
   const coords =
     picked && selection ? formatEastingNorthing(selectionPoint(picked, selection.at)) : null;
   const palette = cadPalette[mode];
-  return (
-    <View style={[styles.root, { backgroundColor: palette.background }]}>
-      <SyncStatusBar onOpenPending={onOpenPending} />
+  const viewer = (
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: palette.background },
+        fullScreen ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null,
+      ]}
+      testID={fullScreen ? 'cad-full-screen' : undefined}
+    >
+      {fullScreen ? null : <SyncStatusBar onOpenPending={onOpenPending} />}
       <View style={[styles.toolbar, { backgroundColor: theme.surface }]}>
         <View style={styles.revision}>
           <Pill
@@ -251,6 +287,13 @@ export function CadScreen({
           testID="mode-toggle"
         />
         <ToolButton icon="fit" label={t('field.cad.fit')} onPress={fit} testID="fit" />
+        <ToolButton
+          icon={fullScreen ? 'close' : 'map'}
+          active={fullScreen}
+          label={fullScreen ? t('field.cadView.closeFullScreen') : t('field.cadView.fullScreen')}
+          onPress={() => setFullScreen((on) => !on)}
+          testID={fullScreen ? 'full-screen-close' : 'full-screen-open'}
+        />
         {asBuilt && bundle.revision ? (
           <ToolButton
             icon="pencil"
@@ -278,6 +321,38 @@ export function CadScreen({
       ) : null}
       {layersOpen ? (
         <View style={[styles.layers, { backgroundColor: theme.surface }]} testID="layers-panel">
+          {scene ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: drawingOn }}
+              onPress={() => setDrawingOn((on) => !on)}
+              style={[
+                styles.layerRow,
+                {
+                  backgroundColor: drawingOn ? theme.surfaceAlt : 'transparent',
+                  borderColor: theme.border,
+                },
+              ]}
+              testID="layer-drawing"
+            >
+              <View
+                style={[
+                  styles.layerSwatch,
+                  {
+                    borderColor: palette.text,
+                    backgroundColor: drawingOn ? palette.text : 'transparent',
+                  },
+                ]}
+              >
+                {drawingOn ? (
+                  <Icon name="check" size={14} color={palette.background} strokeWidth={3} />
+                ) : null}
+              </View>
+              <Text style={{ color: drawingOn ? theme.text : theme.muted, fontWeight: '600' }}>
+                {t('field.cadView.drawing')}
+              </Text>
+            </Pressable>
+          ) : null}
           {FEATURE_TYPES.map((type) => {
             const on = visible.has(type);
             return (
@@ -338,6 +413,11 @@ export function CadScreen({
           mode={mode}
           visible={visible}
           onExit={() => setAsBuiltOn(false)}
+          underlay={
+            shownScene
+              ? (vp) => <CadBackground scene={shownScene} viewport={vp} mode={mode} />
+              : undefined
+          }
         />
       ) : (
         <>
@@ -353,6 +433,9 @@ export function CadScreen({
                   transform: [{ translateX: shift.x }, { translateY: shift.y }, { scale: shift.k }],
                 }}
               >
+                {shownScene ? (
+                  <CadBackground scene={shownScene} viewport={viewport} mode={mode} />
+                ) : null}
                 <CadCanvas
                   features={features}
                   viewport={viewport}
@@ -360,8 +443,19 @@ export function CadScreen({
                   mode={mode}
                   selectedId={picked?.id ?? null}
                   updatedIds={updatedIds}
+                  overDrawing={!!shownScene}
                 />
               </Animated.View>
+            ) : null}
+            {bundle.revision && backgroundState !== 'ready' ? (
+              // Over the drawing, so the canvas keeps its size when the state changes.
+              <Text
+                pointerEvents="none"
+                style={[styles.drawingState, { color: palette.text }]}
+                testID="drawing-state"
+              >
+                {t(`field.cadView.${backgroundState}`)}
+              </Text>
             ) : null}
           </View>
           <View style={[styles.bottom, { backgroundColor: theme.surface }, theme.shadow]}>
@@ -437,6 +531,22 @@ export function CadScreen({
           </View>
         </>
       )}
+    </View>
+  );
+  if (!fullScreen) return viewer;
+  return (
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
+      <Modal
+        visible
+        animationType="fade"
+        // Edge to edge as the app: the viewer steps clear of the system bars itself (insets).
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setFullScreen(false)}
+        supportedOrientations={['portrait', 'landscape']}
+      >
+        {viewer}
+      </Modal>
     </View>
   );
 }
@@ -532,6 +642,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hint: { padding: spacing.lg, textAlign: 'center' },
+  drawingState: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.lg,
+    right: spacing.lg,
+    textAlign: 'center',
+    fontSize: typography.size.sm,
+    opacity: 0.85,
+  },
   canvas: { flex: 1, overflow: 'hidden' },
   bottom: {
     paddingHorizontal: spacing.lg,

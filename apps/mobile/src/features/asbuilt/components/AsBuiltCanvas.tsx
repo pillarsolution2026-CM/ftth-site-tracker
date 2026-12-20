@@ -10,6 +10,8 @@ interface Props {
   viewport: Viewport;
   mode: CadMode;
   visible: ReadonlySet<FeatureType>;
+  /** The drawing is drawn underneath: no background of its own. */
+  overDrawing?: boolean;
 }
 
 const POINT_RADIUS = 7;
@@ -35,11 +37,14 @@ export const AsBuiltCanvas = memo(function AsBuiltCanvas({
   viewport,
   mode,
   visible,
+  overDrawing = false,
 }: Props) {
   const palette = cadPalette[mode];
   return (
     <Svg width={viewport.widthPx} height={viewport.heightPx} testID="asbuilt-canvas">
-      <Rect width={viewport.widthPx} height={viewport.heightPx} fill={palette.background} />
+      {overDrawing ? null : (
+        <Rect width={viewport.widthPx} height={viewport.heightPx} fill={palette.background} />
+      )}
       {model.design.map((d) =>
         d.kind === 'route' ? (
           <Polyline

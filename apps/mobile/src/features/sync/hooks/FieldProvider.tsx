@@ -23,7 +23,14 @@ import {
   type OutboxEntry,
   type SyncOutcome,
 } from '@ftth/sync';
+import { fetchBackgroundMeta, fetchBackgroundView } from '../api/background-api';
 import { fetchOfflineBundle } from '../api/bundle-api';
+import {
+  obtainBackground,
+  type BackgroundSource,
+  type BackgroundState,
+  type CachedBackground,
+} from '../model/background-cache';
 import {
   WatermelonSyncStore,
   type LocalPhotoFile,
@@ -76,6 +83,9 @@ interface FieldContextValue {
   summary: OutboxSummary;
   lastSyncAt: string | null;
   entries: OutboxEntry[];
+  /** The drawing itself under the features of the open drawing (owner 2026-12-20). */
+  background: CachedBackground | null;
+  backgroundState: BackgroundState;
   /** Server copies of As-Built edits pulled by sync (ADR-030). */
   asBuiltEdits: AsBuiltEdit[];
   userId: string;
@@ -132,6 +142,11 @@ export function FieldProvider({
   const schedulerRef = useRef<SyncScheduler | null>(null);
   const [autoProgress, setAutoProgress] = useState<{ done: number; total: number } | null>(null);
   const [drawingUnavailable, setDrawingUnavailable] = useState(false);
+  const [background, setBackground] = useState<CachedBackground | null>(null);
+  const [backgroundState, setBackgroundState] = useState<BackgroundState>('loading');
+  /** Bumped when the network returns, so a background that could not be fetched is tried again. */
+  const [backgroundRetry, setBackgroundRetry] = useState(0);
+  const backgroundRef = useRef<CachedBackground | null>(null);
   const autoRunning = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -161,6 +176,45 @@ export function FieldProvider({
       }
     },
     [deps, projectId],
+  );
+
+  /** The drawing under the features, refreshing the session once on 401 (as the bundle). */
+  const backgroundSource = useMemo<BackgroundSource>(() => {
+    const withToken = async <T,>(call: (accessToken: string | null) => Promise<T>): Promise<T> => {
+      try {
+        return await call(await deps.accessToken());
+      } catch (error) {
+        if (!(error instanceof TransportError && error.status === 401)) throw error;
+        if (!(await deps.refreshSession())) throw error;
+        return call(await deps.accessToken());
+      }
+    };
+    const base = (drawingId: string, accessToken: string | null) => ({
+      baseUrl: deps.baseUrl,
+      projectId,
+      drawingId,
+      accessToken,
+      ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
+    });
+    return {
+      meta: (drawingId) => withToken((token) => fetchBackgroundMeta(base(drawingId, token))),
+      view: (drawingId) => withToken((token) => fetchBackgroundView(base(drawingId, token))),
+    };
+  }, [deps, projectId]);
+
+  /** Keeps a drawing's background on the phone; never fails the caller. */
+  const keepBackground = useCallback(
+    async (drawingId: string, revisionId: string) =>
+      obtainBackground({
+        files: deps.files,
+        vault: deps.vault,
+        userId,
+        projectId,
+        drawingId,
+        revisionId,
+        source: backgroundSource,
+      }).catch(() => ({ state: 'unavailable' as const, background: null })),
+    [backgroundSource, deps.files, deps.vault, projectId, userId],
   );
 
   const updateIndex = useCallback(
@@ -198,6 +252,10 @@ export function FieldProvider({
           );
           if (!mounted.current) return;
           await updateIndex(withDownloadedBundle(indexRef.current, fresh));
+          // Its drawing too, so it opens offline with the drawing under the features.
+          if (fresh.revision?.drawingId) {
+            await keepBackground(fresh.revision.drawingId, fresh.revision.id);
+          }
         } catch {
           return;
         }
@@ -208,7 +266,37 @@ export function FieldProvider({
       autoRunning.current = false;
       if (mounted.current) setAutoProgress(null);
     }
-  }, [deps.files, deps.vault, fetchBundle, projectId, updateIndex, userId]);
+  }, [deps.files, deps.vault, fetchBundle, keepBackground, projectId, updateIndex, userId]);
+
+  useEffect(() => deps.onOnline(() => setBackgroundRetry((n) => n + 1)), [deps]);
+
+  // The open drawing's background: from the phone, else downloaded (best effort).
+  const backgroundDrawing = bundle?.revision?.drawingId ?? null;
+  const backgroundRevision = bundle?.revision?.id ?? null;
+  useEffect(() => {
+    let active = true;
+    const held = backgroundRef.current;
+    // Already drawn (a retry after the network came back): nothing to do.
+    if (held && held.drawingId === backgroundDrawing && held.revisionId === backgroundRevision) {
+      return;
+    }
+    backgroundRef.current = null;
+    setBackground(null);
+    if (!backgroundDrawing || !backgroundRevision) {
+      setBackgroundState('unavailable');
+      return;
+    }
+    setBackgroundState('loading');
+    void keepBackground(backgroundDrawing, backgroundRevision).then((result) => {
+      if (!active) return;
+      backgroundRef.current = result.background;
+      setBackground(result.background);
+      setBackgroundState(result.state);
+    });
+    return () => {
+      active = false;
+    };
+  }, [backgroundDrawing, backgroundRevision, backgroundRetry, keepBackground]);
 
   const refreshLocal = useCallback(async () => {
     setSummary(await store.summary());
@@ -383,6 +471,8 @@ export function FieldProvider({
       lastSyncAt,
       entries,
       asBuiltEdits,
+      background,
+      backgroundState,
       userId,
       store,
       drawings: index.drawings.length > 0 ? index.drawings : (bundle?.drawings ?? []),
@@ -399,6 +489,8 @@ export function FieldProvider({
     [
       asBuiltEdits,
       autoProgress,
+      background,
+      backgroundState,
       bundle,
       bundleStatus,
       clearDrawingUnavailable,
