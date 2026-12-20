@@ -1,9 +1,11 @@
 import {
+  DrawingViewSchema,
   OfflineBundleSchema,
   PhotoUploadStatusSchema,
   SyncPushResponseSchema,
   EXPECTED_USER_HEADER,
   UPLOAD_OFFSET_HEADER,
+  type DrawingView,
   type OfflineBundle,
   type PhotoUploadStatus,
   type SyncPushRequest,
@@ -15,6 +17,8 @@ import type { RecordingTransport } from '../model/submit-engine';
 /** Everything the screen asks of the server: the phone's sync contract through the BFF (ADR-067). */
 export interface RecordingApi extends RecordingTransport {
   bootstrap(projectId: string, drawingId: string | null): Promise<OfflineBundle>;
+  /** The drawing under a revision of the bundle (ADR-039 view); 404 while it is not rendered. */
+  revisionView(projectId: string, revisionId: string): Promise<DrawingView>;
 }
 
 const syncPath = (projectId: string, suffix: string) => projectApiPath(projectId, `/sync${suffix}`);
@@ -77,6 +81,11 @@ export const recordingApi: RecordingApi = {
         `/bootstrap${drawingId ? `?drawingId=${encodeURIComponent(drawingId)}` : ''}`,
       ),
       OfflineBundleSchema,
+    ),
+  revisionView: (projectId, revisionId) =>
+    bffJson(
+      syncPath(projectId, `/revisions/${encodeURIComponent(revisionId)}/view`),
+      DrawingViewSchema,
     ),
   push: (projectId, request: SyncPushRequest, expectedUser): Promise<SyncPushResponse> =>
     bffJson(syncPath(projectId, '/push'), SyncPushResponseSchema, {

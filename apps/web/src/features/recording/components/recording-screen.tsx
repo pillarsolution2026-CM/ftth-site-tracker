@@ -132,6 +132,7 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
           planningSelected={planning}
           onPick={m.pickFeature}
           onPlanning={m.pickPlanning}
+          background={m.source.background}
         />
         {draft.target ? (
           <p className="mt-2 mb-0 font-semibold" data-selected-element>

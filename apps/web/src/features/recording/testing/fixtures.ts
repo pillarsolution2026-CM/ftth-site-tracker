@@ -1,12 +1,14 @@
 import {
   BLOWING_MAIN_GROUP,
   OfflineBundleSchema,
+  type DrawingView,
   type GpsFix,
   type OfflineBundle,
   type OpResult,
   type PhotoUploadStatus,
   type SyncPushRequest,
 } from '@ftth/shared';
+import { ApiClientError } from '@/shared/api/bff-client';
 import type { RecordingServices } from '../api/browser-services';
 import { createMemoryOutbox } from '../model/outbox';
 import type { PhotoCodec } from '../model/photo-model';
@@ -202,6 +204,8 @@ export interface FakeOptions {
   /** Answers of the pushes, in order; the default applies the op. */
   pushAnswers?: (request: SyncPushRequest, call: number) => OpResult | Error;
   position?: () => Promise<GpsFix>;
+  /** The drawing view under the bundle's revision; without it the view answers 404. */
+  view?: DrawingView;
 }
 
 export const FIX: GpsFix = {
@@ -238,6 +242,10 @@ export function fakeServices(options: FakeOptions = {}) {
       bootstrap: async (_project, drawingId) => {
         calls.bootstrap.push(drawingId);
         return bundle;
+      },
+      revisionView: async () => {
+        if (options.view) return options.view;
+        throw new ApiClientError('NOT_FOUND', 404);
       },
       push: async (_project, request) => {
         calls.push.push(request);

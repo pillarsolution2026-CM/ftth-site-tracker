@@ -337,6 +337,11 @@ export interface ExecutionReadQueries {
     revisionId: string,
     scope: ExecutionScope,
   ): Promise<OfflineFeature[]>;
+  /** The ready drawing view (ADR-039) of a published revision's CAD file, else null. */
+  revisionView(
+    projectId: string,
+    revisionId: string,
+  ): Promise<{ storageKey: string; sizeBytes: number } | null>;
   /** Work-order lines; for a site scope only the lines of work orders that have one of his sites. */
   catalog(projectId: string, scope: ExecutionScope): Promise<CatalogItem[]>;
   /** ADR-056: the system map element → main groups (every element, map order). */

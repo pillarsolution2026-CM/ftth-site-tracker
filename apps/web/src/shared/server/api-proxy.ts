@@ -178,10 +178,14 @@ function contractorCertificateMethodOk(segments: readonly string[], method: stri
  * `sync` (the pull `changes`, As-Built edits…) is not exposed.
  */
 function syncMethod(segments: readonly string[]): string | null {
-  const [, , area, photoId, tail] = segments;
+  const [, , area, id, tail] = segments;
   if (area === 'bootstrap' && segments.length === 3) return 'GET';
   if (area === 'push' && segments.length === 3) return 'POST';
-  if (area !== 'photos' || photoId === undefined || !UUID.test(photoId)) return null;
+  // The drawing under the element map (owner 2026-12-20): `revisions/<uuid>/view`.
+  if (area === 'revisions') {
+    return segments.length === 5 && UUID.test(id ?? '') && tail === 'view' ? 'GET' : null;
+  }
+  if (area !== 'photos' || id === undefined || !UUID.test(id)) return null;
   if (segments.length === 4) return 'GET';
   return segments.length === 5 && tail === 'content' ? 'PUT' : null;
 }

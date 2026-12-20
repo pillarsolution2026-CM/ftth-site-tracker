@@ -5,6 +5,7 @@ import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useElementSearch, LIST_LIMIT } from '../hooks/use-element-search';
+import type { DrawingBackground } from '../model/drawing-background';
 import type { MapFeature } from '../model/map-model';
 import { ElementMap } from './element-map';
 
@@ -14,6 +15,8 @@ interface Props {
   planningSelected: boolean;
   onPick: (feature: MapFeature) => void;
   onPlanning: () => void;
+  /** The drawing under the map (as the CAD screen draws it); null: the elements alone. */
+  background?: DrawingBackground | null;
 }
 
 /** The map and the searchable list, both picking the same element; plus the «التخطيط» button. */
@@ -23,6 +26,7 @@ export function ElementSection({
   planningSelected,
   onPick,
   onPlanning,
+  background = null,
 }: Props) {
   const { t } = useI18n();
   const search = useElementSearch(features);
@@ -42,7 +46,12 @@ export function ElementSection({
         <p className="m-0">{t('recording.element.none')}</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <ElementMap features={features} selectedId={selectedId} onPick={onPick} />
+          <ElementMap
+            features={features}
+            selectedId={selectedId}
+            onPick={onPick}
+            background={background}
+          />
           <div className="flex flex-col gap-2">
             <Input
               id="record-element-search"
