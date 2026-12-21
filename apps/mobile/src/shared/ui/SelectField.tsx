@@ -48,16 +48,18 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
       ) : null}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.sheet, { backgroundColor: theme.surface }]}>
+          <Pressable style={[styles.sheet, { backgroundColor: theme.surface }]} onPress={noop}>
             <Text style={[styles.sheetTitle, { color: theme.text }]}>{label}</Text>
             <ScrollView contentContainerStyle={styles.list}>
               {options.map((option) => {
                 const selected = option.value === value;
+                const disabled = option.disabled === true;
                 return (
                   <Pressable
                     key={option.value}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, disabled }}
+                    disabled={disabled}
                     onPress={() => pick(option.value)}
                     style={[
                       styles.choice,
@@ -65,10 +67,15 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
                         borderColor: selected ? theme.brand : theme.border,
                         backgroundColor: selected ? theme.brandSoft : theme.surfaceAlt,
                       },
+                      disabled ? styles.choiceDisabled : null,
                     ]}
                     testID={testID ? `${testID}-option-${option.value || 'none'}` : undefined}
                   >
-                    <Text style={[styles.choiceText, { color: theme.text }]}>{option.label}</Text>
+                    <Text
+                      style={[styles.choiceText, { color: disabled ? theme.muted : theme.text }]}
+                    >
+                      {option.label}
+                    </Text>
                     {selected ? <Icon name="check" size={18} color={theme.brand} /> : null}
                   </Pressable>
                 );
@@ -85,6 +92,9 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
     </View>
   );
 }
+
+/** The sheet takes the touch itself: a tap on a disabled choice does not close it like the backdrop. */
+const noop = () => undefined;
 
 const styles = StyleSheet.create({
   wrapper: { gap: 4, paddingVertical: spacing.xs },
@@ -122,5 +132,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  choiceDisabled: { opacity: 0.55 },
   choiceText: { flex: 1, fontSize: typography.size.md },
 });

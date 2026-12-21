@@ -5,6 +5,7 @@ import { useAuth } from '../../../src/features/auth/hooks/AuthProvider';
 import { createImportApi } from '../../../src/features/excel-import/api/import-api';
 import { createContractorsApi } from '../../../src/features/people/api/contractors-api';
 import { createPeopleApi } from '../../../src/features/people/api/people-api';
+import { useReturnCount } from '../../../src/shared/navigation/use-return-count';
 import { ProjectTeamScreen } from '../../../src/features/people/components/ProjectTeamScreen';
 
 /**
@@ -13,6 +14,8 @@ import { ProjectTeamScreen } from '../../../src/features/people/components/Proje
  */
 export default function Team() {
   const router = useRouter();
+  const returns = useReturnCount();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { me } = useAuth();
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const api = useMemo(() => createPeopleApi(authApi), []);
@@ -25,6 +28,9 @@ export default function Team() {
       api={api}
       contractorsApi={contractorsApi}
       importApi={importApi}
+      refreshKey={returns}
+      initialTab={tab === 'contractors' ? 'contractors' : undefined}
+      onAddContractor={() => router.push({ pathname: '/admin', params: { tab: 'contractors' } })}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

@@ -68,6 +68,30 @@ describe('SelectField (phone version)', () => {
   });
 });
 
+describe('SelectField disabled options', () => {
+  const WITH_TAKEN = [
+    { value: '', label: '— اختر —' },
+    { value: 'a', label: 'صباحي ١ (مسجَّل بالفعل)', disabled: true },
+    { value: 'b', label: 'صباحي ٢' },
+  ];
+
+  it('phone: a disabled option is shown but cannot be picked', async () => {
+    const onChange = jest.fn();
+    await render(
+      <I18nProvider storage={new InMemoryLocaleStorage()}>
+        <SelectField label="المقاول" value="" options={WITH_TAKEN} onChange={onChange} testID="c" />
+      </I18nProvider>,
+    );
+    await fireEvent.press(screen.getByTestId('c-box'));
+    const taken = screen.getByTestId('c-option-a');
+    expect(taken.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(taken);
+    expect(onChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('c-option-b'));
+    expect(onChange).toHaveBeenCalledWith('b');
+  });
+});
+
 describe('selectedLabel', () => {
   it('names the chosen option, or the value itself when it is not listed', () => {
     expect(selectedLabel(OPTIONS, '1')).toBe('B — نوع الاعمال');

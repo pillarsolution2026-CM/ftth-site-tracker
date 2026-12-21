@@ -220,6 +220,43 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
     });
   });
 
+  it('says to add a contractor first when there is none, with the link', async () => {
+    const onAddContractor = jest.fn();
+    await render(
+      <I18nProvider storage={new InMemoryLocaleStorage()}>
+        <ProjectContractorsSection
+          projectId={P1}
+          isAdmin
+          api={fakeContractorsApi({
+            projectContractors: jest.fn(async () => projectContractors()),
+            listContractors: jest.fn(async () => ({ items: [] })),
+          })}
+          importApi={fakeImportApi()}
+          onAddContractor={onAddContractor}
+        />
+      </I18nProvider>,
+    );
+    await fireEvent.press(await screen.findByTestId('contractor-import-new'));
+    expect(await screen.findByTestId('import-no-contractors')).toBeTruthy();
+    expect(screen.queryByTestId('import-contractor-box')).toBeNull();
+    await fireEvent.press(screen.getByTestId('import-add-contractor'));
+    expect(onAddContractor).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the error when the contractor list cannot be loaded', async () => {
+    await renderProject(
+      fakeContractorsApi({
+        projectContractors: jest.fn(async () => projectContractors()),
+        listContractors: jest.fn(async () => {
+          throw new ApiError('FORBIDDEN', 403, 'x');
+        }),
+      }),
+    );
+    await fireEvent.press(await screen.findByTestId('contractor-import-new'));
+    expect(await screen.findByTestId('import-problem')).toBeTruthy();
+    expect(screen.queryByTestId('import-no-contractors')).toBeNull();
+  });
+
   it('registers a contractor from a sheet after choosing him and the date (5-D2)', async () => {
     const other = contractor({ id: L2, name: 'Delta' });
     const previewContractor = jest.fn(async () =>
@@ -239,12 +276,13 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
       pick as unknown as typeof pickFile,
     );
     await fireEvent.press(await screen.findByTestId('contractor-import-new'));
-    // Already registered: cannot be chosen; no file before a contractor is chosen.
-    expect(
-      (await screen.findByTestId(`import-contractor-${K1}`)).props.accessibilityState?.disabled,
-    ).toBe(true);
+    // Already registered: in the list but cannot be chosen; no file before a contractor is chosen.
+    await fireEvent.press(await screen.findByTestId('import-contractor-box'));
+    const taken = screen.getByTestId(`import-contractor-option-${K1}`);
+    expect(taken.props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByText(/مسجَّل بالفعل/)).toBeTruthy();
     expect(screen.getByTestId('import-pick').props.accessibilityState?.disabled).toBe(true);
-    await fireEvent.press(screen.getByTestId(`import-contractor-${L2}`));
+    await fireEvent.press(screen.getByTestId(`import-contractor-option-${L2}`));
     await pickDate('import-registered-on', '2026-12-01');
     await fireEvent.press(screen.getByTestId('import-pick'));
     await waitFor(() => expect(previewContractor).toHaveBeenCalled());

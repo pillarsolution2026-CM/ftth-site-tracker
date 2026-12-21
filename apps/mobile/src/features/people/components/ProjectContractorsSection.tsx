@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
 import {
@@ -13,6 +13,7 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { DateField } from '../../../shared/ui/DateField';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { todayInCairo } from '../../finance/model/finance';
@@ -53,12 +54,18 @@ export function ProjectContractorsSection({
   api,
   importApi,
   pick = pickFile,
+  onAddContractor,
+  refreshKey = 0,
 }: {
   projectId: string;
   isAdmin: boolean;
   api: ContractorsApi;
   importApi: ImportApi;
   pick?: typeof pickFile | undefined;
+  /** Opens where contractors are added («الإدارة» › المقاولين الباطن); the link hides without it. */
+  onAddContractor?: (() => void) | undefined;
+  /** Changes when the screen comes back into view: the contractor list of an open import reloads. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -291,15 +298,30 @@ export function ProjectContractorsSection({
     );
   };
 
+  const loadContractors = useCallback(async () => {
+    try {
+      setContractors((await api.listContractors()).items);
+      setProblem(null);
+    } catch (error) {
+      setProblem(contractorErrorMsg(error));
+    }
+  }, [api]);
+
+  const importingNew = importing?.kind === 'new';
+  const lastRefresh = useRef(refreshKey);
+  useEffect(() => {
+    // Back from «إضافة مقاول جديد»: the list may have a new contractor.
+    if (lastRefresh.current === refreshKey) return;
+    lastRefresh.current = refreshKey;
+    if (importingNew) void loadContractors();
+  }, [refreshKey, importingNew, loadContractors]);
+
   const startImport = async (next: ImportTarget) => {
     setImporting(next);
     if (next.kind === 'new') {
       setTarget({ contractorId: '', registeredOn: todayInCairo() });
-      try {
-        setContractors((await api.listContractors()).items);
-      } catch (error) {
-        setProblem(contractorErrorMsg(error));
-      }
+      setProblem(null);
+      await loadContractors();
     }
   };
 
@@ -318,28 +340,45 @@ export function ProjectContractorsSection({
             {t('contractors.import.targetTitle')}
           </Text>
           <Text style={{ color: theme.muted }}>{t('contractors.import.explain')}</Text>
-          <Text style={{ color: theme.text, fontWeight: '700' }}>
-            {t('contractors.register.contractor')}
-          </Text>
-          <View style={styles.row}>
-            {contractors.map((contractor) => {
-              const taken = registered.has(contractor.id);
-              return (
-                <Button
-                  key={contractor.id}
-                  variant={target.contractorId === contractor.id ? 'primary' : 'outline'}
-                  label={
-                    taken
+          {problem ? (
+            <Text style={{ color: theme.danger, fontWeight: '700' }} testID="import-problem">
+              {translateMsg(t, problem)}
+            </Text>
+          ) : null}
+          {contractors.length === 0 && problem === null ? (
+            <Text style={{ color: theme.muted }} testID="import-no-contractors">
+              {t('contractors.register.noContractors')}
+            </Text>
+          ) : (
+            <SelectField
+              label={t('contractors.register.contractor')}
+              value={target.contractorId}
+              options={[
+                { value: '', label: t('contractors.register.chooseContractor') },
+                ...contractors.map((contractor) => {
+                  const taken = registered.has(contractor.id);
+                  return {
+                    value: contractor.id,
+                    label: taken
                       ? `${contractor.name} (${t('contractors.register.alreadyRegistered')})`
-                      : contractor.name
-                  }
-                  disabled={taken}
-                  onPress={() => setTarget({ ...target, contractorId: contractor.id })}
-                  testID={`import-contractor-${contractor.id}`}
-                />
-              );
-            })}
-          </View>
+                      : contractor.name,
+                    disabled: taken,
+                  };
+                }),
+              ]}
+              onChange={(contractorId) => setTarget({ ...target, contractorId })}
+              testID="import-contractor"
+            />
+          )}
+          {onAddContractor ? (
+            <Button
+              variant="ghost"
+              icon="plus"
+              label={t('contractors.register.createContractor')}
+              onPress={onAddContractor}
+              testID="import-add-contractor"
+            />
+          ) : null}
           <DateField
             label={t('contractors.register.date')}
             value={target.registeredOn}

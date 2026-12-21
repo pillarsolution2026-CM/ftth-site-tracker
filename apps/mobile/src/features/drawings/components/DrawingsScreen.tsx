@@ -8,6 +8,7 @@ import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { Notice, ScreenHeader, StepTracker } from '../../../shared/ui/ScreenHeader';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { pickFile } from '../../../shared/device/pick-file';
 import { MessageCard } from '../../finance/components/ProblemCard';
@@ -518,20 +519,18 @@ export function DrawingsScreen({
                 {drawingRow(drawing)}
                 {canWrite && sites.length > 0 ? (
                   <View style={styles.block}>
-                    <Text style={{ color: theme.text }}>{t('siteDrawings.unassigned.pick')}</Text>
-                    <View style={styles.row}>
-                      {sites.map((site) => (
-                        <Button
-                          key={site.siteId}
-                          variant={linkSite[drawing.id] === site.siteId ? 'primary' : 'outline'}
-                          label={site.name}
-                          onPress={() =>
-                            setLinkSite((current) => ({ ...current, [drawing.id]: site.siteId }))
-                          }
-                          testID={`link-site-${drawing.id}-${site.siteId}`}
-                        />
-                      ))}
-                    </View>
+                    <SelectField
+                      label={t('siteDrawings.unassigned.pick')}
+                      value={linkSite[drawing.id] ?? ''}
+                      options={[
+                        { value: '', label: '—' },
+                        ...sites.map((site) => ({ value: site.siteId, label: site.name })),
+                      ]}
+                      onChange={(siteId) =>
+                        setLinkSite((current) => ({ ...current, [drawing.id]: siteId }))
+                      }
+                      testID={`link-site-${drawing.id}`}
+                    />
                     <Button
                       icon="pin"
                       label={

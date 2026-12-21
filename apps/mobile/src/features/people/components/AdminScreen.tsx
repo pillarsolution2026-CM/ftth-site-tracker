@@ -27,6 +27,7 @@ export function AdminScreen({
   onOpenContract,
   onOpenWorkOrder,
   refreshKey = 0,
+  initialTab = 'users',
 }: {
   api: PeopleApi;
   contractorsApi: ContractorsApi;
@@ -38,10 +39,12 @@ export function AdminScreen({
   onOpenWorkOrder: (projectId: string) => void;
   /** Changes when the screen comes back into view (useReturnCount): the lists load again. */
   refreshKey?: number;
+  /** Opens on this tab (the import's «إضافة مقاول جديد» link opens «contractors»). */
+  initialTab?: 'users' | 'contractors' | 'contracts' | 'projects';
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'users' | 'contractors' | 'contracts' | 'projects'>('users');
+  const [tab, setTab] = useState<'users' | 'contractors' | 'contracts' | 'projects'>(initialTab);
   return (
     <ScrollView
       style={{ backgroundColor: theme.canvas }}

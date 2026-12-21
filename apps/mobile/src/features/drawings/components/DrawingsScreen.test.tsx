@@ -111,8 +111,9 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     expect(screen.getByTestId(`site-step-${SITE1}`)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`drawings-upload-${SITE1}`));
     // The site has its General: only a new Secondary or a version of it.
-    expect(screen.queryByTestId('upload-target-new-general')).toBeNull();
-    await fireEvent.press(screen.getByTestId('upload-target-new-secondary'));
+    await fireEvent.press(screen.getByTestId('upload-target-box'));
+    expect(screen.queryByTestId('upload-target-option-new-general')).toBeNull();
+    await fireEvent.press(screen.getByTestId('upload-target-option-new-secondary'));
     await fireEvent.press(screen.getByTestId('upload-pick'));
     await waitFor(() => expect(pick).toHaveBeenCalledWith(['dwg', 'dxf']));
     await fireEvent.press(screen.getByTestId('upload-send'));
@@ -136,7 +137,8 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       jest.fn(async () => ({ file: PICKED })),
     );
     await fireEvent.press(await screen.findByTestId(`drawings-upload-${SITE1}`));
-    await fireEvent.press(screen.getByTestId(`upload-target-${D1}`));
+    await fireEvent.press(screen.getByTestId('upload-target-box'));
+    await fireEvent.press(screen.getByTestId(`upload-target-option-${D1}`));
     await fireEvent.press(screen.getByTestId('upload-pick'));
     await fireEvent.press(await screen.findByTestId('upload-send'));
     await waitFor(() =>
@@ -237,7 +239,8 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       }),
       true,
     );
-    await fireEvent.press(await screen.findByTestId(`link-site-${D2}-${SITE2}`));
+    await fireEvent.press(await screen.findByTestId(`link-site-${D2}-box`));
+    await fireEvent.press(screen.getByTestId(`link-site-${D2}-option-${SITE2}`));
     await fireEvent.press(screen.getByTestId(`link-yes-${D2}`));
     await waitFor(() => expect(assignSite).toHaveBeenCalledWith(P1, D2, SITE2));
   });
