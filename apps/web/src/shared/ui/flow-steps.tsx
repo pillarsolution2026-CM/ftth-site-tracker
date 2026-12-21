@@ -13,7 +13,7 @@ export interface FlowStepItem {
 const CIRCLE: Record<FlowStepState, string> = {
   done: 'bg-(--status-approved) text-white',
   current: 'bg-(--color-brand) text-(--color-brandContrast) ring-4 ring-(--color-brand)/25',
-  running: 'bg-(--status-inProgress) text-(--color-text)',
+  running: 'bg-(--status-inProgress) text-[#1b2430]',
   failed: 'bg-(--status-rejected) text-white',
   todo: 'border-2 border-(--color-border) dark:border-white/25',
 };

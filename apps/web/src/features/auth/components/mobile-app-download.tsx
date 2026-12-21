@@ -6,8 +6,8 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import type { MobileAppDownload } from '@/shared/config/mobile-app';
 
 const buttonClass =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-(--color-brand) ' +
-  'bg-transparent px-4 text-base font-semibold text-(--color-brand) ' +
+  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-(--color-link) ' +
+  'bg-transparent px-4 text-base font-semibold text-(--color-link) ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 /**

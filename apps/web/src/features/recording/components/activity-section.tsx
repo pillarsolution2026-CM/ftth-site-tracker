@@ -21,7 +21,7 @@ export function ActivitySection({ workType, fixed, onChange }: Props) {
           key={type}
           className={
             'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 ' +
-            (workType === type ? 'border-(--color-brand) font-semibold' : 'border-(--color-border)')
+            (workType === type ? 'border-(--color-link) font-semibold' : 'border-(--color-border)')
           }
         >
           <input

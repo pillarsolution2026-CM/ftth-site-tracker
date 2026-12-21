@@ -12,7 +12,7 @@ import { ContractorAccounts } from '@/features/contractor-accounts/components/co
 import { RegistrationCard } from './registration-card';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 const BUTTON_LINK =
   'inline-flex min-h-11 items-center rounded-md border border-transparent bg-(--color-brand) px-4 font-semibold text-(--color-brandContrast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 const NO_AVAILABILITY: never[] = [];

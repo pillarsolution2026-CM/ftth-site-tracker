@@ -24,7 +24,7 @@ import { InvoiceTemplateCard } from './invoice-template-card';
 import { LineForm } from './line-form';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 function HeaderCard({ model }: { model: ContractDetailModel }) {
   const { t } = useI18n();
@@ -101,7 +101,7 @@ function BoqSection({ model }: { model: ContractDetailModel }) {
             </Button>
             <Link
               href={`/${locale}/admin/contracts/${contract.id}/import`}
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-(--color-brand) px-4 text-base font-semibold text-(--color-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-(--color-link) px-4 text-base font-semibold text-(--color-link) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
             >
               {t('admin.contracts.import.button')}
             </Link>

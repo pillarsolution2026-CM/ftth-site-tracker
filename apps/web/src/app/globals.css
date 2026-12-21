@@ -1,17 +1,65 @@
 @import 'tailwindcss';
 
-/* Design tokens (colours, status colours, spacing) are injected as CSS variables in the layout. */
-body {
-  margin: 0;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
-  font-size: 15px;
+/*
+ * Brand tokens (brand blue, status colours, spacing) come from @ftth/ui-tokens and are injected
+ * as CSS variables in the layout. The web theme below adds what a screen needs around them, and
+ * turns the surfaces dark in dark mode: every Card, Panel, table and field then follows the
+ * colour scheme without a `dark:` class of its own.
+ *
+ * `:root:root` outranks the injected `:root{…}` whatever order the two style sheets load in.
+ */
+:root:root {
+  color-scheme: light;
+  /* The page behind the cards; cards stay white so they stand out. */
+  --color-canvas: #eef2f6;
+  /* Table headers, quiet rows, segmented controls. */
+  --color-surfaceMuted: #f1f4f8;
+  /* Second-level text: hints, labels, meta. 5.9:1 on white. */
+  --color-textMuted: #556170;
+  /* Text and borders in the brand colour (links, outline buttons, the active menu item). */
+  --color-link: var(--color-brand);
+  --color-brandHover: #094e88;
+  /* The app bar: deep navy with an amber line, the colours of the field (the amber is the focus
+     colour of the tokens). */
+  --color-navy: #0e1a2b;
+  --color-accent: var(--color-focus);
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 4%);
 }
 
 @media (prefers-color-scheme: dark) {
-  body {
-    background: var(--color-surfaceDark);
-    color: var(--color-textDark);
+  :root:root {
+    color-scheme: dark;
+    --color-canvas: #0b1016;
+    --color-surface: #141b24;
+    --color-surfaceDark: #141b24;
+    --color-surfaceMuted: #1a2330;
+    --color-text: #e8edf3;
+    --color-textDark: #e8edf3;
+    --color-textMuted: #a3afbd;
+    --color-border: #2a3646;
+    /* The brand blue is too dark to read on a dark surface: text uses a light blue instead. */
+    --color-link: #7cc4fa;
+    --color-brandHover: #1c74c4;
+    --color-navy: #0a121e;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
   }
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-text);
+  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Figures line up in columns (quantities, money, dates). */
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand) 25%, transparent);
 }

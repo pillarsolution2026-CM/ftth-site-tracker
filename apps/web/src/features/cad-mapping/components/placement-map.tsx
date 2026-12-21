@@ -113,7 +113,7 @@ export function PlacementMap(props: PlacementMapProps) {
               className={
                 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 ' +
                 (tool === value
-                  ? 'border-2 border-(--color-brand) font-semibold'
+                  ? 'border-2 border-(--color-link) font-semibold'
                   : 'border-(--color-border)')
               }
             >

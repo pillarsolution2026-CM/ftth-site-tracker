@@ -22,7 +22,7 @@ import { CertificateDocuments } from './certificate-documents';
 import { ClientApprovalForm } from './client-approval-form';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

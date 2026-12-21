@@ -69,7 +69,7 @@ export function MappingScreen({
         <h1 className="text-xl font-semibold">{t('mapping.title')}</h1>
         <Link
           href={filePath}
-          className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+          className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
         >
           {t('mapping.backToFile')}
         </Link>

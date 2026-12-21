@@ -63,7 +63,7 @@ export function CorrectionsPanel({
       {state.loadErrorCode ? <ErrorNotice code={state.loadErrorCode} /> : null}
       {state.loading ? <p role="status">{t('common.loading')}</p> : null}
       {canRebuild ? (
-        <div className="flex flex-col gap-2 rounded-md border-2 border-(--color-brand) p-3">
+        <div className="flex flex-col gap-2 rounded-md border-2 border-(--color-link) p-3">
           <Button
             variant={state.changes > 0 ? 'primary' : 'outline'}
             onClick={state.rebuild}

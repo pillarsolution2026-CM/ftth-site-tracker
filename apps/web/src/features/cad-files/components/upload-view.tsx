@@ -44,7 +44,7 @@ const RADIO = `size-5 accent-(--color-brand) ${FOCUS}`;
 
 /** A choice drawn as a tile; the radio inside stays the real control. */
 const TILE =
-  'inline-flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-(--color-border) px-3 py-2 has-[:checked]:border-(--color-brand) has-[:checked]:bg-(--color-brand)/10 has-[:checked]:font-semibold has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 dark:border-white/20';
+  'inline-flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-(--color-border) px-3 py-2 has-[:checked]:border-(--color-link) has-[:checked]:bg-(--color-brand)/10 has-[:checked]:font-semibold has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 dark:border-white/20';
 
 const BOX = `${PANEL} flex scroll-mt-4 flex-col gap-4 p-4 sm:p-5`;
 
@@ -57,7 +57,7 @@ function Part({ n, done, children }: { n: number; done: boolean; children: React
         className={`mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
           done
             ? 'bg-(--status-approved) text-white'
-            : 'border-2 border-(--color-brand) text-(--color-brand) dark:border-sky-300 dark:text-sky-300'
+            : 'border-2 border-(--color-link) text-(--color-link) dark:border-sky-300 dark:text-sky-300'
         }`}
       >
         {done ? '✓' : n}

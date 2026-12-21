@@ -40,7 +40,7 @@ interface PublishChecklistProps {
 const COORDINATE_CHECKS: readonly PublishCheckKey[] = ['crs_known', 'control_point'];
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 /**
  * The checklist shown before «نشر الموقع» (ADR-038, ADR-049 part B): every drawing of the site and
