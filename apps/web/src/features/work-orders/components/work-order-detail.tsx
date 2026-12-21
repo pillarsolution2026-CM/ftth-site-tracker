@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import type {
   ContractItemAvailability,
   WorkOrderDetail as WorkOrderDetailData,
@@ -22,6 +23,10 @@ import { QuantityForm } from './quantity-form';
 import { WorkOrderErrorNotice } from './work-order-error';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 import { PANEL } from '@/shared/ui/page-intro';
+import { Pagination, pageCount } from '@/shared/ui/pagination';
+
+/** Lines shown per page of the items table (owner request 2026-12-21). */
+export const ITEMS_PAGE_SIZE = 10;
 
 type DetailState = ReturnType<typeof useWorkOrderDetail>;
 
@@ -181,6 +186,13 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
   const { t, locale } = useI18n();
   const showContract = state.canWrite && state.availabilityItems.length > 0;
   const duplicateCodes = new Set(workOrder.duplicateCodes.map((entry) => entry.code));
+  const [page, setPage] = useState(1);
+  // A delete can shrink the list under the current page: stay on the last page that exists.
+  const current = Math.min(page, pageCount(workOrder.items.length, ITEMS_PAGE_SIZE));
+  const pageItems = workOrder.items.slice(
+    (current - 1) * ITEMS_PAGE_SIZE,
+    current * ITEMS_PAGE_SIZE,
+  );
   return (
     <section aria-labelledby="items-title">
       <PageHeader>
@@ -261,7 +273,7 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
             </tr>
           </thead>
           <tbody>
-            {workOrder.items.map((item) => (
+            {pageItems.map((item) => (
               <tr key={item.id}>
                 <Td>
                   <Ltr>{item.lineNo}</Ltr>
@@ -358,6 +370,14 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
           </tbody>
         </Table>
       )}
+      {workOrder.items.length > ITEMS_PAGE_SIZE ? (
+        <Pagination
+          page={current}
+          pageSize={ITEMS_PAGE_SIZE}
+          total={workOrder.items.length}
+          onPageChange={setPage}
+        />
+      ) : null}
     </section>
   );
 }
