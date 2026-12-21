@@ -7,7 +7,7 @@ import { JPEG_QUALITY, targetSize, toHex, watermarkLines } from '../model/photo-
 import { composeWatermarkedJpeg, imageSize, pickImageFile } from '../model/web-photo';
 import type { CaptureRequest } from './usePhotoCapture';
 
-export type { CaptureRequest } from './usePhotoCapture';
+export type { CaptureRequest, PhotoSource } from './usePhotoCapture';
 
 /**
  * The web twin of the camera pipeline (ADR-072): the same size limit, watermark lines and JPEG
@@ -20,7 +20,7 @@ export function usePhotoCapture(): {
 } {
   const capture = useCallback(async (request: CaptureRequest): Promise<CapturedPhoto | null> => {
     // First, before any await: Safari opens the camera only inside the tap.
-    const picked = pickImageFile();
+    const picked = pickImageFile(request.source ?? 'camera');
     const file = await picked;
     if (!file) return null;
 

@@ -378,7 +378,12 @@ describe('supervisor field flow', () => {
     await fireEvent.press(screen.getByTestId('wizard-next'));
     // 4 photos: mandatory
     expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(true);
-    await fireEvent.press(screen.getByTestId('take-photo-general'));
+    // both ways are offered; a photo picked from the phone goes through the same capture dependency
+    expect(screen.getByTestId('photo-general-camera')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('photo-general-library'));
+    expect(wizard.capturePhoto).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requirementKey: 'general', source: 'library' }),
+    );
     await waitFor(() =>
       expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(false),
     );
@@ -617,7 +622,7 @@ describe('supervisor field flow', () => {
     async function finish() {
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
-      await press('take-photo-general');
+      await press('photo-general-camera');
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       await press('wizard-next');
       await press('acknowledge');
@@ -1094,7 +1099,7 @@ describe('supervisor field flow', () => {
     async function finish() {
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
-      await press('take-photo-general');
+      await press('photo-general-camera');
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       await press('wizard-next');
     }

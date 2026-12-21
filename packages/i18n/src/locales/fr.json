@@ -3130,6 +3130,10 @@
     "pendingMark": "En attente d'approbation"
   },
   "field": {
+    "photo": {
+      "camera": "Prendre une photo",
+      "library": "Depuis les photos"
+    },
     "title": "Travaux du jour",
     "chooseProject": "Choisir un projet",
     "download": "Télécharger le plan pour travailler hors ligne",
