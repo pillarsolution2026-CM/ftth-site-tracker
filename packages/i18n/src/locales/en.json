@@ -5049,7 +5049,9 @@
       "projectsCount": "You have {count} projects",
       "continue": "Continue where you left off",
       "continueButton": "Continue",
-      "noSitesShort": "No sites"
+      "noSitesShort": "No sites",
+      "search": "Find a project",
+      "noMatch": "No project matches the search"
     },
     "tabs": {
       "projects": "Projects",

@@ -9,8 +9,8 @@ import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import { useLoginForm } from '../hooks/useLoginForm';
 
-/** Product name, not translated (like the app icon). */
-const APP_NAME = 'FTTH Site Tracker';
+/** Product name, not translated: the name under the app icon on the phone. */
+export const APP_NAME = 'مستخلصي';
 
 export function LoginScreen() {
   const { t } = useI18n();
@@ -23,12 +23,15 @@ export function LoginScreen() {
       style={{ backgroundColor: theme.canvas }}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.hero}>
-        <View style={[styles.logo, { backgroundColor: theme.brand }, theme.shadow]}>
-          <Icon name="route" size={34} color={theme.brandContrast} />
+      <View style={[styles.hero, { backgroundColor: theme.navy }, theme.shadow]}>
+        <View style={[styles.logo, { backgroundColor: theme.accent }]}>
+          <Icon name="brand" size={34} color={theme.onAccent} />
         </View>
-        <Text style={[styles.appName, { color: theme.text }]}>{APP_NAME}</Text>
-        <Text style={[styles.tagline, { color: theme.muted }]}>{t('auth.mobileApp.title')}</Text>
+        <Text accessibilityRole="header" style={[styles.appName, { color: theme.onNavy }]}>
+          {APP_NAME}
+        </Text>
+        <Text style={[styles.tagline, { color: theme.onNavy }]}>{t('auth.mobileApp.title')}</Text>
+        <View style={[styles.accentLine, { backgroundColor: theme.accent }]} />
       </View>
 
       <Card style={styles.card}>
@@ -94,17 +97,26 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  hero: { alignItems: 'center', gap: spacing.xs },
+  hero: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderRadius: 24,
+    paddingVertical: spacing.xl + spacing.sm,
+    paddingHorizontal: spacing.xl,
+    overflow: 'hidden',
+  },
   logo: {
-    width: 68,
-    height: 68,
+    width: 72,
+    height: 72,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
+    boxShadow: '0 0 0 4px rgba(255, 255, 255, 0.08)',
   },
-  appName: { fontSize: typography.size.xl + 2, fontWeight: '800', writingDirection: 'ltr' },
-  tagline: { fontSize: typography.size.md, fontWeight: '600' },
+  appName: { fontSize: typography.size.xl + 6, fontWeight: '800' },
+  tagline: { fontSize: typography.size.md, fontWeight: '600', opacity: 0.85, textAlign: 'center' },
+  accentLine: { width: 44, height: 4, borderRadius: 2, marginTop: spacing.sm },
   card: { gap: spacing.lg, padding: spacing.xl },
   title: { fontSize: typography.size.xl, fontWeight: '800' },
   errorBox: {

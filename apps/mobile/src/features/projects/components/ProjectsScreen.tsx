@@ -8,10 +8,11 @@ import { BottomBar, type BottomBarItem } from '../../../shared/ui/BottomBar';
 import { Button } from '../../../shared/ui/Button';
 import { Card, IconBadge, Pill, SectionTitle } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
+import { TextField } from '../../../shared/ui/TextField';
 import { useSafeInsets } from '../../../shared/ui/safe-insets';
 import { useTheme } from '../../../shared/ui/theme';
 import { membershipHasNoSites } from '../../sync/model/drawing-picker';
-import { homeProjects } from '../model/home-projects';
+import { HOME_SEARCH_FROM, filterHomeProjects, homeProjects } from '../model/home-projects';
 import { readLastPlace, type LastPlace } from '../model/last-place';
 
 /** First letters of the name, for the round avatar. */
@@ -52,6 +53,9 @@ export function ProjectsScreen({
   const forward = locale === 'ar' ? 'chevronBack' : 'chevronForward';
   const cards = me ? homeProjects(me) : [];
   const [last, setLast] = useState<LastPlace | null>(null);
+  const [query, setQuery] = useState('');
+  const searchable = cards.length > HOME_SEARCH_FROM;
+  const shown = searchable ? filterHomeProjects(cards, query) : cards;
   useEffect(() => {
     let live = true;
     void readLastPlace().then((place) => {
@@ -93,19 +97,34 @@ export function ProjectsScreen({
         <View
           style={[
             styles.header,
-            { backgroundColor: theme.brand, paddingTop: spacing.xxl + insets.top },
+            {
+              backgroundColor: theme.navy,
+              borderBottomColor: theme.accent,
+              paddingTop: spacing.xxl + insets.top,
+            },
           ]}
         >
-          <View style={[styles.avatar, { backgroundColor: theme.brandContrast }]}>
-            <Text style={[styles.initials, { color: theme.brand }]}>{initialsOf(name) || '•'}</Text>
+          <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
+            <Text style={[styles.initials, { color: theme.onAccent }]}>
+              {initialsOf(name) || '•'}
+            </Text>
           </View>
           <View style={styles.headerText}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.brandContrast }]}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.onNavy }]}>
               {t('mobileUx.home.hello', { name })}
             </Text>
-            <Text style={{ color: theme.brandContrast, opacity: 0.85 }}>
-              {t('mobileUx.home.projectsCount', { count: ltr(cards.length) })}
-            </Text>
+            <View style={styles.chips}>
+              {me?.isAdmin ? (
+                <Text
+                  style={[styles.chip, { backgroundColor: theme.accent, color: theme.onAccent }]}
+                >
+                  {t('roles.admin')}
+                </Text>
+              ) : null}
+              <Text style={[styles.chip, { color: theme.onNavy }]}>
+                {t('mobileUx.home.projectsCount', { count: ltr(cards.length) })}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -134,8 +153,24 @@ export function ProjectsScreen({
             </Card>
           ) : null}
           <SectionTitle>{t('field.chooseProject')}</SectionTitle>
+          {searchable ? (
+            <TextField
+              testID="home-search"
+              label={t('mobileUx.home.search')}
+              icon="search"
+              value={query}
+              onChangeText={setQuery}
+            />
+          ) : null}
+          {searchable && shown.length === 0 ? (
+            <Card>
+              <Text testID="home-no-match" style={{ color: theme.muted }}>
+                {t('mobileUx.home.noMatch')}
+              </Text>
+            </Card>
+          ) : null}
           {cards.length > 0 ? (
-            cards.map((membership) => (
+            shown.map((membership) => (
               <Card
                 key={`${membership.projectId}-${membership.role}`}
                 onPress={() => onOpen(membership.projectId)}
@@ -189,11 +224,22 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
+    borderBottomWidth: 3,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + 2, marginTop: spacing.xs },
+  chip: {
+    fontSize: typography.size.sm,
+    fontWeight: '700',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 54,
+    height: 54,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },

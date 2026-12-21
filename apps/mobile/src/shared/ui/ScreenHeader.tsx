@@ -78,6 +78,8 @@ export function ScreenHeader({
             />
           </Pressable>
         ) : null}
+        {/* The amber marker of every page title, as on the web. */}
+        <View style={[styles.marker, { backgroundColor: theme.accent }]} />
         <View style={styles.titleText}>
           <Text
             accessibilityRole="header"
@@ -285,6 +287,7 @@ export function Notice({
 }
 
 const styles = StyleSheet.create({
+  marker: { width: 5, alignSelf: 'stretch', minHeight: 24, borderRadius: 3 },
   top: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
