@@ -5,6 +5,12 @@ import { LocaleSchema, type ContractorAccount, type Locale } from '@ftth/shared'
 import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -39,6 +45,10 @@ export function ContractorAccountsPanel({
   const [form, setForm] = useState<UserFormValues>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<UserField, MessageKey>>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(form, adding);
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     try {
@@ -183,9 +193,11 @@ export function ContractorAccountsPanel({
               grow
               variant="outline"
               label={t('mobileFinance.cancel')}
-              onPress={() => setAdding(false)}
+              onPress={() => discard.guard(entered, () => setAdding(false))}
+              testID="account-cancel"
             />
           </View>
+          <DiscardConfirm guard={discard} />
         </View>
       ) : (
         <Button

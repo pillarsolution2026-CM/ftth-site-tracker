@@ -3,6 +3,7 @@
 import type { MessageKey } from '@ftth/i18n';
 import type { Certificate } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Textarea } from '@/shared/ui/form-controls';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
@@ -26,6 +27,9 @@ interface ClientApprovalFormProps {
 /** One client quantity per line (default = the line quantity, never above it). */
 export function ClientApprovalForm(props: ClientApprovalFormProps) {
   const { t } = useI18n();
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(props.form);
   return (
     <form
       noValidate
@@ -94,10 +98,11 @@ export function ClientApprovalForm(props: ClientApprovalFormProps) {
         <Button type="submit" disabled={props.pending}>
           {props.pending ? t('common.saving') : t('certificates.approval.submit')}
         </Button>
-        <Button variant="outline" onClick={props.onCancel}>
+        <Button variant="outline" onClick={() => discard.guard(entered, props.onCancel)}>
           {t('common.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="approval-discard" />
     </form>
   );
 }

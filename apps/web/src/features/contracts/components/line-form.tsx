@@ -3,6 +3,7 @@
 import type { ChangeEvent, FormEvent } from 'react';
 import { WORK_TYPES, type ContractItem, type ContractItemInput } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Select } from '@/shared/ui/form-controls';
 import { Input } from '@/shared/ui/input';
 import { Notice } from '@/shared/ui/notice';
@@ -50,6 +51,9 @@ export function LineFormView({
   onCancel,
 }: LineFormViewProps) {
   const { t } = useI18n();
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
   const err = (field: Exclude<keyof LineFormValues, 'kind'>) => {
     const key = errors[field];
     return key ? t(key) : undefined;
@@ -156,10 +160,11 @@ export function LineFormView({
         <Button type="submit" disabled={pending || duplicateLines !== null}>
           {pending ? t('common.saving') : t('common.save')}
         </Button>
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={() => discard.guard(entered, onCancel)}>
           {t('common.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="line-discard" />
     </form>
   );
 }

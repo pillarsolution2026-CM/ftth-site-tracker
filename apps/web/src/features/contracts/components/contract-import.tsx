@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { ContractDetail } from '@ftth/shared';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Notice } from '@/shared/ui/notice';
 import { errorCodeOf } from '@/shared/api/bff-client';
@@ -19,14 +21,24 @@ function ContractImportWizard({ contract }: { contract: ContractDetail }) {
     contractId: contract.id,
     expectedVersion: contract.version,
   });
+  // A file read is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const router = useRouter();
+  const discard = useDiscardGuard();
+  const back = `/${locale}/admin/contracts/${contract.id}`;
   return (
     <div className="flex max-w-6xl flex-col gap-4">
       <Link
-        href={`/${locale}/admin/contracts/${contract.id}`}
+        href={back}
+        onClick={(event) => {
+          if (wizard.file === null || wizard.committing) return;
+          event.preventDefault();
+          discard.guard(true, () => router.push(back));
+        }}
         className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
       >
         {t('admin.contracts.import.cancel')}
       </Link>
+      <DiscardConfirm guard={discard} id="import-discard" />
       <ImportWizardView
         wizard={wizard}
         contractReplace={{

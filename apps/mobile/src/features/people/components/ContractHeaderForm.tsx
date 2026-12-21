@@ -3,6 +3,12 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useChanged,
+  useDiscardGuard,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card } from '../../../shared/ui/Card';
 import { DateField } from '../../../shared/ui/DateField';
 import { TextField } from '../../../shared/ui/TextField';
@@ -56,6 +62,10 @@ export function ContractHeaderForm({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Anything typed is asked about before «إلغاء» or Android's back drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
+  useLeaveGuard(entered);
   return (
     <Card testID="contract-form">
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
@@ -87,6 +97,7 @@ export function ContractHeaderForm({
         ),
       )}
       <View style={styles.row}>
+        <DiscardConfirm guard={discard} />
         <Button
           grow
           icon="check"
@@ -95,7 +106,13 @@ export function ContractHeaderForm({
           onPress={onSubmit}
           testID="contract-save"
         />
-        <Button grow variant="outline" label={t('mobileFinance.cancel')} onPress={onCancel} />
+        <Button
+          grow
+          variant="outline"
+          label={t('mobileFinance.cancel')}
+          onPress={() => discard.guard(entered, onCancel)}
+          testID="contract-cancel"
+        />
       </View>
     </Card>
   );

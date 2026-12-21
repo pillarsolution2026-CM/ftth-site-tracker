@@ -2,6 +2,7 @@
 
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/form-controls';
 import { ErrorNotice } from '@/shared/ui/error-notice';
@@ -44,6 +45,9 @@ export function HeaderFormView({
   children,
 }: HeaderFormViewProps) {
   const { t } = useI18n();
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
   const err = (field: keyof HeaderFormValues) => {
     const key = errors[field];
     return key ? t(key) : undefined;
@@ -127,11 +131,12 @@ export function HeaderFormView({
           {pending ? t('common.saving') : submitLabel}
         </Button>
         {onCancel ? (
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={() => discard.guard(entered, onCancel)}>
             {t('common.cancel')}
           </Button>
         ) : null}
       </div>
+      <DiscardConfirm guard={discard} id={`${idPrefix}-discard`} />
     </form>
   );
 }

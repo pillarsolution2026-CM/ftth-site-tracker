@@ -5,6 +5,7 @@ import { ltr, type MessageKey } from '@ftth/i18n';
 import type { WorkOrderSite } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -71,6 +72,10 @@ export function SitesSection({
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = editing && rowsChanged(rows, saved);
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     try {
@@ -260,9 +265,11 @@ export function SitesSection({
               grow
               variant="outline"
               label={t('mobileFinance.cancel')}
-              onPress={() => setEditing(false)}
+              onPress={() => discard.guard(entered, () => setEditing(false))}
+              testID="wo-sites-cancel"
             />
           </View>
+          <DiscardConfirm guard={discard} />
         </View>
       )}
     </Card>

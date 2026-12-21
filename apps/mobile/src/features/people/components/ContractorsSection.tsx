@@ -5,6 +5,12 @@ import type { Contractor } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -50,6 +56,10 @@ export function ContractorsSection({ api }: { api: ContractorsApi }) {
   const [errors, setErrors] = useState<ContractorFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(form, editing);
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,9 +135,11 @@ export function ContractorsSection({ api }: { api: ContractorsApi }) {
           grow
           variant="outline"
           label={t('mobileFinance.cancel')}
-          onPress={() => setEditing(null)}
+          onPress={() => discard.guard(entered, () => setEditing(null))}
+          testID="contractor-cancel"
         />
       </View>
+      <DiscardConfirm guard={discard} />
     </Card>
   );
 

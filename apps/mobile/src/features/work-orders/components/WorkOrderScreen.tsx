@@ -16,6 +16,7 @@ import type { WorkOrdersApi } from '../api/work-orders-api';
 import { readGate, workOrderProblemOf, type WorkOrderProblem } from '../model/work-orders';
 import { CreateWorkOrder } from './CreateWorkOrder';
 import { WorkOrderDetail } from './WorkOrderDetail';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Loaded =
   | { kind: 'detail'; workOrder: WorkOrderDetailData; availability: ContractItemAvailability[] }
@@ -44,6 +45,8 @@ export function WorkOrderScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<WorkOrderProblem | null>(null);
 
@@ -90,7 +93,7 @@ export function WorkOrderScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('workOrders.singleTitle')}</Text>
         <Text style={{ color: theme.muted }}>{t('mobileWorkOrders.hint')}</Text>

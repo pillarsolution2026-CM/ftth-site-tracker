@@ -748,6 +748,32 @@ describe('supervisor field flow', () => {
       );
     });
 
+    it('asks before «رجوع» drops what was typed: «إلغاء» keeps it, «حذف التعديلات» puts it back to zero (owner trial 2026-12-21)', async () => {
+      await openWork();
+      await press('work-C-01-self-+1');
+      await press('work-C-01-self-+1');
+      await press('wizard-back');
+      // Still on the lines, with the question above the buttons.
+      expect(screen.getByTestId('discard')).toBeTruthy();
+      expect(screen.getByTestId('work-C-01-self')).toBeTruthy();
+      await press('discard-no');
+      expect(screen.queryByTestId('discard')).toBeNull();
+      expect(screen.getByTestId('work-C-01-self-qty').props.children).toBe(ltr('2'));
+      await press('wizard-back');
+      await press('discard-yes');
+      // Back on the activity step; the same activity again shows nothing of the dropped lines.
+      await press('activity-civil');
+      await press('wizard-next');
+      expect(screen.getByTestId('work-C-01-self-qty').props.children).toBe(ltr('0'));
+    });
+
+    it('goes back at once when nothing was typed (owner trial 2026-12-21)', async () => {
+      await openWork();
+      await press('wizard-back');
+      expect(screen.queryByTestId('discard')).toBeNull();
+      expect(screen.getByTestId('activity-civil')).toBeTruthy();
+    });
+
     it('counts the own unsent updates of the phone in what is left', async () => {
       await openWork();
       for (let i = 0; i < 4; i++) await press(`work-C-01-${CONTRACTOR_A}-+1`);
@@ -902,6 +928,11 @@ describe('supervisor field flow', () => {
         ),
       ).toBeTruthy();
       expect(disabled('correct-save')).toBe(true);
+      // «إلغاء» with something typed asks first (owner trial 2026-12-21); «إلغاء» there stays.
+      await press('correct-cancel');
+      expect(screen.getByTestId('discard')).toBeTruthy();
+      await press('discard-no');
+      expect(screen.queryByTestId('discard')).toBeNull();
       await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '١');
       await waitFor(() => expect(disabled('correct-save')).toBe(false));
       await press('correct-save');

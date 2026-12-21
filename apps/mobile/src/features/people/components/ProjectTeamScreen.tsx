@@ -12,6 +12,7 @@ import type { ImportApi } from '../../excel-import/api/import-api';
 import { ProjectContractorsSection } from './ProjectContractorsSection';
 import { SupervisorSitesSection } from './SupervisorSitesSection';
 import { TeamSection } from './TeamSection';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 /**
  * «فريق المشروع» on the phone (ADR-074 part 3). A platform admin sees the team (roles), the
@@ -46,6 +47,8 @@ export function ProjectTeamScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [tab, setTab] = useState<'team' | 'sites' | 'contractors'>(
     initialTab ?? (isAdmin ? 'team' : 'sites'),
   );
@@ -61,7 +64,7 @@ export function ProjectTeamScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('mobilePeople.teamTitle')}</Text>
       </View>

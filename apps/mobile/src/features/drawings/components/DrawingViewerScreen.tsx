@@ -38,6 +38,7 @@ import {
   type ViewTransform,
 } from '../model/drawing-viewer';
 import { DrawingCanvas } from './DrawingCanvas';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Phase = 'loading' | 'none' | 'queued' | 'failed' | 'loadingView' | 'ready' | 'error';
 
@@ -70,6 +71,8 @@ export function DrawingViewerScreen({
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<MessageKey | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -221,7 +224,7 @@ export function DrawingViewerScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
           testID="viewer-back"
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('design.viewer.title')}</Text>

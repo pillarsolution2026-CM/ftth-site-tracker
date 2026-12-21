@@ -171,6 +171,13 @@ export function useContractorScopePicker(
   return {
     canWrite,
     mode,
+    /** Something picked or typed since the page opened: «إلغاء» asks first (owner trial 2026-12-21). */
+    changed:
+      reason.trim() !== '' ||
+      (edited !== null &&
+        JSON.stringify(edited) !==
+          JSON.stringify(certificate ? scopeToDraft(certificate.scope) : EMPTY_SCOPE_DRAFT)),
+    leave: (path: string) => router.push(path),
     certificate,
     contractorId,
     /** Everyone registered on the work order (new drafts only). */

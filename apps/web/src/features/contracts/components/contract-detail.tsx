@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ContractMaterialsCard } from '@/features/materials/components/contract-materials-card';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard, useEditedSince } from '@/shared/ui/discard-confirm';
 import { Card } from '@/shared/ui/card';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Ltr } from '@/shared/ui/ltr';
@@ -28,6 +29,9 @@ const LINK =
 function HeaderCard({ model }: { model: ContractDetailModel }) {
   const { t } = useI18n();
   const { contract, header } = model;
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(header.values, header.editing);
   if (!contract) return null;
   if (header.editing && header.values) {
     return (
@@ -55,10 +59,11 @@ function HeaderCard({ model }: { model: ContractDetailModel }) {
             <Button type="submit" disabled={header.pending}>
               {header.pending ? t('common.saving') : t('common.save')}
             </Button>
-            <Button variant="outline" onClick={header.cancel}>
+            <Button variant="outline" onClick={() => discard.guard(entered, header.cancel)}>
               {t('common.cancel')}
             </Button>
           </div>
+          <DiscardConfirm guard={discard} id="contract-edit-discard" />
         </form>
       </Card>
     );

@@ -11,6 +11,12 @@ import {
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { DateField } from '../../../shared/ui/DateField';
 import { SelectField } from '../../../shared/ui/SelectField';
@@ -83,6 +89,14 @@ export function ProjectContractorsSection({
   const [importing, setImporting] = useState<ImportTarget | null>(null);
   const [contractors, setContractors] = useState<Contractor[]>([]);
   const [target, setTarget] = useState({ contractorId: '', registeredOn: '' });
+  // A new quantity or price typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const typing = action !== null && action.kind !== 'remove';
+  const entered = useEditedSince(
+    { quantity, price },
+    typing ? `${action.lineId}:${action.kind}` : null,
+  );
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     try {
@@ -226,9 +240,11 @@ export function ProjectContractorsSection({
                 grow
                 variant="outline"
                 label={t('mobileFinance.cancel')}
-                onPress={() => setAction(null)}
+                onPress={() => discard.guard(entered, () => setAction(null))}
+                testID={`line-quantity-cancel-${line.id}`}
               />
             </View>
+            <DiscardConfirm guard={discard} />
           </View>
         ) : null}
         {mine === 'price' ? (
@@ -264,9 +280,11 @@ export function ProjectContractorsSection({
                 grow
                 variant="outline"
                 label={t('mobileFinance.cancel')}
-                onPress={() => setAction(null)}
+                onPress={() => discard.guard(entered, () => setAction(null))}
+                testID={`line-price-cancel-${line.id}`}
               />
             </View>
+            <DiscardConfirm guard={discard} />
           </View>
         ) : null}
         {mine === 'remove' ? (

@@ -13,6 +13,7 @@ import { ContractsSection } from './ContractsSection';
 import { UsersSection } from './UsersSection';
 import type { WorkOrdersApi } from '../../work-orders/api/work-orders-api';
 import { ProjectsSection } from '../../work-orders/components/ProjectsSection';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 /**
  * «الإدارة» on the phone (ADR-074 parts 3–4, ADR-075), platform admin only: users, contractors,
@@ -44,6 +45,8 @@ export function AdminScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [tab, setTab] = useState<'users' | 'contractors' | 'contracts' | 'projects'>(initialTab);
   return (
     <ScrollView
@@ -56,7 +59,7 @@ export function AdminScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('admin.title')}</Text>
       </View>

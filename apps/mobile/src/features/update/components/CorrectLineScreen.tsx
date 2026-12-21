@@ -5,6 +5,12 @@ import type { ExecutionUpdate } from '@ftth/shared';
 import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useChanged,
+  useDiscardGuard,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { useTheme } from '../../../shared/ui/theme';
 import { unitText } from '../../../shared/model/unit-text';
 import { useField } from '../../sync/hooks/FieldProvider';
@@ -55,6 +61,10 @@ export function CorrectLineScreen({
   const { bundle, record } = useField();
   const [draft, setDraft] = useState<CorrectionDraft>(() => startCorrection(update, reviewed));
   const [busy, setBusy] = useState(false);
+  // «إلغاء» or Android's back with something typed asks first (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(draft);
+  useLeaveGuard(entered);
   const item = bundle?.catalog.find((candidate) => candidate.id === reviewed.line.workOrderItemId);
   const feature = bundle?.features.find((candidate) => candidate.id === update.featureId);
   const ctx = { item, hasCabinet: feature?.hasCabinet ?? false };
@@ -200,11 +210,16 @@ export function CorrectLineScreen({
           {t('field.correct.offlineHint')}
         </Text>
       </ScrollView>
+      {discard.asking ? (
+        <View style={styles.discard}>
+          <DiscardConfirm guard={discard} />
+        </View>
+      ) : null}
       <View style={[styles.footer, { borderColor: theme.border }]}>
         <Button
           variant="secondary"
           label={t('field.update.cancel')}
-          onPress={onCancel}
+          onPress={() => discard.guard(entered, onCancel)}
           testID="correct-cancel"
         />
         <Button
@@ -237,6 +252,7 @@ const styles = StyleSheet.create({
   number: { textAlign: 'center', writingDirection: 'ltr' },
   note: { minHeight: 88, textAlignVertical: 'top' },
   quantity: { fontSize: typography.size.lg, fontWeight: '700' },
+  discard: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',

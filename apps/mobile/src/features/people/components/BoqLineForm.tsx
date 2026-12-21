@@ -4,6 +4,12 @@ import { WORK_TYPES } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useChanged,
+  useDiscardGuard,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { LineField, LineFormErrors, LineFormValues } from '../model/contracts';
@@ -38,6 +44,10 @@ export function BoqLineForm({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Anything typed is asked about before «إلغاء» or Android's back drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
+  useLeaveGuard(entered);
   const field = (
     name: LineField,
     label: string,
@@ -107,6 +117,7 @@ export function BoqLineForm({
         </View>
       ) : (
         <View style={styles.row}>
+          <DiscardConfirm guard={discard} />
           <Button
             grow
             icon="check"
@@ -115,7 +126,13 @@ export function BoqLineForm({
             onPress={onSubmit}
             testID="boq-save"
           />
-          <Button grow variant="outline" label={t('mobileFinance.cancel')} onPress={onCancel} />
+          <Button
+            grow
+            variant="outline"
+            label={t('mobileFinance.cancel')}
+            onPress={() => discard.guard(entered, onCancel)}
+            testID="boq-cancel"
+          />
         </View>
       )}
     </View>

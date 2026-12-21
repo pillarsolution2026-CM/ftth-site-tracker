@@ -8,6 +8,7 @@ import type {
   ContractorRegistration,
 } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard, useEditedSince } from '@/shared/ui/discard-confirm';
 import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
@@ -54,6 +55,12 @@ interface RegistrationCardProps {
 function LineEditor({ line, actions }: { line: ContractorLine; actions: LineActionsModel }) {
   const { t, locale } = useI18n();
   const editor = actions.editor;
+  // A new quantity or price typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(
+    { quantity: actions.quantity, price: actions.price },
+    editor?.lineId === line.id ? editor.kind : null,
+  );
   if (!editor || editor.lineId !== line.id) return null;
   const id = `${editor.kind}-${line.id}`;
   return (
@@ -79,7 +86,7 @@ function LineEditor({ line, actions }: { line: ContractorLine; actions: LineActi
             <Button type="submit" disabled={actions.pending}>
               {actions.pending ? t('common.saving') : t('common.save')}
             </Button>
-            <Button variant="outline" onClick={actions.close}>
+            <Button variant="outline" onClick={() => discard.guard(entered, actions.close)}>
               {t('common.cancel')}
             </Button>
           </form>
@@ -118,11 +125,12 @@ function LineEditor({ line, actions }: { line: ContractorLine; actions: LineActi
             <Button type="submit" disabled={actions.pending}>
               {actions.pending ? t('common.saving') : t('common.save')}
             </Button>
-            <Button variant="outline" onClick={actions.close}>
+            <Button variant="outline" onClick={() => discard.guard(entered, actions.close)}>
               {t('common.cancel')}
             </Button>
           </form>
         )}
+        <DiscardConfirm guard={discard} id={`${id}-discard`} />
         {actions.actionError ? (
           <Notice kind="error" className="mt-3">
             {translateMsg(t, locale, actions.actionError)}

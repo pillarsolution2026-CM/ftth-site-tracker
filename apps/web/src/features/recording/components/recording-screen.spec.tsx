@@ -441,19 +441,43 @@ describe('the recording screen (ADR-067)', () => {
   it('asks before another element drops the lines and photos, and asks for a new GPS fix', async () => {
     const position = vi.fn(async () => FIX);
     const ctx = setup({ position });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fillPipe(ctx);
+    // The page asks itself, in the element part, with «Discard changes» / «Cancel» (owner trial
+    // 2026-12-21): no browser box.
     await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    const element = screen.getByRole('group', { name: 'Element' });
+    const question = within(element).getByRole('alertdialog', {
+      name: 'What you entered is not saved',
+    });
+    expect(question).toHaveAccessibleDescription(/clears the lines, quantities and photos/);
+    await ctx.user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByAltText('Photo 1')).toBeInTheDocument();
     expect(screen.getByText(/Recording on: Route R-100/)).toBeInTheDocument();
-    confirm.mockReturnValue(true);
     await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
+    await ctx.user.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(screen.getByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
     expect(screen.queryByAltText('Photo 1')).not.toBeInTheDocument();
     await addPhoto(ctx);
     expect(position).toHaveBeenCalledTimes(2);
-    confirm.mockRestore();
+  });
+
+  it('asks before another activity drops the lines typed for this one (owner trial 2026-12-21)', async () => {
+    const ctx = setup();
+    await fillPipe(ctx);
+    // The section, not the choice's own fieldset of the same name.
+    const activity = screen.getAllByRole('group', { name: 'Activity' })[0];
+    if (!activity) throw new Error('activity section');
+    await ctx.user.click(within(activity).getByRole('radio', { name: 'Installation' }));
+    const question = within(activity).getByRole('alertdialog');
+    expect(question).toHaveAccessibleDescription(/clears the lines and quantities/);
+    await ctx.user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(within(activity).getByRole('radio', { name: 'Civil' })).toBeChecked();
+    expect(screen.getByLabelText(/Quantity \(m\)/)).toHaveValue('5');
+    await ctx.user.click(within(activity).getByRole('radio', { name: 'Installation' }));
+    await ctx.user.click(within(activity).getByRole('button', { name: 'Discard changes' }));
+    expect(within(activity).getByRole('radio', { name: 'Installation' })).toBeChecked();
+    expect(screen.queryByLabelText(/Quantity \(m\)/)).not.toBeInTheDocument();
   });
 
   it('lists the elements in a searchable list that picks like the map', async () => {

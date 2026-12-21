@@ -5,6 +5,12 @@ import { LocaleSchema, type AdminUser, type Locale } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -41,6 +47,10 @@ export function UsersSection({ api }: { api: PeopleApi }) {
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busyUser, setBusyUser] = useState<string | null>(null);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(form, formOpen);
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -154,12 +164,16 @@ export function UsersSection({ api }: { api: PeopleApi }) {
               grow
               variant="outline"
               label={t('mobileFinance.cancel')}
-              onPress={() => {
-                setFormOpen(false);
-                setFieldErrors({});
-              }}
+              onPress={() =>
+                discard.guard(entered, () => {
+                  setFormOpen(false);
+                  setFieldErrors({});
+                })
+              }
+              testID="user-cancel"
             />
           </View>
+          <DiscardConfirm guard={discard} />
         </Card>
       ) : (
         <Button

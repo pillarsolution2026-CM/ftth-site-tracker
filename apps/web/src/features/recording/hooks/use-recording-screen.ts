@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { workDayOf, type FeatureType, type PhotoRequirement } from '@ftth/shared';
+import { workDayOf, type FeatureType, type PhotoRequirement, type WorkType } from '@ftth/shared';
+import { useDiscardGuard } from '@/shared/ui/discard-confirm';
 import type { RecordingServices } from '../api/browser-services';
 import { elementOfTarget, groupedLinesFor, itemsForActivity, usesGroups } from '../model/group-nav';
 import { draftOfEntry, photosOfEntry } from '../model/entry-edit';
@@ -32,14 +33,13 @@ interface Args {
   services: RecordingServices;
   identity: RecordingIdentity;
   /** Asks before lines or photos of the form are dropped. */
-  confirmLoss: () => boolean;
   typeName: (type: FeatureType) => string;
 }
 
 const NO_REQUIREMENTS: PhotoRequirement[] = [{ key: 'general', minCount: 1 }];
 
 /** The whole recording screen as one view model: the bundle, the form, the photos, the outbox. */
-export function useRecordingScreen({ projectId, services, identity, confirmLoss, typeName }: Args) {
+export function useRecordingScreen({ projectId, services, identity, typeName }: Args) {
   const source = useRecordingBundle(services.api, projectId);
   const { bundle, features } = source;
   const today = workDayOf(services.now());
@@ -167,11 +167,18 @@ export function useRecordingScreen({ projectId, services, identity, confirmLoss,
    * Another drawing or element starts a new recording: the lines go, and so do the photos (their
    * watermark names the old element) and the fix. Asked first when there is something to lose.
    */
-  const startOver = (action: () => void) => {
+  const discard = useDiscardGuard<'drawing' | 'element' | 'activity'>();
+  const startOver = (action: () => void, where: 'drawing' | 'element') => {
     const work = draft.lines.length + photos.photos.length + photos.processing > 0;
-    if (submit.saving || (work && !confirmLoss())) return;
-    clearForm();
-    action();
+    if (submit.saving) return;
+    discard.guard(
+      work,
+      () => {
+        clearForm();
+        action();
+      },
+      where,
+    );
   };
 
   return {
@@ -207,11 +214,24 @@ export function useRecordingScreen({ projectId, services, identity, confirmLoss,
     },
     addPhotos,
     pickFeature: (picked: { id: string; code: string | null }) => {
-      if (!source.switching && picked.id !== feature?.id) startOver(() => form.pickFeature(picked));
+      if (!source.switching && picked.id !== feature?.id) {
+        startOver(() => form.pickFeature(picked), 'element');
+      }
     },
     pickPlanning: () => {
-      if (!source.switching && target?.kind !== 'planning') startOver(form.pickPlanning);
+      if (!source.switching && target?.kind !== 'planning') startOver(form.pickPlanning, 'element');
     },
+    /** Another activity drops the lines of this one: asked first (owner trial 2026-12-21). */
+    chooseWorkType: (workType: WorkType) => {
+      const drops = draft.workType !== null && draft.workType !== workType;
+      discard.guard(
+        drops && draft.lines.length > 0,
+        () => form.chooseWorkType(workType),
+        'activity',
+      );
+    },
+    /** «حذف التعديلات / إلغاء» before typed work is dropped, shown where the user chose. */
+    discard,
     /**
      * A refused entry back into an EMPTY form (right drawing picked): a save then carries a new
      * clientOpId and new photo ids, and the entry goes only once the new one is stored.
@@ -227,8 +247,8 @@ export function useRecordingScreen({ projectId, services, identity, confirmLoss,
       setReplacingId(entry.id);
     },
     canOpenForEdit: !dirty,
-    selectDrawing: (id: string) => startOver(() => source.selectDrawing(id)),
-    selectSite: (id: string | null) => startOver(() => source.selectSite(id)),
+    selectDrawing: (id: string) => startOver(() => source.selectDrawing(id), 'drawing'),
+    selectSite: (id: string | null) => startOver(() => source.selectSite(id), 'drawing'),
   };
 }
 
