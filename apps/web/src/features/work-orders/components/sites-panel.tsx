@@ -8,7 +8,8 @@ import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useSitesEditor } from '../hooks/use-sites-editor';
-import { LoadingState } from '@/shared/ui/list-state';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
+import { PANEL } from '@/shared/ui/page-intro';
 
 /** The sites of the work order (ADR-049): typed one by one, or read from a table, then saved. */
 export function SitesPanel({
@@ -28,12 +29,12 @@ export function SitesPanel({
   const discard = useDiscardGuard();
 
   return (
-    <section aria-labelledby="sites-title" className="mt-8">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="sites-title" className="text-lg font-semibold">
+    <section aria-labelledby="sites-title" className={`${PANEL} p-4 sm:p-5`}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-(--color-border) pb-3">
+        <h2 id="sites-title" className="flex items-center gap-2 text-lg font-semibold">
           {t('sites.title')}{' '}
-          <span className="text-sm font-normal opacity-80">
-            (<Ltr>{s.saved.length}</Ltr>)
+          <span className="rounded-full bg-(--color-surfaceMuted) px-2 py-0.5 text-sm font-medium text-(--color-textMuted)">
+            <Ltr>{s.saved.length}</Ltr>
           </span>
         </h2>
         {canWrite && !s.editing ? (
@@ -47,12 +48,21 @@ export function SitesPanel({
 
       {!s.editing ? (
         s.saved.length === 0 && !s.loading ? (
-          <p>{t('sites.empty')}</p>
+          <EmptyList>{t('sites.empty')}</EmptyList>
         ) : (
-          <ol className="list-decimal divide-y divide-(--color-border) rounded-md border border-(--color-border) ps-8">
-            {s.saved.map((site) => (
-              <li key={site.id} className="px-3 py-2">
-                {site.name}
+          <ol className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
+            {s.saved.map((site, index) => (
+              <li
+                key={site.id}
+                className="flex min-h-11 items-center gap-3 rounded-lg border border-(--color-border) bg-(--color-surfaceMuted)/50 px-3 py-2"
+              >
+                <Ltr
+                  aria-hidden="true"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-(--color-brand)/10 text-xs font-bold text-(--color-link)"
+                >
+                  {index + 1}
+                </Ltr>
+                <span className="min-w-0 font-medium wrap-break-word">{site.name}</span>
               </li>
             ))}
           </ol>
