@@ -11,7 +11,10 @@ import { formatDateTime } from '@/shared/lib/format';
 import type { LineReviewController } from '../hooks/use-line-review';
 import type { LineActionsState } from '../hooks/use-line-actions';
 import { MaterialsEditor } from '@/features/installed-materials/components/materials-editor';
-import { renderMessage } from '@/features/installed-materials/model/installed-materials-model';
+import {
+  lineQuantityOf,
+  renderMessage,
+} from '@/features/installed-materials/model/installed-materials-model';
 import {
   availableDecisions,
   DECISION_LABEL,
@@ -85,11 +88,13 @@ function DimensionField({
   id,
   label,
   value,
+  error,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
+  error: string | undefined;
   onChange: (value: string) => void;
 }) {
   return (
@@ -97,6 +102,7 @@ function DimensionField({
       id={id}
       label={label}
       value={value}
+      error={error}
       inputMode="decimal"
       dir="ltr"
       onChange={(event) => onChange(event.target.value)}
@@ -112,6 +118,12 @@ interface LineActionsProps {
   actions: LineActionsState;
 }
 
+/** Messages shown on their own box (not again under the buttons). */
+const FIELD_MESSAGES: ReadonlySet<string> = new Set([
+  'updatesList.review.correct.invalidQuantity',
+  'updatesList.review.correct.invalidDimensions',
+]);
+
 /**
  * Approve / reject / return (QC) and «صحّح الكمية» (the supervisor of a returned line): the
  * correction edits the quantity and the line's materials together (ADR-066).
@@ -124,6 +136,13 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
   const dimensioned = isDimensioned(line);
   const volume = formVolume(actions.form);
   const bulkError = review.lineErrors.get(key) ?? null;
+  // A wrong number is said on its own box as soon as it is typed, an empty one once a send was
+  // tried (owner trial 2026-12-21: not under the buttons, away from the box).
+  const wrong = (text: string) =>
+    (text.trim() !== '' || actions.attempted) && lineQuantityOf(text) === null;
+  const dimensionError = (text: string) =>
+    wrong(text) ? t('updatesList.review.correct.invalidDimensions') : undefined;
+  const formError = actions.error && !FIELD_MESSAGES.has(actions.error.key) ? actions.error : null;
 
   return (
     <div className="flex flex-col gap-2" data-line-actions={key}>
@@ -216,18 +235,21 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
                   id={`len-${key}`}
                   label={t('updatesList.review.correct.length')}
                   value={actions.form.lengthM}
+                  error={dimensionError(actions.form.lengthM)}
                   onChange={(lengthM) => actions.setForm({ ...actions.form, lengthM })}
                 />
                 <DimensionField
                   id={`wid-${key}`}
                   label={t('updatesList.review.correct.width')}
                   value={actions.form.widthM}
+                  error={dimensionError(actions.form.widthM)}
                   onChange={(widthM) => actions.setForm({ ...actions.form, widthM })}
                 />
                 <DimensionField
                   id={`dep-${key}`}
                   label={t('updatesList.review.correct.depth')}
                   value={actions.form.depthM}
+                  error={dimensionError(actions.form.depthM)}
                   onChange={(depthM) => actions.setForm({ ...actions.form, depthM })}
                 />
               </div>
@@ -241,6 +263,11 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
               id={`qty-${key}`}
               label={t('updatesList.review.correct.quantity', { unit: line.unit })}
               value={actions.form.quantity}
+              error={
+                wrong(actions.form.quantity)
+                  ? t('updatesList.review.correct.invalidQuantity')
+                  : undefined
+              }
               inputMode="decimal"
               dir="ltr"
               required
@@ -277,7 +304,7 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
           </div>
         </form>
       ) : null}
-      {actions.error ? <Notice kind="error">{renderMessage(t, actions.error)}</Notice> : null}
+      {formError ? <Notice kind="error">{renderMessage(t, formError)}</Notice> : null}
       {bulkError ? (
         <Notice kind="error">
           <span data-line-error>{renderMessage(t, bulkError)}</span>

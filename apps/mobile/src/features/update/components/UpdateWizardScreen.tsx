@@ -47,6 +47,7 @@ import {
   groupView,
   hasCabinetOf,
   itemsForActivity,
+  lineMaterialsBlocked,
   mainGroupOf,
   materialCount,
   materialsOfLine,
@@ -72,6 +73,7 @@ import {
   workDateOf,
   workQuantity,
   type CapturedPhoto,
+  type ContractorOverrun,
   type GroupPath,
   type UpdateDraft,
   type UpdateTarget,
@@ -153,6 +155,20 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
   const problems = stepProblems(draft, draft.step, requirements, contractorContext);
   const overruns = contractorOverruns(draft, bundle.catalog, unsynced.byContractorLine);
   const items = itemsForActivity(bundle.catalog, draft.workType);
+  // Lines with something that blocks «التالي», to mark the groups that hold them (owner trial
+  // 2026-12-21: the message belongs where the supervisor types, not only at the end of the page).
+  const blockedItemIds = new Set([
+    ...overruns.map((overrun) => overrun.itemId),
+    ...draft.work
+      .filter((line) =>
+        lineMaterialsBlocked(
+          draft,
+          line,
+          bundle.catalog.find((item) => item.id === line.itemId),
+        ),
+      )
+      .map((line) => line.itemId),
+  ]);
   const revisionId = bundle.revision.id;
 
   const save = async () => {
@@ -207,7 +223,13 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
 
   const itemsView = (renderItem: (item: CatalogItem) => ReactNode) =>
     groups ? (
-      <GroupedItems element={element} groups={groups} draft={draft} renderItem={renderItem} />
+      <GroupedItems
+        element={element}
+        groups={groups}
+        draft={draft}
+        blockedItemIds={blockedItemIds}
+        renderItem={renderItem}
+      />
     ) : items.length === 0 ? (
       <Text style={{ color: theme.text }}>{t('field.update.noItems')}</Text>
     ) : (
@@ -229,6 +251,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         workDate={workDate}
         unsyncedByContractorLine={unsynced.byContractorLine}
         overrun={warnings.overrunItemIds.includes(item.id)}
+        exceeded={overruns.filter((overrun) => overrun.itemId === item.id)}
         draftTotal={enteredQuantity(draft, item.id)}
         onStep={(performer, delta) => setDraft((d) => stepWork(d, item.id, performer, delta))}
         onDimensions={(performer, dimensions) =>
@@ -449,21 +472,6 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             </Text>
           </View>
         ))}
-        {draft.step === 'work'
-          ? overruns.map((overrun) => (
-              <Text
-                key={overrun.contractor.contractorLineId}
-                style={{ color: theme.danger }}
-                testID={`contractor-exceeded-${overrun.contractor.contractorLineId}`}
-              >
-                {t('field.update.performerExceededQuantity', {
-                  name: overrun.contractor.contractorName,
-                  left: ltr(overrun.left),
-                  unit: unitText(items.find((item) => item.id === overrun.itemId)?.unit),
-                })}
-              </Text>
-            ))
-          : null}
       </ScrollView>
 
       <View
@@ -541,6 +549,11 @@ function ItemCard({
         })}
         {overrun ? ' ⚠' : ''}
       </Text>
+      {overrun ? (
+        <Text style={{ color: theme.warning }} testID={`item-overrun-${item.code}`}>
+          {t('field.warnings.ITEM_OVERRUN')}
+        </Text>
+      ) : null}
       {isZeroQuantity(draftTotal) ? null : (
         <Text style={[styles.itemTitle, { color: theme.text }]} testID={`entered-${item.code}`}>
           {t('field.update.groups.entered', { quantity: ltr(draftTotal) })}
@@ -564,6 +577,7 @@ function WorkItemCard({
   workDate,
   unsyncedByContractorLine,
   overrun,
+  exceeded,
   draftTotal,
   onStep,
   onDimensions,
@@ -577,6 +591,8 @@ function WorkItemCard({
   workDate: string;
   unsyncedByContractorLine: Readonly<Record<string, string>>;
   overrun: boolean;
+  /** The contractors of this line whose typed quantity is above what is left of them. */
+  exceeded: readonly ContractorOverrun[];
   draftTotal: string;
   onStep: (performer: LinePerformer, delta: number) => void;
   onDimensions: (performer: LinePerformer, dimensions: LineDimensions | null) => void;
@@ -604,10 +620,16 @@ function WorkItemCard({
     <ItemCard item={item} overrun={overrun} draftTotal={draftTotal}>
       {performers.map(({ performer, title, detail }) => {
         const key = performerKeyOf(performer);
+        const over =
+          performer.kind === 'contractor'
+            ? exceeded.find(
+                (overrun) => overrun.contractor.contractorLineId === performer.contractorLineId,
+              )
+            : undefined;
         return (
           <View
             key={key}
-            style={[styles.performer, { borderColor: theme.border }]}
+            style={[styles.performer, { borderColor: over ? theme.danger : theme.border }]}
             testID={`work-${item.code}-${key}`}
           >
             <Text style={[styles.itemTitle, { color: theme.text }]}>{title}</Text>
@@ -627,6 +649,19 @@ function WorkItemCard({
                 idPrefix={`work-${item.code}-${key}`}
               />
             )}
+            {/* At the number being changed, as soon as it goes over (owner trial 2026-12-21). */}
+            {over ? (
+              <Text
+                style={{ color: theme.danger }}
+                testID={`contractor-exceeded-${over.contractor.contractorLineId}`}
+              >
+                {t('field.update.performerExceededQuantity', {
+                  name: over.contractor.contractorName,
+                  left: ltr(over.left),
+                  unit: unitText(item.unit),
+                })}
+              </Text>
+            ) : null}
             {/* The materials go with a works line once it has a quantity (ADR-066). */}
             {isZeroQuantity(workQuantity(draft, item.id, performer)) ? null : (
               <LineMaterials
@@ -734,11 +769,14 @@ function GroupedItems({
   element,
   groups,
   draft,
+  blockedItemIds,
   renderItem,
 }: {
   element: ElementKey;
   groups: readonly GroupedLines<CatalogItem>[];
   draft: UpdateDraft;
+  /** Lines with something that blocks «التالي»: their groups are marked. */
+  blockedItemIds: ReadonlySet<string>;
   renderItem: (item: CatalogItem) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -759,31 +797,43 @@ function GroupedItems({
   ];
   const entered = (lines: readonly CatalogItem[]) =>
     lines.filter((line) => !isZeroQuantity(enteredQuantity(draft, line.id))).length;
-  const groupButton = (kind: 'main' | 'sub', name: string, lines: readonly CatalogItem[]) => (
-    <Pressable
-      key={`${kind}-${name}`}
-      accessibilityRole="button"
-      onPress={() =>
-        setPath((current) => (kind === 'main' ? openMain(name) : openSub(current, name)))
-      }
-      style={({ pressed }) => [
-        styles.choice,
-        { borderColor: theme.border, backgroundColor: theme.surface, opacity: pressed ? 0.85 : 1 },
-        theme.shadow,
-      ]}
-      testID={`group-${kind}-${name}`}
-    >
-      <Text style={{ color: theme.text, fontSize: typography.size.lg, fontWeight: '700' }}>
-        {name}
-      </Text>
-      <Text style={{ color: theme.muted }}>
-        {t('field.update.groups.lineCount', { count: ltr(lines.length) })}
-        {entered(lines) > 0
-          ? ` · ${t('field.update.groups.enteredLines', { count: ltr(entered(lines)) })}`
-          : ''}
-      </Text>
-    </Pressable>
-  );
+  const groupButton = (kind: 'main' | 'sub', name: string, lines: readonly CatalogItem[]) => {
+    const blocked = lines.some((line) => blockedItemIds.has(line.id));
+    return (
+      <Pressable
+        key={`${kind}-${name}`}
+        accessibilityRole="button"
+        onPress={() =>
+          setPath((current) => (kind === 'main' ? openMain(name) : openSub(current, name)))
+        }
+        style={({ pressed }) => [
+          styles.choice,
+          {
+            borderColor: blocked ? theme.danger : theme.border,
+            backgroundColor: theme.surface,
+            opacity: pressed ? 0.85 : 1,
+          },
+          theme.shadow,
+        ]}
+        testID={`group-${kind}-${name}`}
+      >
+        <Text style={{ color: theme.text, fontSize: typography.size.lg, fontWeight: '700' }}>
+          {name}
+        </Text>
+        <Text style={{ color: theme.muted }}>
+          {t('field.update.groups.lineCount', { count: ltr(lines.length) })}
+          {entered(lines) > 0
+            ? ` · ${t('field.update.groups.enteredLines', { count: ltr(entered(lines)) })}`
+            : ''}
+        </Text>
+        {blocked ? (
+          <Text style={{ color: theme.danger }} testID={`group-problem-${kind}-${name}`}>
+            {t('field.update.groups.hasProblem')}
+          </Text>
+        ) : null}
+      </Pressable>
+    );
+  };
   return (
     <>
       <View style={styles.breadcrumb}>

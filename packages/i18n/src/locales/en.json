@@ -3228,6 +3228,7 @@
         "noGroups": "No item groups for this element in the work orders.",
         "lineCount": "{count} items",
         "enteredLines": "{count} entered",
+        "hasProblem": "A line in here has a problem",
         "entered": "Entered {quantity}",
         "length": "Length (m)",
         "width": "Width (m)",

@@ -623,7 +623,41 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
     await user.clear(quantity);
     await user.type(quantity, '0');
     await user.click(line.getByRole('button', { name: 'Send the correction' }));
-    expect(line.getByRole('alert')).toHaveTextContent('Enter a quantity above zero');
+    // Said on the box itself (owner trial 2026-12-21), not again under the buttons.
+    expect(quantity).toHaveAccessibleDescription(/Enter a quantity above zero/);
+    expect(line.queryByRole('alert')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('marks a bad quantity on its own box as soon as it is typed (owner trial 2026-12-21)', async () => {
+    const user = userEvent.setup();
+    view([{ ...update, lines: [{ ...pipe, review: returnedState(), canCorrect: true }] }]);
+    const line = within(lineOf(UPDATE, 2));
+    await user.click(line.getByRole('button', { name: 'Correct the quantity' }));
+    const quantity = line.getByLabelText('Correct quantity (m)');
+    await user.clear(quantity);
+    await user.type(quantity, '0');
+    // Before any send: on the box, not under the buttons.
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    expect(quantity).toHaveAccessibleDescription(/Enter a quantity above zero/);
+    await user.type(quantity, '.5');
+    expect(quantity).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('marks bad dimensions under the length, width and depth as they are typed (owner trial 2026-12-21)', async () => {
+    const user = userEvent.setup();
+    const returnedDigging = {
+      ...digging,
+      review: reviewState(1, { status: 'returned', quantity: '3.15', decisionCount: 2 }),
+      canCorrect: true,
+    };
+    view([{ ...update, lines: [returnedDigging] }]);
+    const line = within(lineOf(UPDATE, 1));
+    await user.click(line.getByRole('button', { name: 'Correct the quantity' }));
+    const depth = line.getByLabelText('Depth (m)');
+    await user.clear(depth);
+    await user.type(depth, '0');
+    expect(depth).toHaveAttribute('aria-invalid', 'true');
+    expect(depth).toHaveAccessibleDescription(/length, width and depth/i);
   });
 });
