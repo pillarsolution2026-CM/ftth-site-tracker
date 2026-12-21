@@ -10,6 +10,7 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { useContractorsAdmin, type ContractorsAdminModel } from '../hooks/use-contractors-admin';
 import { translateMsg } from '../model/contractor-errors';
 import type { ContractorField } from '../model/contractor-forms';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const FIELDS: readonly { field: ContractorField; required: boolean; ltr: boolean; max: number }[] =
   [
@@ -34,7 +35,7 @@ export function ContractorsAdminView({ model }: { model: ContractorsAdminModel }
         ) : null}
         {model.notice ? <Notice kind="success">{t(`contractors.${model.notice}`)}</Notice> : null}
         {model.loading ? (
-          <p role="status">{t('common.loading')}</p>
+          <LoadingState />
         ) : model.items.length === 0 ? (
           <Notice kind="info">{t('contractors.none')}</Notice>
         ) : (

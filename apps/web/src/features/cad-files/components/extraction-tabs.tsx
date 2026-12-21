@@ -18,6 +18,7 @@ import {
   useInsertsTab,
   useTextsTab,
 } from '../hooks/use-extraction-tabs';
+import { LoadingState } from '@/shared/ui/list-state';
 
 interface TabProps {
   projectId: string;
@@ -69,7 +70,7 @@ function PagedBody({
 }) {
   const { t } = useI18n();
   if (state.error) return <ErrorNotice code={errorCodeOf(state.error)} />;
-  if (state.isPending) return <p role="status">{t('common.loading')}</p>;
+  if (state.isPending) return <LoadingState />;
   return (
     <div aria-busy={state.isFetching}>
       {total === 0 ? <p>{t('cad.noRows')}</p> : children}

@@ -8,6 +8,7 @@ import { errorCodeOf } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
 import { useProjectContractors } from '../api/queries';
 import { RegistrationCard } from './registration-card';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** Read-only subcontractors of a project, for the PM (`contractors:read`). */
 export function ProjectContractors({ projectId }: { projectId: string }) {
@@ -19,7 +20,7 @@ export function ProjectContractors({ projectId }: { projectId: string }) {
   if (!allowed) return <ErrorNotice code="FORBIDDEN" />;
   if (query.error) return <ErrorNotice code={errorCodeOf(query.error)} />;
   const data = query.data;
-  if (!data) return <p role="status">{t('common.loading')}</p>;
+  if (!data) return <LoadingState />;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader>

@@ -9,6 +9,7 @@ import { Notice } from '@/shared/ui/notice';
 import { Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useCorrectionsPanel } from '../hooks/use-corrections-panel';
+import { LoadingState } from '@/shared/ui/list-state';
 
 type PanelState = ReturnType<typeof useCorrectionsPanel>;
 
@@ -61,7 +62,7 @@ export function CorrectionsPanel({
       </h2>
       <p className="text-sm opacity-80">{t('design.corrections.hint')}</p>
       {state.loadErrorCode ? <ErrorNotice code={state.loadErrorCode} /> : null}
-      {state.loading ? <p role="status">{t('common.loading')}</p> : null}
+      {state.loading ? <LoadingState /> : null}
       {canRebuild ? (
         <div className="flex flex-col gap-2 rounded-md border-2 border-(--color-link) p-3">
           <Button

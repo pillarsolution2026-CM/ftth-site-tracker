@@ -15,12 +15,13 @@ import {
 } from '@/features/contractor-certificates/components/certificate-body';
 import { totalMoneyText } from '@/features/contractor-certificates/model/contractor-certificate-model';
 import { useOwnCertificates, type OwnCertificatesModel } from '../hooks/use-own-certificates';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 function OpenCertificate({ model }: { model: OwnCertificatesModel }) {
   const { t } = useI18n();
   const certificate = model.certificate;
   if (model.detailErrorCode) return <ErrorNotice code={model.detailErrorCode} />;
-  if (!certificate) return <p role="status">{t('common.loading')}</p>;
+  if (!certificate) return <LoadingState />;
   const files: { format: ContractorCertificateFileFormat; label: string }[] = [
     { format: 'xlsx', label: t('contractorCertificates.files.excel') },
     { format: 'pdf', label: t('contractorCertificates.files.pdf') },
@@ -73,11 +74,9 @@ export function OwnCertificatesView({ model }: { model: OwnCertificatesModel }) 
         {t('contractorCertificates.portal.title')}
       </h2>
       {model.listErrorCode ? <ErrorNotice code={model.listErrorCode} /> : null}
-      {!model.listErrorCode && model.items === null ? (
-        <p role="status">{t('common.loading')}</p>
-      ) : null}
+      {!model.listErrorCode && model.items === null ? <LoadingState /> : null}
       {model.items && model.items.length === 0 ? (
-        <p>{t('contractorCertificates.portal.empty')}</p>
+        <EmptyList>{t('contractorCertificates.portal.empty')}</EmptyList>
       ) : null}
       {model.openId ? <OpenCertificate model={model} /> : null}
       {!model.openId && model.items && model.items.length > 0 ? (

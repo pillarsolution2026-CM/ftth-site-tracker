@@ -22,6 +22,7 @@ import { LinesSection } from './lines-section';
 import { OutboxPanel } from './outbox-panel';
 import { PhotosSection } from './photos-section';
 import { ReviewSection } from './review-section';
+import { LoadingState } from '@/shared/ui/list-state';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -82,7 +83,7 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
     return (
       <div className="flex flex-col gap-4">
         {header}
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
         <OutboxPanel {...outboxProps(m)} />
       </div>
     );
@@ -265,7 +266,7 @@ export function RecordingPage({ projectId }: { projectId: string }) {
   const services = useServices(browserServices);
   if (!can('execution:write')) return <Notice kind="error">{t('recording.noPermission')}</Notice>;
   if (me.isError) return <ErrorNotice code="INTERNAL" />;
-  if (!me.data || !services) return <p role="status">{t('common.loading')}</p>;
+  if (!me.data || !services) return <LoadingState />;
   return (
     <RecordingScreen
       // ADR-069: another user (or project) starts a clean screen: draft, photos and GPS reset.

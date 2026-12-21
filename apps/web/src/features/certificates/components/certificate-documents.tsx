@@ -20,6 +20,7 @@ import {
   type DocumentError,
   type DocumentFileProblem,
 } from '../model/certificate-documents';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export interface CertificateDocumentsViewProps {
   documents: readonly CertificateDocumentStatus[];
@@ -191,7 +192,7 @@ export function CertificateDocumentsView(view: CertificateDocumentsViewProps) {
       </h2>
       <p className="m-0 text-sm opacity-80">{t('certificates.documents.note')}</p>
       {view.loadErrorCode ? <ErrorNotice code={view.loadErrorCode} /> : null}
-      {view.loading ? <p role="status">{t('common.loading')}</p> : null}
+      {view.loading ? <LoadingState /> : null}
       {view.problem ? (
         <Notice kind="error">
           {view.problem === 'type'

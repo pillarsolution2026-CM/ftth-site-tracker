@@ -19,6 +19,7 @@ import {
   type ScopeDraft,
   type ScopeErrors,
 } from '../model/contractor-certificate-model';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -259,13 +260,12 @@ export function ContractorScopePickerPage({
   certificateId: string | null;
   basePath: string;
 }) {
-  const { t } = useI18n();
   const state = useContractorScopePicker(projectId, certificateId, basePath);
   const backPath = certificateId ? `${basePath}/${certificateId}` : basePath;
   if (!state.canWrite) return <ErrorNotice code="FORBIDDEN" />;
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode as ClientErrorCode} />;
   if ((certificateId && !state.certificate) || state.contractorsLoading) {
-    return <p role="status">{t('common.loading')}</p>;
+    return <LoadingState />;
   }
   return (
     <ContractorScopePickerView

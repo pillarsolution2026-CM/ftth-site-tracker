@@ -11,7 +11,7 @@ export function EditStatusBadge({ status }: { status: AsBuiltEditStatus }) {
   return (
     <span
       data-status={status}
-      className={`inline-flex min-h-8 items-center gap-1 rounded-md border-2 px-2 text-sm font-medium ${presentation.className}`}
+      className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${presentation.className}`}
     >
       <span aria-hidden="true">{presentation.icon}</span>
       <span>{t(presentation.labelKey)}</span>
@@ -25,7 +25,7 @@ export function ExportStatusBadge({ status }: { status: AsBuiltExportStatus }) {
   return (
     <span
       data-status={status}
-      className={`inline-flex min-h-8 items-center gap-1 rounded-md border-2 px-2 text-sm font-medium ${presentation.className}`}
+      className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${presentation.className}`}
     >
       <span aria-hidden="true">{presentation.icon}</span>
       <span>{t(presentation.labelKey)}</span>

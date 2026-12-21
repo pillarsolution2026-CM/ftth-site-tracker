@@ -13,6 +13,7 @@ import { Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import type { useTextReview } from '../hooks/use-text-review';
 import { linkActions, linkTextOf, type ReviewFilter } from '../model/review-list';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export type TextReviewState = ReturnType<typeof useTextReview>;
 
@@ -80,7 +81,7 @@ function ReassignPanel({ state }: { state: TextReviewState }) {
       </form>
       {reassign.errorCode ? <ErrorNotice code={reassign.errorCode} /> : null}
       {reassign.results === null ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : reassign.results.length === 0 ? (
         <p>{t('design.review.noFeatures')}</p>
       ) : (
@@ -173,9 +174,7 @@ export function TextReviewView({
       </div>
       {state.errorKey ? <Notice kind="error">{t(state.errorKey)}</Notice> : null}
       {state.loadErrorCode ? <ErrorNotice code={state.loadErrorCode} /> : null}
-      {!state.loadErrorCode && state.links === null ? (
-        <p role="status">{t('common.loading')}</p>
-      ) : null}
+      {!state.loadErrorCode && state.links === null ? <LoadingState /> : null}
       {state.links && state.links.length === 0 ? <p>{t('design.review.none')}</p> : null}
       {state.links && state.links.length > 0 ? (
         <>

@@ -53,17 +53,17 @@ export const EDIT_STATUS_PRESENTATION: Record<AsBuiltEditStatus, Presentation> =
   pending: {
     icon: '…',
     labelKey: 'asbuiltReview.status.pending',
-    className: 'border-(--status-inProgress)',
+    className: 'bg-(--status-inProgress)/15 ring-(--status-inProgress)/60',
   },
   approved: {
     icon: '✓',
     labelKey: 'asbuiltReview.status.approved',
-    className: 'border-(--status-approved)',
+    className: 'bg-(--status-approved)/15 ring-(--status-approved)/60',
   },
   rejected: {
     icon: '✕',
     labelKey: 'asbuiltReview.status.rejected',
-    className: 'border-(--status-rejected)',
+    className: 'bg-(--status-rejected)/15 ring-(--status-rejected)/60',
   },
 };
 
@@ -71,22 +71,22 @@ export const EXPORT_STATUS_PRESENTATION: Record<AsBuiltExportStatus, Presentatio
   queued: {
     icon: '…',
     labelKey: 'asbuiltReview.exports.status.queued',
-    className: 'border-(--status-notStarted)',
+    className: 'bg-(--status-notStarted)/15 ring-(--status-notStarted)/60',
   },
   processing: {
     icon: '⟳',
     labelKey: 'asbuiltReview.exports.status.processing',
-    className: 'border-(--status-inProgress)',
+    className: 'bg-(--status-inProgress)/15 ring-(--status-inProgress)/60',
   },
   done: {
     icon: '✓',
     labelKey: 'asbuiltReview.exports.status.done',
-    className: 'border-(--status-approved)',
+    className: 'bg-(--status-approved)/15 ring-(--status-approved)/60',
   },
   failed: {
     icon: '✕',
     labelKey: 'asbuiltReview.exports.status.failed',
-    className: 'border-(--status-rejected)',
+    className: 'bg-(--status-rejected)/15 ring-(--status-rejected)/60',
   },
 };
 

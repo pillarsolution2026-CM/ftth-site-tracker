@@ -28,6 +28,7 @@ import { RefreshProblemsButton } from './refresh-problems-button';
 import { RevisionStatusBadge } from './revision-status-badge';
 import { RevisionSummary } from './revision-summary';
 import { TextReviewView } from './text-review';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export function DesignRevisionDetailScreen({
   projectId,
@@ -53,7 +54,7 @@ export function DesignRevisionDetailScreen({
   if (!state.canRead) return <ErrorNotice code="FORBIDDEN" />;
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
   const revision = state.revision;
-  if (!revision) return <p role="status">{t('common.loading')}</p>;
+  if (!revision) return <LoadingState />;
   const flowStates = revisionFlowStates(revision.status);
 
   return (

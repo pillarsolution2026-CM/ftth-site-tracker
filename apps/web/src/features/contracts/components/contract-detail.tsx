@@ -22,6 +22,7 @@ import { ContractSummaryFields } from './contract-summary';
 import { DocumentTemplatesCard } from './document-templates-card';
 import { InvoiceTemplateCard } from './invoice-template-card';
 import { LineForm } from './line-form';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -206,7 +207,7 @@ export function ContractDetailView({ model }: { model: ContractDetailModel }) {
   const { t, locale } = useI18n();
   if (model.loadErrorCode) return <ErrorNotice code={model.loadErrorCode} />;
   const { contract } = model;
-  if (!contract) return <p role="status">{t('common.loading')}</p>;
+  if (!contract) return <LoadingState />;
   return (
     <div className="flex max-w-6xl flex-col">
       <PageHeader>

@@ -24,6 +24,7 @@ import {
   ContractorCertificateTotal,
 } from './certificate-body';
 import { ContractorCertificateFileButtons } from './contractor-certificate-files';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -127,7 +128,7 @@ export function ContractorCertificatePage({
   if (!state.canRead) return <ErrorNotice code="FORBIDDEN" />;
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
   const certificate = state.certificate;
-  if (!certificate) return <p role="status">{t('common.loading')}</p>;
+  if (!certificate) return <LoadingState />;
 
   const draft = certificate.status === 'draft';
   const issued = certificate.status === 'issued';

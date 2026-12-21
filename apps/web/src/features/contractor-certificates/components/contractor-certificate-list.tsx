@@ -10,6 +10,7 @@ import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { CertificateStatusLabel } from '@/features/certificates/components/certificate-list';
 import { useContractorCertificates } from '../hooks/use-contractor-certificate-list';
 import { textOrDash, totalMoneyText } from '../model/contractor-certificate-model';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -44,8 +45,10 @@ export function ContractorCertificateListView({
         ) : null}
       </PageHeader>
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && items === null ? <p role="status">{t('common.loading')}</p> : null}
-      {items && items.length === 0 ? <p>{t('contractorCertificates.empty')}</p> : null}
+      {!errorCode && items === null ? <LoadingState /> : null}
+      {items && items.length === 0 ? (
+        <EmptyList>{t('contractorCertificates.empty')}</EmptyList>
+      ) : null}
       {items && items.length > 0 ? (
         <Table aria-label={t('contractorCertificates.title')}>
           <thead>

@@ -9,6 +9,7 @@ import { ChoiceEditor } from './choice-editor';
 import { ConfirmBox } from './confirm-box';
 import { MaterialRowsTable, targetOfRow } from './material-rows-table';
 import { UnreadMaterials } from './unread-materials';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 /** Presentational: warnings first, then the base list with its editor, add form and removal. */
 export function MaterialsView({ model }: { model: MaterialsAdminModel }) {
@@ -24,7 +25,7 @@ export function MaterialsView({ model }: { model: MaterialsAdminModel }) {
       </Notice>
     );
   }
-  if (model.loading) return <p role="status">{t('common.loading')}</p>;
+  if (model.loading) return <LoadingState />;
   const busy = choice.pending || model.removing !== null;
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +62,7 @@ export function MaterialsView({ model }: { model: MaterialsAdminModel }) {
           {t('materials.base.title')}
         </h2>
         {model.base.length === 0 ? (
-          <p>{t('materials.base.empty')}</p>
+          <EmptyList>{t('materials.base.empty')}</EmptyList>
         ) : (
           <MaterialRowsTable
             rows={model.base}

@@ -10,6 +10,7 @@ import { useLineActions } from '../hooks/use-line-actions';
 import { translateMsg } from '../model/contractor-errors';
 import { ContractorAccounts } from '@/features/contractor-accounts/components/contractor-accounts';
 import { RegistrationCard } from './registration-card';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -36,7 +37,7 @@ export function ProjectContractorsSection({ projectId }: { projectId: string }) 
       {query.error ? (
         <ErrorNotice code={errorCodeOf(query.error)} />
       ) : !data ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : data.workOrderId === null ? (
         <Notice kind="info">
           <p>{t('contractors.section.noWorkOrder')}</p>

@@ -13,6 +13,7 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { useProjectsAdmin } from '../hooks/use-projects-admin';
 import type { ProjectField, ProjectFormValues } from '../model/admin-forms';
 import { ProjectFields } from './project-fields';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -44,7 +45,7 @@ export function ProjectsAdminView(props: ProjectsAdminViewProps) {
         </PageHeader>
         {props.listError ? <Notice kind="error">{t(props.listError)}</Notice> : null}
         {props.loading ? (
-          <p role="status">{t('common.loading')}</p>
+          <LoadingState />
         ) : props.items.length === 0 ? (
           <Notice kind="info">{t('admin.noProjects')}</Notice>
         ) : (

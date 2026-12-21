@@ -8,6 +8,7 @@ import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useSitesEditor } from '../hooks/use-sites-editor';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** The sites of the work order (ADR-049): typed one by one, or read from a table, then saved. */
 export function SitesPanel({
@@ -42,7 +43,7 @@ export function SitesPanel({
         ) : null}
       </div>
       {s.loadErrorCode ? <ErrorNotice code={s.loadErrorCode} className="mb-2" /> : null}
-      {s.loading ? <p role="status">{t('common.loading')}</p> : null}
+      {s.loading ? <LoadingState /> : null}
 
       {!s.editing ? (
         s.saved.length === 0 && !s.loading ? (

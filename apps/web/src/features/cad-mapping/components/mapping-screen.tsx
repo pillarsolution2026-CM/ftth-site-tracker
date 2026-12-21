@@ -17,6 +17,7 @@ import { GpsProposalsPanel } from './gps-proposals-panel';
 import { MappingEditor } from './mapping-editor';
 import { OutliersWarning } from './outliers-warning';
 import { groupOutliers } from '../model/outliers';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export function MappingScreen({
   projectId,
@@ -79,7 +80,7 @@ export function MappingScreen({
       ) : screen.loadErrorCode ? (
         <ErrorNotice code={screen.loadErrorCode} />
       ) : !screen.view || cadFile.isLoading ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : (
         <>
           {superseded ? (

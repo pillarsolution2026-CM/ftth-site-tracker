@@ -26,6 +26,7 @@ import {
 } from '../model/placement-form';
 import type { PlacementPreview } from '../model/placement-preview';
 import type { DrawingGeometryStatus } from '../hooks/use-drawing-geometry';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const WORKER_URL = '/maplibre-gl-worker.mjs';
 
@@ -465,7 +466,7 @@ function MapView({
         role="application"
         hidden={state === 'unavailable'}
       />
-      {state === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
+      {state === 'loading' ? <LoadingState /> : null}
     </div>
   );
 }
