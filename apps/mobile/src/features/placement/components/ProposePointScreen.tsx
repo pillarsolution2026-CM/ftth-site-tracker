@@ -9,7 +9,8 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
 import { distanceToFeature } from '../../cad/model/viewport';
-import type { CaptureRequest } from '../../camera/hooks/usePhotoCapture';
+import { PhotoSourceButtons } from '../../camera/components/PhotoSourceButtons';
+import type { CaptureRequest, PhotoSource } from '../../camera/hooks/usePhotoCapture';
 import { useField } from '../../sync/hooks/FieldProvider';
 import type { CapturedPhoto } from '../../update/model/update-wizard';
 import {
@@ -88,11 +89,12 @@ export function ProposePointScreen({ feature, deps, onDone, onCancel }: ProposeP
   const gate = accuracyGate(fix?.accuracyM);
   const sendable = gate === 'ok' && !busy;
 
-  const takePhoto = async () => {
+  const takePhoto = async (source: PhotoSource) => {
     setBusy(true);
     try {
       const shot = await deps.capturePhoto({
         requirementKey: 'general',
+        source,
         gps: latest.current,
         watermark: { featureCode: feature.code, featureType: feature.type, author: deps.author },
       });
@@ -174,12 +176,11 @@ export function ProposePointScreen({ feature, deps, onDone, onCancel }: ProposeP
         {photo ? (
           <Text style={{ color: theme.text }}>{t('field.placement.photoTaken')}</Text>
         ) : null}
-        <Button
-          variant="secondary"
-          label={photo ? t('field.placement.retakePhoto') : t('field.placement.takePhoto')}
-          onPress={() => void takePhoto()}
+        <PhotoSourceButtons
+          onPick={(source) => void takePhoto(source)}
           disabled={busy}
-          testID="take-photo"
+          testIdPrefix="photo"
+          cameraLabel={photo ? t('field.placement.retakePhoto') : t('field.placement.takePhoto')}
         />
         {photo ? (
           <Button

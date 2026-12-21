@@ -29,7 +29,11 @@ export interface CaptureRequest {
   requirementKey: string;
   watermark: Omit<WatermarkInput, 'takenAt' | 'gps'>;
   gps: GpsFix | null;
+  /** Where the picture comes from; the rest of the pipeline is identical. Default: the camera. */
+  source?: PhotoSource;
 }
+
+export type PhotoSource = 'camera' | 'library';
 
 /**
  * Camera pipeline (plan): take the photo, resize to ≤ 1600 px, burn the watermark (feature, time,
@@ -45,13 +49,25 @@ export function usePhotoCapture(): {
   const viewRef = useRef<ComponentRef<typeof View>>(null);
 
   const capture = useCallback(async (request: CaptureRequest): Promise<CapturedPhoto | null> => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) return null;
-    const shot = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 1,
-      exif: false,
-    });
+    let shot: ImagePicker.ImagePickerResult;
+    if (request.source === 'library') {
+      // The system photo picker needs no permission; one image, no editing.
+      shot = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: false,
+        allowsEditing: false,
+        quality: 1,
+        exif: false,
+      });
+    } else {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) return null;
+      shot = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+        exif: false,
+      });
+    }
     const asset = shot.canceled ? null : shot.assets[0];
     if (!asset) return null;
 
@@ -94,7 +110,9 @@ export function usePhotoCapture(): {
     target.create({ intermediates: true });
     await target.write(await deviceVault().sealBytes(bytes));
     shotFile.delete();
-    // No plain copy is left behind: the camera original and the resized image go too.
+    // No plain copy is left behind: the resized image goes too, and the camera original. A picked
+    // photo's `asset.uri` is a cache copy made by the picker (never the user's own file), so it
+    // is removed the same way.
     deleteFile(resized.uri);
     deleteFile(asset.uri);
     return {

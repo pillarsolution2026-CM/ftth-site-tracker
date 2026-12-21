@@ -8,17 +8,19 @@
 const CANCEL_GRACE_MS = 4_000;
 
 /**
- * Opens the camera (or the photo picker where a browser has no camera). Must be called in the tap
- * handler before any `await`: Safari opens a picker only from a user gesture.
+ * Opens the camera (`camera`) or the photo library / file chooser (`library`: no `capture`
+ * attribute, so Safari offers Photo Library / Choose File). Must be called in the tap handler
+ * before any `await`: Safari opens a picker only from a user gesture.
  */
 export function pickImageFile(
+  source: 'camera' | 'library' = 'camera',
   doc: Document = document,
   win: Window = window,
 ): Promise<File | null> {
   const input = doc.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
-  input.setAttribute('capture', 'environment');
+  if (source === 'camera') input.setAttribute('capture', 'environment');
   input.style.position = 'fixed';
   input.style.left = '-10000px';
   doc.body.appendChild(input);

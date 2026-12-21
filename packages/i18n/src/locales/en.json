@@ -3130,6 +3130,10 @@
     "pendingMark": "Awaiting approval"
   },
   "field": {
+    "photo": {
+      "camera": "Take a photo",
+      "library": "From photos"
+    },
     "title": "Today's work",
     "chooseProject": "Choose a project",
     "download": "Download the drawing for offline work",

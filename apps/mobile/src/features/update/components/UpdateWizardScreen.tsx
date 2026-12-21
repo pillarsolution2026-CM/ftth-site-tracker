@@ -24,7 +24,8 @@ import { IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { unitText } from '../../../shared/model/unit-text';
-import type { CaptureRequest } from '../../camera/hooks/usePhotoCapture';
+import { PhotoSourceButtons } from '../../camera/components/PhotoSourceButtons';
+import type { CaptureRequest, PhotoSource } from '../../camera/hooks/usePhotoCapture';
 import { useField } from '../../sync/hooks/FieldProvider';
 import {
   acknowledge,
@@ -180,11 +181,12 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     }
   };
 
-  const takePhoto = async (requirementKey: string) => {
+  const takePhoto = async (requirementKey: string, source: PhotoSource) => {
     setBusy(true);
     try {
       const photo = await deps.capturePhoto({
         requirementKey,
+        source,
         gps: draft.gps,
         watermark: {
           featureCode: feature?.code ?? null,
@@ -380,13 +382,10 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                         })
                       : `✓ ${t('field.update.photosComplete')}`}
                   </Text>
-                  <Button
-                    variant="secondary"
-                    icon="camera"
-                    label={t('field.update.takePhoto')}
-                    onPress={() => void takePhoto(requirement.key)}
+                  <PhotoSourceButtons
+                    onPick={(source) => void takePhoto(requirement.key, source)}
                     busy={busy}
-                    testID={`take-photo-${requirement.key}`}
+                    testIdPrefix={`photo-${requirement.key}`}
                   />
                 </View>
               );
