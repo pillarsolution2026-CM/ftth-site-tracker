@@ -204,7 +204,7 @@ export function BoqTable({
                     {t('admin.contracts.boq.headingBadge')}
                   </span>
                   {item.description ?? (
-                    <span className="font-normal opacity-80">
+                    <span className="font-normal text-(--color-textMuted)">
                       {t('admin.contracts.boq.noTitle')}
                     </span>
                   )}

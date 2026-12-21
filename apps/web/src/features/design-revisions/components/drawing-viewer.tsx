@@ -123,9 +123,9 @@ export function DrawingViewer({
         <>
           {viewer.truncated ? <Notice kind="warning">{t('design.viewer.truncated')}</Notice> : null}
           <Workspace viewer={viewer} problems={sidePanel} corrections={correctionsPanel} />
-          <p className="mt-1 text-sm opacity-80">{t('design.viewer.legend')}</p>
+          <p className="mt-1 text-sm text-(--color-textMuted)">{t('design.viewer.legend')}</p>
           {viewer.trench.visible ? (
-            <p className="text-sm opacity-80">{t('design.viewer.trenchLegend')}</p>
+            <p className="text-sm text-(--color-textMuted)">{t('design.viewer.trenchLegend')}</p>
           ) : null}
           {viewer.boxTypes.available ? (
             <div className="mt-1 flex flex-col gap-1">
@@ -135,7 +135,9 @@ export function DrawingViewer({
                 checked={viewer.boxTypes.shown}
                 onChange={(event) => viewer.boxTypes.setShown(event.target.checked)}
               />
-              <p className="text-sm opacity-80">{t('design.viewer.boxTypesLegend')}</p>
+              <p className="text-sm text-(--color-textMuted)">
+                {t('design.viewer.boxTypesLegend')}
+              </p>
             </div>
           ) : null}
           {viewer.trench.visible ? (

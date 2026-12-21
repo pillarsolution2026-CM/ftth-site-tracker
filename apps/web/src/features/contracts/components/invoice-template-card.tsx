@@ -54,7 +54,9 @@ export function InvoiceTemplateCardView({
         <h2 id="invoice-template-title" className="text-lg font-semibold">
           {t('admin.contracts.invoiceTemplate.title')}
         </h2>
-        <p className="m-0 text-sm opacity-80">{t('admin.contracts.invoiceTemplate.note')}</p>
+        <p className="m-0 text-sm text-(--color-textMuted)">
+          {t('admin.contracts.invoiceTemplate.note')}
+        </p>
         {errorCode ? <ErrorNotice code={errorCode} /> : null}
         {problem ? (
           <Notice kind="error">
@@ -73,20 +75,22 @@ export function InvoiceTemplateCardView({
           <>
             <dl className="m-0 grid gap-3 sm:grid-cols-3">
               <div>
-                <dt className="text-sm opacity-80">{t('admin.contracts.invoiceTemplate.file')}</dt>
+                <dt className="text-sm text-(--color-textMuted)">
+                  {t('admin.contracts.invoiceTemplate.file')}
+                </dt>
                 <dd className="m-0 font-semibold">
                   <Ltr className="break-all">{template.fileName}</Ltr>{' '}
                   <Ltr>({formatBytes(template.sizeBytes)})</Ltr>
                 </dd>
               </div>
               <div>
-                <dt className="text-sm opacity-80">
+                <dt className="text-sm text-(--color-textMuted)">
                   {t('admin.contracts.invoiceTemplate.uploadedBy')}
                 </dt>
                 <dd className="m-0 font-semibold">{template.uploadedByName}</dd>
               </div>
               <div>
-                <dt className="text-sm opacity-80">
+                <dt className="text-sm text-(--color-textMuted)">
                   {t('admin.contracts.invoiceTemplate.uploadedAt')}
                 </dt>
                 <dd className="m-0 font-semibold">
@@ -152,7 +156,7 @@ export function InvoiceTemplateCardView({
               className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
             />
             {template ? (
-              <p className="m-0 text-sm opacity-80">
+              <p className="m-0 text-sm text-(--color-textMuted)">
                 {t('admin.contracts.invoiceTemplate.replaceHint')}
               </p>
             ) : null}
@@ -166,7 +170,9 @@ export function InvoiceTemplateCardView({
             ) : null}
           </div>
         ) : (
-          <p className="m-0 text-sm opacity-80">{t('admin.contracts.invoiceTemplate.readOnly')}</p>
+          <p className="m-0 text-sm text-(--color-textMuted)">
+            {t('admin.contracts.invoiceTemplate.readOnly')}
+          </p>
         )}
       </section>
     </Card>

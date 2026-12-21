@@ -5,6 +5,10 @@ import { LOCALES, directionOf, isLocale, translate } from '@ftth/i18n';
 import { toCssVariables } from '@ftth/ui-tokens';
 import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 import { Providers } from '@/shared/i18n/providers';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
 import '../globals.css';
 
 export function generateStaticParams() {
@@ -37,12 +41,12 @@ export default async function LocaleLayout({
       </head>
       <body>
         <Providers locale={locale}>
-          <header className="border-b-[3px] border-(--color-accent) bg-(--color-navy) text-[#e8edf3]">
-            <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+          <header className="relative border-b-[3px] border-(--color-accent) bg-(--color-navy) bg-[radial-gradient(600px_120px_at_85%_0%,rgb(28_116_196/35%),transparent_70%)] text-[#e8edf3] shadow-[0_2px_12px_rgb(0_0_0/18%)] rtl:bg-[radial-gradient(600px_120px_at_15%_0%,rgb(28_116_196/35%),transparent_70%)]">
+            <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
               <span className="flex items-center gap-2.5 text-base font-bold sm:text-lg">
                 <span
                   aria-hidden="true"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--color-accent) text-(--color-navy)"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#ffd166] to-(--color-accent) text-(--color-navy) shadow-[0_0_0_3px_rgb(255_255_255/8%)]"
                 >
                   <svg
                     viewBox="0 0 24 24"

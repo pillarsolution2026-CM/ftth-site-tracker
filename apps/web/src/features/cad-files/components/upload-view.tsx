@@ -164,7 +164,9 @@ export function CadUploadView({
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" disabled={busy}>
             <legend className="mb-2 font-semibold">{t('siteDrawings.upload.targetLegend')}</legend>
             {kind === 'general' && !options.canCreate ? (
-              <p className="text-sm opacity-80">{t('siteDrawings.upload.generalExistsHint')}</p>
+              <p className="text-sm text-(--color-textMuted)">
+                {t('siteDrawings.upload.generalExistsHint')}
+              </p>
             ) : null}
             <div className="flex flex-col gap-2">
               {options.canCreate ? (
@@ -208,7 +210,7 @@ export function CadUploadView({
         <label htmlFor="cad-file-input" className="font-semibold">
           {t('siteDrawings.upload.label')}
         </label>
-        <p className="text-sm opacity-80">{hint}</p>
+        <p className="text-sm text-(--color-textMuted)">{hint}</p>
         {badName ? <Notice kind="error">{t('errors.UNSUPPORTED_FILE')}</Notice> : null}
         {refusal ? <Notice kind="error">{t(refusal.key, refusal.params)}</Notice> : null}
         {errorCode ? <ErrorNotice code={errorCode} /> : null}
@@ -263,7 +265,7 @@ function TargetRadio({
         className={RADIO}
       />
       {label}
-      {note ? <span className="text-sm opacity-80">({note})</span> : null}
+      {note ? <span className="text-sm text-(--color-textMuted)">({note})</span> : null}
     </label>
   );
 }

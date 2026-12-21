@@ -109,7 +109,7 @@ function RevisionCard({ revision, href }: { revision: DesignRevisionSummary; hre
         <span className="me-auto flex flex-col">
           <span className="text-lg font-bold">{drawing}</span>
           {revision.revNo !== null ? (
-            <span className="text-sm opacity-80">
+            <span className="text-sm text-(--color-textMuted)">
               {t('design.revision')} <Ltr>#{revision.revNo}</Ltr>
             </span>
           ) : null}

@@ -138,7 +138,7 @@ export function ContractorScopePickerView(props: PickerViewProps) {
         </Select>
       ) : (
         <p className="m-0">
-          <span className="text-sm opacity-80">
+          <span className="text-sm text-(--color-textMuted)">
             {t('contractorCertificates.picker.contractor')}:{' '}
           </span>
           <strong>{props.contractorName ?? '—'}</strong>

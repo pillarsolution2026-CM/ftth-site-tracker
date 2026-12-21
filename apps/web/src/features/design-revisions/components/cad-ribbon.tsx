@@ -2227,7 +2227,7 @@ export function CadCommandLine({
           className="min-h-8 min-w-48 flex-1 bg-transparent px-1 text-[#ffffff] outline-none placeholder:text-[#c4c9d0]"
         />
         {edit.edits.length > 0 ? (
-          <span className="font-sans opacity-80" dir="auto">
+          <span className="font-sans text-(--color-textMuted)" dir="auto">
             {t('design.edit.unsaved', { count: ltr(edit.edits.length) })}
           </span>
         ) : null}

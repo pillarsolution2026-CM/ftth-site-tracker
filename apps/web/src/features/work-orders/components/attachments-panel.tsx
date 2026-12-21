@@ -120,7 +120,9 @@ export function AttachmentsPanelView({
                 </Button>
               )
             ) : attachment.kind === 'import_source' ? (
-              <span className="text-sm opacity-80">{t('attachments.notDeletable')}</span>
+              <span className="text-sm text-(--color-textMuted)">
+                {t('attachments.notDeletable')}
+              </span>
             ) : null}
           </li>
         ))}

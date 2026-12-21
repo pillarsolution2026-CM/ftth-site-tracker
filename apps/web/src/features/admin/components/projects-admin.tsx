@@ -68,7 +68,9 @@ export function ProjectsAdminView(props: ProjectsAdminViewProps) {
                     {contractNumber(project) ? (
                       <Ltr>{contractNumber(project)}</Ltr>
                     ) : (
-                      <span className="opacity-80">{t('admin.project.noContract')}</span>
+                      <span className="text-(--color-textMuted)">
+                        {t('admin.project.noContract')}
+                      </span>
                     )}
                   </Td>
                   <Td>{project.client}</Td>

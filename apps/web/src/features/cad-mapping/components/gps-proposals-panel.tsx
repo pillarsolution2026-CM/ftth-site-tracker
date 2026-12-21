@@ -284,7 +284,7 @@ const STATUS_ICON = { pending: '…', accepted: '✓', rejected: '✕' } as cons
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="opacity-80">{label}</dt>
+      <dt className="text-(--color-textMuted)">{label}</dt>
       <dd>{children}</dd>
     </div>
   );

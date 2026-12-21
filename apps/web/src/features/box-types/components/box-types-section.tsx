@@ -47,7 +47,7 @@ export function BoxTypes({
       <h2 id="box-types-title" className="text-lg font-semibold">
         {t('design.boxTypes.title')}
       </h2>
-      <p className="text-sm opacity-80">{t('design.boxTypes.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('design.boxTypes.hint')}</p>
       {report.gallery === null ? (
         <Notice kind="warning">{t('design.boxTypes.issue.BOX_SHAPES_NOT_READ')}</Notice>
       ) : (
@@ -70,7 +70,7 @@ export function BoxTypes({
         <Notice kind="warning">{t('design.boxTypes.rebuildNeeded')}</Notice>
       ) : null}
       {!state.canEdit ? (
-        <p className="text-sm opacity-80">{t('design.boxTypes.readOnly')}</p>
+        <p className="text-sm text-(--color-textMuted)">{t('design.boxTypes.readOnly')}</p>
       ) : null}
       {state.canEdit && state.previousCount > 0 ? (
         <div className="flex flex-wrap items-center gap-2">

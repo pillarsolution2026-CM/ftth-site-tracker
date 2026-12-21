@@ -85,7 +85,7 @@ export function SitesPanel({
             <label htmlFor="sites-table" className="text-sm font-medium">
               {t('sites.uploadTable')}
             </label>
-            <p className="text-sm opacity-80">{t('sites.uploadHint')}</p>
+            <p className="text-sm text-(--color-textMuted)">{t('sites.uploadHint')}</p>
             <input
               id="sites-table"
               type="file"

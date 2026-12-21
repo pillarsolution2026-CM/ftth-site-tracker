@@ -65,20 +65,22 @@ function TemplateBlock({
         <>
           <dl className="m-0 grid gap-2 sm:grid-cols-3">
             <div>
-              <dt className="text-sm opacity-80">{t('admin.contracts.invoiceTemplate.file')}</dt>
+              <dt className="text-sm text-(--color-textMuted)">
+                {t('admin.contracts.invoiceTemplate.file')}
+              </dt>
               <dd className="m-0 font-semibold">
                 <Ltr className="break-all">{template.fileName}</Ltr>{' '}
                 <Ltr>({formatBytes(template.sizeBytes)})</Ltr>
               </dd>
             </div>
             <div>
-              <dt className="text-sm opacity-80">
+              <dt className="text-sm text-(--color-textMuted)">
                 {t('admin.contracts.invoiceTemplate.uploadedBy')}
               </dt>
               <dd className="m-0 font-semibold">{template.uploadedByName}</dd>
             </div>
             <div>
-              <dt className="text-sm opacity-80">
+              <dt className="text-sm text-(--color-textMuted)">
                 {t('admin.contracts.invoiceTemplate.uploadedAt')}
               </dt>
               <dd className="m-0 font-semibold">
@@ -164,8 +166,12 @@ export function DocumentTemplatesCardView(view: DocumentTemplatesCardViewProps) 
         <h2 id="document-templates-title" className="text-lg font-semibold">
           {t('admin.contracts.documentTemplates.title')}
         </h2>
-        <p className="m-0 text-sm opacity-80">{t('admin.contracts.documentTemplates.note')}</p>
-        <p className="m-0 text-sm opacity-80">{t('admin.contracts.documentTemplates.hint')}</p>
+        <p className="m-0 text-sm text-(--color-textMuted)">
+          {t('admin.contracts.documentTemplates.note')}
+        </p>
+        <p className="m-0 text-sm text-(--color-textMuted)">
+          {t('admin.contracts.documentTemplates.hint')}
+        </p>
         {view.errorCode ? <ErrorNotice code={view.errorCode} /> : null}
         {view.problem ? (
           <Notice kind="error">
@@ -190,7 +196,9 @@ export function DocumentTemplatesCardView(view: DocumentTemplatesCardViewProps) 
           </div>
         ) : null}
         {!view.canWrite ? (
-          <p className="m-0 text-sm opacity-80">{t('admin.contracts.invoiceTemplate.readOnly')}</p>
+          <p className="m-0 text-sm text-(--color-textMuted)">
+            {t('admin.contracts.invoiceTemplate.readOnly')}
+          </p>
         ) : null}
       </section>
     </Card>

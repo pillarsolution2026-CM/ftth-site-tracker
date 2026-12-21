@@ -23,7 +23,13 @@
      colour of the tokens). */
   --color-navy: #0e1a2b;
   --color-accent: var(--color-focus);
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 4%);
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 5%), 0 4px 12px -2px rgb(16 24 40 / 6%);
+  /* A soft glow of the brand at the top of the page, under the app bar. */
+  --canvas-glow: radial-gradient(
+    1200px 420px at 50% -120px,
+    color-mix(in srgb, var(--color-brand) 12%, transparent),
+    transparent 70%
+  );
 }
 
 @media (prefers-color-scheme: dark) {
@@ -41,18 +47,34 @@
     --color-link: #7cc4fa;
     --color-brandHover: #1c74c4;
     --color-navy: #0a121e;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px -4px rgb(0 0 0 / 35%);
+    --canvas-glow: radial-gradient(
+      1200px 420px at 50% -120px,
+      color-mix(in srgb, #1c74c4 22%, transparent),
+      transparent 70%
+    );
   }
 }
 
 body {
   margin: 0;
-  background: var(--color-canvas);
+  min-height: 100vh;
+  background:
+    var(--canvas-glow) no-repeat,
+    var(--color-canvas);
   color: var(--color-text);
-  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+  /* Self-hosted (@fontsource, OFL): the same face in Arabic and Latin on every device. */
+  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 /* Figures line up in columns (quantities, money, dates). */

@@ -71,7 +71,7 @@ export function ContractFields({
           error={err('currency')}
           onChange={(event) => onChange('currency', event.target.value)}
         />
-        <p className="text-sm opacity-80">{t('admin.contracts.currencyHint')}</p>
+        <p className="text-sm text-(--color-textMuted)">{t('admin.contracts.currencyHint')}</p>
       </div>
       <Input
         id={id('startsOn')}

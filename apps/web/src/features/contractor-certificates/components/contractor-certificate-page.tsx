@@ -152,25 +152,33 @@ export function ContractorCertificatePage({
 
       <dl className="m-0 grid gap-3 sm:grid-cols-4">
         <div>
-          <dt className="text-sm opacity-80">{t('contractorCertificates.statusLabel')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('contractorCertificates.statusLabel')}
+          </dt>
           <dd className="m-0 font-semibold">
             <CertificateStatusLabel status={certificate.status} />
           </dd>
         </div>
         <div>
-          <dt className="text-sm opacity-80">{t('contractorCertificates.version')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('contractorCertificates.version')}
+          </dt>
           <dd className="m-0 font-semibold">
             <Ltr>{certificate.version}</Ltr>
           </dd>
         </div>
         <div>
-          <dt className="text-sm opacity-80">{t('contractorCertificates.issueDate')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('contractorCertificates.issueDate')}
+          </dt>
           <dd className="m-0 font-semibold">
             <Ltr>{textOrDash(certificate.issueDate)}</Ltr>
           </dd>
         </div>
         <div>
-          <dt className="text-sm opacity-80">{t('contractorCertificates.currency')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('contractorCertificates.currency')}
+          </dt>
           <dd className="m-0 font-semibold">
             <Ltr>{certificate.currency}</Ltr>
           </dd>

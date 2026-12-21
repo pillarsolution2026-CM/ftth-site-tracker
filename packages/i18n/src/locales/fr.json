@@ -29,6 +29,15 @@
   },
   "auth": {
     "title": "Connexion",
+    "hero": {
+      "title": "Tout le chantier au même endroit",
+      "text": "Suivez chaque bon de travaux, de la conception au décompte, avec les mêmes chiffres que le terrain.",
+      "features": {
+        "orders": "Bons de travaux et décomptes",
+        "design": "Revues de conception et fichiers CAO",
+        "field": "Relevés terrain et vérification"
+      }
+    },
     "email": "E-mail",
     "password": "Mot de passe",
     "submit": "Se connecter",

@@ -3,7 +3,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 
 /** A raised surface that follows the colour scheme (the same look as Card). */
 export const PANEL =
-  'rounded-xl border border-(--color-border) bg-(--color-surface) text-(--color-text) shadow-(--shadow-card)';
+  'rounded-2xl border border-(--color-border) bg-(--color-surface) text-(--color-text) shadow-(--shadow-card)';
 
 /** Link colour with enough contrast on both schemes. */
 export const LINK_TEXT = 'text-(--color-link)';

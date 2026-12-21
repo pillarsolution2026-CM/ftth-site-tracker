@@ -104,7 +104,7 @@ export function ChoiceEditor({
                 error={errors.specs[key] ? t(errors.specs[key]) : undefined}
                 onChange={(event) => editor.setSpec(key, event.target.value)}
               />
-              {hint ? <p className="m-0 text-sm opacity-80">{t(hint)}</p> : null}
+              {hint ? <p className="m-0 text-sm text-(--color-textMuted)">{t(hint)}</p> : null}
               {withoutSplitter ? (
                 <Checkbox
                   id="choice-without-splitter"
@@ -131,7 +131,7 @@ export function ChoiceEditor({
             <option key={main} value={main} />
           ))}
         </datalist>
-        <p className="m-0 text-sm opacity-80">
+        <p className="m-0 text-sm text-(--color-textMuted)">
           {editor.defaultMain
             ? t('materials.editor.mainDefault', { main: editor.defaultMain })
             : t('materials.editor.mainNoDefault')}

@@ -25,7 +25,9 @@ export function ProjectContractors({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-4">
       <PageHeader>
         <h1 className="text-xl font-semibold">{t('contractors.section.title')}</h1>
-        <span className="text-sm opacity-80">{t('contractors.section.readOnly')}</span>
+        <span className="text-sm text-(--color-textMuted)">
+          {t('contractors.section.readOnly')}
+        </span>
       </PageHeader>
       {data.workOrderId === null ? (
         <Notice kind="info">{t('contractors.section.noWorkOrder')}</Notice>

@@ -37,7 +37,7 @@ export function ContractorAccountsView({ model, registrationId, contractorName }
           <h4 id={titleId} className="text-base font-semibold">
             {t('contractorAccounts.title')}
           </h4>
-          <p className="text-sm opacity-80">
+          <p className="text-sm text-(--color-textMuted)">
             {t('contractorAccounts.intro', { name: contractorName })}
           </p>
         </div>
@@ -144,7 +144,9 @@ export function ContractorAccountsView({ model, registrationId, contractorName }
               onChange={(event) => model.onChange('password', event.target.value)}
             />
             {err('password') ? null : (
-              <p className="text-sm opacity-80">{t('contractorAccounts.passwordRule')}</p>
+              <p className="text-sm text-(--color-textMuted)">
+                {t('contractorAccounts.passwordRule')}
+              </p>
             )}
           </div>
           <Select

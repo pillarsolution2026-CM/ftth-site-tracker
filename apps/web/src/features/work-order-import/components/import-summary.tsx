@@ -26,14 +26,14 @@ export function ImportSummary({ selection }: { selection: Selection }) {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-md border border-(--color-border) p-3">
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="text-xl font-semibold">
               <Ltr>{value}</Ltr>
             </dd>
           </div>
         ))}
         <div className="rounded-md border border-(--color-border) p-3">
-          <dt className="text-sm opacity-80">{t('import.summary.computedTotal')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">{t('import.summary.computedTotal')}</dt>
           <dd className="text-xl font-semibold" data-testid="import-total">
             <Ltr>{formatDecimal(selection.total, locale, { minFractionDigits: 2 })}</Ltr>
           </dd>
