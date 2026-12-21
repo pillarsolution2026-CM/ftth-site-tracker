@@ -120,7 +120,7 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     });
     await setup(api);
     expect(
-      await screen.findByText('المشروع ده مالوش أمر تكليف تحت عقد لسه، فمفيش مستخلصات.'),
+      await screen.findByText('هذا المشروع ليس له أمر تكليف تحت عقد بعد، فلا توجد مستخلصات.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('finance-problem')).toBeNull();
     expect(screen.queryByTestId('finance-new')).toBeNull();
@@ -138,7 +138,7 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     await setup(api);
     await fireEvent.press(await screen.findByTestId('finance-tab-contractors'));
     expect(
-      await screen.findByText('المشروع ده مالوش أمر تكليف تحت عقد لسه، فمفيش مستخلصات.'),
+      await screen.findByText('هذا المشروع ليس له أمر تكليف تحت عقد بعد، فلا توجد مستخلصات.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('finance-problem')).toBeNull();
     expect(screen.queryByTestId('contractor-new')).toBeNull();
@@ -147,7 +147,7 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
   it('no longer sends the edited Word to the web (it is on the phone since ADR-074 5-D1)', async () => {
     await setup(fakeFinanceApi({ listCertificates: jest.fn(async () => ({ items: [] })) }));
     expect(
-      await screen.findByText('مستخلصات العميل والمقاولين وحصر أمر التكليف. محتاجين نت.'),
+      await screen.findByText('مستخلصات العميل والمقاولين وحصر أمر التكليف. تحتاج إلى الإنترنت.'),
     ).toBeTruthy();
   });
 

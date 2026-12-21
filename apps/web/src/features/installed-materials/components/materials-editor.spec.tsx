@@ -197,7 +197,7 @@ describe('MaterialsEditor, the reusable materials of a works line (ADR-066)', ()
   it('is accessible and in Arabic (RTL) with the numbers kept left to right', () => {
     view({ initial: [recorded()] }, 'ar');
     expect(screen.getByRole('list', { name: 'المهمات' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /شيل المهمة/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /حذف المهمة/ })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /الكمية/ })).toHaveAttribute('dir', 'ltr');
   });
 });

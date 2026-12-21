@@ -176,7 +176,7 @@ describe('contractors on the phone (ADR-074 part 3-B)', () => {
     await fireEvent.press(await screen.findByTestId(`registration-remove-${R1}`));
     await fireEvent.press(screen.getByTestId(`registration-remove-yes-${R1}`));
     expect(
-      await screen.findByText('لا يمكن الحذف: فيه شغل متسجل على المقاول في البند ده.'),
+      await screen.findByText('لا يمكن الحذف: يوجد عمل مسجل على المقاول في هذا البند.'),
     ).toBeTruthy();
   });
 

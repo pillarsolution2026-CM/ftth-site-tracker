@@ -632,7 +632,7 @@ describe('supervisor field flow', () => {
     it('offers each contractor of the line with scope and quantity left, and the company itself', async () => {
       await openWork();
       expect(screen.getByText('شركة الأمل')).toBeTruthy();
-      expect(screen.getByText(new RegExp('نطاق الشغل: حفر'))).toBeTruthy();
+      expect(screen.getByText(new RegExp('نطاق العمل: حفر'))).toBeTruthy();
       expect(screen.getByText(new RegExp(t('field.update.performerWholeLine')))).toBeTruthy();
       expect(
         screen.getByText(new RegExp(t('field.update.performerLeftQuantity', { left: ltr('5') }))),
@@ -1049,7 +1049,7 @@ describe('supervisor field flow', () => {
       await fireEvent.press(await screen.findByTestId(`drawing-${DRAWING_2}`));
       expect(await screen.findByText(t('mobileSites.notOnPhoneOffline'))).toBeTruthy();
       expect(t('mobileSites.notOnPhoneOffline')).toBe(
-        'الرسمة دي مش متحملة على الموبايل، اتصل بالنت عشان تتحمل',
+        'هذه الرسمة غير محمّلة على الهاتف، اتصل بالإنترنت لتحميلها',
       );
       // The drawing screen is still there (not replaced by the download screen).
       expect(screen.getByTestId('drawing-picker-toggle')).toBeTruthy();
@@ -1072,7 +1072,9 @@ describe('supervisor field flow', () => {
       await renderScreen(deps);
       await fireEvent.press(await screen.findByTestId('download-bundle'));
       expect(await screen.findByTestId('no-sites-message')).toBeTruthy();
-      expect(t('mobileSites.noSites')).toBe('مالكش مواقع على المشروع ده. كلّم مدير المشروع.');
+      expect(t('mobileSites.noSites')).toBe(
+        'ليس لديك مواقع في هذا المشروع. تواصل مع مدير المشروع.',
+      );
       expect(screen.queryByTestId('cad-area')).toBeNull();
     });
 

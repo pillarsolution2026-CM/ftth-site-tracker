@@ -59,6 +59,6 @@ describe('SignOutConfirm', () => {
 
   it('speaks Egyptian Arabic and French', () => {
     setup('ar');
-    expect(screen.getByRole('alertdialog', { name: 'فيه شغل لسه ماتبعتش' })).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'يوجد عمل لم يُرسل بعد' })).toBeInTheDocument();
   });
 });

@@ -479,6 +479,6 @@ describe('the page in Arabic', () => {
   it('shows the missing-materials warning in Egyptian Arabic', async () => {
     items = [updateItem({ lines: [workLine({ materialsMissing: true })] })];
     page('ar');
-    expect(await screen.findByText('البند ده مالوش مهمات مسجّلة')).toBeInTheDocument();
+    expect(await screen.findByText('هذا البند ليس له مهمات مسجّلة')).toBeInTheDocument();
   });
 });
