@@ -99,7 +99,17 @@
   },
   "home": {
     "projects": "مشاريعي",
-    "noProjects": "لا توجد مشاريع مسندة إليك بعد"
+    "noProjects": "لا توجد مشاريع مسندة إليك بعد",
+    "backHome": "الصفحة الرئيسية",
+    "searchLabel": "ابحث عن مشروع",
+    "searchPlaceholder": "اسم المشروع أو العميل",
+    "clientFilter": "العميل",
+    "allClients": "كل العملاء",
+    "noMatch": "لا يوجد مشروع مطابق للبحث",
+    "recent": "آخر المشاريع المفتوحة",
+    "showing": "{shown} من {total}",
+    "clients": "{count} عميل",
+    "projectsStat": "{count} مشروع"
   },
   "admin": {
     "title": "الإدارة",

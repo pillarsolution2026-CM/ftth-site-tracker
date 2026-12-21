@@ -5,6 +5,7 @@ import type { MeResponse } from '@ftth/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@/shared/i18n/locale-provider';
 import { ProjectShell } from './project-shell';
+import { readRecentProjects } from '../model/recent-projects';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -105,5 +106,12 @@ describe('ProjectShell', () => {
     renderShell();
     await userEvent.setup().selectOptions(screen.getByLabelText('Project'), P2);
     expect(push).toHaveBeenCalledWith(`/en/projects/${P2}/cad-files`);
+  });
+  it('offers a way back to the home page and remembers the opened project', () => {
+    localStorage.clear();
+    me = user({ memberships: [member(P1, 'Cairo', 'pm')] });
+    renderShell();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/en');
+    expect(readRecentProjects()).toEqual([P1]);
   });
 });

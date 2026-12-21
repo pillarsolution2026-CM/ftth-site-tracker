@@ -14,6 +14,10 @@ import type { SignOutConfirmState } from '@/features/auth/hooks/use-sign-out';
 import { useProjectShell } from '../hooks/use-project-shell';
 import type { ProjectAccess } from '../model/project-access';
 import { LoadingState } from '@/shared/ui/list-state';
+import { rememberProject } from '../model/recent-projects';
+
+const HOME_LINK =
+  'group flex min-h-11 items-center gap-2 rounded-lg border border-(--color-border) bg-(--color-surfaceMuted)/60 px-3 text-sm font-semibold text-(--color-link) transition-colors hover:border-(--color-link) hover:bg-(--color-brand)/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) motion-reduce:transition-none';
 
 export interface ProjectShellViewProps {
   state: 'loading' | 'error' | 'forbidden' | 'ready';
@@ -42,7 +46,7 @@ export function ProjectShellView({
   signOutConfirm = null,
   children,
 }: ProjectShellViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const activeLink = useRef<HTMLAnchorElement>(null);
   const activeId = navItems.find((item) => item.active)?.id;
   // On a phone the menu is one row that scrolls sideways: keep the current page in view.
@@ -59,6 +63,10 @@ export function ProjectShellView({
     <div className="flex w-full flex-col gap-4 md:flex-row md:items-start">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
       <aside className="flex shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card) md:sticky md:top-4 md:w-68">
+        <Link href={`/${locale}`} className={HOME_LINK}>
+          <NavIcon name="home" />
+          <span>{t('home.backHome')}</span>
+        </Link>
         {projects.length > 0 ? (
           <Select
             id="project-switcher"
@@ -110,6 +118,10 @@ export function ProjectShellView({
 /** Container: session, access and navigation for one project. */
 export function ProjectShell({ projectId, children }: { projectId: string; children: ReactNode }) {
   const shell = useProjectShell(projectId);
+  const ready = shell.state === 'ready';
+  useEffect(() => {
+    if (ready) rememberProject(projectId);
+  }, [ready, projectId]);
   const access: ProjectAccess = shell.access ?? { status: 'not_member' };
   return (
     <ProjectAccessProvider projectId={projectId} access={access}>
