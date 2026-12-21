@@ -101,7 +101,17 @@
   },
   "home": {
     "projects": "Mes projets",
-    "noProjects": "Aucun projet ne vous est encore attribué"
+    "noProjects": "Aucun projet ne vous est encore attribué",
+    "backHome": "Accueil",
+    "searchLabel": "Chercher un projet",
+    "searchPlaceholder": "Nom du projet ou du client",
+    "clientFilter": "Client",
+    "allClients": "Tous les clients",
+    "noMatch": "Aucun projet ne correspond à la recherche",
+    "recent": "Ouverts récemment",
+    "showing": "{shown} sur {total}",
+    "clients": "{count} clients",
+    "projectsStat": "{count} projets"
   },
   "admin": {
     "title": "Administration",

@@ -101,7 +101,17 @@
   },
   "home": {
     "projects": "My projects",
-    "noProjects": "No projects are assigned to you yet"
+    "noProjects": "No projects are assigned to you yet",
+    "backHome": "Home",
+    "searchLabel": "Find a project",
+    "searchPlaceholder": "Project or client name",
+    "clientFilter": "Client",
+    "allClients": "All clients",
+    "noMatch": "No project matches the search",
+    "recent": "Recently opened",
+    "showing": "{shown} of {total}",
+    "clients": "{count} clients",
+    "projectsStat": "{count} projects"
   },
   "admin": {
     "title": "Administration",
