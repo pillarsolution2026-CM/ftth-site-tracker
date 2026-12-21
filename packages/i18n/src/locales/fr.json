@@ -27,6 +27,10 @@
       "text": "Supprimer les modifications efface tout ce que vous avez saisi sur cette page.",
       "yes": "Supprimer les modifications",
       "no": "Annuler"
+    },
+    "tableSearch": {
+      "showing": "{shown} sur {total}",
+      "clear": "Effacer la recherche"
     }
   },
   "auth": {
@@ -481,7 +485,12 @@
       "clearAll": "Effacer la sélection"
     },
     "mainGroup": "Groupe principal",
-    "subGroup": "Groupe secondaire"
+    "subGroup": "Groupe secondaire",
+    "tableSearch": {
+      "label": "Rechercher dans les postes",
+      "placeholder": "Code, description, unité ou groupe",
+      "noMatch": "Aucun poste ne correspond à la recherche"
+    }
   },
   "attachments": {
     "title": "Pièces jointes",

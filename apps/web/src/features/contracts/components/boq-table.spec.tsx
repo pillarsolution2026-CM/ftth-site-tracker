@@ -143,6 +143,33 @@ describe('BoqTable', () => {
     expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled();
   });
 
+  it('finds lines among many by code or words of the description, and says when none match', async () => {
+    const user = userEvent.setup();
+    const items = Array.from({ length: 23 }, (_, index) =>
+      pricedItem(index + 1, `C-${index + 1}`, {
+        description: index === 17 ? 'حفر خنادق في التربة الصخرية' : `Item ${index + 1}`,
+      }),
+    );
+    renderScreen(<BoqTable contract={contractDetail({ items, total: '999' })} />);
+    const search = screen.getByRole('searchbox', { name: 'Search the items' });
+    await user.type(search, 'صخريه حفر');
+    expect(screen.getByText('C-18')).toBeInTheDocument();
+    expect(screen.queryByText('C-1')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 23')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByTestId('boq-total')).toHaveTextContent('999.00 EGP');
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByTestId('boq-no-match')).toHaveTextContent('No items match the search');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('C-1')).toBeInTheDocument();
+  });
+
+  it('has no search box for ten lines or fewer', () => {
+    renderScreen(<BoqTable contract={contractDetail()} />);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
   it('has no pager for ten lines or fewer', () => {
     renderScreen(<BoqTable contract={contractDetail()} />);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
