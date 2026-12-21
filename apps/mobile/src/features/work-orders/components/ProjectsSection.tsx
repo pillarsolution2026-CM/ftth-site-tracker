@@ -5,6 +5,12 @@ import { LOCALES, type MessageKey } from '@ftth/i18n';
 import type { ContractSummary, Project } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card } from '../../../shared/ui/Card';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
@@ -46,6 +52,10 @@ export function ProjectsSection({
   const [errors, setErrors] = useState<ProjectFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<MessageKey | null>(null);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(edited, creating);
+  useLeaveGuard(entered);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -171,9 +181,11 @@ export function ProjectsSection({
               grow
               variant="outline"
               label={t('mobileFinance.cancel')}
-              onPress={() => setCreating(false)}
+              onPress={() => discard.guard(entered, () => setCreating(false))}
+              testID="project-cancel"
             />
           </View>
+          <DiscardConfirm guard={discard} />
         </Card>
       ) : (
         <Button

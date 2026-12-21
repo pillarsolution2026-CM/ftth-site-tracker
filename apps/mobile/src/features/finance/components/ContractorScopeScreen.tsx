@@ -23,6 +23,7 @@ import {
 import { contractorErrorKey } from '../model/files';
 import { cabinetKey, elementName, isIsoDate } from '../model/finance';
 import { MessageCard } from './ProblemCard';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Mode = 'create' | 'edit' | 'revise';
 
@@ -52,6 +53,8 @@ export function ContractorScopeScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [stored, setStored] = useState<ContractorCertificate | null>(null);
   const [contractorId, setContractorId] = useState<string | null>(null);
   const [contractors, setContractors] = useState<{ id: string; name: string }[]>([]);
@@ -178,7 +181,7 @@ export function ContractorScopeScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         <Text style={{ color: theme.muted }}>

@@ -4,6 +4,7 @@ import type { WorkOrderSummary } from '@ftth/shared';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { pickDate } from '../../../shared/ui/date-field-testing';
+import { LeaveGuardProvider } from '../../../shared/ui/DiscardConfirm';
 import { ApiError } from '../../auth/api/api-client';
 import { XLSX, previewResponse, previewRow } from '../../excel-import/model/import-fixtures';
 import type { WorkOrdersApi } from '../api/work-orders-api';
@@ -273,6 +274,47 @@ describe('the work order on the phone (ADR-075)', () => {
     await fireEvent.press(await screen.findByTestId('wo-item-delete-A-1'));
     await fireEvent.press(screen.getByTestId('wo-item-delete-yes-A-1'));
     await waitFor(() => expect(deleteItem).toHaveBeenCalledWith(PROJECT, WORK_ORDER, LINE_A));
+  });
+
+  it('asks «حذف التعديلات / إلغاء» before «إلغاء» or «رجوع» drops what was typed (owner trial 2026-12-21)', async () => {
+    const onBack = jest.fn();
+    await render(
+      <I18nProvider storage={new InMemoryLocaleStorage()}>
+        <LeaveGuardProvider back={jest.fn()}>
+          <WorkOrderScreen
+            projectId={PROJECT}
+            api={existingApi()}
+            pick={jest.fn()}
+            share={jest.fn()}
+            onBack={onBack}
+          />
+        </LeaveGuardProvider>
+      </I18nProvider>,
+    );
+    // Opened and closed with nothing typed: no question.
+    await fireEvent.press(await screen.findByTestId('wo-item-edit-A-1'));
+    await fireEvent.press(screen.getByTestId('wo-item-cancel-A-1'));
+    expect(screen.queryByTestId('wo-item-qty-A-1')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('wo-item-edit-A-1'));
+    await fireEvent.changeText(screen.getByTestId('wo-item-qty-A-1'), '٢٥');
+    await fireEvent.press(screen.getByTestId('wo-item-cancel-A-1'));
+    expect(screen.getByTestId('discard')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('discard-no'));
+    expect(screen.getByTestId('wo-item-qty-A-1').props.value).toBe('٢٥');
+
+    // The screen's «رجوع» asks too while the quantity is typed.
+    await fireEvent.press(screen.getByText(tr('mobileFinance.back')));
+    expect(onBack).not.toHaveBeenCalled();
+    expect(screen.getByTestId('leave')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('leave-no'));
+    expect(screen.getByTestId('wo-item-qty-A-1').props.value).toBe('٢٥');
+
+    await fireEvent.press(screen.getByTestId('wo-item-cancel-A-1'));
+    await fireEvent.press(screen.getByTestId('discard-yes'));
+    expect(screen.queryByTestId('wo-item-qty-A-1')).toBeNull();
+    await fireEvent.press(screen.getByText(tr('mobileFinance.back')));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('shows the server words when a quantity goes above the contract', async () => {

@@ -27,6 +27,7 @@ import {
 import { ltrText } from '../../../shared/ui/ltr-text';
 import { unitText } from '../../../shared/model/unit-text';
 import { ltr } from '@ftth/i18n';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Problem =
   { kind: 'offline' } | { kind: 'failed' } | { kind: 'conflict'; reason: ExplainedConflict };
@@ -56,6 +57,8 @@ export function ReviewScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [items, setItems] = useState<UpdateListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -124,7 +127,7 @@ export function ReviewScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileReview.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('mobileReview.title')}</Text>
         <Text style={{ color: theme.muted }}>{t('mobileReview.hint')}</Text>

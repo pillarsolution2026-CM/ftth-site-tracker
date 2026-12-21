@@ -22,6 +22,7 @@ import { MessageCard } from './ProblemCard';
 import { useFileShare } from './useFileShare';
 import { ltrText } from '../../../shared/ui/ltr-text';
 import { unitText } from '../../../shared/model/unit-text';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 /**
  * One contractor certificate on the phone (ADR-074 part 2-B): header, totals per section, lines,
@@ -47,6 +48,8 @@ export function ContractorCertificateScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [certificate, setCertificate] = useState<ContractorCertificate | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,7 +99,7 @@ export function ContractorCertificateScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('contractorCertificates.backToList')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         {certificate ? (

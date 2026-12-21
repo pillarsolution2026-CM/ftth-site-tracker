@@ -17,7 +17,13 @@
     "previous": "Previous",
     "pagination": "Pagination",
     "pageOf": "Page {page} of {pages} ({total})",
-    "uploading": "Uploading…"
+    "uploading": "Uploading…",
+    "discard": {
+      "title": "What you entered is not saved",
+      "text": "Discarding the changes clears everything you entered on this page.",
+      "yes": "Discard changes",
+      "no": "Cancel"
+    }
   },
   "auth": {
     "title": "Sign in",
@@ -3198,6 +3204,7 @@
       "cancel": "Cancel",
       "noItems": "No work-order items for this activity.",
       "phase2Items": "All items of the activity are shown: matching items to feature types and separating work from materials comes with Phase 2.",
+      "discardText": "Discarding the changes puts every quantity, material and photo you entered in this update back to zero.",
       "suggestedUnavailable": "No suggested quantity before the Phase 2 rules.",
       "recorded": "Recorded {recorded} of {quantity}",
       "label": "Label",
@@ -4582,7 +4589,8 @@
   "recording": {
     "title": "Record work",
     "intro": "Record the work done on site. It is the same system as the phone: what you save here reaches review in the same way.",
-    "confirmLoss": "The lines and photos you added will be cleared. Continue?",
+    "discardText": "Discarding the changes clears the lines, quantities and photos you entered in this recording.",
+    "discardLines": "Discarding the changes clears the lines and quantities you entered for this activity.",
     "unsupported": "This browser cannot keep a recording safe (it has no local storage for unsent saves, or the page is not secure). Open the site over https in an up-to-date browser.",
     "noPermission": "You cannot record work on this project.",
     "section": {

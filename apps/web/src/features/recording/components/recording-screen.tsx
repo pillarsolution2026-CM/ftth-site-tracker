@@ -5,6 +5,7 @@ import { EXECUTION_LIMITS } from '@ftth/shared';
 import { useMeQuery } from '@/features/auth/api/queries';
 import { useProject } from '@/features/projects/hooks/project-access-context';
 import { Card } from '@/shared/ui/card';
+import { DiscardConfirm } from '@/shared/ui/discard-confirm';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Notice } from '@/shared/ui/notice';
 import { PageHeader } from '@/shared/ui/table';
@@ -48,7 +49,6 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
     projectId,
     services,
     identity,
-    confirmLoss: () => window.confirm(t('recording.confirmLoss')),
     typeName: (type) => t(`featureType.${type}`),
   });
   const { bundle, draft, form } = m;
@@ -124,6 +124,13 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
           onSite={m.selectSite}
           onDrawing={m.selectDrawing}
         />
+        {m.discard.where === 'drawing' ? (
+          <DiscardConfirm
+            guard={m.discard}
+            text={t('recording.discardText')}
+            id="recording-discard"
+          />
+        ) : null}
       </Section>
       <Section id="element" title={t('recording.section.element')}>
         <ElementSection
@@ -139,6 +146,13 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
             {t('recording.element.selected', { name: elementName })}
           </p>
         ) : null}
+        {m.discard.where === 'element' ? (
+          <DiscardConfirm
+            guard={m.discard}
+            text={t('recording.discardText')}
+            id="recording-discard"
+          />
+        ) : null}
       </Section>
       {draft.target ? (
         <>
@@ -146,8 +160,15 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
             <ActivitySection
               workType={draft.workType}
               fixed={planning}
-              onChange={form.chooseWorkType}
+              onChange={m.chooseWorkType}
             />
+            {m.discard.where === 'activity' ? (
+              <DiscardConfirm
+                guard={m.discard}
+                text={t('recording.discardLines')}
+                id="recording-discard"
+              />
+            ) : null}
           </Section>
           {draft.workType ? (
             <Section id="lines" title={t('recording.section.lines')}>

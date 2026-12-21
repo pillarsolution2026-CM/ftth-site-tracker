@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { CertificateOptionsResponse, CertificatePart } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Checkbox, Select, Textarea } from '@/shared/ui/form-controls';
 import { Input } from '@/shared/ui/input';
@@ -57,6 +58,10 @@ function PartSelect({
 }
 
 interface ScopePickerViewProps {
+  /** Something picked or typed since the page opened: «إلغاء» asks first. */
+  changed?: boolean;
+  /** Goes back once the user agreed to drop it. */
+  onLeave?: () => void;
   mode: PickerMode;
   options: CertificateOptionsResponse;
   draft: ScopeDraft;
@@ -79,6 +84,8 @@ interface ScopePickerViewProps {
 
 export function ScopePickerView(props: ScopePickerViewProps) {
   const { t } = useI18n();
+  // Leaving with something picked or typed asks first (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
   const { mode, options, draft, errors } = props;
   const title =
     mode === 'create'
@@ -97,10 +104,20 @@ export function ScopePickerView(props: ScopePickerViewProps) {
     >
       <PageHeader className="mb-0">
         <h1 className="text-xl font-semibold">{title}</h1>
-        <Link href={props.backPath} className={LINK}>
+        <Link
+          href={props.backPath}
+          className={LINK}
+          onClick={(event) => {
+            const { onLeave } = props;
+            if (!props.changed || !onLeave) return;
+            event.preventDefault();
+            discard.guard(true, onLeave);
+          }}
+        >
           {t('common.cancel')}
         </Link>
       </PageHeader>
+      <DiscardConfirm guard={discard} id="picker-discard" />
       <Notice kind="info">{t('certificates.picker.planningNote')}</Notice>
       {props.errorKey ? (
         <Notice kind="warning">
@@ -260,6 +277,8 @@ export function ScopePickerPage({
       draft={state.draft}
       errors={state.errors}
       backPath={backPath}
+      changed={state.changed}
+      onLeave={() => state.leave(backPath)}
       pending={state.pending}
       errorKey={state.errorKey}
       versionChanged={state.versionChanged}

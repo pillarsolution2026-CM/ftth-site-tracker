@@ -135,6 +135,33 @@ export function startPlanningDraft(drawingId: string): UpdateDraft {
   };
 }
 
+const startOf = (target: UpdateTarget): UpdateDraft =>
+  target.kind === 'feature' ? startDraft(target.feature) : startPlanningDraft(target.drawingId);
+
+/**
+ * Whether leaving now would lose something the supervisor entered (owner trial 2026-12-21): a
+ * line, a material, a photo, a label or note of his own, or a picked work date.
+ */
+export function hasEntries(draft: UpdateDraft): boolean {
+  const start = startOf(draft.target);
+  return (
+    draft.work.length > 0 ||
+    Object.values(draft.lineMaterials).some((materials) => materials.length > 0) ||
+    draft.photos.length > 0 ||
+    draft.label !== start.label ||
+    draft.note.trim() !== '' ||
+    (draft.workDate ?? null) !== null
+  );
+}
+
+/**
+ * «حذف التعديلات» on the work step's «رجوع»: everything entered goes back to its start and the
+ * supervisor is on the activity step, the activity still picked.
+ */
+export function discardEntries(draft: UpdateDraft): UpdateDraft {
+  return { ...startOf(draft.target), step: 'activity', workType: draft.workType };
+}
+
 /** The tapped element of the draft; null for a «التخطيط» update. */
 export const featureOf = (draft: Pick<UpdateDraft, 'target'>): OfflineFeature | null =>
   draft.target.kind === 'feature' ? draft.target.feature : null;

@@ -5,6 +5,7 @@ import { GPS_PROPOSAL_REJECT_REASON_MAX, type GpsProposal } from '@ftth/shared';
 import { ltr, type MessageKey } from '@ftth/i18n';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Card } from '@/shared/ui/card';
 import { Textarea } from '@/shared/ui/form-controls';
 import { Ltr } from '@/shared/ui/ltr';
@@ -130,6 +131,8 @@ function ProposalCard({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
+  // A reason typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
   const [enlarged, setEnlarged] = useState(false);
   const busy = busyId === proposal.id;
   const item = `${t(`mapping.placement.itemType.${proposal.featureType}`)} ${proposal.code ?? `#${proposal.handle}`}`;
@@ -238,14 +241,18 @@ function ProposalCard({
               <Button
                 variant="outline"
                 disabled={busy}
-                onClick={() => {
-                  setRejecting(false);
-                  setReasonError(false);
-                }}
+                onClick={() =>
+                  discard.guard(reason.trim() !== '', () => {
+                    setRejecting(false);
+                    setReason('');
+                    setReasonError(false);
+                  })
+                }
               >
                 {t('mapping.proposals.cancel')}
               </Button>
             </div>
+            <DiscardConfirm guard={discard} id={`proposal-discard-${proposal.id}`} />
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">

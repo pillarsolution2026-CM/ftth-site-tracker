@@ -11,6 +11,12 @@ import {
 } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useDiscardGuard,
+  useEditedSince,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { Card, Pill, SectionTitle } from '../../../shared/ui/Card';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -96,6 +102,14 @@ export function WorkOrderDetail({
   const [confirmLine, setConfirmLine] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [selection, setSelection] = useState<LineSelection[]>([]);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discardLine = useDiscardGuard();
+  const discardHeader = useDiscardGuard();
+  const discardAdd = useDiscardGuard();
+  const lineEntered = useEditedSince(editLine?.quantity ?? null, editLine?.id ?? null);
+  const headerEntered = useEditedSince(form, editingHeader);
+  const addEntered = adding && selection.length > 0;
+  useLeaveGuard(lineEntered || headerEntered || addEntered);
 
   const byContractItem = new Map(availability.map((item) => [item.contractItemId, item]));
   const inOrder = workOrder.items.flatMap((item) =>
@@ -222,9 +236,11 @@ export function WorkOrderDetail({
                 grow
                 variant="outline"
                 label={t('mobileFinance.cancel')}
-                onPress={() => setEditLine(null)}
+                onPress={() => discardLine.guard(lineEntered, () => setEditLine(null))}
+                testID={`wo-item-cancel-${item.code}`}
               />
             </View>
+            <DiscardConfirm guard={discardLine} />
           </View>
         ) : confirmLine === item.id ? (
           <View style={styles.list}>
@@ -307,12 +323,16 @@ export function WorkOrderDetail({
                 grow
                 variant="outline"
                 label={t('mobileFinance.cancel')}
-                onPress={() => {
-                  setEditingHeader(false);
-                  setFormErrors({});
-                }}
+                onPress={() =>
+                  discardHeader.guard(headerEntered, () => {
+                    setEditingHeader(false);
+                    setFormErrors({});
+                  })
+                }
+                testID="wo-header-cancel"
               />
             </View>
+            <DiscardConfirm guard={discardHeader} />
           </>
         ) : (
           <>
@@ -415,12 +435,16 @@ export function WorkOrderDetail({
                 grow
                 variant="outline"
                 label={t('mobileFinance.cancel')}
-                onPress={() => {
-                  setAdding(false);
-                  setSelection([]);
-                }}
+                onPress={() =>
+                  discardAdd.guard(addEntered, () => {
+                    setAdding(false);
+                    setSelection([]);
+                  })
+                }
+                testID="wo-add-lines-cancel"
               />
             </View>
+            <DiscardConfirm guard={discardAdd} />
           </View>
         ) : (
           <Button

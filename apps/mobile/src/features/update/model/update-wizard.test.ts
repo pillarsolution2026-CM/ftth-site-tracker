@@ -21,12 +21,14 @@ import {
   contractorOverruns,
   currentDrawingKind,
   dimensionsOf,
+  discardEntries,
   elementOfDraft,
   enteredQuantity,
   featureOf,
   groupBack,
   groupedLinesFor,
   groupView,
+  hasEntries,
   openMain,
   openSub,
   parseDimensions,
@@ -166,6 +168,36 @@ describe('update wizard', () => {
     const draft = stepWork(chooseWorkType(startDraft(box), 'civil'), id(101), SELF, 1);
     expect(chooseWorkType(draft, 'civil')).toBe(draft);
     expect(chooseWorkType(draft, 'installation').work).toEqual([]);
+  });
+
+  it('knows when leaving would lose an entry, and «حذف التعديلات» puts it all back to zero (owner trial 2026-12-21)', () => {
+    const start = startDraft(box);
+    // The label defaults to the element code: not an entry of his own.
+    expect(hasEntries(start)).toBe(false);
+    expect(hasEntries(chooseWorkType(start, 'civil'))).toBe(false);
+    const typed = goNext(stepWork(chooseWorkType(start, 'civil'), id(101), SELF, 3), requirements);
+    expect(hasEntries(typed)).toBe(true);
+    expect(hasEntries({ ...start, photos: [photo] })).toBe(true);
+    expect(hasEntries({ ...start, note: 'x' })).toBe(true);
+    expect(hasEntries({ ...start, label: '1-1 b' })).toBe(true);
+    expect(hasEntries({ ...start, workDate: '2026-10-20' })).toBe(true);
+    const cleared = discardEntries({
+      ...typed,
+      photos: [photo],
+      note: 'x',
+      workDate: '2026-10-20',
+    });
+    expect(cleared).toEqual({ ...start, workType: 'civil' });
+    expect(hasEntries(cleared)).toBe(false);
+    // Picking the same activity again shows nothing of the dropped lines.
+    expect(goNext(chooseWorkType(cleared, 'civil'), requirements).work).toEqual([]);
+    // «التخطيط» starts at the work step; a discard still lands on the activity step.
+    const planning = stepWork(startPlanningDraft(id(9)), id(101), SELF, 1);
+    expect(discardEntries(planning)).toMatchObject({
+      step: 'activity',
+      work: [],
+      workType: 'planning',
+    });
   });
 
   it('steps quantities with buttons and removes a line at zero', () => {

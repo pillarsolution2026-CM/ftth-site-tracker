@@ -6,6 +6,7 @@ import { Icon, type IconName } from './Icon';
 import { useTheme } from './theme';
 import { ltrText } from './ltr-text';
 import { useSafeInsets } from './safe-insets';
+import { useGuardedLeave } from './DiscardConfirm';
 
 /** One place on the path «المشروع ‹ الموقع ‹ الرسمة»; pressing it goes there. */
 export interface Crumb {
@@ -46,6 +47,8 @@ export function ScreenHeader({
   const { t, locale } = useI18n();
   const theme = useTheme();
   const insets = useSafeInsets();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   return (
     <View
       style={[
@@ -60,7 +63,7 @@ export function ScreenHeader({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('mobileUx.back')}
-            onPress={onBack}
+            onPress={() => leave(onBack)}
             style={({ pressed }) => [
               styles.back,
               { backgroundColor: theme.brandSoft, opacity: pressed ? 0.8 : 1 },
@@ -110,7 +113,11 @@ export function ScreenHeader({
               <View key={`${String(index)}-${crumb.label}`} style={styles.crumbRow}>
                 {index > 0 ? <Text style={{ color: theme.muted }}>‹</Text> : null}
                 {crumb.onPress && !last ? (
-                  <Pressable accessibilityRole="link" onPress={crumb.onPress} hitSlop={8}>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => leave(crumb.onPress ?? (() => undefined))}
+                    hitSlop={8}
+                  >
                     {chip}
                   </Pressable>
                 ) : (

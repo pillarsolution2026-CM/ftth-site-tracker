@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { MessageKey } from '@ftth/i18n';
 import { MATERIAL_KINDS, type MaterialChoice, type MaterialSpecKey } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Card } from '@/shared/ui/card';
 import { Checkbox, Select } from '@/shared/ui/form-controls';
 import { Input } from '@/shared/ui/input';
@@ -41,6 +42,9 @@ export function ChoiceEditor({
   const { t } = useI18n();
   const editor = useChoiceEditor(target, onSave);
   const { draft, errors } = editor;
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(draft);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const hasErrors = Boolean(errors.kind ?? errors.main) || Object.keys(errors.specs).length > 0;
@@ -138,10 +142,11 @@ export function ChoiceEditor({
           <Button type="submit" disabled={pending}>
             {pending ? t('common.saving') : t('materials.editor.save')}
           </Button>
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={() => discard.guard(entered, onCancel)}>
             {t('common.cancel')}
           </Button>
         </div>
+        <DiscardConfirm guard={discard} id="choice-discard" />
       </form>
     </Card>
   );

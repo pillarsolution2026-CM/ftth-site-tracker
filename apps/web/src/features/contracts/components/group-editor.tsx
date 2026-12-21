@@ -4,6 +4,7 @@ import { useEffect, useRef, type FormEvent } from 'react';
 import { GROUP_NAME_MAX, type ContractItem } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
@@ -41,6 +42,9 @@ export function GroupEditor({
   onReload,
 }: GroupEditorProps) {
   const { t } = useI18n();
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
   const mainRef = useRef<HTMLDivElement>(null);
   // Focus moves into the dialog when it opens, like the other inline dialogs.
   useEffect(() => {
@@ -124,10 +128,11 @@ export function GroupEditor({
             {t('admin.contracts.groups.reset')}
           </Button>
         ) : null}
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={() => discard.guard(entered, onCancel)}>
           {t('admin.contracts.groups.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="group-discard" />
     </form>
   );
 }

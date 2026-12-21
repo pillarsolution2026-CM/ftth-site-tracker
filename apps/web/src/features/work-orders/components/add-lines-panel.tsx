@@ -2,6 +2,7 @@
 
 import type { ContractItemAvailability } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useAddLines } from '../hooks/use-add-lines';
 import { ContractItemPicker } from './contract-item-picker';
@@ -26,6 +27,9 @@ export function AddLinesPanel({
 }: AddLinesPanelProps) {
   const { t } = useI18n();
   const { picker, submit, saving, error } = useAddLines(projectId, workOrderId, items, onDone);
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = picker.selection.length > 0;
   return (
     <section
       aria-label={t('items.add')}
@@ -54,10 +58,11 @@ export function AddLinesPanel({
         >
           {saving ? t('common.saving') : t('items.picker.addSelected')}
         </Button>
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={() => discard.guard(entered, onDone)}>
           {t('common.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="add-lines-discard" />
     </section>
   );
 }

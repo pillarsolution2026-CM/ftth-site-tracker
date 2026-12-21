@@ -660,4 +660,29 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
     expect(depth).toHaveAttribute('aria-invalid', 'true');
     expect(depth).toHaveAccessibleDescription(/length, width and depth/i);
   });
+
+  it('asks «Discard changes / Cancel» before «Cancel» drops a typed correction (owner trial 2026-12-21)', async () => {
+    const user = userEvent.setup();
+    view([{ ...update, lines: [{ ...pipe, review: returnedState(), canCorrect: true }] }]);
+    const line = within(lineOf(UPDATE, 2));
+    // Nothing typed: «Cancel» closes at once.
+    await user.click(line.getByRole('button', { name: 'Correct the quantity' }));
+    await user.click(line.getByRole('button', { name: 'Cancel' }));
+    expect(line.queryByLabelText('Correct quantity (m)')).not.toBeInTheDocument();
+
+    await user.click(line.getByRole('button', { name: 'Correct the quantity' }));
+    const quantity = line.getByLabelText('Correct quantity (m)');
+    await user.clear(quantity);
+    await user.type(quantity, '7');
+    await user.click(line.getByRole('button', { name: 'Cancel' }));
+    const question = line.getByRole('alertdialog', { name: 'What you entered is not saved' });
+    // «Cancel» in the question keeps what was typed; it has the focus, so Enter drops nothing.
+    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(line.getByLabelText('Correct quantity (m)')).toHaveValue('7');
+    await user.click(line.getByRole('button', { name: 'Cancel' }));
+    await user.click(line.getByRole('button', { name: 'Discard changes' }));
+    expect(line.queryByLabelText('Correct quantity (m)')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

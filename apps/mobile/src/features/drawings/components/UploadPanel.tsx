@@ -4,6 +4,7 @@ import { spacing } from '@ftth/ui-tokens';
 import type { SiteDrawing } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { useTheme } from '../../../shared/ui/theme';
 import {
@@ -54,6 +55,10 @@ export function UploadPanel({
   const [file, setFile] = useState<PickedFile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = file !== null && !busy;
+  useLeaveGuard(entered);
 
   const label = (option: UploadTarget): string => {
     if (option.target === 'new_drawing') {
@@ -149,8 +154,15 @@ export function UploadPanel({
           onPress={() => void send()}
           testID="upload-send"
         />
-        <Button grow variant="outline" label={t('mobileFinance.cancel')} onPress={onCancel} />
+        <Button
+          grow
+          variant="outline"
+          label={t('mobileFinance.cancel')}
+          onPress={() => discard.guard(entered, onCancel)}
+          testID="upload-cancel"
+        />
       </View>
+      <DiscardConfirm guard={discard} />
     </View>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
@@ -89,6 +90,10 @@ export function ImportWizard(props: ImportWizardProps) {
   const [confirmed, setConfirmed] = useState(false);
   const [filter, setFilter] = useState<RowFilter>('all');
   const [shown, setShown] = useState(PAGE);
+  // Something typed is asked about before it is dropped (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = file !== null && !committing;
+  useLeaveGuard(entered);
 
   const contractor = kind === 'contractor';
   const fields = contractor ? CONTRACTOR_IMPORT_FIELDS : STANDARD_IMPORT_FIELDS;
@@ -250,9 +255,11 @@ export function ImportWizard(props: ImportWizardProps) {
           variant="ghost"
           icon="chevronBack"
           label={t('admin.contracts.import.cancel')}
-          onPress={props.onCancel}
+          onPress={() => discard.guard(entered, props.onCancel)}
+          testID="import-cancel"
         />
       </View>
+      <DiscardConfirm guard={discard} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       {before}
 

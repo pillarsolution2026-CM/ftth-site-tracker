@@ -7,6 +7,7 @@ import { minTouchTarget, radius, spacing, typography } from '@ftth/ui-tokens';
 import type { GpsWatch } from '../../../shared/device/location';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { useTheme } from '../../../shared/ui/theme';
 import { distanceToFeature } from '../../cad/model/viewport';
 import { PhotoSourceButtons } from '../../camera/components/PhotoSourceButtons';
@@ -49,6 +50,10 @@ export function ProposePointScreen({ feature, deps, onDone, onCancel }: ProposeP
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // A photo or a note would be lost: «إلغاء» and Android's back ask first (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = photo !== null || note.trim() !== '';
+  useLeaveGuard(entered);
   const latest = useRef<GpsFix | null>(null);
 
   useEffect(() => {
@@ -203,6 +208,7 @@ export function ProposePointScreen({ feature, deps, onDone, onCancel }: ProposeP
         />
       </ScrollView>
       <View style={styles.footer}>
+        <DiscardConfirm guard={discard} />
         <Button
           label={t('field.placement.send')}
           onPress={() => void send()}
@@ -210,7 +216,12 @@ export function ProposePointScreen({ feature, deps, onDone, onCancel }: ProposeP
           busy={busy}
           testID="send-point"
         />
-        <Button variant="secondary" label={t('field.placement.cancel')} onPress={onCancel} />
+        <Button
+          variant="secondary"
+          label={t('field.placement.cancel')}
+          onPress={() => discard.guard(entered, onCancel)}
+          testID="point-cancel"
+        />
       </View>
     </View>
   );

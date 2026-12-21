@@ -3,6 +3,12 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import type { ContractItem } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import {
+  DiscardConfirm,
+  useChanged,
+  useDiscardGuard,
+  useLeaveGuard,
+} from '../../../shared/ui/DiscardConfirm';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { GroupFormErrors, GroupFormValues } from '../model/contracts';
@@ -31,6 +37,11 @@ export function GroupForm({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Anything typed is asked about before «إلغاء» or Android's back drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(values);
+  useLeaveGuard(entered);
+  const cancel = () => discard.guard(entered, onCancel);
   const rule = item.group?.ruleGroup;
   const picks = (names: string[], field: keyof GroupFormValues) =>
     names.length > 0 ? (
@@ -73,6 +84,7 @@ export function GroupForm({
         testID="group-sub"
       />
       {picks(suggestions.subs, 'sub')}
+      <DiscardConfirm guard={discard} />
       <View style={styles.row}>
         <Button
           grow
@@ -96,7 +108,8 @@ export function GroupForm({
           grow
           variant="outline"
           label={t('admin.contracts.groups.cancel')}
-          onPress={onCancel}
+          onPress={cancel}
+          testID="group-cancel"
         />
       </View>
     </View>

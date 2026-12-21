@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Textarea } from '@/shared/ui/form-controls';
 import { useI18n } from '@/shared/i18n/locale-provider';
 
@@ -23,6 +24,9 @@ export function RejectDialog({
   onCancel,
 }: RejectDialogProps) {
   const { t } = useI18n();
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = reason.trim() !== '';
   return (
     <div
       role="alertdialog"
@@ -51,10 +55,15 @@ export function RejectDialog({
             ? t('asbuiltReview.actions.rejecting')
             : t('asbuiltReview.rejectDialog.confirm')}
         </Button>
-        <Button variant="outline" onClick={onCancel} disabled={rejecting}>
+        <Button
+          variant="outline"
+          onClick={() => discard.guard(entered, onCancel)}
+          disabled={rejecting}
+        >
           {t('asbuiltReview.actions.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="asbuilt-reject-discard" />
     </div>
   );
 }

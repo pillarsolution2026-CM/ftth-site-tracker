@@ -18,6 +18,7 @@ import { ProblemCard } from './ProblemCard';
 import { ContractorCertificateList } from './ContractorCertificateList';
 import { TakeoffView } from './TakeoffView';
 import { ltrText } from '../../../shared/ui/ltr-text';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 /**
  * «المستخلصات والحصر» on the phone (ADR-074 part 2): the client and contractor certificates of one
@@ -45,6 +46,8 @@ export function FinanceScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [tab, setTab] = useState<'certificates' | 'contractors' | 'takeoff'>('certificates');
   const [items, setItems] = useState<CertificateSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +76,7 @@ export function FinanceScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{t('mobileFinance.title')}</Text>
         <Text style={{ color: theme.muted }}>{t('mobileFinance.hint')}</Text>

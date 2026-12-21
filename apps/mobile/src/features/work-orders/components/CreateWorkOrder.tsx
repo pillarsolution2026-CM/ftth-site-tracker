@@ -5,6 +5,7 @@ import { ltr } from '@ftth/i18n';
 import type { ContractItemAvailability } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { useChanged, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { Card } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { pickFile } from '../../../shared/device/pick-file';
@@ -58,6 +59,8 @@ export function CreateWorkOrder({
   const [selection, setSelection] = useState<LineSelection[]>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<WorkOrderProblem | null>(null);
+  // Leaving the screen with a header or lines typed asks first (owner trial 2026-12-21).
+  useLeaveGuard(useChanged({ header, selection }) && !saving);
 
   const changeHeader = (values: HeaderFormValues) => {
     setHeader(values);

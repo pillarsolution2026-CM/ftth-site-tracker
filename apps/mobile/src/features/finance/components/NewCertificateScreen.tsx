@@ -27,6 +27,7 @@ import {
   type ScopeDraft,
 } from '../model/finance';
 import { ProblemCard } from './ProblemCard';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Mode = 'create' | 'edit' | 'revise';
 
@@ -53,6 +54,8 @@ export function NewCertificateScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [stored, setStored] = useState<Certificate | null>(null);
   const [options, setOptions] = useState<CertificateOptionsResponse | null>(null);
   const [draft, setDraft] = useState<ScopeDraft>(EMPTY_SCOPE_DRAFT);
@@ -160,7 +163,7 @@ export function NewCertificateScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('mobileFinance.back')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         <Text style={{ color: theme.muted }}>{t('certificates.picker.planningNote')}</Text>

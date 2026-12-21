@@ -31,6 +31,7 @@ import { CertificateFiles } from './CertificateFiles';
 import { ProblemCard } from './ProblemCard';
 import { ltrText } from '../../../shared/ui/ltr-text';
 import { unitText } from '../../../shared/model/unit-text';
+import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 /**
  * One client certificate on the phone (ADR-074 part 2): its totals, lines, checks and history; a
@@ -61,6 +62,8 @@ export function CertificateScreen({
 }) {
   const { t } = useI18n();
   const theme = useTheme();
+  // Leaving with a form half typed asks first (owner trial 2026-12-21).
+  const leave = useGuardedLeave();
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [problem, setProblem] = useState<FinanceProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,7 +115,7 @@ export function CertificateScreen({
           variant="ghost"
           icon="chevronBack"
           label={t('certificates.backToList')}
-          onPress={onBack}
+          onPress={() => leave(onBack)}
         />
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         {certificate ? (

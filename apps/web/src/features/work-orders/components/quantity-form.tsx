@@ -2,6 +2,7 @@
 
 import type { ContractItemAvailability, WorkOrderItem } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useChanged, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
@@ -41,6 +42,9 @@ export function QuantityForm({
 }: QuantityFormProps) {
   const { t, locale } = useI18n();
   const form = useQuantityForm(projectId, workOrderId, item, availability, onDone);
+  // Something typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useChanged(form.value);
 
   return (
     <form
@@ -86,10 +90,11 @@ export function QuantityForm({
         <Button type="submit" disabled={form.pending}>
           {form.pending ? t('common.saving') : t('common.save')}
         </Button>
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={() => discard.guard(entered, onDone)}>
           {t('common.cancel')}
         </Button>
       </div>
+      <DiscardConfirm guard={discard} id="quantity-discard" />
     </form>
   );
 }

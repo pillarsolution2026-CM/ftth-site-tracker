@@ -2,6 +2,7 @@
 
 import type { LineReviewState, UpdateListItem, UpdateListLine } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard, useEditedSince } from '@/shared/ui/discard-confirm';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/form-controls';
 import { Ltr } from '@/shared/ui/ltr';
@@ -143,6 +144,9 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
   const dimensionError = (text: string) =>
     wrong(text) ? t('updatesList.review.correct.invalidDimensions') : undefined;
   const formError = actions.error && !FIELD_MESSAGES.has(actions.error.key) ? actions.error : null;
+  // A reason or a correction typed is asked about before «إلغاء» drops it (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
+  const entered = useEditedSince(mode === 'correct' ? actions.form : actions.reason, mode);
 
   return (
     <div className="flex flex-col gap-2" data-line-actions={key}>
@@ -212,10 +216,11 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
             <Button type="submit" disabled={review.busy}>
               {t(DECISION_LABEL[mode])}
             </Button>
-            <Button variant="outline" onClick={actions.close}>
+            <Button variant="outline" onClick={() => discard.guard(entered, actions.close)}>
               {t('common.cancel')}
             </Button>
           </div>
+          <DiscardConfirm guard={discard} id={`discard-${key}`} />
         </form>
       ) : null}
       {mode === 'correct' ? (
@@ -298,10 +303,11 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
             <Button type="submit" disabled={review.busy}>
               {t('updatesList.review.correct.send')}
             </Button>
-            <Button variant="outline" onClick={actions.close}>
+            <Button variant="outline" onClick={() => discard.guard(entered, actions.close)}>
               {t('common.cancel')}
             </Button>
           </div>
+          <DiscardConfirm guard={discard} id={`discard-${key}`} />
         </form>
       ) : null}
       {formError ? <Notice kind="error">{renderMessage(t, formError)}</Notice> : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/shared/ui/button';
+import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Input } from '@/shared/ui/input';
 import { Ltr } from '@/shared/ui/ltr';
@@ -22,6 +23,8 @@ export function SitesPanel({
 }) {
   const { t } = useI18n();
   const s = useSitesEditor(projectId, workOrderId, version);
+  // Sites typed are asked about before «إلغاء» drops them (owner trial 2026-12-21).
+  const discard = useDiscardGuard();
 
   return (
     <section aria-labelledby="sites-title" className="mt-8">
@@ -121,10 +124,11 @@ export function SitesPanel({
             <Button disabled={s.saving || !s.changed} onClick={() => void s.save()}>
               {s.saving ? t('common.saving') : t('common.save')}
             </Button>
-            <Button variant="outline" onClick={s.cancel}>
+            <Button variant="outline" onClick={() => discard.guard(s.changed, s.cancel)}>
               {t('common.cancel')}
             </Button>
           </div>
+          <DiscardConfirm guard={discard} id="sites-discard" />
         </div>
       )}
     </section>

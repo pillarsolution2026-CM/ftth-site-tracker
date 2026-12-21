@@ -156,6 +156,24 @@ describe('ScopePicker', () => {
     );
   });
 
+  it('leaves at once when nothing was changed, and asks first when something was (owner trial 2026-12-21)', async () => {
+    const user = userEvent.setup();
+    renderPicker(CERT_ID);
+    // The draft's own picks loaded: nothing changed yet, the link just goes back.
+    await waitFor(() => expect(screen.getByLabelText('Site one')).toBeChecked());
+    const cancel = screen.getByRole('link', { name: 'Cancel' });
+    expect(cancel).toHaveAttribute('href', `${BASE}/${CERT_ID}`);
+    await user.selectOptions(screen.getByLabelText('1-5'), 'both');
+    await user.click(cancel);
+    const question = screen.getByRole('alertdialog', { name: 'What you entered is not saved' });
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('1-5')).toHaveValue('both');
+    expect(push).not.toHaveBeenCalled();
+    await user.click(cancel);
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(push).toHaveBeenCalledWith(`${BASE}/${CERT_ID}`);
+  });
+
   it('refuses a user without certificates:write', async () => {
     renderPicker(null, { access: QC_ACCESS });
     expect(await screen.findByRole('alert')).toBeInTheDocument();

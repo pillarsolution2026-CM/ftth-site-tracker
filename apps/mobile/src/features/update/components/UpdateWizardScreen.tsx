@@ -20,6 +20,7 @@ import { isZeroQuantity } from '../../../shared/model/quantity';
 import { DateField } from '../../../shared/ui/DateField';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/ui/DiscardConfirm';
 import { IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
@@ -37,6 +38,7 @@ import {
   contractorOverruns,
   currentDrawingKind,
   dimensionsOf,
+  discardEntries,
   elementOfDraft,
   enteredQuantity,
   featureOf,
@@ -45,6 +47,7 @@ import {
   groupBack,
   groupedLinesFor,
   groupView,
+  hasEntries,
   hasCabinetOf,
   itemsForActivity,
   lineMaterialsBlocked,
@@ -135,6 +138,11 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     [bundle, entries],
   );
   const unsyncedByItem = unsynced.byItem;
+  // Owner trial 2026-12-21: «رجوع» from the lines, «إلغاء» and Android's back ask before what
+  // was typed is dropped; «رجوع» from the later steps leads back to the lines and loses nothing.
+  const discard = useDiscardGuard();
+  const entered = hasEntries(draft);
+  useLeaveGuard(entered);
 
   if (!bundle || !bundle.revision) return null;
   const warnings = computeWarnings(draft, {
@@ -144,6 +152,11 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     unsyncedByItem,
   });
   const stepIndex = UPDATE_STEPS.indexOf(draft.step);
+  const back = () => {
+    if (stepIndex === 0) discard.guard(entered, onCancel);
+    else if (draft.step === 'work') discard.guard(entered, () => setDraft(discardEntries));
+    else setDraft(goBack);
+  };
   // ADR-057: today in Cairo; the work date is today or earlier.
   const today = workDayOf(deps.now());
   const workDate = workDateOf(draft, today);
@@ -474,6 +487,14 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         ))}
       </ScrollView>
 
+      {discard.asking ? (
+        <View style={styles.discard}>
+          <DiscardConfirm
+            guard={discard}
+            text={draft.step === 'work' ? t('field.update.discardText') : undefined}
+          />
+        </View>
+      ) : null}
       <View
         style={[
           styles.footer,
@@ -485,7 +506,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           variant="outline"
           grow
           label={stepIndex === 0 ? t('field.update.cancel') : t('field.update.back')}
-          onPress={() => (stepIndex === 0 ? onCancel() : setDraft(goBack))}
+          onPress={back}
           testID="wizard-back"
         />
         {draft.step === 'review' ? (
@@ -1111,6 +1132,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm + 2,
   },
   problemText: { flex: 1, fontWeight: '700' },
+  discard: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',

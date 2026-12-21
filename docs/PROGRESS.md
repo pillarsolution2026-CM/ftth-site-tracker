@@ -944,4 +944,15 @@ Added because staging had no way to create a project, a user or an assignment. I
   - web «الشغل المسجّل», a returned line's correction: a wrong quantity or dimension is said on its box as it is typed (an empty one once a send was tried), not under the buttons;
   - already at the field: the web «سجّل شغل» rows, the phone material fields and the other phone and web forms (their own field errors).
 - **Tests:** `field-flow.test.tsx` (4 new or extended), `update-list.spec.tsx` (2 new, 1 changed); each failed on the old code.
+
+### iPhone trial round 2: ask before typed entries are dropped (owner, 2026-12-21)
+- **Owner on the iPhone:** in «سجّل شغل» the footer «رجوع» went back to «النشاط», and picking the same activity again showed everything he had typed, even wrong values. He wants a question «حذف التعديلات» / «إلغاء» before typed entries go; «حذف التعديلات» puts everything back to zero. The same everywhere in the program.
+- **Done (one wording on web, Android and the iPhone web app):** the question «لم يُحفظ ما أدخلته» with «حذف التعديلات» and «إلغاء» («إلغاء» keeps everything as typed). Nothing typed: the action runs at once, no question.
+  - phone recording: «رجوع» from «بنود الأعمال» asks, and «حذف التعديلات» clears every quantity, material, photo, date and note of the recording; «رجوع» from the first step and Android's back button ask too;
+  - phone screens: their «رجوع», a step of their path and Android's back ask while a form on them has something typed (one shared guard under the app's routes);
+  - phone forms with «إلغاء»: «تصحيح الكمية», «اقترح نقطة», contract header, BOQ line and group, users, contractors, contractor accounts, projects, work order header / line quantity / added lines / sites, the new work order, a contractor line's quantity and price, drawing upload, Excel import;
+  - web «سجّل شغل»: another site, drawing or element, and now another activity with lines typed, ask inside that part of the page (no more browser box);
+  - web forms with «إلغاء»: returned-line correction and decision reason, contract header / line / group, client approval, certificate and contractor-certificate scope pages, contractor line quantity and price, materials choice, work order header / line quantity / added lines / sites, contract Excel import, a rejected As-Built reason, a rejected GPS proposal reason.
+  - Delete confirmations already asked; they are unchanged.
+- **Tests:** phone `DiscardConfirm.test.tsx` (4), `update-wizard.test.ts` (1), `field-flow.test.tsx` (2 new, 1 changed), `WorkOrderScreens.test.tsx` (1); web `recording-screen.spec.tsx` (1 new, 1 changed), `update-list.spec.tsx` (1), `scope-picker.spec.tsx` (1). Each fails on the old code.
 - **Not checked:** on a real phone against staging. Android needs the teammate's EAS update after merge.
