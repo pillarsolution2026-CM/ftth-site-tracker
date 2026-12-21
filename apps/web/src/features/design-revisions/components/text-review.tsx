@@ -41,7 +41,7 @@ function ReassignPanel({ state }: { state: TextReviewState }) {
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-3 rounded-md border-2 border-(--color-brand) p-3"
+      className="flex flex-col gap-3 rounded-md border-2 border-(--color-link) p-3"
     >
       <h3 className="font-semibold">{title}</h3>
       <form

@@ -68,7 +68,7 @@ export function GroupEditor({
       onKeyDown={(event) => {
         if (event.key === 'Escape') onCancel();
       }}
-      className="mb-4 flex flex-col gap-4 rounded-lg border-2 border-(--color-brand) p-4"
+      className="mb-4 flex flex-col gap-4 rounded-lg border-2 border-(--color-link) p-4"
     >
       <h3 id="group-editor-title" className="text-lg font-semibold">
         {title}

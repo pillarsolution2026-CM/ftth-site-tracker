@@ -314,14 +314,14 @@ export function WorkOrderDetail({
         </h1>
         <Link
           href={listPath}
-          className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+          className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
         >
           {t('workOrders.backToList')}
         </Link>
         {state.canTakeoff ? (
           <Link
             href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/takeoff`}
-            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+            className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           >
             {t('takeoff.open')}
           </Link>
@@ -329,7 +329,7 @@ export function WorkOrderDetail({
         {state.canTakeoff ? (
           <Link
             href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/certificates`}
-            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+            className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           >
             {t('certificates.open')}
           </Link>
@@ -337,7 +337,7 @@ export function WorkOrderDetail({
         {state.canTakeoff ? (
           <Link
             href={`/${locale}/projects/${projectId}/work-orders/${workOrderId}/contractor-certificates`}
-            className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+            className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           >
             {t('contractorCertificates.open')}
           </Link>

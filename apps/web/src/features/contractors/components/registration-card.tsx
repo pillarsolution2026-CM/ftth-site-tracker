@@ -20,7 +20,7 @@ import type { LineActionsModel } from '../hooks/use-line-actions';
 import { latestPrice, registrationTotal, translateMsg } from '../model/contractor-errors';
 
 const UPLOAD_LINK =
-  'inline-flex min-h-11 items-center rounded-md border border-(--color-brand) px-4 font-semibold text-(--color-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center rounded-md border border-(--color-link) px-4 font-semibold text-(--color-link) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 /** «Split: 3 scopes · price left 0.00» / «Given whole · price left …» for one work-order line. */
 function AvailabilitySummary({

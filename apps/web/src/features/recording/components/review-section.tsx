@@ -43,7 +43,7 @@ function Result({ result, updatesHref }: { result: SubmitResult; updatesHref: st
       return (
         <Notice kind="success">
           <span data-result="sent">{t('recording.result.sent')}</span>{' '}
-          <Link href={updatesHref} className="text-(--color-brand) underline">
+          <Link href={updatesHref} className="text-(--color-link) underline">
             {t('recording.result.viewUpdates')}
           </Link>
         </Notice>

@@ -56,7 +56,7 @@ export function MappingStep({
             className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
               state === 'done'
                 ? 'bg-(--status-approved) text-white'
-                : 'border-2 border-(--color-brand) text-(--color-brand)'
+                : 'border-2 border-(--color-link) text-(--color-link)'
             }`}
           >
             {state === 'done' ? '✓' : number}
@@ -81,7 +81,7 @@ export function MappingStep({
             type="button"
             aria-expanded={open}
             aria-controls={`${id}-body`}
-            className="inline-flex min-h-11 items-center gap-1 text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+            className="inline-flex min-h-11 items-center gap-1 text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
             onClick={() => setOpen(!open)}
           >
             <span aria-hidden="true">{open ? '▾' : '▸'}</span>

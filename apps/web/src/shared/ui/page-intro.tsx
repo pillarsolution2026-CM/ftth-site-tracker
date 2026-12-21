@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import type { HTMLAttributes, ReactNode } from 'react';
 
-/** A surface that follows the colour scheme (Card stays light everywhere for older screens). */
+/** A raised surface that follows the colour scheme (the same look as Card). */
 export const PANEL =
-  'rounded-xl border border-(--color-border) bg-(--color-surface) text-(--color-text) shadow-sm dark:border-white/15 dark:bg-(--color-surfaceDark) dark:text-(--color-textDark)';
+  'rounded-xl border border-(--color-border) bg-(--color-surface) text-(--color-text) shadow-(--shadow-card)';
 
 /** Link colour with enough contrast on both schemes. */
-export const LINK_TEXT = 'text-(--color-brand) dark:text-sky-300';
+export const LINK_TEXT = 'text-(--color-link)';
 
 export const FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -37,7 +37,7 @@ export function PageIntro({
 }) {
   return (
     <header
-      className={`${PANEL} mb-5 overflow-hidden bg-linear-to-l from-(--color-brand)/10 via-transparent to-transparent p-4 sm:p-6 rtl:bg-linear-to-r`}
+      className={`${PANEL} mb-5 overflow-hidden border-t-[3px] border-t-(--color-accent) bg-linear-to-l from-(--color-brand)/10 via-transparent to-transparent p-4 sm:p-6 rtl:bg-linear-to-r`}
     >
       {back ? (
         <Link
@@ -58,8 +58,8 @@ export function PageIntro({
           {icon}
         </span>
         <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-          <h1 className="text-2xl leading-tight font-bold">{title}</h1>
-          <p className="text-base opacity-80">{lead}</p>
+          <h1 className="text-2xl leading-tight font-bold sm:text-[1.65rem]">{title}</h1>
+          <p className="text-base text-(--color-textMuted)">{lead}</p>
           {meta ? <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div> : null}
         </div>
         {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
@@ -91,7 +91,7 @@ export function EmptyState({
         {icon}
       </span>
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="max-w-prose opacity-80">{text}</p>
+      <p className="max-w-prose text-(--color-textMuted)">{text}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );

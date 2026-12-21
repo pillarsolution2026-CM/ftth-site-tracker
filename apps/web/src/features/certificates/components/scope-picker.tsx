@@ -23,7 +23,7 @@ import {
 } from '../model/certificate-model';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 const PARTS: CertificatePart[] = ['civil', 'installation', 'both'];
 
 function PartSelect({

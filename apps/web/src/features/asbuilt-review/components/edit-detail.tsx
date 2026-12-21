@@ -22,7 +22,7 @@ import { RejectDialog } from './reject-dialog';
 export type EditReviewState = ReturnType<typeof useEditReview>;
 
 const LINK_CLASS =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (

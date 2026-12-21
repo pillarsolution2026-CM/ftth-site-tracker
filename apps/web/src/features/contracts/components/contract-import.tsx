@@ -34,7 +34,7 @@ function ContractImportWizard({ contract }: { contract: ContractDetail }) {
           event.preventDefault();
           discard.guard(true, () => router.push(back));
         }}
-        className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+        className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
       >
         {t('admin.contracts.import.cancel')}
       </Link>

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Select } from '@/shared/ui/form-controls';
 import { Notice } from '@/shared/ui/notice';
+import { navItemClass } from '@/shared/ui/nav-item';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { ProjectAccessProvider } from '../hooks/project-access-context';
 import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
@@ -49,7 +50,7 @@ export function ProjectShellView({
   return (
     <div className="flex w-full flex-col gap-4 md:flex-row md:items-start">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
-      <aside className="flex shrink-0 flex-col gap-3 rounded-lg border border-(--color-border) p-3 md:sticky md:top-4 md:w-60">
+      <aside className="flex shrink-0 flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card) md:sticky md:top-4 md:w-64">
         {projects.length > 0 ? (
           <Select
             id="project-switcher"
@@ -65,7 +66,7 @@ export function ProjectShellView({
             ))}
           </Select>
         ) : projectName ? (
-          <p className="font-semibold">{projectName}</p>
+          <p className="px-1 text-lg font-bold">{projectName}</p>
         ) : null}
         <nav aria-label={t('nav.menu')}>
           <ul className="m-0 flex list-none flex-row flex-wrap gap-1 p-0 md:flex-col">
@@ -74,13 +75,7 @@ export function ProjectShellView({
                 <Link
                   href={item.href}
                   aria-current={item.active ? 'page' : undefined}
-                  className={
-                    'flex min-h-11 items-center rounded-md px-3 ' +
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) ' +
-                    (item.active
-                      ? 'bg-(--color-brand) font-semibold text-(--color-brandContrast)'
-                      : 'text-(--color-brand) underline')
-                  }
+                  className={navItemClass(item.active)}
                 >
                   {item.label}
                 </Link>

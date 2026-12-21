@@ -51,7 +51,7 @@ export function MappingStepper({
                     item.state === 'done'
                       ? 'bg-(--status-approved) text-white'
                       : item.state === 'todo'
-                        ? 'bg-(--status-inProgress) text-(--color-text)'
+                        ? 'bg-(--status-inProgress) text-[#1b2430]'
                         : 'border-2 border-(--color-border)'
                   }`}
                 >

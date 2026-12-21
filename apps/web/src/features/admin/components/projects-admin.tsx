@@ -15,7 +15,7 @@ import type { ProjectField, ProjectFormValues } from '../model/admin-forms';
 import { ProjectFields } from './project-fields';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 export interface ProjectsAdminViewProps {
   loading: boolean;

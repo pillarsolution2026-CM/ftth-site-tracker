@@ -52,7 +52,7 @@ export function OutliersWarning({
       role="alertdialog"
       aria-modal="false"
       aria-labelledby="outliers-title"
-      className="mb-6 flex flex-col gap-4 rounded-md border-2 border-(--color-brand) p-4"
+      className="mb-6 flex flex-col gap-4 rounded-md border-2 border-(--color-link) p-4"
     >
       <h2 id="outliers-title" ref={title} tabIndex={-1} className="text-lg font-semibold">
         {t('mapping.outliers.title')}

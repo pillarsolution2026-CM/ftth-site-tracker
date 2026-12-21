@@ -226,7 +226,7 @@ export function CadFileDetailScreen({
           {file.supersededById ? (
             <Link
               href={`${listPath}/${file.supersededById}`}
-              className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+              className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
             >
               {t('cad.openNewer')}
             </Link>
@@ -256,7 +256,7 @@ export function CadFileDetailScreen({
                 'min-h-11 rounded-md border px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) ' +
                 (state.tab === tab
                   ? 'border-transparent bg-(--color-brand) text-(--color-brandContrast)'
-                  : 'border-(--color-border) text-(--color-brand)')
+                  : 'border-(--color-border) text-(--color-link)')
               }
             >
               {t(`cad.tabs.${tab}`)}

@@ -24,7 +24,7 @@ interface HomeViewProps {
 }
 
 const LINK =
-  'flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 /** One row per project; an admin sees every project, with their own roles where they have any. */
 function projectRows(me: MeResponse, allProjects: Project[] | null) {
@@ -69,13 +69,13 @@ export function HomeView({
     <Card className="w-full max-w-2xl">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('auth.welcome', { name: me.displayName })}</h1>
+        <h1 className="text-2xl font-bold">{t('auth.welcome', { name: me.displayName })}</h1>
         <Button variant="outline" onClick={onLogout} disabled={loggingOut}>
           {t('common.logout')}
         </Button>
       </div>
 
-      <h2 className="mt-6 mb-2 text-lg font-semibold">
+      <h2 className="mt-6 mb-3 text-lg font-semibold">
         {me.isAdmin ? t('admin.allProjects') : t('home.projects')}
       </h2>
       {me.isAdmin ? (
@@ -91,17 +91,38 @@ export function HomeView({
       ) : rows.length === 0 ? (
         <p>{me.isAdmin ? t('admin.noProjects') : t('home.noProjects')}</p>
       ) : (
-        <ul className="divide-y divide-(--color-border)">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {rows.map((project) => (
-            <li key={project.id} className="flex min-h-11 items-center justify-between gap-4 py-2">
-              <Link href={`/${locale}/projects/${project.id}`} className={LINK}>
+            <li
+              key={project.id}
+              className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-(--color-border) bg-(--color-surfaceMuted)/50 px-3 py-2 transition-colors hover:border-(--color-link) motion-reduce:transition-none"
+            >
+              <Link
+                href={`/${locale}/projects/${project.id}`}
+                className={`${LINK} gap-2 font-semibold no-underline hover:underline`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                >
+                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
                 {project.name}
               </Link>
               <span className="flex flex-wrap gap-1">
                 {project.roles.map((role) => (
                   <span
                     key={role}
-                    className="rounded-md border border-(--color-border) px-2 py-1 text-sm"
+                    className="rounded-full bg-(--color-brand)/10 px-2.5 py-0.5 text-sm font-medium text-(--color-link)"
                   >
                     {t(`roles.${role}`)}
                   </span>

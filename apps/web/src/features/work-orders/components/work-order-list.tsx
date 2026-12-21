@@ -51,7 +51,7 @@ export function WorkOrderListView({
             </Link>
             <Link
               href={`${basePath}/import`}
-              className={`${LINK} border-(--color-brand) text-(--color-brand)`}
+              className={`${LINK} border-(--color-link) text-(--color-link)`}
             >
               {t('workOrders.importExcel')}
             </Link>
@@ -86,7 +86,7 @@ export function WorkOrderListView({
                 <Td>
                   <Link
                     href={`${basePath}/${workOrder.id}`}
-                    className="inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+                    className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
                   >
                     <Ltr>{workOrder.number}</Ltr>
                   </Link>

@@ -6,7 +6,8 @@ import type {
 } from 'react';
 
 const CONTROL =
-  'min-h-11 rounded-md border border-(--color-border) bg-transparent px-3 text-base ' +
+  'min-h-11 rounded-lg border border-(--color-border) bg-(--color-surface) px-3 text-base text-(--color-text) ' +
+  'hover:border-(--color-textMuted) ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 interface FieldShellProps {
@@ -20,12 +21,12 @@ interface FieldShellProps {
 function FieldShell({ id, label, error, hint, children }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {children}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-sm opacity-80">
+        <p id={`${id}-hint`} className="text-sm text-(--color-textMuted)">
           {hint}
         </p>
       ) : null}

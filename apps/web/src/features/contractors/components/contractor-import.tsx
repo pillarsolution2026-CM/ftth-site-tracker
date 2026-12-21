@@ -17,7 +17,7 @@ import { translateMsg } from '../model/contractor-errors';
 import { validateNewTarget, type NewTargetValues } from '../model/contractor-forms';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 function Wizard({
   projectId,

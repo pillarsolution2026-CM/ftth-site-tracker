@@ -207,7 +207,7 @@ export function ProblemsSection({
                 aria-controls={cardId}
                 onClick={() => choose(entry, true)}
                 className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-start focus-visible:outline-2 focus-visible:outline-(--color-focus) ${
-                  open ? 'border-(--color-brand) bg-(--color-brand)/5' : 'border-(--color-border)'
+                  open ? 'border-(--color-link) bg-(--color-brand)/5' : 'border-(--color-border)'
                 }`}
               >
                 <span

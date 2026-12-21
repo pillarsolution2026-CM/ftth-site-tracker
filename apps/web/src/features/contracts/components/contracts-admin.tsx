@@ -13,7 +13,7 @@ import { ContractFields } from './contract-fields';
 import { ContractStatusBadge } from './contract-status-badge';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-brand) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 /** Presentational: every contract, and the form that creates one. */
 export function ContractsAdminView({ model }: { model: ContractsAdminModel }) {
