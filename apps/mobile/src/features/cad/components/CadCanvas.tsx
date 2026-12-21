@@ -2,6 +2,7 @@ import { memo } from 'react';
 import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeatureType, OfflineFeature } from '@ftth/shared';
 import { cadPalette, type CadMode } from '@ftth/ui-tokens';
+import { labelCandidates, LABEL_OFFSET_X, LABEL_OFFSET_Y, placeLabels } from '../model/site-map';
 import { toScreen, visibleFeatures, type Viewport } from '../model/viewport';
 
 interface CadCanvasProps {
@@ -33,6 +34,11 @@ export const CadCanvas = memo(function CadCanvas({
 }: CadCanvasProps) {
   const palette = cadPalette[mode];
   const shown = visibleFeatures(features, viewport, visible);
+  // Codes that would pile on each other (a whole drawing at once) are left out; the selected one
+  // always shows.
+  const labelled = overDrawing
+    ? null
+    : placeLabels(labelCandidates(shown, viewport), viewport.widthPx, viewport.heightPx, selectedId);
   return (
     <Svg width={viewport.widthPx} height={viewport.heightPx} testID="cad-canvas">
       {overDrawing ? null : (
@@ -73,11 +79,11 @@ export const CadCanvas = memo(function CadCanvas({
             strokeWidth={overDrawing && !selected ? 1.5 : 2.5}
             fill={updatedIds.has(feature.id) ? color : 'none'}
           />,
-          feature.code && !overDrawing ? (
+          feature.code && labelled?.has(feature.id) ? (
             <SvgText
               key={`${feature.id}-code`}
-              x={sx + POINT_RADIUS + 4}
-              y={sy - POINT_RADIUS}
+              x={sx + LABEL_OFFSET_X}
+              y={sy + LABEL_OFFSET_Y}
               fill={palette.text}
               fontSize={13}
             >

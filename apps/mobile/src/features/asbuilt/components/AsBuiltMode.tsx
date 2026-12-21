@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -33,6 +33,8 @@ interface Props {
   onExit: () => void;
   /** The drawing itself, drawn under the edits (owner 2026-12-20); null without it. */
   underlay?: (viewport: Viewport) => ReactNode;
+  /** The drawing area, so the screen can measure where it sits in the window (touches). */
+  canvasRef?: RefObject<ComponentRef<typeof View> | null>;
 }
 
 /** Glyph per tool: the toolbar never relies on colour alone. */
@@ -55,6 +57,7 @@ export function AsBuiltMode({
   visible,
   onExit,
   underlay,
+  canvasRef,
 }: Props) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -112,7 +115,13 @@ export function AsBuiltMode({
           })}
         </ScrollView>
       </View>
-      <View style={styles.canvas} onLayout={onLayout} testID="cad-area" {...touch}>
+      <View
+        ref={canvasRef}
+        style={styles.canvas}
+        onLayout={onLayout}
+        testID="cad-area"
+        {...touch}
+      >
         {viewport && underlay ? underlay(viewport) : null}
         {viewport && model ? (
           <AsBuiltCanvas

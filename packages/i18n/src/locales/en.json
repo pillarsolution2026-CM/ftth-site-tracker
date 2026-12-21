@@ -3160,14 +3160,18 @@
       "fit": "Show all",
       "coordinates": "E {e}   N {n}",
       "tapToSelect": "Tap any element on the drawing to select it",
-      "update": "Update",
+      "update": "Record work",
       "designLength": "Design length {length} m",
       "updatesOnFeature": "{count} updates on this feature",
-      "sendPoint": "Send my point"
+      "sendPoint": "Send my point",
+      "search": "Search",
+      "syncPanel": "Sync",
+      "refreshData": "Refresh the data",
+      "closePanel": "Close",
+      "collapseCard": "Make the card smaller",
+      "expandCard": "Make the card bigger"
     },
     "cadView": {
-      "fullScreen": "Full screen",
-      "closeFullScreen": "Close",
       "drawing": "Drawing",
       "loading": "Loading the drawing…",
       "notReady": "The drawing view is not ready on the server yet; only the elements are shown.",
