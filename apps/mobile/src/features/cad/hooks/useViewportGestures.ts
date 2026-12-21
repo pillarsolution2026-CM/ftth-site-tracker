@@ -5,8 +5,6 @@ import { isTap, pan, zoomAt, type Viewport } from '../model/viewport';
 interface Touch {
   pageX: number;
   pageY: number;
-  locationX?: number;
-  locationY?: number;
 }
 
 interface GestureState {
@@ -49,6 +47,7 @@ export interface ViewportGestureOptions {
 export function useViewportGestures(
   viewport: Viewport | null,
   onChange: (next: Viewport) => void,
+  /** Where the drawing area sits in the window (`measureInWindow`), so page touches map to it. */
   origin: { x: number; y: number },
   { onTap, onLive }: ViewportGestureOptions = {},
 ): PanResponderInstance {
@@ -116,10 +115,13 @@ export function useViewportGestures(
         state.current = {
           last: touch ?? null,
           pinch: null,
+          // Page position minus where the drawing sits in the window (measured by the screen):
+          // `locationX` is relative to whatever was touched (a path, the picture inside the
+          // moving view), so it is not used.
           tapAt: touch
             ? {
-                x: touch.locationX ?? touch.pageX - o.x,
-                y: touch.locationY ?? touch.pageY - o.y,
+                x: touch.pageX - o.x,
+                y: touch.pageY - o.y,
                 pageX: touch.pageX,
                 pageY: touch.pageY,
               }

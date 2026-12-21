@@ -3164,14 +3164,18 @@
       "fit": "Tout afficher",
       "coordinates": "E {e}   N {n}",
       "tapToSelect": "Touchez un élément du plan pour le sélectionner",
-      "update": "Mise à jour",
+      "update": "Enregistrer des travaux",
       "designLength": "Longueur de conception {length} m",
       "updatesOnFeature": "{count} mises à jour sur cet élément",
-      "sendPoint": "Envoyer mon point"
+      "sendPoint": "Envoyer mon point",
+      "search": "Rechercher",
+      "syncPanel": "Synchronisation",
+      "refreshData": "Actualiser les données",
+      "closePanel": "Fermer",
+      "collapseCard": "Réduire la carte",
+      "expandCard": "Agrandir la carte"
     },
     "cadView": {
-      "fullScreen": "Plein écran",
-      "closeFullScreen": "Fermer",
       "drawing": "Dessin",
       "loading": "Chargement du dessin…",
       "notReady": "La vue du dessin n'est pas encore prête sur le serveur ; seuls les éléments sont affichés.",

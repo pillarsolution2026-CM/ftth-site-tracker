@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import LokiJSAdapter from '@nozbe/watermelondb/adapters/lokijs';
 import { translate } from '@ftth/i18n';
 import type { DrawingView, OfflineBundle, SyncDrawingBackground } from '@ftth/shared';
@@ -183,6 +183,36 @@ async function layOut() {
 
 jest.setTimeout(30_000);
 
+/**
+ * A one-finger touch on the page at (pageX, pageY). `locationX/Y` is where the touch falls in the
+ * element under the finger (a path, the moved picture), as Safari reports it, not in the drawing.
+ */
+function touchAt(pageX: number, pageY: number, timestamp: number) {
+  const touch = { pageX, pageY, locationX: 5, locationY: 5, identifier: 0, timestamp };
+  return {
+    nativeEvent: { touches: [touch], changedTouches: [touch], pageX, pageY, timestamp },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: timestamp,
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: pageX,
+          startPageY: pageY,
+          startTimeStamp: 0,
+          currentPageX: pageX,
+          currentPageY: pageY,
+          currentTimeStamp: timestamp,
+          previousPageX: pageX,
+          previousPageY: pageY,
+          previousTimeStamp: timestamp,
+        },
+      ],
+    },
+  };
+}
+
 describe('«خريطة الموقع» like the CAD screen', () => {
   it('draws the drawing in its colours under the features, and keeps it for offline', async () => {
     const { deps, files } = setup();
@@ -242,18 +272,92 @@ describe('«خريطة الموقع» like the CAD screen', () => {
     expect(calls.some((url) => url.endsWith('/view'))).toBe(false);
   });
 
-  it('opens full screen with the tools, and closes it', async () => {
+  it('fills the screen with the drawing: one top bar, a side rail and the card, no full-screen button', async () => {
+    const { deps } = setup();
+    const onBack = jest.fn();
+    await render(
+      <I18nProvider storage={new InMemoryLocaleStorage()}>
+        <FieldProvider projectId={PROJECT} userId={USER} deps={deps}>
+          <CadScreen
+            onUpdate={() => undefined}
+            onOpenPending={() => undefined}
+            onBack={onBack}
+            projectName="مشروع تجربة"
+          />
+        </FieldProvider>
+      </I18nProvider>,
+    );
+    await fireEvent.press(await screen.findByTestId('download-bundle'));
+    await layOut();
+    expect(screen.getByTestId('site-map-top-bar')).toBeTruthy();
+    expect(screen.getByText(`${t('mobileUx.project.map')} · مشروع تجربة`)).toBeTruthy();
+    expect(screen.getByTestId('site-map-rail')).toBeTruthy();
+    expect(screen.getByTestId('element-card')).toBeTruthy();
+    // Item 13: the native full-screen window hid the pages opened from it.
+    expect(screen.queryByTestId('full-screen-open')).toBeNull();
+    expect(screen.queryByTestId('cad-full-screen')).toBeNull();
+    // The sync state is one button; its sheet has the details and «زامن الآن».
+    expect(screen.queryByTestId('sync-status')).toBeNull();
+    await fireEvent.press(screen.getByTestId('sync-sheet-toggle'));
+    expect(await screen.findByTestId('sync-status')).toBeTruthy();
+    expect(screen.getByTestId('sync-now')).toBeTruthy();
+    expect(screen.getByTestId('refresh-data')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sync-sheet-close'));
+    expect(screen.queryByTestId('sync-status')).toBeNull();
+    await fireEvent.press(screen.getByTestId('screen-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('renames «تحديث» to «سجّل شغل», and the card folds to one row', async () => {
     const { deps } = setup();
     await openScreen(deps);
     await fireEvent.press(await screen.findByTestId('download-bundle'));
     await layOut();
-    await fireEvent.press(screen.getByTestId('full-screen-open'));
-    expect(await screen.findByTestId('cad-full-screen')).toBeTruthy();
-    // Inside: the layers, «التخطيط»-row tools and the close button.
-    expect(screen.getByTestId('layers-toggle')).toBeTruthy();
+    expect(t('field.cad.update')).toBe('سجّل شغل');
+    expect(screen.getByText('سجّل شغل')).toBeTruthy();
+    expect(screen.getByText(t('field.cad.tapToSelect'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('card-handle'));
     expect(screen.getByTestId('update-button')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('full-screen-close'));
-    expect(screen.queryByTestId('cad-full-screen')).toBeNull();
-    expect(screen.getByTestId('full-screen-open')).toBeTruthy();
+    expect(screen.getByText(t('field.cad.tapToSelect'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('card-handle'));
+    expect(screen.getByTestId('update-button')).toBeTruthy();
+  });
+
+  it('finds an element by its code and selects it', async () => {
+    const { deps } = setup();
+    await openScreen(deps);
+    await fireEvent.press(await screen.findByTestId('download-bundle'));
+    await layOut();
+    await fireEvent.press(screen.getByTestId('search-toggle'));
+    await fireEvent.changeText(screen.getByTestId('feature-search-input'), 'zz');
+    expect(screen.getByText(t('recording.element.noMatch'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('feature-search-input'), '١-١');
+    await fireEvent.press(screen.getByTestId(`feature-search-${BOX}`));
+    expect(screen.queryByTestId('search-sheet')).toBeNull();
+    expect(await screen.findByTestId('feature-card')).toBeTruthy();
+    expect(screen.getByTestId('coordinates')).toBeTruthy();
+    expect(screen.getByTestId('update-button').props.accessibilityState).toMatchObject({
+      disabled: false,
+    });
+  });
+
+  it('selects what is under the finger on the page, not where the touched shape says (note 4)', async () => {
+    const { deps } = setup();
+    await openScreen(deps);
+    await fireEvent.press(await screen.findByTestId('download-bundle'));
+    await layOut();
+    const area = screen.getByTestId('cad-area');
+    // The single box is fitted to the middle of the 400 × 600 area.
+    await act(async () => {
+      area.props.onResponderGrant(touchAt(200, 300, 1));
+      area.props.onResponderRelease(touchAt(200, 300, 2));
+    });
+    expect(await screen.findByTestId('feature-card')).toBeTruthy();
+    // A tap far from it on the page clears the choice, whatever `locationX/Y` says.
+    await act(async () => {
+      area.props.onResponderGrant(touchAt(30, 40, 3));
+      area.props.onResponderRelease(touchAt(30, 40, 4));
+    });
+    expect(screen.queryByTestId('feature-card')).toBeNull();
   });
 });

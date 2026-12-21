@@ -1144,3 +1144,108 @@ Stays on the web:
   - the map behind the drawing;
   - the box types and trench labels of the web viewer.
 - Next ADR: 078. Next migration: 0044.
+
+## ADR-078: «خريطة الموقع» fills the screen with the drawing; «تحديث» becomes «سجّل شغل» — Accepted (owner's iPhone trial notes, postponed with «خليهم مؤجل», then «صلح كل المؤجلات مع الوضع في الاعتبار ان لو في حاجه مشابهه في اي حاجه تانيه حتي لو ما وصلتلهاش لسه في التيست تعدلها», 2026-12-21); changes the full-screen part of the 2026-12-20 phone drawing work
+**Context:** The owner tried the supervisor's screens on his iPhone (Safari /field/). His notes on «خريطة الموقع»:
+- The drawing had a small area, under a header, the sync bar and a row of tools.
+- The «ملء الشاشة» button opened a native full-screen window. A page opened from it («سجّل شغل», «ابعت نقطتي», «التخطيط») opened under that window, so he had to leave full screen first (item 13).
+- The button «تحديث» should be renamed.
+- A tap sometimes landed beside the element (touch offset, note 4).
+- With the drawing switched off, the element codes piled on each other (note 8).
+He agreed a page mockup («تصور صفحة خريطة الموقع») and asked to keep it for later. Then he asked to build every postponed item.
+
+**Decision:**
+- **Layout (the agreed mockup):**
+  - The drawing fills the whole screen.
+  - Over it floats one top bar:
+    - back;
+    - «الموقع · الرسمة» (for example «رئيسي (جينيرال)» or «ثانوي 2»): a tap opens the site and drawing list;
+    - «خريطة الموقع · اسم المشروع»;
+    - a sync button whose colour and icon show the sync state.
+  - A side rail on the reading side has: الطبقات، نهار / ليل، عرض الكل، بحث، As-Built.
+  - The element card sits at the bottom:
+    - the element, E/N, the design length and the updates on it;
+    - «سجّل شغل», «التخطيط» and «ابعت نقطتي»;
+    - a handle folds it to one row (the element and «سجّل شغل») to show more drawing.
+- **No full-screen window.** The site and drawing list, the layers, the sync details and the search open as panels over the drawing, inside the page. A page opened from the screen always shows on top.
+- **Sync panel:** the waiting updates and photos, the last sync, «زامن الآن», «حدّث البيانات», and a tap to the waiting list.
+- **«تحديث» → «سجّل شغل»** on the phone, the same as the web's «سجّل شغل» page. Arabic, English and French.
+- **Search:** by element code or type, the same as the web's «ابحث بالكود أو النوع». Arabic digits and spaces are ignored. A result is selected and brought to the middle of the free part of the screen.
+- **Touches:** the position of a finger is its place on the page minus where the drawing sits in the window (measured, not taken from the parent). The position inside the touched shape is never used. As-Built is measured the same way.
+- **Codes:** when the drawing is off, codes that would overlap are left out. The selected element always shows its code.
+- **«صندوق» → «بوكس»** in the 4 Arabic labels that still said «صندوق» (the element type, two drawing-review labels and one drawing error), the same as the other 62.
+- **Showing everything** («عرض الكل», and the first view) fits the elements into the part of the screen the bars leave free.
+
+**Consequences:**
+- No API, shared-schema or database change.
+- No native change: Android gets it with an EAS update.
+- Web: it already says «سجّل شغل» and has the code search. Its element map shows only the selected code, so codes cannot overlap. The web CAD screen's full screen is part of the page and hides nothing. Nothing changes on the web.
+- Next ADR: 079. Next migration: 0044.
+
+## ADR-079: a required photo can be taken or picked from the phone's photos — Accepted (owner «هي الصوره المطلوبه لازم تصوير فوري بالكاميرا مش رفع من الفايل المفروض الاختيارين !!», then «ضيفها للمؤجل» and «صلح كل المؤجلات», 2026-12-21); changes the camera-only part of ADR-024
+**Context:** On the phone a required photo could only be taken with the camera, at that moment. The web recording page already offered «الكاميرا» and «ملف». The owner wants both choices on the phone too.
+
+**Decision:**
+- Every photo spot on the phone (the recording's photo step and «ابعت نقطتي») offers «صوّر بالكاميرا» and «من الصور».
+- **Android:** the system photo picker, one image. It needs no new permission.
+- **iPhone (Safari /field/):** the same file chooser without «camera», so Safari offers the photo library, the camera or a file.
+- **A picked photo goes through the same path as a camera photo:**
+  - it is resized;
+  - the watermark is burnt in (element, time, GPS, author);
+  - it is saved as JPEG 80 % and its sha256 taken;
+  - it is sealed on the phone (ADR-025).
+- **Time on the watermark.** It is the time the photo was added, the same as the web's «ملف». It is not the time the picture was taken.
+- No mark tells QC whether a photo was taken live or picked. That was not asked; a later decision can add it.
+
+**Consequences:**
+- No API, schema or database change.
+- No native change: Android gets it with an EAS update.
+- The picker's temporary copy is deleted after sealing, the same as the camera original. The user's own photo is never touched.
+- Next ADR: 080. Next migration: 0044.
+
+## ADR-080: a decimal typed as «.35» means 0.35 — Accepted (owner «.35=0.35 دي مشكله عايزين نحلها عموما بس اجلها», then «صلح كل المؤجلات», 2026-12-21)
+**Context:** On the iPhone the owner typed a dig width as «.35» and it was refused. Some web fields also refused it, and some sent the typed text as it was.
+
+**Decision:**
+- Every typed decimal on the web and the phone is cleaned in one place (`normalizeDecimalInput`, `packages/shared`) before it is checked and sent:
+  - «.35», «٫٣٥» and «،35» become «0.35»;
+  - «35.» becomes «35»;
+  - a lone «.» is still refused.
+- **Web fields that now use it:**
+  - the certificate's cut and client quantity;
+  - the work order's allowance %;
+  - the contract's VAT % (and its duration, with Arabic digits);
+  - the installation length;
+  - the drawing placement's X / Y (Arabic digits and «٫»).
+- What is sent is the clean number («0.35»), never the typed text.
+- **Not changed:** whole-number fields, the web CAD editor's command line (it already reads «.35»), and the Excel and server readers.
+
+**Consequences:**
+- No API, schema or database change: the server rules for decimals stay the same.
+- The phone gets it with an EAS update.
+- Next ADR: 081. Next migration: 0044.
+
+## ADR-081: the open drawing's data is refreshed quietly on the phone — Accepted (owner «انا سجلت اعمال و ماظهرش معايا اي مقاول !!», then «صلح كل المؤجلات», 2026-12-21); changes the download rule of ADR-024 / ADR-054
+**Context:** The owner registered subcontractors on the work order, then recorded work on the iPhone. Only «الشركة نفسها» was offered. The phone keeps each drawing's data (elements, work order lines, contractors, recorded quantities) and downloaded it again only for a newly published revision. Contractors added after the first download never arrived. The web page reads fresh data each time it opens.
+
+**Decision:**
+- **When.** The phone downloads the open drawing's data again, quietly, while «خريطة الموقع» is in front:
+  - when the page comes into view;
+  - after a sync that reached the server;
+  - when the network comes back;
+  - when the app comes back in front;
+  - after opening a drawing already on the phone.
+- **Limits:**
+  - at most once per drawing every 30 seconds, never two at once;
+  - not while As-Built editing is open;
+  - nothing changes on the screen while it loads or if it fails (offline, server down); the next trigger tries again.
+- **What stays on screen.** The same revision keeps the map's view and the selected element. A newly published revision brings its own elements.
+- **Sync panel.** It has «حدّث البيانات» for a refresh by hand.
+- **Recorded quantities stay right.** The phone counts its own unsent work on top of the server's numbers. Work the server already applied is not counted twice. The phone compares the server's clocks (the sync answer's time and the data's time), never the phone's own clock, which may be wrong.
+- «مستنيك دلوقتي» on the project page reads the drawings again when the page comes back into view.
+
+**Consequences:**
+- No API or server schema change. The phone's local database goes to version 3 (one column for the sync answer's time) with a JS migration; data on the phone is kept.
+- No native change: Android gets it with an EAS update.
+- More downloads of the open drawing's data, bounded by the 30-second limit and only while the map is open.
+- Next ADR: 082. Next migration: 0044.

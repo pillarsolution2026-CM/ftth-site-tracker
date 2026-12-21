@@ -768,7 +768,7 @@
   },
   "featureType": {
     "route": "مسار",
-    "box": "صندوق",
+    "box": "بوكس",
     "hhi": "غرفة يدوية (HHI)",
     "joint": "وصلة",
     "mh": "غرفة تفتيش (MH)",
@@ -1329,8 +1329,8 @@
         "cable": "كابل",
         "duct": "ماسورة",
         "length": "طول",
-        "box_id": "رقم الصندوق",
-        "box_bpu": "الصندوق B/P/U",
+        "box_id": "رقم البوكس",
+        "box_bpu": "البوكس B/P/U",
         "other": "أخرى",
         "unreadable": "غير مقروء"
       },
@@ -1400,7 +1400,7 @@
         "SPARE_CORES_MISMATCH": "سبير الكور مش مظبوط",
         "CABLE_SLACK_TOO_SHORT": "سبير الكابل أقل من 15 متر",
         "CABLE_SLACK_TOO_LONG": "سبير الكابل أكتر من 30 متر",
-        "BOX_CABINET_UNKNOWN": "صندوق بكابينة مش موجودة",
+        "BOX_CABINET_UNKNOWN": "بوكس بكابينة مش موجودة",
         "CABINET_NAME_DUPLICATE": "كابينتين بنفس الاسم",
         "CONNECTOR_SIZE_MISSING": "باندل 1way من غير مقاس الدكت"
       },
@@ -3164,14 +3164,18 @@
       "fit": "عرض الكل",
       "coordinates": "E {e}   N {n}",
       "tapToSelect": "اضغط على أي عنصر في الرسمة لاختياره",
-      "update": "تحديث",
+      "update": "سجّل شغل",
       "designLength": "الطول التصميمي {length} م",
       "updatesOnFeature": "{count} تحديث على العنصر",
-      "sendPoint": "ابعت نقطتي"
+      "sendPoint": "ابعت نقطتي",
+      "search": "بحث",
+      "syncPanel": "المزامنة",
+      "refreshData": "حدّث البيانات",
+      "closePanel": "إغلاق",
+      "collapseCard": "صغّر الكارت",
+      "expandCard": "كبّر الكارت"
     },
     "cadView": {
-      "fullScreen": "ملء الشاشة",
-      "closeFullScreen": "إغلاق",
       "drawing": "الرسمة",
       "loading": "جارٍ تحميل الرسمة…",
       "notReady": "عرض الرسمة غير جاهز على الخادم بعد؛ تظهر العناصر فقط.",

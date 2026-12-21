@@ -6,8 +6,8 @@ import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { useField } from '../hooks/FieldProvider';
 
-/** Always-visible offline state (plan): unsynced count, waiting photos, last sync, and why. */
-export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) {
+/** What the phone's outbox and last sync say, worded and toned for a bar or a button. */
+export function useSyncStatus() {
   const { t } = useI18n();
   const theme = useTheme();
   const { summary, lastSyncAt, syncState, syncNow } = useField();
@@ -54,6 +54,15 @@ export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) 
       : summary.pending > 0
         ? 'upload'
         : 'checkCircle';
+
+  return { lines, stateText, tone, toneColor, toneSoft, icon, syncState, syncNow };
+}
+
+/** Always-visible offline state (plan): unsynced count, waiting photos, last sync, and why. */
+export function SyncStatusBar({ onOpenPending }: { onOpenPending: () => void }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const { lines, stateText, toneColor, toneSoft, icon, syncState, syncNow } = useSyncStatus();
 
   return (
     <View

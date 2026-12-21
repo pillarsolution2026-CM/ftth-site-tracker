@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { ltr } from '@ftth/i18n';
-import { FEATURE_TYPES, type FeatureType } from '@ftth/shared';
+import { FEATURE_TYPES, type FeatureType, type OfflineFeature } from '@ftth/shared';
 import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -17,7 +17,7 @@ import { Card, IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { useSafeInsets } from '../../../shared/ui/safe-insets';
 import { useTheme } from '../../../shared/ui/theme';
-import { SyncStatusBar } from '../../sync/components/SyncStatusBar';
+import { SyncStatusBar, useSyncStatus } from '../../sync/components/SyncStatusBar';
 import { useField } from '../../sync/hooks/FieldProvider';
 import { canProposePoint } from '../../placement/model/gps-proposal';
 import { AsBuiltMode } from '../../asbuilt/components/AsBuiltMode';
@@ -25,7 +25,7 @@ import type { AsBuiltDeps } from '../../asbuilt/hooks/useAsBuiltEditor';
 import { useViewportGestures } from '../hooks/useViewportGestures';
 import {
   boundsOf,
-  fitBounds,
+  coordinatesOf,
   formatEastingNorthing,
   liveTransform,
   pickAt,
@@ -33,9 +33,17 @@ import {
   toWorld,
   type Viewport,
 } from '../model/viewport';
+import {
+  NO_INSETS,
+  centerOn,
+  fitBoundsInside,
+  searchFeatures,
+  type ScreenInsets,
+} from '../model/site-map';
 import { buildScene } from '../../drawings/model/drawing-viewer';
 import { CadBackground } from './CadBackground';
 import { CadCanvas } from './CadCanvas';
+import { FeatureSearchPanel, LayersGrid, SiteMapSheet, ToolTile, reportBox } from './SiteMapChrome';
 import { DrawingPicker } from '../../sync/components/DrawingPicker';
 import { bundleHasNoSites } from '../../sync/model/drawing-picker';
 
@@ -48,15 +56,30 @@ interface CadScreenProps {
   onPlanning?: (drawingId: string) => void;
   /** Device services of the As-Built tools; without them the mode is not offered. */
   asBuilt?: AsBuiltDeps;
+  /** The top bar's back button: the screen has no other header (the drawing fills it). */
+  onBack?: () => void;
+  /** The project's name, shown under the title. */
+  projectName?: string;
 }
 
-/** Main screen of the supervisor app (plan): the drawing, tap to select, E/N, layers, day/night. */
+type Sheet = 'none' | 'picker' | 'layers' | 'sync' | 'search';
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * «خريطة الموقع», the supervisor's main screen (owner 2026-12-21, mockup «تصور صفحة خريطة
+ * الموقع»): the drawing fills the screen; over it float one top bar (back, site and drawing — a
+ * tap changes them —, sync state), a side rail (layers, day/night, show all, search, As-Built)
+ * and the element card with «سجّل شغل». Panels open as sheets over the drawing, never a native
+ * Modal, so a page opened from the screen always shows on top. Tap to select, E/N.
+ */
 export function CadScreen({
   onUpdate,
   onOpenPending,
   onProposePoint,
   onPlanning,
   asBuilt,
+  onBack,
+  projectName,
 }: CadScreenProps) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -74,36 +97,58 @@ export function CadScreen({
     backgroundState,
   } = useField();
   const insets = useSafeInsets();
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>('none');
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [viewport, setViewport] = useState<Viewport | null>(null);
   // Dark as the web CAD screen and AutoCAD (owner 2026-12-20); day stays one tap away.
   const [mode, setMode] = useState<CadMode>('night');
-  /** «ملء الشاشة»: the same viewer over everything, with its own close button. */
-  const [fullScreen, setFullScreen] = useState(false);
-  /** The drawing itself under the features (a switch in the layers panel). */
+  /** The drawing itself under the features (a switch in the layers). */
   const [drawingOn, setDrawingOn] = useState(true);
   // Built once per downloaded drawing: boxes and colours for culling every frame.
   const scene = useMemo(() => (background ? buildScene(background.view) : null), [background]);
   const shownScene = drawingOn ? scene : null;
   const [visible, setVisible] = useState<ReadonlySet<FeatureType>>(new Set(FEATURE_TYPES));
-  const [layersOpen, setLayersOpen] = useState(false);
   const [asBuiltOn, setAsBuiltOn] = useState(false);
-  /** The element the supervisor tapped, and where (project CRS); no crosshair any more. */
+  /** The element card made small to one row (more drawing). */
+  const [collapsed, setCollapsed] = useState(false);
+  const [query, setQuery] = useState('');
+  /** The element the supervisor tapped (or found), and where (project CRS). */
   const [selection, setSelection] = useState<{
     id: string;
     at: { x: number; y: number };
   } | null>(null);
   const features = useMemo(() => bundle?.features ?? [], [bundle]);
+  const area = useRef<ComponentRef<typeof View>>(null);
+
+  // Where the floating parts sit, so fitting and centring aim at the drawing left free.
+  const [topBar, setTopBar] = useState<Box | null>(null);
+  const [rail, setRail] = useState<Box | null>(null);
+  const [cardBox, setCardBox] = useState<Box | null>(null);
+  const chrome = useMemo<ScreenInsets>(() => {
+    if (!size) return NO_INSETS;
+    const top = topBar ? topBar.y + topBar.height : 0;
+    const bottom = cardBox && !asBuiltOn ? Math.max(0, size.height - cardBox.y) : 0;
+    let left = 0;
+    let right = 0;
+    if (rail && !asBuiltOn) {
+      // The rail is on the reading side (right in Arabic); measured, not assumed.
+      if (rail.x + rail.width / 2 > size.width / 2) right = size.width - rail.x;
+      else left = rail.x + rail.width;
+    }
+    return { top, bottom, left, right };
+  }, [asBuiltOn, cardBox, rail, size, topBar]);
+  const chromeRef = useRef(chrome);
+  chromeRef.current = chrome;
 
   const fit = () => {
     const bounds = boundsOf(features) ?? (scene ? scene.view.extents : null);
-    if (bounds && size) setViewport(fitBounds(bounds, size.width, size.height));
+    if (bounds && size) {
+      setViewport(fitBoundsInside(bounds, size.width, size.height, chromeRef.current));
+    }
   };
-  // Fit once per drawing. Later size changes (the element card showing under the drawing, the
-  // web's address bar) keep the drawing's centre and the scale: re-fitting there threw the
-  // supervisor's pan away (ADR-072).
+  // Fit once per drawing. Later size changes (the web's address bar, As-Built's panels) keep the
+  // drawing's centre and the scale: re-fitting there threw the supervisor's pan away (ADR-072).
   const fittedFor = useRef<readonly unknown[] | null>(null);
   useEffect(() => {
     if (!size) return;
@@ -123,7 +168,7 @@ export function CadScreen({
   // A drawing with no features in reach (a «التخطيط» drawing, say) is framed by the drawing itself.
   useEffect(() => {
     if (!viewport && size && scene && features.length === 0) {
-      setViewport(fitBounds(scene.view.extents, size.width, size.height));
+      setViewport(fitBoundsInside(scene.view.extents, size.width, size.height, chromeRef.current));
     }
   }, [features.length, scene, size, viewport]);
 
@@ -185,6 +230,11 @@ export function CadScreen({
         (e) => e.op.kind === 'execution_update.record' && e.op.payload.featureId === picked.id,
       ).length
     : 0;
+  const typeLabel = useCallback((type: FeatureType) => t(`featureType.${type}`), [t]);
+  const found = useMemo(
+    () => searchFeatures(features, query, visible, typeLabel),
+    [features, query, visible, typeLabel],
+  );
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height, x, y } = event.nativeEvent.layout;
@@ -194,47 +244,109 @@ export function CadScreen({
       prev && prev.width === width && prev.height === height ? prev : { width, height },
     );
     setOrigin((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
+    // Touches arrive in window coordinates: where the drawing sits in the window, not in its
+    // parent (a header above it once shifted every pinch and As-Built tap by its height).
+    area.current?.measureInWindow?.((pageX: number, pageY: number) => {
+      if (Number.isFinite(pageX) && Number.isFinite(pageY)) {
+        setOrigin((prev) => (prev.x === pageX && prev.y === pageY ? prev : { x: pageX, y: pageY }));
+      }
+    });
   };
 
-  if (!bundle) {
-    return (
-      <View style={[styles.empty, { backgroundColor: theme.canvas }]}>
-        <SyncStatusBar onOpenPending={onOpenPending} />
-        <View style={styles.emptyBody}>
-          <Card style={styles.emptyCard}>
-            <IconBadge
-              name={bundleStatus === 'error' ? 'alert' : 'download'}
-              tone={bundleStatus === 'error' ? 'danger' : 'brand'}
-              size={64}
-            />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {bundleStatus === 'error' ? t('field.downloadFailed') : t('field.title')}
-            </Text>
-            <Button
-              icon="download"
-              label={bundleStatus === 'downloading' ? t('field.downloading') : t('field.download')}
-              busy={bundleStatus === 'downloading' || bundleStatus === 'loading'}
-              onPress={() => void download()}
-              testID="download-bundle"
-            />
-          </Card>
-        </View>
-      </View>
-    );
-  }
+  const current = drawings.find((d) => d.drawingId === bundle?.revision?.drawingId) ?? null;
+  const title = current
+    ? `${current.siteId === null ? t('mobileSites.noSite') : (current.siteName ?? '')} · ${
+        current.kind === 'general'
+          ? t('mobileSites.general')
+          : t('mobileSites.secondary', { n: ltr(current.ordinal) })
+      }`
+    : bundle?.revision
+      ? t('field.revision', { revNo: ltr(bundle.revision.revNo) })
+      : t('mobileUx.project.map');
+  const subtitle = projectName
+    ? `${t('mobileUx.project.map')} · ${projectName}`
+    : t('mobileUx.project.map');
 
-  if (bundleHasNoSites(bundle)) {
+  const topBarView = (
+    <TopBar
+      top={insets.top + spacing.sm}
+      title={bundle ? title : t('mobileUx.project.map')}
+      subtitle={bundle ? subtitle : (projectName ?? '')}
+      onBack={onBack}
+      onTitle={bundle && drawings.length > 0 && !asBuiltOn ? () => setSheet('picker') : undefined}
+      onSync={() => setSheet('sync')}
+      onExitAsBuilt={asBuiltOn ? () => setAsBuiltOn(false) : undefined}
+      onBox={setTopBar}
+    />
+  );
+
+  const syncSheet =
+    sheet === 'sync' ? (
+      <SiteMapSheet
+        title={t('field.cad.syncPanel')}
+        onClose={() => setSheet('none')}
+        bottomInset={insets.bottom}
+        testID="sync-sheet"
+      >
+        <SyncStatusBar
+          onOpenPending={() => {
+            setSheet('none');
+            onOpenPending();
+          }}
+        />
+        {bundle ? (
+          <Button
+            variant="secondary"
+            icon="download"
+            label={
+              bundleStatus === 'downloading' ? t('field.downloading') : t('field.cad.refreshData')
+            }
+            busy={bundleStatus === 'downloading'}
+            onPress={() => void download()}
+            testID="refresh-data"
+          />
+        ) : null}
+      </SiteMapSheet>
+    ) : null;
+
+  if (!bundle || bundleHasNoSites(bundle)) {
+    const noSites = !!bundle;
     return (
       <View style={[styles.empty, { backgroundColor: theme.canvas }]}>
-        <SyncStatusBar onOpenPending={onOpenPending} />
-        <View style={styles.emptyBody}>
+        <View style={[styles.emptyBody, { paddingTop: insets.top + 96 }]}>
           <Card style={styles.emptyCard}>
-            <IconBadge name="alert" tone="warning" size={64} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]} testID="no-sites-message">
-              {t('mobileSites.noSites')}
-            </Text>
+            {noSites ? (
+              <>
+                <IconBadge name="alert" tone="warning" size={64} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]} testID="no-sites-message">
+                  {t('mobileSites.noSites')}
+                </Text>
+              </>
+            ) : (
+              <>
+                <IconBadge
+                  name={bundleStatus === 'error' ? 'alert' : 'download'}
+                  tone={bundleStatus === 'error' ? 'danger' : 'brand'}
+                  size={64}
+                />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                  {bundleStatus === 'error' ? t('field.downloadFailed') : t('field.title')}
+                </Text>
+                <Button
+                  icon="download"
+                  label={
+                    bundleStatus === 'downloading' ? t('field.downloading') : t('field.download')
+                  }
+                  busy={bundleStatus === 'downloading' || bundleStatus === 'loading'}
+                  onPress={() => void download()}
+                  testID="download-bundle"
+                />
+              </>
+            )}
           </Card>
         </View>
+        {topBarView}
+        {syncSheet}
       </View>
     );
   }
@@ -242,311 +354,415 @@ export function CadScreen({
   const coords =
     picked && selection ? formatEastingNorthing(selectionPoint(picked, selection.at)) : null;
   const palette = cadPalette[mode];
-  const viewer = (
-    <View
-      style={[
-        styles.root,
-        { backgroundColor: palette.background },
-        fullScreen ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null,
-      ]}
-      testID={fullScreen ? 'cad-full-screen' : undefined}
-    >
-      {fullScreen ? null : <SyncStatusBar onOpenPending={onOpenPending} />}
-      <View style={[styles.toolbar, { backgroundColor: theme.surface }]}>
-        <View style={styles.revision}>
-          <Pill
-            icon="layers"
-            tone={bundle.revision ? 'neutral' : 'warning'}
-            label={
-              bundle.revision
-                ? t('field.revision', { revNo: ltr(bundle.revision.revNo) })
-                : t('field.noRevision')
+  const railTop = topBar ? topBar.y + topBar.height + spacing.sm : insets.top + 84;
+  const planning = onPlanning && bundle.revision?.drawingId ? bundle.revision.drawingId : null;
+  const canPropose = !!(picked && onProposePoint && canProposePoint(picked.type));
+  const pickedTitle = picked
+    ? `${t(`featureType.${picked.type}`)} ${picked.code ? ltr(picked.code) : ''}`.trim()
+    : '';
+  const statusTexts = [
+    features.length === 0
+      ? bundle.revision
+        ? t('field.noFeatures')
+        : t('field.noRevision')
+      : null,
+    bundle.revision && backgroundState !== 'ready' && !asBuiltOn
+      ? t(`field.cadView.${backgroundState}`)
+      : null,
+  ].filter((text): text is string => text !== null);
+
+  const showFound = (feature: OfflineFeature) => {
+    const points = coordinatesOf(feature);
+    const [x, y] = points[Math.floor(points.length / 2)] ?? points[0] ?? [0, 0];
+    setSelection({ id: feature.id, at: { x, y } });
+    setViewport((vp) => (vp ? centerOn(vp, feature, chromeRef.current) : vp));
+    setCollapsed(false);
+    setSheet('none');
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
+      {asBuilt && asBuiltOn ? (
+        <View style={[styles.asBuilt, { paddingTop: chrome.top || insets.top + 72 }]}>
+          <AsBuiltMode
+            deps={asBuilt}
+            viewport={viewport}
+            setViewport={setViewport}
+            origin={origin}
+            onLayout={onLayout}
+            canvasRef={area}
+            mode={mode}
+            visible={visible}
+            onExit={() => setAsBuiltOn(false)}
+            underlay={
+              shownScene
+                ? (vp) => <CadBackground scene={shownScene} viewport={vp} mode={mode} />
+                : undefined
             }
           />
         </View>
-        {drawings.length > 0 ? (
-          <ToolButton
-            icon="map"
-            active={pickerOpen}
-            label={t('mobileSites.pick')}
-            onPress={() => setPickerOpen((open) => !open)}
-            testID="drawing-picker-toggle"
-          />
-        ) : null}
-        <ToolButton
-          icon="layers"
-          active={layersOpen}
-          label={t('field.cad.layers')}
-          onPress={() => setLayersOpen((open) => !open)}
-          testID="layers-toggle"
-        />
-        <ToolButton
-          icon={mode === 'night' ? 'sun' : 'moon'}
-          label={mode === 'night' ? t('field.cad.day') : t('field.cad.night')}
-          onPress={() => setMode((m) => (m === 'night' ? 'day' : 'night'))}
-          testID="mode-toggle"
-        />
-        <ToolButton icon="fit" label={t('field.cad.fit')} onPress={fit} testID="fit" />
-        <ToolButton
-          icon={fullScreen ? 'close' : 'map'}
-          active={fullScreen}
-          label={fullScreen ? t('field.cadView.closeFullScreen') : t('field.cadView.fullScreen')}
-          onPress={() => setFullScreen((on) => !on)}
-          testID={fullScreen ? 'full-screen-close' : 'full-screen-open'}
-        />
-        {asBuilt && bundle.revision ? (
-          <ToolButton
-            icon="pencil"
-            active={asBuiltOn}
-            label={asBuiltOn ? t('asbuilt.exit') : t('asbuilt.enter')}
-            onPress={() => setAsBuiltOn((on) => !on)}
-            testID="asbuilt-toggle"
-          />
-        ) : null}
-      </View>
-      {pickerOpen && drawings.length > 0 ? (
-        <DrawingPicker
-          drawings={drawings}
-          downloaded={downloadedDrawings}
-          currentDrawingId={bundle.revision?.drawingId ?? null}
-          busy={bundleStatus === 'downloading'}
-          progress={autoProgress}
-          unavailable={drawingUnavailable}
-          onSelect={(drawing) => {
-            void selectDrawing(drawing).then((opened) => {
-              if (opened) setPickerOpen(false);
-            });
-          }}
-        />
-      ) : null}
-      {layersOpen ? (
-        <View style={[styles.layers, { backgroundColor: theme.surface }]} testID="layers-panel">
-          {scene ? (
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: drawingOn }}
-              onPress={() => setDrawingOn((on) => !on)}
-              style={[
-                styles.layerRow,
-                {
-                  backgroundColor: drawingOn ? theme.surfaceAlt : 'transparent',
-                  borderColor: theme.border,
-                },
-              ]}
-              testID="layer-drawing"
+      ) : (
+        <View
+          ref={area}
+          style={StyleSheet.absoluteFill}
+          onLayout={onLayout}
+          testID="cad-area"
+          {...gestures.panHandlers}
+        >
+          {viewport ? (
+            <Animated.View
+              style={{
+                transform: [{ translateX: shift.x }, { translateY: shift.y }, { scale: shift.k }],
+              }}
             >
-              <View
-                style={[
-                  styles.layerSwatch,
-                  {
-                    borderColor: palette.text,
-                    backgroundColor: drawingOn ? palette.text : 'transparent',
-                  },
-                ]}
-              >
-                {drawingOn ? (
-                  <Icon name="check" size={14} color={palette.background} strokeWidth={3} />
-                ) : null}
-              </View>
-              <Text style={{ color: drawingOn ? theme.text : theme.muted, fontWeight: '600' }}>
-                {t('field.cadView.drawing')}
-              </Text>
-            </Pressable>
+              {shownScene ? (
+                <CadBackground scene={shownScene} viewport={viewport} mode={mode} />
+              ) : null}
+              <CadCanvas
+                features={features}
+                viewport={viewport}
+                visible={visible}
+                mode={mode}
+                selectedId={picked?.id ?? null}
+                updatedIds={updatedIds}
+                overDrawing={!!shownScene}
+              />
+            </Animated.View>
           ) : null}
-          {FEATURE_TYPES.map((type) => {
-            const on = visible.has(type);
-            return (
-              <Pressable
-                key={type}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: on }}
-                onPress={() =>
-                  setVisible((current) => {
-                    const next = new Set(current);
-                    if (on) next.delete(type);
-                    else next.add(type);
-                    return next;
-                  })
-                }
-                style={[
-                  styles.layerRow,
-                  {
-                    backgroundColor: on ? theme.surfaceAlt : 'transparent',
-                    borderColor: theme.border,
-                  },
-                ]}
-                testID={`layer-${type}`}
-              >
-                <View
-                  style={[
-                    styles.layerSwatch,
-                    {
-                      borderColor: palette[type],
-                      backgroundColor: on ? palette[type] : 'transparent',
-                    },
-                  ]}
-                >
-                  {on ? (
-                    <Icon name="check" size={14} color={palette.background} strokeWidth={3} />
-                  ) : null}
-                </View>
-                <Text style={{ color: on ? theme.text : theme.muted, fontWeight: '600' }}>
-                  {t(`featureType.${type}`)}
-                </Text>
-              </Pressable>
-            );
-          })}
+        </View>
+      )}
+
+      {statusTexts.length > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[styles.status, { top: railTop, backgroundColor: theme.surface }]}
+        >
+          {statusTexts.map((text) => (
+            <Text
+              key={text}
+              style={[styles.statusText, { color: theme.text }]}
+              testID={
+                text === t('field.noFeatures') || text === t('field.noRevision')
+                  ? 'map-hint'
+                  : 'drawing-state'
+              }
+            >
+              {text}
+            </Text>
+          ))}
         </View>
       ) : null}
-      {features.length === 0 ? (
-        <Text style={[styles.hint, { color: palette.text }]}>
-          {bundle.revision ? t('field.noFeatures') : t('field.noRevision')}
-        </Text>
-      ) : null}
-      {asBuilt && asBuiltOn ? (
-        <AsBuiltMode
-          deps={asBuilt}
-          viewport={viewport}
-          setViewport={setViewport}
-          origin={origin}
-          onLayout={onLayout}
-          mode={mode}
-          visible={visible}
-          onExit={() => setAsBuiltOn(false)}
-          underlay={
-            shownScene
-              ? (vp) => <CadBackground scene={shownScene} viewport={vp} mode={mode} />
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          <View
-            style={styles.canvas}
-            onLayout={onLayout}
-            testID="cad-area"
-            {...gestures.panHandlers}
+
+      {asBuiltOn ? null : (
+        <View
+          style={[
+            styles.rail,
+            { top: railTop, backgroundColor: theme.surface, borderColor: theme.border },
+            theme.shadow,
+          ]}
+          onLayout={reportBox(setRail)}
+          testID="site-map-rail"
+        >
+          <ToolTile
+            icon="layers"
+            label={t('field.cad.layers')}
+            active={sheet === 'layers'}
+            onPress={() => setSheet('layers')}
+            testID="layers-toggle"
+          />
+          <ToolTile
+            icon={mode === 'night' ? 'sun' : 'moon'}
+            label={mode === 'night' ? t('field.cad.day') : t('field.cad.night')}
+            onPress={() => setMode((m) => (m === 'night' ? 'day' : 'night'))}
+            testID="mode-toggle"
+          />
+          <ToolTile icon="fit" label={t('field.cad.fit')} onPress={fit} testID="fit" />
+          {features.length > 0 ? (
+            <ToolTile
+              icon="search"
+              label={t('field.cad.search')}
+              active={sheet === 'search'}
+              onPress={() => setSheet('search')}
+              testID="search-toggle"
+            />
+          ) : null}
+          {asBuilt && bundle.revision ? (
+            <ToolTile
+              icon="pencil"
+              label={t('asbuilt.enter')}
+              onPress={() => {
+                setSheet('none');
+                setAsBuiltOn(true);
+              }}
+              testID="asbuilt-toggle"
+            />
+          ) : null}
+        </View>
+      )}
+
+      {asBuiltOn ? null : (
+        <View
+          style={[
+            styles.card,
+            {
+              bottom: insets.bottom + spacing.md,
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+            theme.shadow,
+          ]}
+          onLayout={reportBox(setCardBox)}
+          testID="element-card"
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={collapsed ? t('field.cad.expandCard') : t('field.cad.collapseCard')}
+            onPress={() => setCollapsed((c) => !c)}
+            style={styles.handleHit}
+            testID="card-handle"
           >
-            {viewport ? (
-              <Animated.View
-                style={{
-                  transform: [{ translateX: shift.x }, { translateY: shift.y }, { scale: shift.k }],
-                }}
-              >
-                {shownScene ? (
-                  <CadBackground scene={shownScene} viewport={viewport} mode={mode} />
-                ) : null}
-                <CadCanvas
-                  features={features}
-                  viewport={viewport}
-                  visible={visible}
-                  mode={mode}
-                  selectedId={picked?.id ?? null}
-                  updatedIds={updatedIds}
-                  overDrawing={!!shownScene}
-                />
-              </Animated.View>
-            ) : null}
-            {bundle.revision && backgroundState !== 'ready' ? (
-              // Over the drawing, so the canvas keeps its size when the state changes.
-              <Text
-                pointerEvents="none"
-                style={[styles.drawingState, { color: palette.text }]}
-                testID="drawing-state"
-              >
-                {t(`field.cadView.${backgroundState}`)}
-              </Text>
-            ) : null}
-          </View>
-          <View style={[styles.bottom, { backgroundColor: theme.surface }, theme.shadow]}>
             <View style={[styles.handle, { backgroundColor: theme.border }]} />
-            {picked ? (
-              <View style={styles.card} testID="feature-card">
-                <IconBadge name={FEATURE_ICON[picked.type]} />
+          </Pressable>
+          {collapsed ? (
+            <View style={styles.cardRow} testID={picked ? 'feature-card' : undefined}>
+              {picked ? <IconBadge name={FEATURE_ICON[picked.type]} size={40} /> : null}
+              <Text
+                style={[
+                  picked ? styles.collapsedTitle : styles.cardHint,
+                  { color: picked ? theme.text : theme.muted },
+                ]}
+              >
+                {picked ? pickedTitle : t('field.cad.tapToSelect')}
+              </Text>
+              <Button
+                icon="pencil"
+                label={t('field.cad.update')}
+                onPress={() => picked && onUpdate(picked.id)}
+                disabled={!picked}
+                testID="update-button"
+              />
+            </View>
+          ) : (
+            <>
+              <View style={styles.cardRow} testID={picked ? 'feature-card' : undefined}>
+                <IconBadge
+                  name={picked ? FEATURE_ICON[picked.type] : 'pin'}
+                  tone={picked ? 'brand' : 'warning'}
+                />
                 <View style={styles.cardText}>
-                  <Text style={[styles.cardTitle, { color: theme.text }]}>
-                    {t(`featureType.${picked.type}`)} {picked.code ? ltr(picked.code) : ''}
-                  </Text>
-                  <View style={styles.cardMeta}>
-                    {picked.lengthM ? (
-                      <Pill
-                        icon="ruler"
-                        label={t('field.cad.designLength', { length: ltr(picked.lengthM) })}
-                      />
-                    ) : null}
-                    {updatesOnPicked > 0 ? (
-                      <Pill
-                        icon="checkCircle"
-                        tone="success"
-                        label={t('field.cad.updatesOnFeature', { count: ltr(updatesOnPicked) })}
-                      />
-                    ) : null}
-                  </View>
+                  {picked ? (
+                    <Text style={[styles.cardTitle, { color: theme.text }]}>{pickedTitle}</Text>
+                  ) : (
+                    <Text style={[styles.cardHint, { color: theme.muted }]}>
+                      {t('field.cad.tapToSelect')}
+                    </Text>
+                  )}
+                  {coords ? (
+                    <Text style={[styles.coords, { color: theme.muted }]} testID="coordinates">
+                      {ltr(t('field.cad.coordinates', { e: coords.e, n: coords.n }))}
+                    </Text>
+                  ) : null}
+                  {picked && (picked.lengthM || updatesOnPicked > 0) ? (
+                    <View style={styles.cardMeta}>
+                      {picked.lengthM ? (
+                        <Pill
+                          icon="ruler"
+                          label={t('field.cad.designLength', { length: ltr(picked.lengthM) })}
+                        />
+                      ) : null}
+                      {updatesOnPicked > 0 ? (
+                        <Pill
+                          icon="checkCircle"
+                          tone="success"
+                          label={t('field.cad.updatesOnFeature', {
+                            count: ltr(updatesOnPicked),
+                          })}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               </View>
-            ) : (
-              <View style={styles.card}>
-                <IconBadge name="pin" tone="warning" />
-                <Text style={[styles.cardHint, { color: theme.muted }]}>
-                  {t('field.cad.tapToSelect')}
-                </Text>
+              <View style={styles.actions}>
+                <View style={styles.mainAction}>
+                  <Button
+                    icon="pencil"
+                    label={t('field.cad.update')}
+                    onPress={() => picked && onUpdate(picked.id)}
+                    disabled={!picked}
+                    testID="update-button"
+                  />
+                </View>
+                {planning ? (
+                  <ToolTile
+                    icon="list"
+                    label={t('field.update.groups.planning')}
+                    onPress={() => onPlanning?.(planning)}
+                    testID="planning-button"
+                    width={78}
+                  />
+                ) : null}
+                {canPropose && picked ? (
+                  <ToolTile
+                    icon="pin"
+                    label={t('field.cad.sendPoint')}
+                    onPress={() => onProposePoint?.(picked.id)}
+                    testID="propose-point-button"
+                    width={78}
+                  />
+                ) : null}
               </View>
-            )}
-            {coords ? (
-              <Text style={[styles.coords, { color: theme.muted }]} testID="coordinates">
-                {ltr(t('field.cad.coordinates', { e: coords.e, n: coords.n }))}
-              </Text>
-            ) : null}
-            <Button
-              icon="pencil"
-              label={t('field.cad.update')}
-              onPress={() => picked && onUpdate(picked.id)}
-              disabled={!picked}
-              testID="update-button"
-            />
-            <View style={styles.secondaryRow}>
-              {onPlanning && bundle.revision?.drawingId ? (
-                <Button
-                  grow
-                  variant="secondary"
-                  icon="list"
-                  label={t('field.update.groups.planning')}
-                  onPress={() =>
-                    bundle.revision?.drawingId && onPlanning(bundle.revision.drawingId)
-                  }
-                  testID="planning-button"
-                />
-              ) : null}
-              {picked && onProposePoint && canProposePoint(picked.type) ? (
-                <Button
-                  grow
-                  variant="secondary"
-                  icon="pin"
-                  label={t('field.cad.sendPoint')}
-                  onPress={() => onProposePoint(picked.id)}
-                  testID="propose-point-button"
-                />
-              ) : null}
-            </View>
-          </View>
-        </>
+            </>
+          )}
+        </View>
       )}
+
+      {topBarView}
+
+      {sheet === 'picker' && drawings.length > 0 ? (
+        <SiteMapSheet
+          title={t('mobileSites.pick')}
+          onClose={() => setSheet('none')}
+          bottomInset={insets.bottom}
+          testID="picker-sheet"
+        >
+          <DrawingPicker
+            drawings={drawings}
+            downloaded={downloadedDrawings}
+            currentDrawingId={bundle.revision?.drawingId ?? null}
+            busy={bundleStatus === 'downloading'}
+            progress={autoProgress}
+            unavailable={drawingUnavailable}
+            onSelect={(drawing) => {
+              void selectDrawing(drawing).then((opened) => {
+                if (opened) setSheet('none');
+              });
+            }}
+          />
+        </SiteMapSheet>
+      ) : null}
+      {sheet === 'layers' ? (
+        <SiteMapSheet
+          title={t('field.cad.layers')}
+          onClose={() => setSheet('none')}
+          bottomInset={insets.bottom}
+          testID="layers-sheet"
+        >
+          <LayersGrid
+            hasDrawing={!!scene}
+            drawingOn={drawingOn}
+            onToggleDrawing={() => setDrawingOn((on) => !on)}
+            visible={visible}
+            onToggle={(type) =>
+              setVisible((now) => {
+                const next = new Set(now);
+                if (next.has(type)) next.delete(type);
+                else next.add(type);
+                return next;
+              })
+            }
+            colours={palette}
+            tick={palette.background}
+            textColour={palette.text}
+          />
+        </SiteMapSheet>
+      ) : null}
+      {sheet === 'search' ? (
+        <SiteMapSheet
+          title={t('field.cad.search')}
+          onClose={() => setSheet('none')}
+          placement="top"
+          topOffset={chrome.top + spacing.xs || insets.top + 72}
+          testID="search-sheet"
+        >
+          <FeatureSearchPanel query={query} onQuery={setQuery} result={found} onPick={showFound} />
+        </SiteMapSheet>
+      ) : null}
+      {syncSheet}
     </View>
   );
-  if (!fullScreen) return viewer;
+}
+
+/** One bar for back, where you are (site · drawing; a tap changes it) and the sync state. */
+function TopBar({
+  top,
+  title,
+  subtitle,
+  onBack,
+  onTitle,
+  onSync,
+  onExitAsBuilt,
+  onBox,
+}: {
+  top: number;
+  title: string;
+  subtitle: string;
+  onBack: (() => void) | undefined;
+  onTitle: (() => void) | undefined;
+  onSync: () => void;
+  onExitAsBuilt: (() => void) | undefined;
+  onBox: (box: Box) => void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const sync = useSyncStatus();
   return (
-    <View style={[styles.root, { backgroundColor: palette.background }]}>
-      <Modal
-        visible
-        animationType="fade"
-        // Edge to edge as the app: the viewer steps clear of the system bars itself (insets).
-        statusBarTranslucent
-        navigationBarTranslucent
-        onRequestClose={() => setFullScreen(false)}
-        supportedOrientations={['portrait', 'landscape']}
+    <View
+      style={[
+        styles.topBar,
+        { top, backgroundColor: theme.surface, borderColor: theme.border },
+        theme.shadow,
+      ]}
+      onLayout={reportBox(onBox)}
+      testID="site-map-top-bar"
+    >
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('mobileUx.back')}
+          onPress={onBack}
+          style={[styles.square, { backgroundColor: theme.brandSoft }]}
+          testID="screen-back"
+        >
+          <Icon name="chevronBack" size={22} color={theme.dark ? theme.text : theme.brand} />
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={onTitle ? t('mobileSites.pick') : title}
+        disabled={!onTitle}
+        onPress={onTitle}
+        style={styles.title}
+        testID={onTitle ? 'drawing-picker-toggle' : 'site-map-title'}
       >
-        {viewer}
-      </Modal>
+        <View style={styles.titleRow}>
+          <Text style={[styles.titleText, { color: theme.text }]}>{title}</Text>
+          {onTitle ? <Icon name="chevronDown" size={16} color={theme.muted} /> : null}
+        </View>
+        {subtitle ? (
+          <Text style={[styles.subtitle, { color: theme.muted }]}>{subtitle}</Text>
+        ) : null}
+      </Pressable>
+      {onExitAsBuilt ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onExitAsBuilt}
+          style={[styles.exit, { backgroundColor: theme.brand }]}
+          testID="asbuilt-toggle"
+        >
+          <Icon name="close" size={16} color={theme.brandContrast} />
+          <Text style={{ color: theme.brandContrast, fontWeight: '800' }}>{t('asbuilt.exit')}</Text>
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${sync.lines.join(' · ')} · ${sync.stateText}`}
+        onPress={onSync}
+        style={[styles.square, { backgroundColor: sync.toneSoft }]}
+        testID="sync-sheet-toggle"
+      >
+        <Icon name={sync.icon} size={22} color={sync.toneColor} />
+      </Pressable>
     </View>
   );
 }
@@ -561,118 +777,91 @@ const FEATURE_ICON: Record<FeatureType, IconName> = {
   ring: 'refresh',
 };
 
-function ToolButton({
-  label,
-  icon,
-  active = false,
-  onPress,
-  testID,
-}: {
-  label: string;
-  icon: IconName;
-  active?: boolean;
-  onPress: () => void;
-  testID: string;
-}) {
-  const theme = useTheme();
-  const fg = active ? theme.brandContrast : theme.text;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.tool,
-        {
-          backgroundColor: active ? theme.brand : theme.surfaceAlt,
-          borderColor: active ? theme.brand : theme.border,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      <Icon name={icon} size={18} color={fg} />
-      <Text style={{ color: fg, fontWeight: '700' }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, overflow: 'hidden' },
   empty: { flex: 1 },
   emptyBody: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   emptyCard: { alignItems: 'center', gap: spacing.lg, padding: spacing.xl },
   emptyTitle: { fontSize: typography.size.lg, fontWeight: '700', textAlign: 'center' },
-  // Wraps: on a phone-width screen the buttons did not fit one row and «As-Built» fell off it.
-  toolbar: {
+  asBuilt: { flex: 1 },
+  topBar: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.sm,
-  },
-  revision: { flexBasis: '100%' },
-  tool: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: minTouchTarget,
-    minWidth: minTouchTarget,
-    paddingHorizontal: spacing.md,
     borderWidth: 1,
-    borderRadius: 999,
-    justifyContent: 'center',
+    borderRadius: 18,
   },
-  layers: { padding: spacing.md, gap: spacing.xs, flexDirection: 'row', flexWrap: 'wrap' },
-  layerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: minTouchTarget,
-    paddingHorizontal: spacing.md,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  layerSwatch: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 2,
+  square: {
+    width: minTouchTarget,
+    height: minTouchTarget,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hint: { padding: spacing.lg, textAlign: 'center' },
-  drawingState: {
+  title: { flex: 1, minHeight: minTouchTarget, justifyContent: 'center', gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  titleText: { flexShrink: 1, fontSize: typography.size.lg, fontWeight: '800' },
+  subtitle: { fontSize: typography.size.sm },
+  exit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: minTouchTarget,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 12,
+  },
+  // `start`: the reading side (right in Arabic), as in the mockup.
+  rail: {
     position: 'absolute',
-    top: spacing.sm,
-    left: spacing.lg,
-    right: spacing.lg,
-    textAlign: 'center',
-    fontSize: typography.size.sm,
-    opacity: 0.85,
+    start: spacing.md,
+    gap: 6,
+    padding: 6,
+    borderWidth: 1,
+    borderRadius: 18,
   },
-  canvas: { flex: 1, overflow: 'hidden' },
-  bottom: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    marginTop: -16,
+  status: {
+    position: 'absolute',
+    left: 88,
+    right: 88,
+    borderRadius: 12,
+    padding: spacing.sm,
+    opacity: 0.92,
+    gap: spacing.xs,
   },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  statusText: { fontSize: typography.size.sm, textAlign: 'center' },
+  card: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: 22,
+  },
+  handleHit: {
+    alignSelf: 'center',
+    width: 88,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handle: { width: 40, height: 5, borderRadius: 3 },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  cardText: { flex: 1, gap: spacing.xs },
+  cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  cardTitle: { fontSize: typography.size.lg + 1, fontWeight: '800' },
+  collapsedTitle: { flex: 1, fontSize: typography.size.md + 1, fontWeight: '800' },
+  cardHint: { flex: 1, fontSize: typography.size.md, fontWeight: '600' },
   coords: {
     fontFamily: 'monospace',
     fontSize: typography.size.sm,
     writingDirection: 'ltr',
-    textAlign: 'center',
   },
-  // A steady height: the canvas above must not resize when an element is selected.
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
-  cardText: { flex: 1, gap: spacing.xs + 2 },
-  cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  cardTitle: { fontSize: typography.size.lg + 1, fontWeight: '800' },
-  cardHint: { flex: 1, fontSize: typography.size.md, fontWeight: '600' },
-  secondaryRow: { flexDirection: 'row', gap: spacing.sm },
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+  mainAction: { flex: 1, justifyContent: 'center' },
 });

@@ -902,3 +902,35 @@ Added because staging had no way to create a project, a user or an assignment. I
   - **«ملء الشاشة»** in the toolbar opens the same viewer over everything (no sync bar), with «إغلاق»; layers, As-Built, «تحديث», «التخطيط» and «ابعت نقطتي» work inside it. A «الرسمة» switch in the layers panel hides the drawing. As-Built mode draws it under the edits too. ar / en / fr under `field.cadView`.
 - **Tests:** `drawing-background.use-cases.spec.ts` (5), `sync-background.int-spec.ts` (2, PostGIS), `api-proxy.spec.ts` (+1), mobile `background.test.ts` (8), `background-cache.test.ts` (6), `cad-background.test.tsx` (5), `drawing-picker.test.ts` (prune also deletes the drawing).
 - **Not checked:** the real Al-Fath secondary on staging (no staging login from here); whether its view is rendered on staging («جهّز العرض» on the web if not).
+
+### iPhone trial: every postponed item built (owner «صلح كل المؤجلات مع الوضع في الاعتبار ان لو في حاجه مشابهه في اي حاجه تانيه حتي لو ما وصلتلهاش لسه في التيست تعدلها», 2026-12-21)
+- **Done, five PRs (each on Android and the iPhone web app /field/; the web where it had the same gap):**
+  - **#136 «خريطة الموقع» (ADR-078):**
+    - the drawing fills the screen; one top bar, a side rail and a foldable element card (the agreed mockup);
+    - panels open inside the page: no full-screen window, so pages opened from it show on top (item 13);
+    - «تحديث» → «سجّل شغل»;
+    - touches measured in the window (note 4);
+    - no overlapping codes (note 8);
+    - search by code or type;
+    - «صندوق» → «بوكس» (note 9).
+  - **#137 contractor lists (item 14):**
+    - one «المقاول» list instead of a row of buttons, on «تسجيل مقاول من ملف» and on the contractor certificate's scope;
+    - already-registered contractors greyed;
+    - an empty-list message with a link to add one;
+    - the list reloads on return;
+    - the same for the drawing's site, the upload target and the takeoff's work order;
+    - web: the empty-list and error notices on the contractor import.
+  - **#138 photos (item 17, ADR-079):** «صوّر بالكاميرا» and «من الصور» on every phone photo spot, with the same watermark and sealing.
+  - **#139 «.35» (item 16, ADR-080):**
+    - one cleaning rule for typed decimals («.35» → 0.35, «35.» → 35);
+    - also applied to the web fields that missed it: certificate, allowance %, VAT %, installation length, placement X / Y.
+  - **#140 fresh contractors on the phone (item 18, ADR-081):**
+    - the open drawing's data is refreshed quietly while «خريطة الموقع» is in front, at most every 30 s per drawing;
+    - the view is kept;
+    - recorded quantities are counted right with the server's clock.
+- **Tests:**
+  - new: `site-map.test.ts`, `bundle-refresh.test.ts`, `web-photo.test.ts`, `usePhotoCapture.test.tsx`, `SelectField.web.test.tsx`, `TakeoffView.test.tsx`;
+  - extended: `cad-background.test.tsx`, `FieldProvider.test.tsx`, decimal and form specs on shared / web / mobile.
+  - The tap test fails on the old code.
+  - Each branch's mobile, web and shared suites, lint and typecheck were green locally. CI was green on #137–#139.
+- **Not checked:** on a real iPhone or Android phone against staging. Android needs the teammate's EAS update after merge.

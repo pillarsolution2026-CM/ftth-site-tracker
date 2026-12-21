@@ -41,7 +41,8 @@ export type IconName =
   | 'more'
   | 'home'
   | 'users'
-  | 'money';
+  | 'money'
+  | 'search';
 
 const PATHS: Record<IconName, string[]> = {
   check: ['M5 12.5l4.5 4.5L19 7.5'],
@@ -71,6 +72,7 @@ const PATHS: Record<IconName, string[]> = {
     'M17 7l1.4-1.4',
   ],
   fit: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
+  search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M16.2 16.2L20 20'],
   pencil: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
   pin: ['M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21z'],
   camera: ['M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'],

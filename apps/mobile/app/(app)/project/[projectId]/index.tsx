@@ -2,8 +2,6 @@ import { View } from 'react-native';
 import { useAuth } from '../../../../src/features/auth/hooks/AuthProvider';
 import { projectNameOf } from '../../../../src/features/projects/model/project-sections';
 import { goBack } from '../../../../src/features/projects/navigation';
-import { useI18n } from '../../../../src/shared/i18n/I18nProvider';
-import { ScreenHeader } from '../../../../src/shared/ui/ScreenHeader';
 import { useMemo } from 'react';
 import * as Crypto from 'expo-crypto';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -24,7 +22,6 @@ export default function ProjectCad() {
     [],
   );
   const { me } = useAuth();
-  const { t } = useI18n();
   const projectName = projectNameOf(me, projectId);
   // In front: the open drawing is refreshed quietly (contractors, recorded quantities…), and again
   // after a sync, network back or app back in front, until an update or another screen opens over
@@ -33,16 +30,11 @@ export default function ProjectCad() {
   useFocusEffect(siteMapFocused);
   return (
     <View style={{ flex: 1 }}>
-      <ScreenHeader
-        title={t('mobileUx.project.map')}
-        onBack={() => goBack(router)}
-        crumbs={[
-          { label: projectName, onPress: () => goBack(router) },
-          { label: t('mobileUx.project.map') },
-        ]}
-      />
+      {/* The drawing fills the screen; its own top bar carries back and the project's name. */}
       <CadScreen
         asBuilt={asBuilt}
+        onBack={() => goBack(router)}
+        projectName={projectName}
         onUpdate={(featureId) =>
           router.push({
             pathname: '/project/[projectId]/update/[featureId]',
