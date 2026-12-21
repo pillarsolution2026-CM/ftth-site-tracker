@@ -32,3 +32,24 @@ export function homeProjects(
   }
   return cards;
 }
+
+/** The home screen shows a search box once a user has more projects than this. */
+export const HOME_SEARCH_FROM = 6;
+
+/** Case-, hamza-, taa-marbuta- and alef-maqsura-insensitive form, so «احمد» finds «أحمد». */
+export function searchForm(text: string): string {
+  return text
+    .toLocaleLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The cards whose project name contains the query (all of them for an empty query). */
+export function filterHomeProjects(cards: HomeProject[], query: string): HomeProject[] {
+  const needle = searchForm(query);
+  if (!needle) return cards;
+  return cards.filter((card) => searchForm(card.projectName).includes(needle));
+}

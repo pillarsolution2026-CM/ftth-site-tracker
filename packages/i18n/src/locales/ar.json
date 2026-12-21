@@ -5049,7 +5049,9 @@
       "projectsCount": "لديك {count} مشروع",
       "continue": "المتابعة من حيث توقفت",
       "continueButton": "متابعة",
-      "noSitesShort": "لا توجد مواقع"
+      "noSitesShort": "لا توجد مواقع",
+      "search": "ابحث عن مشروع",
+      "noMatch": "لا يوجد مشروع مطابق للبحث"
     },
     "tabs": {
       "projects": "المشاريع",

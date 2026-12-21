@@ -27,6 +27,12 @@ export interface Theme {
   /** Tinted background of the brand (selected chips, tonal buttons). */
   brandSoft: string;
   focus: string;
+  /** The «مستخلصي» brand band (app bar of the web): deep navy, light text on it. */
+  navy: string;
+  onNavy: string;
+  /** The amber of the brand mark: the logo tile, the avatar, a thin accent line. */
+  accent: string;
+  onAccent: string;
   success: string;
   successSoft: string;
   warning: string;
@@ -49,6 +55,10 @@ const light: Omit<Theme, 'dark'> = {
   brandContrast: colors.brandContrast,
   brandSoft: '#E6F0FA',
   focus: colors.focus,
+  navy: '#0E1A2B',
+  onNavy: '#E8EDF3',
+  accent: colors.focus,
+  onAccent: '#0E1A2B',
   success: statusTokens.approved.color,
   successSoft: '#E5F5EC',
   warning: '#A86400',
@@ -71,6 +81,10 @@ const dark: Omit<Theme, 'dark'> = {
   brandContrast: '#06121F',
   brandSoft: '#14304C',
   focus: colors.focus,
+  navy: '#0F1928',
+  onNavy: '#E8EDF3',
+  accent: colors.focus,
+  onAccent: '#0E1A2B',
   success: '#3CC47C',
   successSoft: '#123222',
   warning: '#F2B544',

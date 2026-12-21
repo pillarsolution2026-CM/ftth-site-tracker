@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
  */
 export type IconName =
   | 'check'
+  | 'brand'
   | 'checkCircle'
   | 'upload'
   | 'alert'
@@ -45,6 +46,8 @@ export type IconName =
   | 'search';
 
 const PATHS: Record<IconName, string[]> = {
+  /** The «مستخلصي» mark: the progress line of the app icon. */
+  brand: ['M3 12h4l3-8 4 16 3-8h4'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   checkCircle: ['M8 12.5l3 3 5-6', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
   upload: ['M12 16V4', 'M7 9l5-5 5 5', 'M4 20h16'],

@@ -1,7 +1,7 @@
 {
   "id": "/field/",
-  "name": "FTTH — تطبيق المشرف",
-  "short_name": "FTTH",
+  "name": "مستخلصي — تطبيق المشرف",
+  "short_name": "مستخلصي",
   "description": "تسجيل شغل الموقع وتعديل الـAs-Built، يشتغل من غير إنترنت.",
   "lang": "ar",
   "dir": "rtl",
@@ -10,7 +10,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
-  "theme_color": "#0B5FA5",
+  "theme_color": "#0E1A2B",
   "icons": [
     {
       "src": "/field/icons/icon-192.png",
