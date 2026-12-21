@@ -38,7 +38,12 @@ export const CadCanvas = memo(function CadCanvas({
   // always shows.
   const labelled = overDrawing
     ? null
-    : placeLabels(labelCandidates(shown, viewport), viewport.widthPx, viewport.heightPx, selectedId);
+    : placeLabels(
+        labelCandidates(shown, viewport),
+        viewport.widthPx,
+        viewport.heightPx,
+        selectedId,
+      );
   return (
     <Svg width={viewport.widthPx} height={viewport.heightPx} testID="cad-canvas">
       {overDrawing ? null : (

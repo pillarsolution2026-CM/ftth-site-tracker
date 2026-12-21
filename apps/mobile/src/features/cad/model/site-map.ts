@@ -1,11 +1,5 @@
 import { INVISIBLE_MARKS, type FeatureType, type OfflineFeature } from '@ftth/shared';
-import {
-  coordinatesOf,
-  fitBounds,
-  toScreen,
-  type Bounds,
-  type Viewport,
-} from './viewport';
+import { coordinatesOf, fitBounds, toScreen, type Bounds, type Viewport } from './viewport';
 
 /**
  * The parts of the screen covered by the floating bars of «خريطة الموقع» (the top bar, the tool
@@ -203,8 +197,7 @@ export function placeLabels(
     const keys = cellsOf(box);
     const hit = keys.some((key) =>
       (grid.get(key) ?? []).some(
-        (other) =>
-          box.x0 < other.x1 && other.x0 < box.x1 && box.y0 < other.y1 && other.y0 < box.y1,
+        (other) => box.x0 < other.x1 && other.x0 < box.x1 && box.y0 < other.y1 && other.y0 < box.y1,
       ),
     );
     if (hit) continue;

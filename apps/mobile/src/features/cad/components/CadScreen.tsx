@@ -43,13 +43,7 @@ import {
 import { buildScene } from '../../drawings/model/drawing-viewer';
 import { CadBackground } from './CadBackground';
 import { CadCanvas } from './CadCanvas';
-import {
-  FeatureSearchPanel,
-  LayersGrid,
-  SiteMapSheet,
-  ToolTile,
-  reportBox,
-} from './SiteMapChrome';
+import { FeatureSearchPanel, LayersGrid, SiteMapSheet, ToolTile, reportBox } from './SiteMapChrome';
 import { DrawingPicker } from '../../sync/components/DrawingPicker';
 import { bundleHasNoSites } from '../../sync/model/drawing-picker';
 
@@ -279,9 +273,7 @@ export function CadScreen({
       title={bundle ? title : t('mobileUx.project.map')}
       subtitle={bundle ? subtitle : (projectName ?? '')}
       onBack={onBack}
-      onTitle={
-        bundle && drawings.length > 0 && !asBuiltOn ? () => setSheet('picker') : undefined
-      }
+      onTitle={bundle && drawings.length > 0 && !asBuiltOn ? () => setSheet('picker') : undefined}
       onSync={() => setSheet('sync')}
       onExitAsBuilt={asBuiltOn ? () => setAsBuiltOn(false) : undefined}
       onBox={setTopBar}
@@ -326,10 +318,7 @@ export function CadScreen({
             {noSites ? (
               <>
                 <IconBadge name="alert" tone="warning" size={64} />
-                <Text
-                  style={[styles.emptyTitle, { color: theme.text }]}
-                  testID="no-sites-message"
-                >
+                <Text style={[styles.emptyTitle, { color: theme.text }]} testID="no-sites-message">
                   {t('mobileSites.noSites')}
                 </Text>
               </>
@@ -372,7 +361,11 @@ export function CadScreen({
     ? `${t(`featureType.${picked.type}`)} ${picked.code ? ltr(picked.code) : ''}`.trim()
     : '';
   const statusTexts = [
-    features.length === 0 ? (bundle.revision ? t('field.noFeatures') : t('field.noRevision')) : null,
+    features.length === 0
+      ? bundle.revision
+        ? t('field.noFeatures')
+        : t('field.noRevision')
+      : null,
     bundle.revision && backgroundState !== 'ready' && !asBuiltOn
       ? t(`field.cadView.${backgroundState}`)
       : null,
@@ -448,7 +441,11 @@ export function CadScreen({
             <Text
               key={text}
               style={[styles.statusText, { color: theme.text }]}
-              testID={text === t('field.noFeatures') || text === t('field.noRevision') ? 'map-hint' : 'drawing-state'}
+              testID={
+                text === t('field.noFeatures') || text === t('field.noRevision')
+                  ? 'map-hint'
+                  : 'drawing-state'
+              }
             >
               {text}
             </Text>
@@ -678,12 +675,7 @@ export function CadScreen({
           topOffset={chrome.top + spacing.xs || insets.top + 72}
           testID="search-sheet"
         >
-          <FeatureSearchPanel
-            query={query}
-            onQuery={setQuery}
-            result={found}
-            onPick={showFound}
-          />
+          <FeatureSearchPanel query={query} onQuery={setQuery} result={found} onPick={showFound} />
         </SiteMapSheet>
       ) : null}
       {syncSheet}

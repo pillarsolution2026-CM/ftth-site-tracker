@@ -94,10 +94,7 @@ export function SiteMapSheet({
   const theme = useTheme();
   const panel: StyleProp<ViewStyle> =
     placement === 'bottom'
-      ? [
-          styles.sheetBottom,
-          { paddingBottom: bottomInset + spacing.lg, borderColor: theme.border },
-        ]
+      ? [styles.sheetBottom, { paddingBottom: bottomInset + spacing.lg, borderColor: theme.border }]
       : [styles.sheetTop, { top: topOffset, borderColor: theme.border }];
   return (
     <View style={StyleSheet.absoluteFill} testID={testID}>
@@ -165,7 +162,10 @@ function LayerToggle({
       testID={testID}
     >
       <View
-        style={[styles.swatch, { borderColor: swatch, backgroundColor: on ? swatch : 'transparent' }]}
+        style={[
+          styles.swatch,
+          { borderColor: swatch, backgroundColor: on ? swatch : 'transparent' },
+        ]}
       >
         {on ? <Icon name="check" size={14} color={tick} strokeWidth={3} /> : null}
       </View>

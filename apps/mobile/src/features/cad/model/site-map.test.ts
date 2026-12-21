@@ -87,7 +87,13 @@ describe('centerOn', () => {
 
   it('keeps a closer scale and centres a route on its middle', () => {
     const close = { ...wide, metresPerPixel: 0.05 };
-    const vp = centerOn(close, route('r', [[0, 0], [100, 40]]));
+    const vp = centerOn(
+      close,
+      route('r', [
+        [0, 0],
+        [100, 40],
+      ]),
+    );
     expect(vp.metresPerPixel).toBe(0.05);
     expect(vp.centerX).toBeCloseTo(50);
     expect(vp.centerY).toBeCloseTo(20);
@@ -183,7 +189,14 @@ describe('labelCandidates', () => {
   it('takes only point elements with a code, in screen pixels', () => {
     const vp: Viewport = { centerX: 0, centerY: 0, metresPerPixel: 1, widthPx: 100, heightPx: 100 };
     const out = labelCandidates(
-      [point('a', 'box', 'X', 10, 10), point('b', 'box', null, 0, 0), route('r', [[0, 0], [1, 1]])],
+      [
+        point('a', 'box', 'X', 10, 10),
+        point('b', 'box', null, 0, 0),
+        route('r', [
+          [0, 0],
+          [1, 1],
+        ]),
+      ],
       vp,
     );
     expect(out).toEqual([{ id: 'a', sx: 60, sy: 40, text: 'X' }]);

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Pressable,
   ScrollView,
@@ -115,13 +122,7 @@ export function AsBuiltMode({
           })}
         </ScrollView>
       </View>
-      <View
-        ref={canvasRef}
-        style={styles.canvas}
-        onLayout={onLayout}
-        testID="cad-area"
-        {...touch}
-      >
+      <View ref={canvasRef} style={styles.canvas} onLayout={onLayout} testID="cad-area" {...touch}>
         {viewport && underlay ? underlay(viewport) : null}
         {viewport && model ? (
           <AsBuiltCanvas
