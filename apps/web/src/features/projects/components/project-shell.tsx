@@ -63,7 +63,7 @@ export function ProjectShellView({
     <div className="flex w-full flex-col gap-4 md:flex-row md:items-start">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
       <aside className="flex shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card) md:sticky md:top-4 md:w-68">
-        <Link href={`/${locale}`} className={HOME_LINK}>
+        <Link href={`/${locale}`} prefetch={false} className={HOME_LINK}>
           <NavIcon name="home" />
           <span>{t('home.backHome')}</span>
         </Link>
