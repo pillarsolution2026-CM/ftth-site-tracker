@@ -244,7 +244,9 @@ export function MappingEditor({
               <Button type="submit" disabled={!editable || !form.canSave || saving || !form.dirty}>
                 {saving ? t('mapping.saving') : t('mapping.placement.done')}
               </Button>
-              <span className="text-sm opacity-80">{t('mapping.placement.doneHint')}</span>
+              <span className="text-sm text-(--color-textMuted)">
+                {t('mapping.placement.doneHint')}
+              </span>
             </div>
           ) : null}
         </MappingStep>
@@ -372,7 +374,7 @@ export function MappingEditor({
         </div>
       ) : null}
       {form.savedVersion !== null ? (
-        <p className="text-sm opacity-80">
+        <p className="text-sm text-(--color-textMuted)">
           {t('mapping.savedVersion')}: <bdi dir="ltr">{form.savedVersion}</bdi>
         </p>
       ) : null}

@@ -51,7 +51,7 @@ function Totals({ totals }: { totals: readonly PortalTotals[] }) {
           key={entry.currency}
           aria-label={t('contractorPortal.totalsFor', { currency: entry.currency })}
         >
-          <p className="mb-2 text-sm opacity-80">
+          <p className="mb-2 text-sm text-(--color-textMuted)">
             {t('contractorPortal.totalsFor', { currency: entry.currency })}
           </p>
           <dl className="m-0 grid gap-3 sm:grid-cols-3">
@@ -127,7 +127,7 @@ function RegistrationLines({ registration }: { registration: PortalRegistration 
                       <details>
                         <summary className="min-h-11 cursor-pointer">
                           <Ltr>{money(current.unitPrice)}</Ltr>{' '}
-                          <span className="text-xs opacity-80">
+                          <span className="text-xs text-(--color-textMuted)">
                             {t('contractorPortal.since', { date: current.effectiveFrom })}
                           </span>
                         </summary>
@@ -191,7 +191,7 @@ function WorkRow({
         {line ? (
           <>
             <Ltr>{line.code}</Ltr> {line.description}
-            <div className="text-xs opacity-80">
+            <div className="text-xs text-(--color-textMuted)">
               {line.scope ?? t('contractorPortal.wholeLine')}
             </div>
           </>
@@ -308,7 +308,7 @@ export function ContractorPortalView({
       <PageHeader>
         <div>
           <h1 className="text-xl font-semibold">{data.contractor.name}</h1>
-          <p className="text-sm opacity-80">
+          <p className="text-sm text-(--color-textMuted)">
             {t('contractorPortal.welcome', { name: model.displayName })} ·{' '}
             {t('contractorPortal.readOnly')}
           </p>

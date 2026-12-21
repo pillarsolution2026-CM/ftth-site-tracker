@@ -32,7 +32,7 @@ function SupervisorCard({ model, userId }: { model: SupervisorSitesPanelModel; u
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h3 className="font-semibold">{supervisor.displayName}</h3>
-            <Ltr className="text-sm opacity-80">{supervisor.email}</Ltr>
+            <Ltr className="text-sm text-(--color-textMuted)">{supervisor.email}</Ltr>
             {supervisor.isActive ? null : (
               <div className="text-sm">
                 <span aria-hidden="true">⊘ </span>
@@ -40,7 +40,7 @@ function SupervisorCard({ model, userId }: { model: SupervisorSitesPanelModel; u
               </div>
             )}
           </div>
-          <span className="text-sm opacity-80">
+          <span className="text-sm text-(--color-textMuted)">
             {t('supervisorSites.count', { count: String(selected.length) })}
           </span>
         </div>

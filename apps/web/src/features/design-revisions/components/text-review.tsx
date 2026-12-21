@@ -27,7 +27,7 @@ function TextCell({ link }: { link: TextLink }) {
         <span aria-hidden="true">?</span>
         {t('design.review.unreadable')}
       </span>
-      <span className="text-xs opacity-80">
+      <span className="text-xs text-(--color-textMuted)">
         {t('design.review.rawText')}: <Ltr className="font-mono break-all">{view.text}</Ltr>
       </span>
     </div>

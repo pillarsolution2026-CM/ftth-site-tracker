@@ -29,6 +29,15 @@
   },
   "auth": {
     "title": "Sign in",
+    "hero": {
+      "title": "Every site job in one place",
+      "text": "Follow each work order from design to certificate, on the same figures the field works with.",
+      "features": {
+        "orders": "Work orders and certificates",
+        "design": "Design reviews and CAD files",
+        "field": "Field recording and review"
+      }
+    },
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",

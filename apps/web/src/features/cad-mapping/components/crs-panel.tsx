@@ -45,7 +45,7 @@ export function CrsPanel({
       {detection ? (
         <div className="flex flex-col gap-1">
           <p>
-            <span className="text-sm opacity-80">{t('mapping.crs.detected')}: </span>
+            <span className="text-sm text-(--color-textMuted)">{t('mapping.crs.detected')}: </span>
             <span className="font-semibold">{t(`mapping.crs.kind.${detection.kind}`)}</span>
           </p>
           <p className="text-sm">{t(`mapping.crs.reason.${detection.reason}`)}</p>
@@ -56,7 +56,7 @@ export function CrsPanel({
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {facts.map(([label, value]) => (
           <div key={label} className="rounded-md border border-(--color-border) p-3">
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="font-semibold">{value}</dd>
           </div>
         ))}
@@ -79,10 +79,10 @@ export function CrsPanel({
                   : undefined
             }
           />
-          <p className="mt-1 text-sm opacity-80">{t('mapping.crs.epsgHint')}</p>
+          <p className="mt-1 text-sm text-(--color-textMuted)">{t('mapping.crs.epsgHint')}</p>
         </div>
         <div className="rounded-md border border-(--color-border) p-3">
-          <p className="text-sm opacity-80">{t('mapping.crs.unitLabel')}</p>
+          <p className="text-sm text-(--color-textMuted)">{t('mapping.crs.unitLabel')}</p>
           <p className="font-semibold">{t(`mapping.unit.${unit}`)}</p>
           <p className="mt-1 text-sm">
             {unit === 'm'

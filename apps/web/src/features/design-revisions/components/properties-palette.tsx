@@ -120,7 +120,7 @@ export function PropertiesPalette({
         )}
       </select>
       {!editing && all.length > 0 ? (
-        <p className="text-xs opacity-80" dir="auto">
+        <p className="text-xs text-(--color-textMuted)" dir="auto">
           {t('design.cad.prop.editFirst')}
         </p>
       ) : null}

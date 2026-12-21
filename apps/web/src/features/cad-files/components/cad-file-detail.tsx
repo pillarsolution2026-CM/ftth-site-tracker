@@ -67,7 +67,7 @@ function Overview({ file }: { file: CadFileDetail }) {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {counts.map(([label, value]) => (
           <div key={label} className="rounded-md border border-(--color-border) p-3">
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="text-xl font-semibold">
               <Ltr>{value}</Ltr>
             </dd>
@@ -77,7 +77,7 @@ function Overview({ file }: { file: CadFileDetail }) {
       <dl className="grid gap-3 sm:grid-cols-2">
         {facts.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="font-medium">{value}</dd>
           </div>
         ))}
@@ -92,7 +92,7 @@ function Overview({ file }: { file: CadFileDetail }) {
               X {formatNumber(file.extents.minX, 'en')} → {formatNumber(file.extents.maxX, 'en')} ·
               Y {formatNumber(file.extents.minY, 'en')} → {formatNumber(file.extents.maxY, 'en')}
             </Ltr>
-            <p className="text-sm opacity-80">{t('cad.extentsNote')}</p>
+            <p className="text-sm text-(--color-textMuted)">{t('cad.extentsNote')}</p>
           </>
         ) : (
           <p>—</p>
@@ -181,7 +181,7 @@ export function CadFileDetailScreen({
             <span className="font-semibold">{t(`drawingKind.${file.drawingKind}`)}</span>
             <CadStatusBadge status={file.status} />
             {inFlight ? (
-              <span aria-live="polite" className="text-sm opacity-80">
+              <span aria-live="polite" className="text-sm text-(--color-textMuted)">
                 {t('cad.autoRefresh')}
               </span>
             ) : null}

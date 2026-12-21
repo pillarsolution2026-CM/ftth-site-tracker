@@ -37,7 +37,7 @@ export function ProjectContract({ projectId }: { projectId: string }) {
     <div>
       <PageHeader>
         <h1 className="text-xl font-semibold">{t('contract.title')}</h1>
-        <span className="text-sm opacity-80">{t('contract.readOnly')}</span>
+        <span className="text-sm text-(--color-textMuted)">{t('contract.readOnly')}</span>
       </PageHeader>
       <Card>
         <ContractSummaryFields contract={contract} />

@@ -222,7 +222,9 @@ export function ProblemsSection({
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold">{t(`design.problems.code.${entry.code}`)}</span>
-                  <span className="truncate text-sm opacity-80">{subtitle(entry, t)}</span>
+                  <span className="truncate text-sm text-(--color-textMuted)">
+                    {subtitle(entry, t)}
+                  </span>
                 </span>
                 {entry.fixed ? (
                   <span className="shrink-0 rounded-full bg-green-100 px-2 text-xs text-green-900">
@@ -353,7 +355,9 @@ function PlaceCard({
       ) : null}
       <FixTool code={code} place={item} tools={tools} defaultOpen />
       <details className="text-sm">
-        <summary className="cursor-pointer opacity-80">{t('design.problems.nav.details')}</summary>
+        <summary className="cursor-pointer text-(--color-textMuted)">
+          {t('design.problems.nav.details')}
+        </summary>
         <div className="mt-1 flex flex-col gap-0.5">
           <span>
             {t('design.problems.whatLabel')}: {t(`design.problems.${code}.description`)}
@@ -370,10 +374,10 @@ function PlaceCard({
               {round(item.x)}, {round(item.y)}
             </Ltr>
           </span>
-          <span className="opacity-80">
+          <span className="text-(--color-textMuted)">
             <Ltr>{zoom}</Ltr>
           </span>
-          <span className="opacity-80">
+          <span className="text-(--color-textMuted)">
             {t('design.problems.handle')}: <Ltr>{item.handle}</Ltr>
           </span>
         </div>
@@ -382,7 +386,7 @@ function PlaceCard({
         <Button variant="outline" onClick={onPrev} disabled={!onPrev}>
           {t('design.problems.nav.prev')}
         </Button>
-        <span className="text-sm opacity-80">
+        <span className="text-sm text-(--color-textMuted)">
           <Ltr>
             {position} / {count}
           </Ltr>

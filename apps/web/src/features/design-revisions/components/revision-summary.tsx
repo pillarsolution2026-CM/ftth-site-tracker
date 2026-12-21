@@ -20,7 +20,7 @@ function CountGrid({ title, rows }: { title: string; rows: [string, React.ReactN
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {rows.map(([label, value]) => (
           <div key={label} className="rounded-md border border-(--color-border) p-3">
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="text-xl font-semibold">
               <Ltr>{value}</Ltr>
             </dd>
@@ -82,7 +82,7 @@ export function RevisionSummary({ revision }: { revision: DesignRevisionDetail }
       <dl className="grid gap-3 sm:grid-cols-3">
         {facts.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-sm opacity-80">{label}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{label}</dt>
             <dd className="font-medium">{value}</dd>
           </div>
         ))}

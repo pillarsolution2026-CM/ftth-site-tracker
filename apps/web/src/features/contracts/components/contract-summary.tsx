@@ -11,7 +11,7 @@ import { ContractStatusBadge } from './contract-status-badge';
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-sm opacity-80">{label}</dt>
+      <dt className="text-sm text-(--color-textMuted)">{label}</dt>
       <dd className="min-h-6 font-medium">{children}</dd>
     </div>
   );

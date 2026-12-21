@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button';
 import { Select } from '@/shared/ui/form-controls';
 import { Notice } from '@/shared/ui/notice';
 import { navItemClass } from '@/shared/ui/nav-item';
+import { NavIcon, isNavIconName } from '@/shared/ui/nav-icon';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { ProjectAccessProvider } from '../hooks/project-access-context';
 import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
@@ -57,7 +58,7 @@ export function ProjectShellView({
   return (
     <div className="flex w-full flex-col gap-4 md:flex-row md:items-start">
       {signOutConfirm ? <SignOutConfirm {...signOutConfirm} /> : null}
-      <aside className="flex shrink-0 flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card) md:sticky md:top-4 md:w-64">
+      <aside className="flex shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card) md:sticky md:top-4 md:w-68">
         {projects.length > 0 ? (
           <Select
             id="project-switcher"
@@ -85,15 +86,19 @@ export function ProjectShellView({
                   aria-current={item.active ? 'page' : undefined}
                   className={navItemClass(item.active)}
                 >
-                  {item.label}
+                  {isNavIconName(item.id) ? <NavIcon name={item.id} /> : null}
+                  <span>{item.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
-        <Button variant="outline" onClick={onLogout} disabled={loggingOut}>
-          {t('common.logout')}
-        </Button>
+        <div className="border-t border-(--color-border) pt-3">
+          <Button variant="outline" className="w-full" onClick={onLogout} disabled={loggingOut}>
+            <NavIcon name="logout" className="rtl:-scale-x-100" />
+            {t('common.logout')}
+          </Button>
+        </div>
       </aside>
       <section className="min-w-0 flex-1" aria-label={projectName ?? t('nav.content')}>
         {children}

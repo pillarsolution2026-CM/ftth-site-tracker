@@ -128,7 +128,7 @@ export function InsertsTab({ projectId, cadFileId, layerNames }: TabProps) {
               <tr key={insert.id}>
                 <Td>
                   <Ltr>{insert.blockName}</Ltr>
-                  <div className="text-xs opacity-80">
+                  <div className="text-xs text-(--color-textMuted)">
                     {t('cad.handle')} <Ltr>{insert.handle}</Ltr>
                   </div>
                 </Td>
@@ -167,7 +167,7 @@ export function InsertsTab({ projectId, cadFileId, layerNames }: TabProps) {
                                 </span>
                               ) : null}
                               {attribute.rawValue !== attribute.value ? (
-                                <span className="block text-xs opacity-80">
+                                <span className="block text-xs text-(--color-textMuted)">
                                   {t('cad.texts.raw')}: <Ltr>{attribute.rawValue}</Ltr>
                                 </span>
                               ) : null}
@@ -245,7 +245,7 @@ export function TextsTab({ projectId, cadFileId, layerNames }: TabProps) {
                   <span dir="auto" className="whitespace-pre-wrap">
                     {text.text}
                   </span>
-                  <div className="text-xs opacity-80">
+                  <div className="text-xs text-(--color-textMuted)">
                     {t('cad.handle')} <Ltr>{text.handle}</Ltr>
                   </div>
                 </Td>
@@ -333,7 +333,7 @@ export function CurvesTab({ projectId, cadFileId, layerNames }: TabProps) {
               <tr key={curve.id}>
                 <Td>
                   <Ltr>{curve.entityType}</Ltr>
-                  <div className="text-xs opacity-80">
+                  <div className="text-xs text-(--color-textMuted)">
                     {t('cad.handle')} <Ltr>{curve.handle}</Ltr>
                   </div>
                 </Td>

@@ -22,7 +22,9 @@ export function Input({ id, label, error, className = '', ...rest }: InputProps)
         className={
           'min-h-11 rounded-lg border border-(--color-border) bg-(--color-surface) px-3 text-base text-(--color-text) ' +
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) ' +
-          (error ? 'border-2 border-(--status-rejected) ' : 'hover:border-(--color-textMuted) ') +
+          (error
+            ? 'border-2 border-(--status-rejected) '
+            : 'shadow-[inset_0_1px_2px_rgb(16_24_40/5%)] hover:border-(--color-textMuted) focus:border-(--color-link) ') +
           className
         }
         {...rest}

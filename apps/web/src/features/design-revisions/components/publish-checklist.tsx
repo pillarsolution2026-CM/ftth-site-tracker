@@ -319,7 +319,7 @@ function CheckRow({
     <li className="flex flex-wrap items-center gap-2">
       <span aria-hidden="true">{check.ok ? '✅' : '❌'}</span>
       <span>{label}</span>
-      <span className="text-sm opacity-80">
+      <span className="text-sm text-(--color-textMuted)">
         ({check.ok ? t('design.publish.done') : t('design.publish.notDone')})
       </span>
       {!check.ok && mappingHref && COORDINATE_CHECKS.includes(check.key) ? (

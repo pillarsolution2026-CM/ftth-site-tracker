@@ -127,7 +127,7 @@ export function MappingEditor({
         </Button>
         {!draftApplied ? <span aria-live="polite">{t('import.mapping.unapplied')}</span> : null}
       </div>
-      <p className="text-sm opacity-80">
+      <p className="text-sm text-(--color-textMuted)">
         {t('import.mapping.requiredHint')}
         {note ? ` ${note}` : ''}
       </p>

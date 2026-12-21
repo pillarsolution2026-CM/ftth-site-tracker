@@ -23,7 +23,7 @@ type SectionTotal = ContractorCertificate['sections'][number];
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-sm opacity-80">{label}</dt>
+      <dt className="text-sm text-(--color-textMuted)">{label}</dt>
       <dd className="m-0 font-semibold">{children}</dd>
     </div>
   );
@@ -253,7 +253,9 @@ export function ContractorCertificateTotal({
           </dd>
         </div>
       </dl>
-      <p className="m-0 mt-1 text-sm opacity-80">{t('contractorCertificates.totalNote')}</p>
+      <p className="m-0 mt-1 text-sm text-(--color-textMuted)">
+        {t('contractorCertificates.totalNote')}
+      </p>
     </section>
   );
 }

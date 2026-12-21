@@ -274,7 +274,7 @@ export function TextRulesTable({
   ];
   return (
     <Section id="mapping-texts" title={t('mapping.texts.title')} visibleTitle>
-      <p className="text-sm opacity-80">{t('mapping.texts.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('mapping.texts.hint')}</p>
       {truncated ? (
         <p className="text-sm">{t('mapping.texts.limited', { limit: MAPPING_TEXT_ROWS_LIMIT })}</p>
       ) : null}

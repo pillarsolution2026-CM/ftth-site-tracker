@@ -33,7 +33,9 @@ function ContractCard({ project }: { project: ProjectAdminModel['project'] }) {
       ) : (
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
-            <dt className="text-sm opacity-80">{t('admin.project.contractNumber')}</dt>
+            <dt className="text-sm text-(--color-textMuted)">
+              {t('admin.project.contractNumber')}
+            </dt>
             <dd className="font-medium">
               {contract.data ? (
                 <Link
@@ -49,18 +51,18 @@ function ContractCard({ project }: { project: ProjectAdminModel['project'] }) {
             </dd>
           </div>
           <div>
-            <dt className="text-sm opacity-80">{t('admin.project.client')}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{t('admin.project.client')}</dt>
             <dd className="font-medium">{project.client}</dd>
           </div>
           <div>
-            <dt className="text-sm opacity-80">{t('admin.project.currency')}</dt>
+            <dt className="text-sm text-(--color-textMuted)">{t('admin.project.currency')}</dt>
             <dd className="font-medium">
               <Ltr>{project.currency}</Ltr>
             </dd>
           </div>
         </dl>
       )}
-      <p className="mt-3 text-sm opacity-80">{t('admin.project.contractFixed')}</p>
+      <p className="mt-3 text-sm text-(--color-textMuted)">{t('admin.project.contractFixed')}</p>
     </Card>
   );
 }
@@ -126,7 +128,7 @@ export function AssignmentsCard({
               <tr key={assignment.id}>
                 <Td>
                   <div>{assignment.userDisplayName}</div>
-                  <Ltr className="text-sm opacity-80">{assignment.userEmail}</Ltr>
+                  <Ltr className="text-sm text-(--color-textMuted)">{assignment.userEmail}</Ltr>
                   {assignment.userIsActive ? null : (
                     <div className="text-sm">
                       <span aria-hidden="true">⊘ </span>

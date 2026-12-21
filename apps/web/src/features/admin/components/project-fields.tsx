@@ -80,7 +80,9 @@ export function ProjectFields({
           error={err('crsEpsg')}
           onChange={(event) => onChange('crsEpsg', event.target.value)}
         />
-        {editing ? null : <p className="text-sm opacity-80">{t('admin.project.crsHint')}</p>}
+        {editing ? null : (
+          <p className="text-sm text-(--color-textMuted)">{t('admin.project.crsHint')}</p>
+        )}
       </div>
       <datalist id={id('crs-list')}>
         {suggestions.crsEpsg.map((value) => (

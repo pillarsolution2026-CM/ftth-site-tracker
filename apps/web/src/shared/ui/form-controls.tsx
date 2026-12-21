@@ -7,7 +7,7 @@ import type {
 
 const CONTROL =
   'min-h-11 rounded-lg border border-(--color-border) bg-(--color-surface) px-3 text-base text-(--color-text) ' +
-  'hover:border-(--color-textMuted) ' +
+  'shadow-[inset_0_1px_2px_rgb(16_24_40/5%)] hover:border-(--color-textMuted) focus:border-(--color-link) ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 interface FieldShellProps {

@@ -30,7 +30,7 @@ export function TrenchMarksPanel({
       <h3 id="trench-marks-title" className="text-base font-semibold">
         {t('design.installation.marks.heading', { count: ltr(tool.activeCount) })}
       </h3>
-      <p className="text-sm opacity-80">{t('design.installation.marks.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('design.installation.marks.hint')}</p>
       {tool.available ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -86,7 +86,7 @@ export function TrenchMarksPanel({
                     </Td>
                     <Td>
                       {mark.createdBy?.name ?? '—'}
-                      <div className="text-sm opacity-80">{when(mark.createdAt)}</div>
+                      <div className="text-sm text-(--color-textMuted)">{when(mark.createdAt)}</div>
                     </Td>
                     <Td>
                       {inForce ? (
@@ -98,7 +98,7 @@ export function TrenchMarksPanel({
                         <span>
                           <span aria-hidden="true">↩ </span>
                           {t('design.installation.marks.withdrawn')}
-                          <div className="text-sm opacity-80">
+                          <div className="text-sm text-(--color-textMuted)">
                             {mark.withdrawnBy?.name ?? '—'}
                             {mark.withdrawnAt ? ` · ${when(mark.withdrawnAt)}` : ''}
                           </div>

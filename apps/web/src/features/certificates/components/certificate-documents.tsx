@@ -190,7 +190,7 @@ export function CertificateDocumentsView(view: CertificateDocumentsViewProps) {
       <h2 id="cert-documents-title" className="text-lg font-semibold">
         {t('certificates.documents.title')}
       </h2>
-      <p className="m-0 text-sm opacity-80">{t('certificates.documents.note')}</p>
+      <p className="m-0 text-sm text-(--color-textMuted)">{t('certificates.documents.note')}</p>
       {view.loadErrorCode ? <ErrorNotice code={view.loadErrorCode} /> : null}
       {view.loading ? <LoadingState /> : null}
       {view.problem ? (

@@ -99,7 +99,7 @@ export function SiteDrawingsView({
             <span aria-hidden="true">📌 </span>
             {t('siteDrawings.unassigned.title')}
           </h2>
-          <p className="text-sm opacity-80">{t('siteDrawings.unassigned.hint')}</p>
+          <p className="text-sm text-(--color-textMuted)">{t('siteDrawings.unassigned.hint')}</p>
           <DrawingCards
             drawings={data.unassigned}
             sites={data.sites.map((s) => ({ id: s.siteId, name: s.name }))}
@@ -169,7 +169,7 @@ function SiteSection({
       {drawings.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-(--color-border) p-4 dark:border-white/20">
           <p className="font-semibold">{t('siteDrawings.noDrawings')}</p>
-          <p className="text-sm opacity-80">{t('cadPage.emptyText')}</p>
+          <p className="text-sm text-(--color-textMuted)">{t('cadPage.emptyText')}</p>
           {rowProps.onUploadFor ? (
             <Button onClick={() => rowProps.onUploadFor?.(siteId)}>
               <span aria-hidden="true">＋&nbsp;</span>
@@ -354,7 +354,7 @@ function NextActionControl({
       return onUpload ? <Button onClick={onUpload}>{t('flow.next.upload')}</Button> : null;
     case 'wait':
       return (
-        <span className="inline-flex min-h-11 items-center gap-2 text-sm opacity-80">
+        <span className="inline-flex min-h-11 items-center gap-2 text-sm text-(--color-textMuted)">
           <span aria-hidden="true" className="inline-block motion-safe:animate-spin">
             ⟳
           </span>

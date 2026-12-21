@@ -60,7 +60,7 @@ export function CorrectionsPanel({
       <h2 id="corrections-title" className="text-lg font-semibold">
         {t('design.corrections.heading', { active: ltr(state.activeCount) })}
       </h2>
-      <p className="text-sm opacity-80">{t('design.corrections.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('design.corrections.hint')}</p>
       {state.loadErrorCode ? <ErrorNotice code={state.loadErrorCode} /> : null}
       {state.loading ? <LoadingState /> : null}
       {canRebuild ? (
@@ -79,7 +79,7 @@ export function CorrectionsPanel({
               ? t('design.corrections.changesSince', { count: ltr(state.changes) })
               : t('design.corrections.noChangesSince')}
           </p>
-          <p className="text-sm opacity-80">{t('design.corrections.rebuildText')}</p>
+          <p className="text-sm text-(--color-textMuted)">{t('design.corrections.rebuildText')}</p>
           {state.mappingMissing ? (
             <Notice kind="info">{t('design.corrections.mappingMissing')}</Notice>
           ) : null}
@@ -139,7 +139,7 @@ export function CorrectionsPanel({
                 <Td>
                   <Values item={item} />
                   {item.problem ? (
-                    <div className="text-sm opacity-80">
+                    <div className="text-sm text-(--color-textMuted)">
                       {t('design.corrections.answers', {
                         problem: t(`design.problems.code.${item.problem.code}`),
                       })}{' '}
@@ -149,7 +149,7 @@ export function CorrectionsPanel({
                 </Td>
                 <Td>
                   {item.createdBy?.name ?? '—'}
-                  <div className="text-sm opacity-80">{when(item.createdAt)}</div>
+                  <div className="text-sm text-(--color-textMuted)">{when(item.createdAt)}</div>
                 </Td>
                 <Td>
                   {item.withdrawnAt === null ? (
@@ -161,7 +161,7 @@ export function CorrectionsPanel({
                     <span>
                       <span aria-hidden="true">↩ </span>
                       {t('design.corrections.withdrawn')}
-                      <div className="text-sm opacity-80">
+                      <div className="text-sm text-(--color-textMuted)">
                         {item.withdrawnBy?.name ?? '—'} · {when(item.withdrawnAt)}
                       </div>
                     </span>

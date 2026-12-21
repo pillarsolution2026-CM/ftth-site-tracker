@@ -90,7 +90,7 @@ export function PlacementMap(props: PlacementMapProps) {
       <h3 id="placement-map-title" className="font-semibold">
         {t('mapping.placement.map.title')}
       </h3>
-      <p className="text-sm opacity-80">{t('mapping.placement.map.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('mapping.placement.map.hint')}</p>
       {props.truncatedAt !== null ? (
         <Notice kind="info">
           {t('mapping.placement.map.truncated', { count: props.truncatedAt })}

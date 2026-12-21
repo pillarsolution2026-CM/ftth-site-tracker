@@ -78,7 +78,7 @@ export function ContractMaterialsCardView({ model }: { model: ContractMaterialsM
         <h2 id="contract-materials-title" className="text-lg font-semibold">
           {t('materials.sheet.title')}
         </h2>
-        <p className="m-0 text-sm opacity-80">{t('materials.sheet.note')}</p>
+        <p className="m-0 text-sm text-(--color-textMuted)">{t('materials.sheet.note')}</p>
         {model.errorCode ? <ErrorNotice code={model.errorCode} /> : null}
         {model.problems ? <SheetProblems problems={model.problems} /> : null}
         {model.fileProblem ? (
@@ -97,19 +97,23 @@ export function ContractMaterialsCardView({ model }: { model: ContractMaterialsM
               <p className="m-0 font-semibold">{t('materials.sheet.inForceSheet')}</p>
               <dl className="m-0 grid gap-3 sm:grid-cols-3">
                 <div>
-                  <dt className="text-sm opacity-80">{t('materials.sheet.file')}</dt>
+                  <dt className="text-sm text-(--color-textMuted)">{t('materials.sheet.file')}</dt>
                   <dd className="m-0 font-semibold">
                     <Ltr className="break-all">{sheet.fileName}</Ltr>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-sm opacity-80">{t('materials.sheet.uploadedAt')}</dt>
+                  <dt className="text-sm text-(--color-textMuted)">
+                    {t('materials.sheet.uploadedAt')}
+                  </dt>
                   <dd className="m-0 font-semibold">
                     <Ltr>{formatDateTime(sheet.uploadedAt, locale)}</Ltr>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-sm opacity-80">{t('materials.sheet.uploadedBy')}</dt>
+                  <dt className="text-sm text-(--color-textMuted)">
+                    {t('materials.sheet.uploadedBy')}
+                  </dt>
                   <dd className="m-0 font-semibold">{sheet.uploadedByName}</dd>
                 </div>
               </dl>
@@ -130,7 +134,7 @@ export function ContractMaterialsCardView({ model }: { model: ContractMaterialsM
             onChange={model.onFileChange}
             className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           />
-          <p className="m-0 text-sm opacity-80">{t('materials.sheet.format')}</p>
+          <p className="m-0 text-sm text-(--color-textMuted)">{t('materials.sheet.format')}</p>
           {model.progress !== null ? (
             <progress
               value={model.progress}

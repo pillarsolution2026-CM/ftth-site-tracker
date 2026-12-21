@@ -69,7 +69,7 @@ export function InstallationQuestion({ state }: { state: CardState }) {
         <p className="text-sm">{t('design.installation.hasTrenchHint')}</p>
       ) : null}
       {!state.canAnswer ? (
-        <p className="text-sm opacity-80">{t('design.installation.readOnly')}</p>
+        <p className="text-sm text-(--color-textMuted)">{t('design.installation.readOnly')}</p>
       ) : null}
       {state.error ? <Notice kind="error">{t(state.error.key, state.error.params)}</Notice> : null}
       {state.rebuildNeeded ? (

@@ -84,7 +84,7 @@ export function UsersAdminView({ model }: { model: UsersAdminModel }) {
             </tbody>
           </Table>
         )}
-        <p className="mt-2 text-sm opacity-80">{t('admin.users.adminsByCli')}</p>
+        <p className="mt-2 text-sm text-(--color-textMuted)">{t('admin.users.adminsByCli')}</p>
       </section>
 
       <Card>
@@ -123,7 +123,7 @@ export function UsersAdminView({ model }: { model: UsersAdminModel }) {
               onChange={(event) => model.onChange('password', event.target.value)}
             />
             {err('password') ? null : (
-              <p className="text-sm opacity-80">{t('admin.users.passwordRule')}</p>
+              <p className="text-sm text-(--color-textMuted)">{t('admin.users.passwordRule')}</p>
             )}
           </div>
           <Select

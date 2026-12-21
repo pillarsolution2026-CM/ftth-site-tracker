@@ -28,7 +28,7 @@ export function ReadingSummary({ reading }: { reading: ReadingTotals }) {
   return (
     <section aria-label={t('design.reading.title')} className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('design.reading.title')}</h3>
-      <p className="text-sm opacity-80">{t('design.reading.hint')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('design.reading.hint')}</p>
 
       {reading.bundles.length > 0 ? (
         <Block title={t('design.reading.bundles')}>

@@ -60,7 +60,7 @@ export function PlacementPanel(props: PlacementPanelProps) {
   return (
     // The step header (MappingStep) names this region.
     <div className="flex flex-col gap-4">
-      <p className="text-sm opacity-80">{t('mapping.placement.intro')}</p>
+      <p className="text-sm text-(--color-textMuted)">{t('mapping.placement.intro')}</p>
 
       <div className="max-w-xl">
         <Select
@@ -218,19 +218,25 @@ function PlacementSummary({ solved }: { solved: PlacementSolved }) {
     <div className="flex flex-col gap-2">
       <dl className="grid grid-cols-3 gap-3 sm:max-w-xl">
         <div>
-          <dt className="text-sm opacity-80">{t('mapping.placement.summary.used')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('mapping.placement.summary.used')}
+          </dt>
           <dd className="font-semibold">
             <Ltr>{solution.pointsUsed}</Ltr>
           </dd>
         </div>
         <div>
-          <dt className="text-sm opacity-80">{t('mapping.placement.summary.scale')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('mapping.placement.summary.scale')}
+          </dt>
           <dd className="font-semibold">
             <Ltr>{fixed(solution.scale, 6)}</Ltr>
           </dd>
         </div>
         <div>
-          <dt className="text-sm opacity-80">{t('mapping.placement.summary.rotation')}</dt>
+          <dt className="text-sm text-(--color-textMuted)">
+            {t('mapping.placement.summary.rotation')}
+          </dt>
           <dd className="font-semibold">
             <Ltr>{fixed(solution.rotationDeg, 4)}°</Ltr>
           </dd>

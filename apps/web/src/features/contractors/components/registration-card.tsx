@@ -32,7 +32,7 @@ function AvailabilitySummary({
   if (!availability || availability.mode === 'free') return null;
   const priceRoom = formatDecimal(availability.priceRoom, locale, { minFractionDigits: 2 });
   return (
-    <div className="text-xs opacity-80">
+    <div className="text-xs text-(--color-textMuted)">
       {availability.mode === 'scoped'
         ? t('contractors.line.splitSummary', {
             count: availability.scopes.length,
@@ -156,7 +156,7 @@ export function RegistrationCard({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold">{contractor.name}</h3>
-          <p className="text-sm opacity-80">
+          <p className="text-sm text-(--color-textMuted)">
             {contractor.contactName} · <Ltr>{contractor.contactPhone}</Ltr>
           </p>
           <p className="text-sm">
@@ -230,7 +230,7 @@ export function RegistrationCard({
                         <Ltr>
                           {formatDecimal(current.unitPrice, locale, { minFractionDigits: 2 })}
                         </Ltr>
-                        <div className="text-xs opacity-80">
+                        <div className="text-xs text-(--color-textMuted)">
                           {t('contractors.line.since')} <Ltr>{current.effectiveFrom}</Ltr>
                         </div>
                       </>

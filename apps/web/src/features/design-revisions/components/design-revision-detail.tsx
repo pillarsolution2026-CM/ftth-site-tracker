@@ -74,7 +74,7 @@ export function DesignRevisionDetailScreen({
             <DrawingKindBadge kind={revision.drawingKind} />
             <RevisionStatusBadge status={revision.status} />
             {isBuilding(revision.status) ? (
-              <span aria-live="polite" className="text-sm opacity-80">
+              <span aria-live="polite" className="text-sm text-(--color-textMuted)">
                 {t('design.autoRefresh')}
               </span>
             ) : null}

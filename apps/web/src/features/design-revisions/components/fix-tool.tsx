@@ -364,7 +364,7 @@ function TextEditor({
         onChange={(event) => form.setText(event.target.value)}
       />
       {hint ? (
-        <p id={`${id}-text-hint`} className="text-sm opacity-80">
+        <p id={`${id}-text-hint`} className="text-sm text-(--color-textMuted)">
           {hint}
         </p>
       ) : null}

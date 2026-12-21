@@ -193,7 +193,7 @@ export function FindDialog({ viewer }: { viewer: DrawingViewer }) {
           {t('design.cad.find.replaceAll')}
         </button>
       </div>
-      <p role="status" className="text-xs opacity-80">
+      <p role="status" className="text-xs text-(--color-textMuted)">
         {find ? t('design.cad.find.count', { count: results.length }) : t('design.cad.find.hint')}
         {!edit.editing && find ? ` ${t('design.cad.find.penToReplace')}` : ''}
       </p>
@@ -254,7 +254,7 @@ export function LayerWalkDialog({ viewer }: { viewer: DrawingViewer }) {
       title={t('design.cad.layerWalk.title', { count: viewer.layerRows.length })}
       onClose={close}
     >
-      <p className="text-xs opacity-80">{t('design.cad.layerWalk.hint')}</p>
+      <p className="text-xs text-(--color-textMuted)">{t('design.cad.layerWalk.hint')}</p>
       <ul aria-label={t('design.cad.layerWalk.title', { count: viewer.layerRows.length })}>
         {viewer.layerRows.map((row) => (
           <li key={row.index}>
@@ -319,7 +319,7 @@ export function AttributesDialog({ viewer, index }: { viewer: DrawingViewer; ind
         ))
       )}
       {!edit.editing ? (
-        <p className="text-xs opacity-80">{t('design.cad.find.penToReplace')}</p>
+        <p className="text-xs text-(--color-textMuted)">{t('design.cad.find.penToReplace')}</p>
       ) : null}
       <div className="flex gap-1">
         <button
