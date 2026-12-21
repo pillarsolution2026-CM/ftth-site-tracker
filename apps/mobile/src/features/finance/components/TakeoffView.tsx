@@ -9,8 +9,8 @@ import {
 } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
-import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import { financeProblemOf, type FinanceProblem } from '../model/finance';
@@ -76,20 +76,21 @@ export function TakeoffView({ projectId, api }: { projectId: string; api: Financ
       ) : null}
       {orders && orders.length > 1 ? (
         <View style={styles.wrap}>
-          <Text style={[styles.label, { color: theme.text }]}>
-            {t('mobileFinance.pickWorkOrder')}
-          </Text>
-          <View style={styles.row}>
-            {orders.map((order) => (
-              <Button
-                key={order.id}
-                variant={picked === order.id ? 'primary' : 'outline'}
-                label={order.title ? `${order.number} — ${order.title}` : order.number}
-                onPress={() => setPicked(order.id)}
-                testID={`takeoff-order-${order.id}`}
-              />
-            ))}
-          </View>
+          <SelectField
+            label={t('mobileFinance.pickWorkOrder')}
+            value={picked ?? ''}
+            options={[
+              { value: '', label: '—' },
+              ...orders.map((order) => ({
+                value: order.id,
+                label: order.title ? `${order.number} — ${order.title}` : order.number,
+              })),
+            ]}
+            onChange={(id) => {
+              if (id !== '') setPicked(id);
+            }}
+            testID="takeoff-order"
+          />
         </View>
       ) : null}
       {takeoff && takeoff.rows.length === 0 ? (
@@ -164,8 +165,6 @@ function Figure({
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  label: { fontWeight: '700' },
   item: { fontSize: typography.size.md, fontWeight: '800' },
   figure: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   ltr: ltrText,

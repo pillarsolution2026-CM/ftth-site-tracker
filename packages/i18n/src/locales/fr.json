@@ -3586,6 +3586,7 @@
       "chooseContractor": "— Choisir un sous-traitant —",
       "alreadyRegistered": "déjà enregistré",
       "createContractor": "Ajouter un nouveau sous-traitant",
+      "noContractors": "Aucun sous-traitant pour le moment. Ajoutez-en un d'abord dans «Administration» › «Sous-traitants».",
       "date": "Date d’enregistrement"
     },
     "scope": {

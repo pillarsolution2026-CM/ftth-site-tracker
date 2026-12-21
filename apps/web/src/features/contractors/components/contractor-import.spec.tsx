@@ -156,6 +156,18 @@ describe('ContractorImport (admin upload of a subcontractor sheet)', () => {
     );
   });
 
+  it('says to add a contractor first when there is none, and shows a load error', async () => {
+    api.listContractors.mockResolvedValue({ items: [] });
+    const { unmount } = renderScreen(<ContractorImport projectId={PROJECT_ID} />);
+    expect(await screen.findByText(/No subcontractors yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a new subcontractor' })).toBeInTheDocument();
+    unmount();
+    api.listContractors.mockRejectedValue(new ApiClientError('FORBIDDEN', 403));
+    renderScreen(<ContractorImport projectId={PROJECT_ID} />);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/No subcontractors yet/)).toBeNull();
+  });
+
   it('shows the scope column, scope as a mappable column and no work type', async () => {
     const user = userEvent.setup();
     renderScreen(<ContractorImport projectId={PROJECT_ID} />);

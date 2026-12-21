@@ -14,7 +14,7 @@ import {
 } from '../model/test-fixtures';
 import { ContractorScopeScreen } from './ContractorScopeScreen';
 
-async function setup(api: FinanceApi, certificateId?: string) {
+async function setup(api: FinanceApi, certificateId?: string, onRegister?: () => void) {
   const onSaved = jest.fn();
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
@@ -24,6 +24,7 @@ async function setup(api: FinanceApi, certificateId?: string) {
         api={api}
         onBack={jest.fn()}
         onSaved={onSaved}
+        onRegisterContractor={onRegister}
       />
     </I18nProvider>,
   );
@@ -39,7 +40,8 @@ describe('ContractorScopeScreen (ADR-074 part 2-B)', () => {
     const onSaved = await setup(api);
     await fireEvent.press(await screen.findByTestId('contractor-save'));
     expect(screen.getByTestId('contractor-pick-error')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId(`contractor-pick-${R1}`));
+    await fireEvent.press(screen.getByTestId('contractor-pick-box'));
+    await fireEvent.press(screen.getByTestId(`contractor-pick-option-${R1}`));
     await waitFor(() => expect(api.contractorOptions).toHaveBeenLastCalledWith(P1, R1));
     await fireEvent.press(await screen.findByTestId(`contractor-site-${S1}`));
     await fireEvent.press(screen.getByTestId('contractor-cabinet-1-4'));
@@ -53,6 +55,18 @@ describe('ContractorScopeScreen (ADR-074 part 2-B)', () => {
       }),
     );
     expect(onSaved).toHaveBeenCalledWith(CC1);
+  });
+
+  it('tells there is no contractor and opens the place to register one', async () => {
+    const api = fakeFinanceApi({
+      contractorOptions: jest.fn(async () => ({ ...CONTRACTOR_OPTIONS, contractors: [] })),
+    });
+    const onRegister = jest.fn();
+    await setup(api, undefined, onRegister);
+    expect(await screen.findByTestId('contractor-none')).toBeTruthy();
+    expect(screen.queryByTestId('contractor-pick-box')).toBeNull();
+    await fireEvent.press(screen.getByTestId('contractor-register'));
+    expect(onRegister).toHaveBeenCalledTimes(1);
   });
 
   it('revises an issued one with a reason and the version read', async () => {

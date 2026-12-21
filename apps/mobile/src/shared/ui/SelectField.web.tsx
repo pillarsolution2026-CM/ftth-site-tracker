@@ -52,7 +52,7 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
             }}
           >
             {options.map((option) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.value} value={option.value} disabled={option.disabled}>
                 {option.label}
               </option>
             ))}

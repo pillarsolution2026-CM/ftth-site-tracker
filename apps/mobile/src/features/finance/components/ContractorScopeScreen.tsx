@@ -7,6 +7,7 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { Card, SectionTitle } from '../../../shared/ui/Card';
 import { DateField } from '../../../shared/ui/DateField';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
@@ -36,12 +37,18 @@ export function ContractorScopeScreen({
   api,
   onBack,
   onSaved,
+  onRegisterContractor,
+  refreshKey = 0,
 }: {
   projectId: string;
   certificateId?: string | undefined;
   api: FinanceApi;
   onBack: () => void;
   onSaved: (certificateId: string) => void;
+  /** Opens where a contractor is registered on the project (its «فريق المشروع» contractors tab). */
+  onRegisterContractor?: (() => void) | undefined;
+  /** Changes when the screen comes back into view: the contractor list loads again. */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -80,7 +87,7 @@ export function ContractorScopeScreen({
     } catch (failure) {
       setError(contractorErrorKey(failure));
     }
-  }, [api, certificateId, projectId]);
+  }, [api, certificateId, projectId, refreshKey]);
 
   useEffect(() => {
     void loadStart();
@@ -186,21 +193,36 @@ export function ContractorScopeScreen({
         {mode === 'create' ? (
           <>
             {contractors.length === 0 && error === null ? (
-              <Text style={{ color: theme.muted }}>
+              <Text style={{ color: theme.muted }} testID="contractor-none">
                 {t('contractorCertificates.picker.noContractors')}
               </Text>
             ) : null}
-            <View style={styles.row}>
-              {contractors.map((contractor) => (
-                <Button
-                  key={contractor.id}
-                  variant={contractorId === contractor.id ? 'primary' : 'outline'}
-                  label={contractor.name}
-                  onPress={() => void pickContractor(contractor.id)}
-                  testID={`contractor-pick-${contractor.id}`}
-                />
-              ))}
-            </View>
+            {contractors.length > 0 ? (
+              <SelectField
+                label={t('contractorCertificates.picker.contractor')}
+                value={contractorId ?? ''}
+                options={[
+                  { value: '', label: t('contractorCertificates.picker.contractorPick') },
+                  ...contractors.map((contractor) => ({
+                    value: contractor.id,
+                    label: contractor.name,
+                  })),
+                ]}
+                onChange={(id) => {
+                  if (id !== '') void pickContractor(id);
+                }}
+                testID="contractor-pick"
+              />
+            ) : null}
+            {onRegisterContractor ? (
+              <Button
+                variant="ghost"
+                icon="plus"
+                label={t('contractors.import.title')}
+                onPress={onRegisterContractor}
+                testID="contractor-register"
+              />
+            ) : null}
             {contractorId === null ? (
               <Text style={{ color: theme.muted }}>
                 {t('contractorCertificates.picker.contractorFirst')}

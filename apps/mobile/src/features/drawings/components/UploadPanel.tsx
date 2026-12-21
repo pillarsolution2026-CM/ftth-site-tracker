@@ -4,6 +4,7 @@ import { spacing } from '@ftth/ui-tokens';
 import type { SiteDrawing } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { useTheme } from '../../../shared/ui/theme';
 import {
   PickerUnavailableError,
@@ -108,20 +109,16 @@ export function UploadPanel({
 
   return (
     <View style={[styles.panel, { borderColor: theme.brand }]} testID={`upload-${siteId}`}>
-      <Text style={{ color: theme.text, fontWeight: '700' }}>
-        {t('siteDrawings.upload.targetLegend')}
-      </Text>
-      <View style={styles.row}>
-        {targets.map((option) => (
-          <Button
-            key={targetKey(option)}
-            variant={target && targetKey(target) === targetKey(option) ? 'primary' : 'outline'}
-            label={label(option)}
-            onPress={() => setTarget(option)}
-            testID={`upload-target-${targetKey(option)}`}
-          />
-        ))}
-      </View>
+      <SelectField
+        label={t('siteDrawings.upload.targetLegend')}
+        value={target ? targetKey(target) : ''}
+        options={[
+          { value: '', label: '—' },
+          ...targets.map((option) => ({ value: targetKey(option), label: label(option) })),
+        ]}
+        onChange={(key) => setTarget(targets.find((option) => targetKey(option) === key) ?? null)}
+        testID="upload-target"
+      />
       {drawings.some((drawing) => drawing.kind === 'general') ? (
         <Text style={{ color: theme.muted }}>{t('siteDrawings.upload.generalExistsHint')}</Text>
       ) : null}

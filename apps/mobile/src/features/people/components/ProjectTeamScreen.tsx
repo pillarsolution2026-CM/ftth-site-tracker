@@ -26,6 +26,9 @@ export function ProjectTeamScreen({
   importApi,
   pick,
   onBack,
+  initialTab,
+  onAddContractor,
+  refreshKey,
 }: {
   projectId: string;
   isAdmin: boolean;
@@ -35,10 +38,17 @@ export function ProjectTeamScreen({
   /** The file picker (tests give a fake). */
   pick?: typeof pickFile | undefined;
   onBack: () => void;
+  /** Opens on this tab (a link from another screen). */
+  initialTab?: 'team' | 'sites' | 'contractors' | undefined;
+  /** The «إضافة مقاول جديد» link of the contractor import. */
+  onAddContractor?: (() => void) | undefined;
+  refreshKey?: number | undefined;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [tab, setTab] = useState<'team' | 'sites' | 'contractors'>(isAdmin ? 'team' : 'sites');
+  const [tab, setTab] = useState<'team' | 'sites' | 'contractors'>(
+    initialTab ?? (isAdmin ? 'team' : 'sites'),
+  );
   const [reloadKey, setReloadKey] = useState(0);
   return (
     <ScrollView
@@ -85,6 +95,8 @@ export function ProjectTeamScreen({
           api={contractorsApi}
           importApi={importApi}
           pick={pick}
+          onAddContractor={onAddContractor}
+          refreshKey={refreshKey ?? 0}
         />
       ) : (
         <SupervisorSitesSection projectId={projectId} api={api} reloadKey={reloadKey} />

@@ -3586,6 +3586,7 @@
       "chooseContractor": "— Choose a subcontractor —",
       "alreadyRegistered": "already registered",
       "createContractor": "Add a new subcontractor",
+      "noContractors": "No subcontractors yet. Add one first under «Admin» › «Subcontractors».",
       "date": "Registration date"
     },
     "scope": {

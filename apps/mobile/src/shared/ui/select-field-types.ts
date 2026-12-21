@@ -2,6 +2,8 @@ export interface SelectOption {
   /** What `onChange` answers; '' is allowed (e.g. «— غير محدد —»). */
   value: string;
   label: string;
+  /** Shown greyed and cannot be picked. */
+  disabled?: boolean;
 }
 
 /**

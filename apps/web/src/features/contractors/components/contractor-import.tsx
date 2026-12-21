@@ -79,6 +79,12 @@ function Loaded({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
+            {contractors.error ? <ErrorNotice code={errorCodeOf(contractors.error)} /> : null}
+            {contractors.data && contractors.data.items.length === 0 ? (
+              <Notice kind="info" live={false}>
+                {t('contractors.register.noContractors')}
+              </Notice>
+            ) : null}
             <Select
               id="import-contractor"
               label={t('contractors.register.contractor')}

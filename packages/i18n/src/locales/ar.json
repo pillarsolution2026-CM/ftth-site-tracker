@@ -3586,6 +3586,7 @@
       "chooseContractor": "— اختر المقاول —",
       "alreadyRegistered": "مسجَّل بالفعل",
       "createContractor": "إضافة مقاول جديد",
+      "noContractors": "لسه مفيش مقاولين. ضيف مقاول الأول من «الإدارة» › «المقاولين الباطن».",
       "date": "تاريخ التسجيل"
     },
     "scope": {
