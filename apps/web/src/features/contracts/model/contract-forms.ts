@@ -2,6 +2,7 @@ import {
   CreateContractRequestSchema,
   GROUP_NAME_MAX,
   ITEM_TEXT_LIMITS,
+  normalizeDecimalInput,
   type ContractDetail,
   type ContractItem,
   type ContractItemInput,
@@ -68,7 +69,7 @@ function headerParts(values: ContractFormValues): {
   errors: ContractFormErrors;
 } {
   const errors: ContractFormErrors = {};
-  const days = values.durationDays.trim();
+  const days = normalizeDecimalInput(values.durationDays);
   let durationDays: number | null = null;
   if (days !== '') {
     if (/^\d{1,5}$/.test(days)) durationDays = Number(days);
@@ -80,7 +81,7 @@ function headerParts(values: ContractFormValues): {
     client: values.client.trim(),
     startsOn: values.startsOn.trim() === '' ? null : values.startsOn.trim(),
     durationDays,
-    vatPercent: values.vatPercent.trim() === '' ? null : values.vatPercent.trim(),
+    vatPercent: normalizeDecimalInput(values.vatPercent) || null,
     notes: values.notes.trim() === '' ? null : values.notes.trim(),
   };
   return { payload, errors };

@@ -4,6 +4,7 @@ import { initialProjectForm, validateProjectForm } from './projects';
 import { addRow, mergeTableNames, rowsFromSites, sitesPayload, validateRows } from './sites';
 import {
   EMPTY_HEADER_FORM,
+  checkLine,
   checkSelection,
   filterItems,
   headerChanges,
@@ -64,6 +65,12 @@ describe('work order on the phone (ADR-075)', () => {
     expect(mayManageWorkOrder({ isAdmin: false, memberships: [membership('pm', P2)] }, P1)).toBe(
       false,
     );
+  });
+
+  it('reads an allowance typed as «.5» and sends «0.5»', () => {
+    const values = { ...EMPTY_HEADER_FORM, number: 'WO-1', allowancePercent: '.5' };
+    expect(validateHeader(values)).toEqual({});
+    expect(headerPayload(values).allowancePercent).toBe('0.5');
   });
 
   it('checks the header like the web and reads Arabic digits', () => {
@@ -235,5 +242,13 @@ describe('new project (the web form)', () => {
       ok: true,
       payload: { name: 'مشروع', contractId: C1, crsEpsg: 32635, locale: 'ar' },
     });
+  });
+});
+
+describe('a quantity typed with a leading dot', () => {
+  it('is a valid line quantity', () => {
+    expect(checkLine(undefined, '.35')).toEqual([]);
+    expect(checkLine(undefined, '٫٣٥')).toEqual([]);
+    expect(checkLine(undefined, '.')).toEqual(['invalidQuantity']);
   });
 });

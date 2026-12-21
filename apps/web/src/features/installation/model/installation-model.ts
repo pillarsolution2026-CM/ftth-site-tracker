@@ -4,6 +4,7 @@ import {
   TrenchLengthSchema,
   installationChangedSince,
   metresToMm,
+  normalizeDecimalInput,
   mmToMetres,
   type FrozenInstallation,
   type InstallationIssue,
@@ -24,14 +25,9 @@ export function installationErrorKey(code: ClientErrorCode, reason: string | nul
   return `errors.${code}`;
 }
 
-const EASTERN_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-
 /** Digits typed with an Arabic keyboard and a decimal comma / Arabic separator are accepted. */
 export function normaliseLengthText(text: string): string {
-  return text
-    .trim()
-    .replace(/[٠-٩]/g, (digit) => String(EASTERN_DIGITS.indexOf(digit)))
-    .replace(/[,٫]/g, '.');
+  return normalizeDecimalInput(text);
 }
 
 export type TrenchLengthResult = { ok: true; metres: string } | { ok: false };

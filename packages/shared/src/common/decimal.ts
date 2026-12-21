@@ -56,14 +56,16 @@ export const INVISIBLE_MARKS = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\u
 /**
  * Typed input → plain decimal string: invisible marks dropped, Arabic-Indic digits and the
  * Arabic / comma decimal marks converted, the Arabic thousands mark and spaces dropped.
- * Validation is the caller's.
+ * A leading dot gets its zero and a trailing dot after digits goes. Validation is the caller's.
  */
 export function normalizeDecimalInput(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(INVISIBLE_MARKS, '')
     .trim()
     .replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC.indexOf(digit)))
     .replace(/[۰-۹]/g, (digit) => String(EXTENDED_ARABIC_INDIC.indexOf(digit)))
     .replace(/[٫,،]/g, '.')
     .replace(/[٬\s]/g, '');
+  // «.35» → «0.35», «-.5» → «-0.5», «35.» → «35»; a lone «.» stays (the caller refuses it).
+  return cleaned.replace(/^(-?)\.(?=\d)/, '$10.').replace(/^(-?\d+)\.$/, '$1');
 }

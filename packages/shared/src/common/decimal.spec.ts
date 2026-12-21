@@ -73,6 +73,25 @@ describe('normalizeDecimalInput (typed on a phone)', () => {
     expect(normalizeDecimalInput(typed)).toBe(expected);
   });
 
+  it.each([
+    ['.35', '0.35'],
+    ['-.5', '-0.5'],
+    ['٫٣٥', '0.35'],
+    ['،35', '0.35'],
+    [',5', '0.5'],
+    ['35.', '35'],
+    ['٣٥٫', '35'],
+    ['0.35', '0.35'],
+  ])('adds the leading zero / drops the trailing dot: %j -> %s', (typed, expected) => {
+    expect(normalizeDecimalInput(typed)).toBe(expected);
+  });
+
+  it('keeps a lone dot and empty text for the check to refuse', () => {
+    expect(normalizeDecimalInput('.')).toBe('.');
+    expect(normalizeDecimalInput(' ')).toBe('');
+    expect(Decimal4StringSchema.safeParse(normalizeDecimalInput('.35')).success).toBe(true);
+  });
+
   it('leaves what is not a number for the check to refuse', () => {
     expect(normalizeDecimalInput('12a')).toBe('12a');
     expect(normalizeDecimalInput('')).toBe('');

@@ -10,6 +10,7 @@ import type {
 } from 'maplibre-gl';
 import type { PlacementAdjust } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
+import { parseTypedNumber } from '../model/lat-lon';
 import { Input } from '@/shared/ui/input';
 import { Notice } from '@/shared/ui/notice';
 import { DRAFT_LABEL } from '../model/placement-preview';
@@ -215,7 +216,7 @@ function NumberField({
     setText(String(value));
   }
   const commit = () => {
-    const parsed = Number(text.trim());
+    const parsed = parseTypedNumber(text);
     if (text.trim() !== '' && Number.isFinite(parsed) && parsed !== value) onCommit(parsed);
     else setText(String(value));
   };

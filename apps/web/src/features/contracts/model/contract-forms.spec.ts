@@ -40,6 +40,13 @@ describe('validateCreateContract', () => {
     });
   });
 
+  it('reads a typed VAT % like «.5» or Arabic digits and sends the clean string', () => {
+    const dot = validateCreateContract({ ...header, vatPercent: ' .5 ' });
+    expect(dot.ok && dot.payload.vatPercent).toBe('0.5');
+    const arabic = validateCreateContract({ ...header, vatPercent: '١٤٫٥' });
+    expect(arabic.ok && arabic.payload.vatPercent).toBe('14.5');
+  });
+
   it('sends the VAT % as the decimal string and refuses one above 100 (ADR-063)', () => {
     const ok = validateCreateContract({ ...header, vatPercent: ' 14.5 ' });
     expect(ok.ok && ok.payload.vatPercent).toBe('14.5');

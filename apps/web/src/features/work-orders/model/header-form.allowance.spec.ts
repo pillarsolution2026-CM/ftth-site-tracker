@@ -19,6 +19,17 @@ describe('work-order allowance percent (ADR-063)', () => {
     expect(headerPayload(base).allowancePercent).toBeNull();
   });
 
+  it('reads «.5», Arabic digits and «٫» and sends the clean decimal', () => {
+    for (const v of ['.5', '١٢٫٥', '12,5', '5.']) {
+      expect(validateHeader({ ...base, allowancePercent: v }).allowancePercent).toBeUndefined();
+    }
+    expect(headerPayload({ ...base, allowancePercent: '.5' }).allowancePercent).toBe('0.5');
+    expect(headerPayload({ ...base, allowancePercent: '١٢٫٥' }).allowancePercent).toBe('12.5');
+    expect(validateHeader({ ...base, allowancePercent: '.' }).allowancePercent).toBe(
+      'workOrders.allowancePercentInvalid',
+    );
+  });
+
   it('accepts empty, 0, 100 and 4 decimals', () => {
     for (const v of ['', '0', '100', '100.0', '99.9999']) {
       expect(validateHeader({ ...base, allowancePercent: v }).allowancePercent).toBeUndefined();

@@ -33,6 +33,12 @@ describe('typed decimals (phone and web)', () => {
     expect(normalizeDecimalInput('۱۲,۲۵')).toBe('12.25');
     expect(normalizeDecimalInput('1٬200')).toBe('1200');
   });
+
+  it('reads a quantity typed with a leading dot and sends the clean string', () => {
+    expect(checkDraft(draft(ABF, { quantity: '.5' }), false)).toEqual([]);
+    const built = buildMaterials([draft(ABF, { quantity: '٫٥' })], false);
+    expect(built.ok && built.materials[0]?.quantity).toBe('0.5');
+  });
 });
 
 describe('material drafts of a works line (ADR-066)', () => {

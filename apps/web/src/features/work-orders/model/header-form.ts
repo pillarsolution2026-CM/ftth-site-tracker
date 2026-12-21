@@ -1,5 +1,5 @@
 import type { MessageKey } from '@ftth/i18n';
-import { PercentStringSchema } from '@ftth/shared';
+import { PercentStringSchema, normalizeDecimalInput } from '@ftth/shared';
 import type { UpdateWorkOrderRequest, WorkOrderDetail } from '@ftth/shared';
 
 export interface HeaderFormValues {
@@ -53,7 +53,7 @@ export function validateHeader(values: HeaderFormValues): HeaderFormErrors {
   if (values.notes.trim().length > 4000) errors.notes = 'validation.tooLong';
   if (values.central.trim().length > 200) errors.central = 'validation.tooLong';
   if (values.governorate.trim().length > 200) errors.governorate = 'validation.tooLong';
-  const allowance = values.allowancePercent.trim();
+  const allowance = normalizeDecimalInput(values.allowancePercent);
   if (allowance !== '' && !PercentStringSchema.safeParse(allowance).success) {
     errors.allowancePercent = 'workOrders.allowancePercentInvalid';
   }
@@ -65,6 +65,8 @@ export function validateHeader(values: HeaderFormValues): HeaderFormErrors {
 
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
+const decimalOrNull = (value: string): string | null => orNull(normalizeDecimalInput(value));
+
 export function headerPayload(values: HeaderFormValues) {
   return {
     number: values.number.trim(),
@@ -73,7 +75,7 @@ export function headerPayload(values: HeaderFormValues) {
     notes: orNull(values.notes),
     central: orNull(values.central),
     governorate: orNull(values.governorate),
-    allowancePercent: orNull(values.allowancePercent),
+    allowancePercent: decimalOrNull(values.allowancePercent),
   };
 }
 
