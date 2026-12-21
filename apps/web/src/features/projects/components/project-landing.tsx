@@ -6,6 +6,7 @@ import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useProject } from '../hooks/project-access-context';
 import { firstSectionPath } from '../model/project-access';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** `/projects/:id` goes to the first section the user may read. */
 export function ProjectLanding() {
@@ -18,9 +19,5 @@ export function ProjectLanding() {
     if (target) router.replace(target);
   }, [target, router]);
 
-  return target ? (
-    <p role="status">{t('common.loading')}</p>
-  ) : (
-    <Notice kind="warning">{t('project.noSections')}</Notice>
-  );
+  return target ? <LoadingState /> : <Notice kind="warning">{t('project.noSections')}</Notice>;
 }

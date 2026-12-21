@@ -12,6 +12,7 @@ import { useBoxTypesSection, type BoxTypesSectionState } from '../hooks/use-box-
 import { lineOptionText, shapePickerId, shapeShortId, shapeCardId } from '../model/box-types-model';
 import { BoxTypeIssueList } from './box-type-issues';
 import { ShapePreview } from './shape-preview';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /**
  * «أنواع البوكسات» on the Secondary's draft page (ADR-043): one card per drawn shape with its
@@ -38,7 +39,7 @@ export function BoxTypes({
 }) {
   const { t } = useI18n();
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
-  if (state.loading) return <p role="status">{t('common.loading')}</p>;
+  if (state.loading) return <LoadingState />;
   if (!state.applies || !state.report) return null;
   const { report } = state;
   return (
@@ -57,7 +58,7 @@ export function BoxTypes({
           })}
         </p>
       )}
-      {state.workOrder.loading ? <p role="status">{t('common.loading')}</p> : null}
+      {state.workOrder.loading ? <LoadingState /> : null}
       {!state.workOrder.loading && state.workOrder.failed ? (
         <Notice kind="error">{t('design.boxTypes.linesFailed')}</Notice>
       ) : null}

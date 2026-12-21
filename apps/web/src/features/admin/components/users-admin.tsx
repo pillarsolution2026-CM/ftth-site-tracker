@@ -11,6 +11,7 @@ import { Notice } from '@/shared/ui/notice';
 import { PageHeader, Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useUsersAdmin, type UsersAdminModel } from '../hooks/use-users-admin';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 /** Presentational: users with their status, and the form that creates a non-admin user. */
 export function UsersAdminView({ model }: { model: UsersAdminModel }) {
@@ -27,9 +28,9 @@ export function UsersAdminView({ model }: { model: UsersAdminModel }) {
         {model.listError ? <Notice kind="error">{t(model.listError)}</Notice> : null}
         {model.toggleError ? <Notice kind="error">{t(model.toggleError)}</Notice> : null}
         {model.loading ? (
-          <p role="status">{t('common.loading')}</p>
+          <LoadingState />
         ) : model.items.length === 0 ? (
-          <p>{t('admin.users.none')}</p>
+          <EmptyList>{t('admin.users.none')}</EmptyList>
         ) : (
           <Table>
             <thead>

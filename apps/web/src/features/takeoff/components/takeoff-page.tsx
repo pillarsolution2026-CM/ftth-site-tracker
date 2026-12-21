@@ -16,6 +16,7 @@ import {
   WORK_TYPES,
   type TakeoffFilters,
 } from '../model/takeoff-model';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 interface Option {
   id: string;
@@ -174,8 +175,8 @@ export function TakeoffView({
         </Select>
       </div>
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && rows === null ? <p role="status">{t('common.loading')}</p> : null}
-      {rows && rows.length === 0 ? <p>{t('takeoff.empty')}</p> : null}
+      {!errorCode && rows === null ? <LoadingState /> : null}
+      {rows && rows.length === 0 ? <EmptyList>{t('takeoff.empty')}</EmptyList> : null}
       {rows && rows.length > 0 ? (
         <Table aria-label={t('takeoff.title')}>
           <thead>

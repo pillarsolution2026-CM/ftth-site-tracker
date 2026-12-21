@@ -20,6 +20,7 @@ import {
   type DocumentFileProblem,
 } from '@/features/certificates/model/certificate-documents';
 import { useDocumentTemplates } from '../hooks/use-document-templates';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export interface DocumentTemplatesCardViewProps {
   templates: CertificateDocumentTemplatesResponse['templates'] | null;
@@ -175,7 +176,7 @@ export function DocumentTemplatesCardView(view: DocumentTemplatesCardViewProps) 
                 })}
           </Notice>
         ) : null}
-        {view.loading ? <p role="status">{t('common.loading')}</p> : null}
+        {view.loading ? <LoadingState /> : null}
         {view.templates ? (
           <div className="grid gap-3 lg:grid-cols-3">
             {CERTIFICATE_DOCUMENT_TYPES.map((type) => (

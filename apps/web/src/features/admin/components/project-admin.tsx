@@ -14,6 +14,7 @@ import { ProjectContractorsSection } from '@/features/contractors/components/pro
 import { useProjectAdmin, type ProjectAdminModel } from '../hooks/use-project-admin';
 import { SupervisorSitesPanel } from '@/features/supervisor-sites/components/supervisor-sites-panel';
 import { ProjectFields } from './project-fields';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -107,7 +108,7 @@ export function AssignmentsCard({
     <Card>
       <h2 className="mb-4 text-lg font-semibold">{t('admin.assignments.title')}</h2>
       {assignments.loading ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : assignments.items.length === 0 ? (
         <p className="mb-4">{t('admin.assignments.none')}</p>
       ) : (
@@ -205,7 +206,7 @@ export function AssignmentsCard({
 /** Presentational: one project's settings, team and the supervisors' sites. */
 export function ProjectAdminView({ model }: { model: ProjectAdminModel }) {
   const { t, locale } = useI18n();
-  if (model.state === 'loading') return <p role="status">{t('common.loading')}</p>;
+  if (model.state === 'loading') return <LoadingState />;
   if (model.state === 'error') {
     return <Notice kind="error">{t(model.loadError ?? 'errors.INTERNAL')}</Notice>;
   }

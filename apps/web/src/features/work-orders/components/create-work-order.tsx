@@ -20,6 +20,7 @@ import { EMPTY_HEADER_FORM, headerPayload } from '../model/header-form';
 import { ContractItemPicker } from './contract-item-picker';
 import { HeaderFormView } from './header-form';
 import { WorkOrderErrorNotice } from './work-order-error';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** The project cannot get a work order: say why, and link to the existing one if there is one. */
 export function CreateBlocked({
@@ -136,7 +137,7 @@ export function CreateWorkOrder({ projectId }: { projectId: string }) {
   const gate = useWorkOrderGate(projectId);
 
   if (!can('work_orders:write')) return <Notice kind="error">{t('errors.FORBIDDEN')}</Notice>;
-  if (gate.status === 'loading') return <p role="status">{t('common.loading')}</p>;
+  if (gate.status === 'loading') return <LoadingState />;
   if (gate.status === 'error') return <ErrorNotice code={gate.errorCode} />;
   if (gate.status === 'blocked') {
     return (

@@ -12,6 +12,7 @@ import { useProject } from '@/features/projects/hooks/project-access-context';
 import { useWorkOrders } from '../api/queries';
 import { useWorkOrderGate, type GateBlock } from '../hooks/use-work-order-gate';
 import { Notice } from '@/shared/ui/notice';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 interface WorkOrderListViewProps {
   basePath: string;
@@ -66,8 +67,8 @@ export function WorkOrderListView({
         </Notice>
       ) : null}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && items === null ? <p role="status">{t('common.loading')}</p> : null}
-      {items && items.length === 0 ? <p>{t('workOrders.empty')}</p> : null}
+      {!errorCode && items === null ? <LoadingState /> : null}
+      {items && items.length === 0 ? <EmptyList>{t('workOrders.empty')}</EmptyList> : null}
       {items && items.length > 0 ? (
         <Table aria-label={t('workOrders.listTitle')}>
           <thead>

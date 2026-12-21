@@ -20,6 +20,7 @@ import { HeaderFormView } from './header-form';
 import { AddLinesPanel } from './add-lines-panel';
 import { QuantityForm } from './quantity-form';
 import { WorkOrderErrorNotice } from './work-order-error';
+import { LoadingState } from '@/shared/ui/list-state';
 
 type DetailState = ReturnType<typeof useWorkOrderDetail>;
 
@@ -304,7 +305,7 @@ export function WorkOrderDetail({
   if (!state.canRead) return <ErrorNotice code="FORBIDDEN" />;
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
   const workOrder = state.workOrder;
-  if (!workOrder) return <p role="status">{t('common.loading')}</p>;
+  if (!workOrder) return <LoadingState />;
 
   return (
     <div>

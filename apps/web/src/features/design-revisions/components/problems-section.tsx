@@ -21,6 +21,7 @@ import { useFixTools, type FixTools } from '../hooks/use-fix-tools';
 import type { ShowPlace } from '../hooks/use-drawing-viewer';
 import { TYPE_ON_LAYER_CODES, placeDetail, splitProblems } from '../model/problem-detail';
 import { FixTool } from './fix-tool';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const SEVERITY_ICON: Readonly<Record<ProblemSeverity, string>> = {
   error: '⛔',
@@ -145,7 +146,7 @@ export function ProblemsSection({
           : t('design.problems.title')}
       </h2>
       {query.error ? <ErrorNotice code={errorCodeOf(query.error)} /> : null}
-      {query.isLoading ? <p role="status">{t('common.loading')}</p> : null}
+      {query.isLoading ? <LoadingState /> : null}
       {query.isSuccess && blocking.length === 0 ? (
         <Notice kind="success">{t('design.problems.none')}</Notice>
       ) : null}

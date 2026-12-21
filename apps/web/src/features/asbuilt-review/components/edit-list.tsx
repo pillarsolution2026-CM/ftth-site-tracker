@@ -6,6 +6,7 @@ import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Ltr } from '@/shared/ui/ltr';
 import { Pagination } from '@/shared/ui/pagination';
 import { Select } from '@/shared/ui/form-controls';
+import { FilterBar } from '@/shared/ui/filter-bar';
 import { PageHeader, Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
@@ -14,6 +15,7 @@ import { useEditList } from '../hooks/use-edit-list';
 import { formatLengthM } from '../model/length';
 import {
   FEATURE_TYPE_LABEL,
+  DEFAULT_STATUS_FILTER,
   FILTER_LABEL,
   KIND_LABEL,
   STATUS_FILTERS,
@@ -23,6 +25,7 @@ import {
 import { EditStatusBadge } from './edit-status-badge';
 import { ExportsPanel } from './exports-panel';
 import { FlagList } from './flag-list';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 interface EditListViewProps {
   basePath: string;
@@ -52,6 +55,11 @@ export function EditListView({
     <div className="flex flex-col gap-4">
       <PageHeader className="mb-0">
         <h1 className="text-xl font-semibold">{t('asbuiltReview.listTitle')}</h1>
+      </PageHeader>
+      <FilterBar
+        active={filter !== DEFAULT_STATUS_FILTER}
+        onClear={() => onFilterChange(DEFAULT_STATUS_FILTER)}
+      >
         <Select
           id="asbuilt-status-filter"
           label={t('asbuiltReview.filter.label')}
@@ -66,10 +74,10 @@ export function EditListView({
             </option>
           ))}
         </Select>
-      </PageHeader>
+      </FilterBar>
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && items === null ? <p role="status">{t('common.loading')}</p> : null}
-      {items && items.length === 0 ? <p>{t('asbuiltReview.empty')}</p> : null}
+      {!errorCode && items === null ? <LoadingState /> : null}
+      {items && items.length === 0 ? <EmptyList>{t('asbuiltReview.empty')}</EmptyList> : null}
       {items && items.length > 0 ? (
         <div>
           <Table aria-label={t('asbuiltReview.listTitle')}>

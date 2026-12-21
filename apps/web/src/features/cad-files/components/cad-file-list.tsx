@@ -15,6 +15,7 @@ import { useCadUpload } from '../hooks/use-cad-upload';
 import { useSiteDrawingActions, type SiteDrawingActions } from '../hooks/use-site-drawing-actions';
 import { SiteDrawingsView } from './site-drawings-view';
 import { CadUploadView, type CadUploadViewProps } from './upload-view';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export { CadUploadView, type CadUploadViewProps };
 
@@ -89,7 +90,7 @@ export function CadFileListView({
       />
       {uploadOpen ? <CadUploadView {...upload} /> : null}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && data === null ? <p role="status">{t('common.loading')}</p> : null}
+      {!errorCode && data === null ? <LoadingState /> : null}
       {data ? (
         <SiteDrawingsView
           data={data}

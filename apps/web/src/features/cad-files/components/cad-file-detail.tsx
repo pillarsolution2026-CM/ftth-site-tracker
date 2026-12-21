@@ -16,6 +16,7 @@ import { CAD_TABS, useCadDetail, type CadTab } from '../hooks/use-cad-detail';
 import { CadStatusBadge } from './cad-status-badge';
 import { CurvesTab, InsertsTab, TextsTab } from './extraction-tabs';
 import { LayersTable } from './layers-table';
+import { LoadingState } from '@/shared/ui/list-state';
 
 function Overview({ file }: { file: CadFileDetail }) {
   const { t, locale } = useI18n();
@@ -148,7 +149,7 @@ export function CadFileDetailScreen({
   if (!state.canRead) return <ErrorNotice code="FORBIDDEN" />;
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
   const file = state.file;
-  if (!file) return <p role="status">{t('common.loading')}</p>;
+  if (!file) return <LoadingState />;
 
   const layerNames = (state.layers ?? []).map((layer) => layer.name);
   const inFlight =
@@ -279,7 +280,7 @@ export function CadFileDetailScreen({
             ) : state.layers ? (
               <LayersTable layers={state.layers} />
             ) : (
-              <p role="status">{t('common.loading')}</p>
+              <LoadingState />
             )
           ) : null}
           {state.processed && state.tab === 'inserts' ? (
@@ -306,7 +307,7 @@ export function CadFileDetailScreen({
                 </pre>
               )
             ) : (
-              <p role="status">{t('common.loading')}</p>
+              <LoadingState />
             )
           ) : null}
         </div>

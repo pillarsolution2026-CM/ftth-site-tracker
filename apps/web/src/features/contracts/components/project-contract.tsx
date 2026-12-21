@@ -11,6 +11,7 @@ import { useProjectContract } from '../api/queries';
 import { BoqTable } from './boq-table';
 import { GroupSummary } from './group-summary';
 import { ContractSummaryFields } from './contract-summary';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /**
  * Read-only contract and BOQ of a project, for the PM (`contract:read`). Contract PDFs are not
@@ -31,7 +32,7 @@ export function ProjectContract({ projectId }: { projectId: string }) {
     );
   }
   const contract = query.data;
-  if (!contract) return <p role="status">{t('common.loading')}</p>;
+  if (!contract) return <LoadingState />;
   return (
     <div>
       <PageHeader>

@@ -18,6 +18,8 @@ import {
   reasonLabel,
   type VisibleCabinet,
 } from '../model/cross-connection-model';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
+import { FilterBar } from '@/shared/ui/filter-bar';
 
 type Controller = ReturnType<typeof useCrossConnection>;
 
@@ -167,43 +169,52 @@ export function CrossConnectionView({
       <PageHeader className="mb-0">
         <div>
           <h1 className="text-xl font-semibold">{t('crossConnection.title')}</h1>
-          <p className="m-0 text-sm">{t('crossConnection.hint')}</p>
+          <p className="m-0 text-sm text-(--color-textMuted)">{t('crossConnection.hint')}</p>
         </div>
-        {state.loaded && state.total > 0 ? (
-          <div className="flex max-w-full flex-wrap gap-3">
-            <Input
-              id="cc-search"
-              type="search"
-              label={t('crossConnection.search')}
-              value={state.query}
-              onChange={(event) => state.setQuery(event.target.value)}
-            />
-            <Select
-              id="cc-reason"
-              className="w-full max-w-[calc(100vw-2rem)]"
-              label={t('crossConnection.reasonFilter')}
-              value={state.reason}
-              onChange={(event) => {
-                const value = event.target.value;
-                state.setReason(isReason(value) ? value : '');
-              }}
-            >
-              <option value="">{t('crossConnection.allReasons')}</option>
-              {CROSS_CONNECTION_REASONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {t(reasonLabel(reason))}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : null}
       </PageHeader>
+      {state.loaded && state.total > 0 ? (
+        <FilterBar
+          active={state.query !== '' || state.reason !== ''}
+          onClear={() => {
+            state.setQuery('');
+            state.setReason('');
+          }}
+        >
+          <Input
+            id="cc-search"
+            type="search"
+            label={t('crossConnection.search')}
+            value={state.query}
+            onChange={(event) => state.setQuery(event.target.value)}
+          />
+          <Select
+            id="cc-reason"
+            label={t('crossConnection.reasonFilter')}
+            value={state.reason}
+            onChange={(event) => {
+              const value = event.target.value;
+              state.setReason(isReason(value) ? value : '');
+            }}
+          >
+            <option value="">{t('crossConnection.allReasons')}</option>
+            {CROSS_CONNECTION_REASONS.map((reason) => (
+              <option key={reason} value={reason}>
+                {t(reasonLabel(reason))}
+              </option>
+            ))}
+          </Select>
+        </FilterBar>
+      ) : null}
       {error ? <ErrorNotice code={error} /> : null}
       {state.downloadError ? <ErrorNotice code={state.downloadError} /> : null}
-      {!error && !state.loaded ? <p role="status">{t('common.loading')}</p> : null}
-      {state.loaded && state.total === 0 ? <p>{t('crossConnection.empty')}</p> : null}
+      {!error && !state.loaded ? <LoadingState /> : null}
+      {state.loaded && state.total === 0 ? (
+        <EmptyList>{t('crossConnection.empty')}</EmptyList>
+      ) : null}
       {state.loaded && state.total > 0 && state.visible.length === 0 ? (
-        <p role="status">{t('crossConnection.noMatch')}</p>
+        <EmptyList status icon="⌕">
+          {t('crossConnection.noMatch')}
+        </EmptyList>
       ) : null}
       {state.visible.map((site) => (
         <section key={site.siteId} aria-labelledby={`cc-site-${site.siteId}`}>

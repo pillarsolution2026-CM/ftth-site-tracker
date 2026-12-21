@@ -9,6 +9,7 @@ import { UnlinkedNavBadge } from '@/features/element-groups/components/unlinked-
 import { MaterialsNavBadge } from '@/features/materials/components/materials-nav-badge';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useAdminSession } from '../hooks/use-admin-session';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** Gate + navigation for the admin screens. Non-admins see a notice, never the screens. */
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -19,7 +20,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   if (session.state === 'error') {
     return <Notice kind="error">{t(`errors.${session.failureCode ?? 'INTERNAL'}`)}</Notice>;
   }
-  if (session.state === 'loading') return <p role="status">{t('common.loading')}</p>;
+  if (session.state === 'loading') return <LoadingState />;
   if (session.state === 'forbidden') return <Notice kind="error">{t('admin.forbidden')}</Notice>;
 
   const items: { href: string; label: string; exact: boolean; badge?: ReactNode }[] = [

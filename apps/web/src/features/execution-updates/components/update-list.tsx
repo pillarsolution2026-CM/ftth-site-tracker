@@ -36,6 +36,8 @@ import {
 import { LineDimensionsText } from './line-dimensions';
 import { LineActions, LineHistory, LineStatusBadge } from './line-review';
 import { UpdateElement } from './update-element';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
+import { FilterBar } from '@/shared/ui/filter-bar';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -359,53 +361,59 @@ export function UpdateListView({
       <PageHeader className="mb-0">
         <div>
           <h1 className="text-xl font-semibold">{t('updatesList.title')}</h1>
-          <p className="m-0 text-sm">{t('updatesList.hint')}</p>
-          {recordHref ? (
-            <Link
-              href={recordHref}
-              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md border border-transparent bg-(--color-brand) px-4 font-semibold text-(--color-brandContrast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
-            >
-              {t('nav.record')}
-            </Link>
-          ) : null}
+          <p className="m-0 text-sm text-(--color-textMuted)">{t('updatesList.hint')}</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Select
-            id="updates-status-filter"
-            label={t('updatesList.filter.status')}
-            value={status}
-            onChange={(event) => {
-              if (isStatusFilter(event.target.value)) onStatusChange(event.target.value);
-            }}
+        {recordHref ? (
+          <Link
+            href={recordHref}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-transparent bg-(--color-brand) px-4 font-semibold text-(--color-brandContrast) shadow-sm hover:bg-(--color-brandHover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
           >
-            {STATUS_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(FILTER_LABEL[value])}
-              </option>
-            ))}
-          </Select>
-          <Select
-            id="updates-site-filter"
-            label={t('updatesList.filter.site')}
-            value={siteId}
-            onChange={(event) => onSiteChange(event.target.value)}
-          >
-            <option value="">{t('updatesList.filter.allSites')}</option>
-            {sites.map((site) => (
-              <option key={site.id} value={site.id}>
-                {site.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+            {t('nav.record')}
+          </Link>
+        ) : null}
       </PageHeader>
+      <FilterBar
+        active={status !== 'all' || siteId !== ''}
+        onClear={() => {
+          if (status !== 'all') onStatusChange('all');
+          if (siteId !== '') onSiteChange('');
+        }}
+        summary={items && items.length > 0 ? t('updatesList.count', { count: total }) : undefined}
+      >
+        <Select
+          id="updates-status-filter"
+          label={t('updatesList.filter.status')}
+          value={status}
+          onChange={(event) => {
+            if (isStatusFilter(event.target.value)) onStatusChange(event.target.value);
+          }}
+        >
+          {STATUS_FILTERS.map((value) => (
+            <option key={value} value={value}>
+              {t(FILTER_LABEL[value])}
+            </option>
+          ))}
+        </Select>
+        <Select
+          id="updates-site-filter"
+          label={t('updatesList.filter.site')}
+          value={siteId}
+          onChange={(event) => onSiteChange(event.target.value)}
+        >
+          <option value="">{t('updatesList.filter.allSites')}</option>
+          {sites.map((site) => (
+            <option key={site.id} value={site.id}>
+              {site.name}
+            </option>
+          ))}
+        </Select>
+      </FilterBar>
       {warnings}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && items === null ? <p role="status">{t('common.loading')}</p> : null}
-      {items && items.length === 0 ? <p>{t('updatesList.empty')}</p> : null}
+      {!errorCode && items === null ? <LoadingState /> : null}
+      {items && items.length === 0 ? <EmptyList>{t('updatesList.empty')}</EmptyList> : null}
       {items && items.length > 0 ? (
         <>
-          <p className="m-0">{t('updatesList.count', { count: total })}</p>
           <ReviewBar review={review} items={items} />
           <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t('updatesList.title')}>
             {items.map((update) => (

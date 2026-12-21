@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Select } from '@/shared/ui/form-controls';
 import { Notice } from '@/shared/ui/notice';
@@ -12,6 +12,7 @@ import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
 import type { SignOutConfirmState } from '@/features/auth/hooks/use-sign-out';
 import { useProjectShell } from '../hooks/use-project-shell';
 import type { ProjectAccess } from '../model/project-access';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export interface ProjectShellViewProps {
   state: 'loading' | 'error' | 'forbidden' | 'ready';
@@ -41,8 +42,14 @@ export function ProjectShellView({
   children,
 }: ProjectShellViewProps) {
   const { t } = useI18n();
+  const activeLink = useRef<HTMLAnchorElement>(null);
+  const activeId = navItems.find((item) => item.active)?.id;
+  // On a phone the menu is one row that scrolls sideways: keep the current page in view.
+  useEffect(() => {
+    activeLink.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, state]);
 
-  if (state === 'loading') return <p role="status">{t('common.loading')}</p>;
+  if (state === 'loading') return <LoadingState />;
   if (state === 'error') return <Notice kind="error">{t('errors.INTERNAL')}</Notice>;
   if (state === 'forbidden') return <Notice kind="error">{t('project.notMember')}</Notice>;
 
@@ -69,11 +76,12 @@ export function ProjectShellView({
           <p className="px-1 text-lg font-bold">{projectName}</p>
         ) : null}
         <nav aria-label={t('nav.menu')}>
-          <ul className="m-0 flex list-none flex-row flex-wrap gap-1 p-0 md:flex-col">
+          <ul className="m-0 -mx-1 flex list-none flex-row gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] md:mx-0 md:flex-col md:overflow-visible md:p-0">
             {navItems.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="shrink-0 whitespace-nowrap md:whitespace-normal">
                 <Link
                   href={item.href}
+                  ref={item.active ? activeLink : undefined}
                   aria-current={item.active ? 'page' : undefined}
                   className={navItemClass(item.active)}
                 >

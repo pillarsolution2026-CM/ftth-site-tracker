@@ -13,6 +13,7 @@ import { errorCodeOf, type ClientErrorCode } from '@/shared/api/bff-client';
 import { useProject } from '@/features/projects/hooks/project-access-context';
 import { useDesignRevisions } from '../api/queries';
 import { RevisionStatusBadge } from './revision-status-badge';
+import { LoadingState } from '@/shared/ui/list-state';
 
 interface DesignRevisionListViewProps {
   basePath: string;
@@ -41,7 +42,7 @@ export function DesignRevisionListView({
     <div className="flex flex-col gap-5">
       <PageIntro icon="🗂" title={t('design.listTitle')} lead={t('designPage.lead')} />
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
-      {!errorCode && revisions === null ? <p role="status">{t('common.loading')}</p> : null}
+      {!errorCode && revisions === null ? <LoadingState /> : null}
       {revisions && revisions.length === 0 ? (
         <EmptyState
           icon="🗂"

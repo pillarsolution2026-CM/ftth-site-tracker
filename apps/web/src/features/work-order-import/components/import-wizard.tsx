@@ -32,6 +32,7 @@ import { ImportInvalidNotice } from './import-invalid-notice';
 import { ImportRowsTable } from './import-rows-table';
 import { ImportSummary } from './import-summary';
 import { MappingEditor } from './mapping-editor';
+import { LoadingState } from '@/shared/ui/list-state';
 
 type Wizard = ReturnType<typeof useImportWizard>;
 
@@ -299,10 +300,10 @@ export function ImportWizardView({
 }
 
 function ImportWizardGated({ projectId }: { projectId: string }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const gate = useWorkOrderGate(projectId);
   const wizard = useImportWizard({ kind: 'workOrder', projectId });
-  if (gate.status === 'loading') return <p role="status">{t('common.loading')}</p>;
+  if (gate.status === 'loading') return <LoadingState />;
   if (gate.status === 'error') return <ErrorNotice code={gate.errorCode} />;
   // No work order can be created (no contract, draft contract, or the one work order exists):
   // say so before the user uploads a file.

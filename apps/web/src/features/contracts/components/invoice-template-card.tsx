@@ -15,6 +15,7 @@ import { formatBytes, formatDateTime } from '@/shared/lib/format';
 import type { ClientErrorCode } from '@/shared/api/bff-client';
 import { useInvoiceTemplate } from '../hooks/use-invoice-template';
 import type { TemplateFileProblem } from '../model/invoice-template';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export interface InvoiceTemplateCardViewProps {
   template: InvoiceTemplate | null;
@@ -64,7 +65,7 @@ export function InvoiceTemplateCardView({
                 })}
           </Notice>
         ) : null}
-        {loading ? <p role="status">{t('common.loading')}</p> : null}
+        {loading ? <LoadingState /> : null}
         {!loading && !template ? (
           <p className="m-0">{t('admin.contracts.invoiceTemplate.none')}</p>
         ) : null}

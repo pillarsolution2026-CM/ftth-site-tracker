@@ -18,6 +18,8 @@ import {
 import { SignOutConfirm } from '@/features/auth/components/sign-out-confirm';
 import { STATUS_OPTIONS } from '../model/portal-model';
 import { OwnCertificates } from './own-certificates';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
+import { FilterBar } from '@/shared/ui/filter-bar';
 
 const STATUS_ICON: Record<UpdateStatus, string> = { approved: '✓', pending: '◔', rejected: '✕' };
 const STATUS_KEY: Record<UpdateStatus, MessageKey> = {
@@ -221,7 +223,13 @@ function WorkList({ model }: { model: ContractorPortalModel }) {
       <h2 id="portal-work" className="text-lg font-semibold">
         {t('contractorPortal.work')}
       </h2>
-      <div className="flex flex-wrap items-end gap-3">
+      <FilterBar
+        active={model.filters.registrationId !== 'all' || model.filters.status !== 'all'}
+        onClear={() => {
+          if (model.filters.registrationId !== 'all') model.onRegistrationFilter('all');
+          if (model.filters.status !== 'all') model.onStatusFilter('all');
+        }}
+      >
         <Select
           id="portal-filter-registration"
           label={t('contractorPortal.filterRegistration')}
@@ -248,9 +256,9 @@ function WorkList({ model }: { model: ContractorPortalModel }) {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {model.visibleWork.length === 0 ? (
-        <p>{t('contractorPortal.noWork')}</p>
+        <EmptyList>{t('contractorPortal.noWork')}</EmptyList>
       ) : (
         <Table aria-label={t('contractorPortal.workTable')}>
           <thead>
@@ -292,7 +300,7 @@ export function ContractorPortalView({
   const { t } = useI18n();
   if (model.errorCode) return <ErrorNotice code={model.errorCode} />;
   const data = model.data;
-  if (model.loading || !data) return <p role="status">{t('common.loading')}</p>;
+  if (model.loading || !data) return <LoadingState />;
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-6">

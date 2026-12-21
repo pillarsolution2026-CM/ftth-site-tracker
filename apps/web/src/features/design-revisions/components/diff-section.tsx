@@ -9,6 +9,7 @@ import { Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import type { useDiffView } from '../hooks/use-diff-view';
 import type { DiffFilter } from '../model/diff-view';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export type DiffViewState = ReturnType<typeof useDiffView>;
 
@@ -43,7 +44,7 @@ export function DiffSection({ state }: { state: DiffViewState }) {
         />
       </div>
       {state.errorCode ? <ErrorNotice code={state.errorCode} /> : null}
-      {!state.errorCode && state.items === null ? <p role="status">{t('common.loading')}</p> : null}
+      {!state.errorCode && state.items === null ? <LoadingState /> : null}
       {state.items && state.items.length === 0 ? <p>{t('design.diff.none')}</p> : null}
       {state.items && state.items.length > 0 ? (
         <>

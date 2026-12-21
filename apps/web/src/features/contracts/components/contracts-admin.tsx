@@ -11,6 +11,7 @@ import { formatMoney } from '@/shared/lib/decimal';
 import { useContractsAdmin, type ContractsAdminModel } from '../hooks/use-contracts-admin';
 import { ContractFields } from './contract-fields';
 import { ContractStatusBadge } from './contract-status-badge';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -26,7 +27,7 @@ export function ContractsAdminView({ model }: { model: ContractsAdminModel }) {
         </PageHeader>
         {model.listError ? <Notice kind="error">{t(model.listError)}</Notice> : null}
         {model.loading ? (
-          <p role="status">{t('common.loading')}</p>
+          <LoadingState />
         ) : model.items.length === 0 ? (
           <Notice kind="info">{t('admin.contracts.none')}</Notice>
         ) : (

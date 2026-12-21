@@ -9,6 +9,7 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { useHomeSession } from '../hooks/use-home-session';
 import type { SignOutConfirmState } from '../hooks/use-sign-out';
 import { SignOutConfirm } from './sign-out-confirm';
+import { LoadingState } from '@/shared/ui/list-state';
 
 interface HomeViewProps {
   me: MeResponse | null;
@@ -62,7 +63,7 @@ export function HomeView({
       </p>
     );
   }
-  if (loading || !me) return <p role="status">{t('common.loading')}</p>;
+  if (loading || !me) return <LoadingState />;
   const rows = projectRows(me, allProjects);
 
   return (
@@ -87,7 +88,7 @@ export function HomeView({
         </div>
       ) : null}
       {allProjectsLoading ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : rows.length === 0 ? (
         <p>{me.isAdmin ? t('admin.noProjects') : t('home.noProjects')}</p>
       ) : (

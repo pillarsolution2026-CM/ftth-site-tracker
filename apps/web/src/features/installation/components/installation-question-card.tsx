@@ -7,6 +7,7 @@ import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useInstallationCard } from '../hooks/use-installation-card';
+import { LoadingState } from '@/shared/ui/list-state';
 
 type CardState = ReturnType<typeof useInstallationCard>;
 
@@ -22,7 +23,7 @@ export function InstallationQuestionCard(props: Parameters<typeof useInstallatio
 export function InstallationQuestion({ state }: { state: CardState }) {
   const { t } = useI18n();
   if (state.loadErrorCode) return <ErrorNotice code={state.loadErrorCode} />;
-  if (state.loading) return <p role="status">{t('common.loading')}</p>;
+  if (state.loading) return <LoadingState />;
   if (!state.asked) return null;
   return (
     <Card aria-labelledby="installation-title" role="region" className="flex flex-col gap-3">

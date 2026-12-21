@@ -13,6 +13,7 @@ import { ChoiceEditor } from './choice-editor';
 import { ConfirmBox } from './confirm-box';
 import { MaterialRowsTable, targetOfRow } from './material-rows-table';
 import { SheetProblems } from './sheet-problems';
+import { LoadingState } from '@/shared/ui/list-state';
 
 function WarningsList({
   rows,
@@ -89,7 +90,7 @@ export function ContractMaterialsCardView({ model }: { model: ContractMaterialsM
         ) : null}
         {choice.pageErrorKey ? <Notice kind="error">{t(choice.pageErrorKey)}</Notice> : null}
         {choice.saved ? <Notice kind="success">{t('materials.saved')}</Notice> : null}
-        {model.loading ? <p role="status">{t('common.loading')}</p> : null}
+        {model.loading ? <LoadingState /> : null}
         {!model.loading ? (
           sheet ? (
             <>

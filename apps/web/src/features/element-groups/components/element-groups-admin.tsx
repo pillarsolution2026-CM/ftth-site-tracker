@@ -6,6 +6,7 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { useElementGroups, type ElementGroupsModel } from '../hooks/use-element-groups';
 import { ElementCard } from './element-card';
 import { UnlinkedGroups } from './unlinked-groups';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /** Presentational: the element → main groups map and the unlinked warning. */
 export function ElementGroupsView({ model }: { model: ElementGroupsModel }) {
@@ -20,7 +21,7 @@ export function ElementGroupsView({ model }: { model: ElementGroupsModel }) {
       </Notice>
     );
   }
-  if (model.loading) return <p role="status">{t('common.loading')}</p>;
+  if (model.loading) return <LoadingState />;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{t('elementGroups.title')}</h1>

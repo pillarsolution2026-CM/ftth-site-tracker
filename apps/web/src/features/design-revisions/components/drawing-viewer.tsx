@@ -20,6 +20,7 @@ import { LayerManager } from './layer-panel';
 import { PropertiesPalette } from './properties-palette';
 import { cadShortcut } from '../model/cad-shortcuts';
 import { WorkspaceDialogs } from './workspace-dialogs';
+import { LoadingState } from '@/shared/ui/list-state';
 
 /**
  * «عارض الرسومات» (ADR-039): the drawing as drawn, with the layers, the problem places and the
@@ -90,7 +91,7 @@ export function DrawingViewer({
       <h2 id="viewer-title" className="text-lg font-semibold">
         {t('design.viewer.title')}
       </h2>
-      {status === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
+      {status === 'loading' ? <LoadingState /> : null}
       {status === 'error' || status === 'viewError' ? (
         <ErrorNotice code={viewer.errorCode ?? 'INTERNAL'} />
       ) : null}

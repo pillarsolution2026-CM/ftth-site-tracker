@@ -18,6 +18,8 @@
     "pagination": "Pagination",
     "pageOf": "Page {page} of {pages} ({total})",
     "uploading": "Uploading…",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
     "discard": {
       "title": "What you entered is not saved",
       "text": "Discarding the changes clears everything you entered on this page.",

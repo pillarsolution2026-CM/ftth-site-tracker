@@ -14,6 +14,7 @@ import {
   useContractorAccountsSection,
   type ContractorAccountsModel,
 } from '../hooks/use-contractor-accounts';
+import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
 interface ViewProps {
   model: ContractorAccountsModel;
@@ -43,9 +44,9 @@ export function ContractorAccountsView({ model, registrationId, contractorName }
         {model.listError ? <Notice kind="error">{t(model.listError)}</Notice> : null}
         {model.toggleError ? <Notice kind="error">{t(model.toggleError)}</Notice> : null}
         {model.loading ? (
-          <p role="status">{t('common.loading')}</p>
+          <LoadingState />
         ) : model.listError ? null : model.items.length === 0 ? (
-          <p>{t('contractorAccounts.none')}</p>
+          <EmptyList>{t('contractorAccounts.none')}</EmptyList>
         ) : (
           <Table aria-label={t('contractorAccounts.list', { name: contractorName })}>
             <thead>

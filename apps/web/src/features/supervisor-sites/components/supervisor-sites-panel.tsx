@@ -11,6 +11,7 @@ import {
   useSupervisorSitesPanel,
   type SupervisorSitesPanelModel,
 } from '../hooks/use-supervisor-sites-panel';
+import { LoadingState } from '@/shared/ui/list-state';
 
 function SupervisorCard({ model, userId }: { model: SupervisorSitesPanelModel; userId: string }) {
   const { t } = useI18n();
@@ -86,7 +87,7 @@ export function SupervisorSitesView({ model }: { model: SupervisorSitesPanelMode
       {model.loadError ? (
         <ErrorNotice code={model.loadError} />
       ) : model.loading ? (
-        <p role="status">{t('common.loading')}</p>
+        <LoadingState />
       ) : model.supervisors.length === 0 ? (
         <p>{t('supervisorSites.noSupervisors')}</p>
       ) : model.siteCount === 0 ? (

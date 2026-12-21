@@ -12,6 +12,7 @@ import { useI18n } from '@/shared/i18n/locale-provider';
 import { ImportWizardView } from '@/features/work-order-import/components/import-wizard';
 import { useImportWizard } from '@/features/work-order-import/hooks/use-import-wizard';
 import { useContract } from '../api/queries';
+import { LoadingState } from '@/shared/ui/list-state';
 
 function ContractImportWizard({ contract }: { contract: ContractDetail }) {
   const { t, locale } = useI18n();
@@ -58,7 +59,7 @@ export function ContractImport({ contractId }: { contractId: string }) {
   if (query.error) {
     return <ErrorNotice code={errorCodeOf(query.error)} />;
   }
-  if (!query.data) return <p role="status">{t('common.loading')}</p>;
+  if (!query.data) return <LoadingState />;
   if (query.data.status !== 'draft') {
     return <Notice kind="error">{t('admin.contracts.reasons.CONTRACT_APPROVED')}</Notice>;
   }

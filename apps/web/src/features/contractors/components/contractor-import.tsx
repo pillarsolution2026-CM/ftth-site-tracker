@@ -15,6 +15,7 @@ import { useImportWizard } from '@/features/work-order-import/hooks/use-import-w
 import { useAdminProjectContractors, useContractors } from '../api/queries';
 import { translateMsg } from '../model/contractor-errors';
 import { validateNewTarget, type NewTargetValues } from '../model/contractor-forms';
+import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -160,7 +161,7 @@ export function ContractorImport({ projectId, registrationId }: ContractorImport
   const { t } = useI18n();
   const query = useAdminProjectContractors(projectId);
   if (query.error) return <ErrorNotice code={errorCodeOf(query.error)} />;
-  if (!query.data) return <p role="status">{t('common.loading')}</p>;
+  if (!query.data) return <LoadingState />;
   if (query.data.workOrderId === null) {
     return <Notice kind="info">{t('contractors.section.noWorkOrder')}</Notice>;
   }

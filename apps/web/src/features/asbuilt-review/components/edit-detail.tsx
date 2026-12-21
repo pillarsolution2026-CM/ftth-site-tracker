@@ -18,6 +18,7 @@ import { ComparisonDrawing, DrawingLegend } from './comparison-drawing';
 import { EditStatusBadge } from './edit-status-badge';
 import { FlagList } from './flag-list';
 import { RejectDialog } from './reject-dialog';
+import { LoadingState } from '@/shared/ui/list-state';
 
 export type EditReviewState = ReturnType<typeof useEditReview>;
 
@@ -214,10 +215,9 @@ export function EditDetailScreen({
   editId: string;
   listPath: string;
 }) {
-  const { t } = useI18n();
   const review = useEditReview(projectId, editId);
   if (!review.canRead) return <ErrorNotice code="FORBIDDEN" />;
   if (review.loadErrorCode) return <ErrorNotice code={review.loadErrorCode} />;
-  if (!review.detail) return <p role="status">{t('common.loading')}</p>;
+  if (!review.detail) return <LoadingState />;
   return <EditDetailView detail={review.detail} listPath={listPath} review={review} />;
 }
