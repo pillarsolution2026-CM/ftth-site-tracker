@@ -4,7 +4,9 @@ import type { ChangeEvent } from 'react';
 import type { WorkOrderAttachment } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
+import { EmptyList } from '@/shared/ui/list-state';
 import { Ltr } from '@/shared/ui/ltr';
+import { PANEL } from '@/shared/ui/page-intro';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatBytes, formatDateTime } from '@/shared/lib/format';
@@ -48,9 +50,15 @@ export function AttachmentsPanelView({
 }: AttachmentsPanelViewProps) {
   const { t, locale } = useI18n();
   return (
-    <section aria-labelledby="attachments-title" className="mt-8">
-      <h2 id="attachments-title" className="mb-2 text-lg font-semibold">
+    <section aria-labelledby="attachments-title" className={`${PANEL} p-4 sm:p-5`}>
+      <h2
+        id="attachments-title"
+        className="mb-4 flex items-center gap-2 border-b border-(--color-border) pb-3 text-lg font-semibold"
+      >
         {t('attachments.title')}
+        <span className="rounded-full bg-(--color-surfaceMuted) px-2 py-0.5 text-sm font-medium text-(--color-textMuted)">
+          <Ltr>{attachments.length}</Ltr>
+        </span>
       </h2>
       {errorCode ? <ErrorNotice code={errorCode} className="mb-2" /> : null}
       {notPdf ? (
@@ -58,19 +66,28 @@ export function AttachmentsPanelView({
           {t('attachments.onlyPdf')}
         </Notice>
       ) : null}
-      {attachments.length === 0 ? <p>{t('attachments.empty')}</p> : null}
-      <ul className="divide-y divide-(--color-border) rounded-md border border-(--color-border)">
+      {attachments.length === 0 ? <EmptyList>{t('attachments.empty')}</EmptyList> : null}
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {attachments.map((attachment) => (
-          <li key={attachment.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+          <li
+            key={attachment.id}
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-(--color-border) bg-(--color-surfaceMuted)/50 px-3 py-2"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--status-rejected)/15 text-[10px] font-bold text-(--color-text)"
+            >
+              {attachment.kind === 'import_source' ? 'XLSX' : 'PDF'}
+            </span>
             <div className="min-w-0 flex-1">
               <a
                 href={downloadUrl(attachment.id)}
                 download
-                className="inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
+                className="inline-flex min-h-11 items-center font-semibold text-(--color-link) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)"
               >
                 <Ltr className="break-all">{attachment.fileName}</Ltr>
               </a>
-              <p className="text-sm opacity-80">
+              <p className="text-sm text-(--color-textMuted)">
                 <span>{t(`attachments.kinds.${attachment.kind}`)}</span>
                 {' · '}
                 <Ltr>{formatBytes(attachment.sizeBytes)}</Ltr>
@@ -109,7 +126,7 @@ export function AttachmentsPanelView({
         ))}
       </ul>
       {canWrite ? (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-2 border-t border-(--color-border) pt-4">
           <label htmlFor="attachment-file" className="text-sm font-medium">
             {t('attachments.upload')}
           </label>
