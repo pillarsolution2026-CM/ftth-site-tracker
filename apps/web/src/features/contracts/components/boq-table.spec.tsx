@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/test-utils/render';
 import { contractDetail, heading, pricedItem } from '@/test-utils/contract';
-import { BoqTable } from './boq-table';
+import { BOQ_PAGE_SIZE, BoqTable } from './boq-table';
 
 describe('BoqTable', () => {
   it('shows a heading as a bold section row spanning the data columns, without price cells', () => {
@@ -124,5 +125,50 @@ describe('BoqTable', () => {
     expect(screen.queryByText('A')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit group B' })).toBeInTheDocument();
     expect(screen.queryByTestId('boq-total')).not.toBeInTheDocument();
+  });
+  it('shows ten lines a page and pages through the rest, keeping the whole total', async () => {
+    const user = userEvent.setup();
+    const items = Array.from({ length: 23 }, (_, index) => pricedItem(index + 1, `C-${index + 1}`));
+    renderScreen(<BoqTable contract={contractDetail({ items, total: '999' })} />);
+    const table = screen.getByRole('table', { name: 'BOQ (contract items)' });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(BOQ_PAGE_SIZE);
+    expect(screen.getByText('C-1')).toBeInTheDocument();
+    expect(screen.queryByText('C-11')).not.toBeInTheDocument();
+    expect(screen.getByTestId('boq-total')).toHaveTextContent('999.00 EGP');
+    await user.click(screen.getByRole('button', { name: /Next/ }));
+    expect(screen.getByText('C-11')).toBeInTheDocument();
+    expect(screen.queryByText('C-1')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Next/ }));
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled();
+  });
+
+  it('has no pager for ten lines or fewer', () => {
+    renderScreen(<BoqTable contract={contractDetail()} />);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('folds a long description to two lines with a show all / show less toggle', async () => {
+    const user = userEvent.setup();
+    const long = 'Supply and install a reinforced concrete manhole. '.repeat(6).trim();
+    renderScreen(
+      <BoqTable
+        contract={contractDetail({
+          items: [heading(1, '1', long), pricedItem(2, '1-1', { description: 'Short' })],
+        })}
+      />,
+    );
+    expect(screen.getByText('Short')).toBeInTheDocument();
+    const text = screen.getByText(long);
+    expect(text).toHaveClass('line-clamp-2');
+    const toggle = screen.getByRole('button', { name: 'Show all' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(text).not.toHaveClass('line-clamp-2');
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getAllByRole('button', { name: /Show/ })).toHaveLength(1);
   });
 });
