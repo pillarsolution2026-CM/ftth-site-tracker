@@ -10,7 +10,12 @@ import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import type { DrawingGeometryState, DrawingGeometryStatus } from '../hooks/use-drawing-geometry';
 import { readKmlBytes, type KmlError, type Placemark } from '../model/kml';
-import { parseCoordinate, parseCoordinatePair, validLatLon } from '../model/lat-lon';
+import {
+  parseCoordinate,
+  parseCoordinatePair,
+  parseTypedNumber,
+  validLatLon,
+} from '../model/lat-lon';
 import { nextPointId } from '../model/placement-form';
 import { itemOption } from '../model/placement-match';
 import { DrawingPicker, type PickedPoint } from './drawing-picker';
@@ -313,7 +318,7 @@ export function PointPairs({
   );
 }
 
-const num = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim()));
+const num = parseTypedNumber;
 const round = (value: number) => Math.round(value * 1e8) / 1e8;
 
 function label(item: PlacementItem | null, placemark: Placemark | null): string | null {

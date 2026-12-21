@@ -123,6 +123,16 @@ describe('buildScope', () => {
     });
   });
 
+  it('reads a cut typed with a leading dot or Arabic marks and sends «0.5»', () => {
+    const base = { siteIds: [S1], cabinets: {}, elements: {} };
+    for (const typed of ['.5', '٫٥']) {
+      const result = buildScope(OPTIONS, { ...base, cuts: { [I2]: typed } });
+      expect(result.ok && result.scope.addClientCuts).toEqual([
+        { workOrderItemId: I2, quantity: '0.5' },
+      ]);
+    }
+  });
+
   it('adds a client cut back, refusing more than is open or zero', () => {
     const base = { siteIds: [S1], cabinets: {}, elements: {} };
     expect(buildScope(OPTIONS, { ...base, cuts: { [I2]: '1.5' } })).toEqual({
@@ -194,6 +204,18 @@ describe('buildScope', () => {
 
 describe('buildApproval', () => {
   const issued = certificate({ status: 'issued', number: 4, issueDate: '2026-12-01' });
+
+  it('reads a client quantity typed as «.5» and sends «0.5»', () => {
+    const result = buildApproval(issued, {
+      approvedOn: '2026-12-03',
+      note: '',
+      quantities: { [I2]: '.5' },
+    });
+    expect(result.ok && result.request.lines[1]).toEqual({
+      workOrderItemId: I2,
+      clientQuantity: '0.5',
+    });
+  });
 
   it('sends every line, the untouched ones in full, with the version read', () => {
     const result = buildApproval(issued, {

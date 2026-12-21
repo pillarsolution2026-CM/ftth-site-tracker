@@ -517,7 +517,9 @@ describe('groups, dimensions and «التخطيط» (ADR-056)', () => {
 
     it('accepts only positive decimals with at most 4 decimals, Arabic digits and marks included', () => {
       expect(parseDimensions({ lengthM: '10', widthM: '0,35', depthM: '٠٫٩' })).toEqual(dims);
-      for (const bad of ['', '0', '0.0', '1.', '1.23456', 'abc', '-1']) {
+      expect(parseDimensions({ lengthM: '10', widthM: '.35', depthM: '٫٩' })).toEqual(dims);
+      expect(parseDimensions({ lengthM: '10.', widthM: '،35', depthM: '.9' })).toEqual(dims);
+      for (const bad of ['', '.', '0', '0.0', '1.23456', 'abc', '-1']) {
         expect(parseDimensions({ lengthM: bad, widthM: '1', depthM: '1' })).toBeNull();
       }
       // a volume that rounds to zero records nothing

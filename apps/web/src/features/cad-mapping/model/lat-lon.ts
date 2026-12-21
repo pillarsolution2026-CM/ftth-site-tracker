@@ -1,3 +1,11 @@
+import { normalizeDecimalInput } from '@ftth/shared';
+
+/** A typed plain number (Arabic digits, «٫» and «.35» accepted); NaN when it is not one. */
+export function parseTypedNumber(text: string): number {
+  const value = normalizeDecimalInput(text);
+  return value === '' ? Number.NaN : Number(value);
+}
+
 /**
  * Reads a typed or pasted Lat / Lon: decimal (`30.98`, `30,98`) or degrees-minutes-seconds as
  * Google Earth copies it (`30°59'4.22"N`, `30 59 4.22 N`, `N 30° 59.07'`). S and W make it negative.
@@ -6,6 +14,9 @@
 export function parseCoordinate(text: string): number {
   let s = text
     .trim()
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/٫/g, '.')
     .replace(/[′’´`]/g, "'")
     .replace(/[″”]|''/g, '"')
     .replace(/º/g, '°')

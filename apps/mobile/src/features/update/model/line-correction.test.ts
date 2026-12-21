@@ -142,6 +142,11 @@ describe('the correction draft (ADR-071)', () => {
   it('takes Arabic digits, refuses zero, and checks the blown cable against the new quantity', () => {
     const draft = start({ review: review({ materials: [ABF_MATERIAL] }) });
     expect(quantityOf({ ...draft, quantity: '١٤٠' })).toBe('140');
+    expect(quantityOf({ ...draft, quantity: '.35' })).toBe('0.35');
+    expect(quantityOf({ ...draft, quantity: '٫٣٥' })).toBe('0.35');
+    expect(
+      quantityOf({ ...draft, dimensions: { lengthM: '10', widthM: '.35', depthM: '1' } }),
+    ).toBe('3.5');
     expect(correctionProblems({ ...draft, quantity: '0' }, ctx)).toContain('QUANTITY_INVALID');
     expect(correctionProblems({ ...draft, quantity: '140' }, ctx)).toEqual(['MATERIALS']);
     const matching = {

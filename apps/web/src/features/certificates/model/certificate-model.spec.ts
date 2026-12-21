@@ -104,6 +104,19 @@ describe('buildScope', () => {
     expect(zero.ok === false && zero.errors.cuts[CERT_ITEM]).toBe('certificates.picker.cutInvalid');
   });
 
+  it('reads a typed cut like «.35» or Arabic digits and sends the clean string', () => {
+    const dot = buildScope(options, { ...draft, cuts: { [CERT_ITEM]: '.35' } });
+    expect(dot.ok && dot.scope.addClientCuts).toEqual([
+      { workOrderItemId: CERT_ITEM, quantity: '0.35' },
+    ]);
+    const arabic = buildScope(options, { ...draft, cuts: { [CERT_ITEM]: '٣٫٥' } });
+    expect(arabic.ok && arabic.scope.addClientCuts).toEqual([
+      { workOrderItemId: CERT_ITEM, quantity: '3.5' },
+    ]);
+    const lone = buildScope(options, { ...draft, cuts: { [CERT_ITEM]: '.' } });
+    expect(lone.ok === false && lone.errors.cuts[CERT_ITEM]).toBe('certificates.picker.cutInvalid');
+  });
+
   it('needs a site and something picked', () => {
     const none = buildScope(options, EMPTY_SCOPE_DRAFT);
     expect(none.ok === false && none.errors.sites).toBe(true);
@@ -189,6 +202,23 @@ describe('buildApproval', () => {
         lines: [{ workOrderItemId: CERT_ITEM, clientQuantity: '12.3456' }],
       },
     });
+  });
+
+  it('reads a typed client quantity like «.5» and sends «0.5»', () => {
+    const result = buildApproval(cert, {
+      approvedOn: '2026-11-29',
+      note: '',
+      quantities: { [CERT_ITEM]: '.5' },
+    });
+    expect(result.ok && result.request.lines).toEqual([
+      { workOrderItemId: CERT_ITEM, clientQuantity: '0.5' },
+    ]);
+    const arabic = buildApproval(cert, {
+      approvedOn: '2026-11-29',
+      note: '',
+      quantities: { [CERT_ITEM]: '٢٫٥' },
+    });
+    expect(arabic.ok && arabic.request.lines[0]?.clientQuantity).toBe('2.5');
   });
 
   it('refuses a quantity above the line, compared exactly', () => {

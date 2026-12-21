@@ -64,6 +64,7 @@ describe('contractor rules (ADR-074 part 3-B, same as the web)', () => {
 
   it('caps a quantity at what is free for the scope plus what the line holds', () => {
     expect(validateLineQuantity('90', line(), availability)).toEqual({ ok: true, quantity: '90' });
+    expect(validateLineQuantity('.5', line(), availability)).toEqual({ ok: true, quantity: '0.5' });
     expect(validateLineQuantity('٩٠٫٥', line(), availability)).toEqual({
       ok: false,
       error: { key: 'contractors.validation.quantityMax', params: { available: '90' } },

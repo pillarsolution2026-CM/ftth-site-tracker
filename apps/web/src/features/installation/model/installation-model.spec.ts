@@ -57,6 +57,9 @@ describe('parseTrenchLength', () => {
     ['0.125', '0.125'],
     ['١٢٫٥', '12.500'],
     ['7,25', '7.250'],
+    ['.35', '0.350'],
+    ['٫٥', '0.500'],
+    ['12.', '12.000'],
   ])('accepts %s as %s m', (typed, metres) => {
     expect(parseTrenchLength(typed)).toEqual({ ok: true, metres });
   });
@@ -67,6 +70,10 @@ describe('parseTrenchLength', () => {
 
   it('accepts the largest length', () => {
     expect(parseTrenchLength('100000')).toEqual({ ok: true, metres: '100000.000' });
+  });
+
+  it('adds the leading zero of «.35»', () => {
+    expect(normaliseLengthText(' .35 ')).toBe('0.35');
   });
 
   it('turns Arabic digits and separators into plain ones', () => {
