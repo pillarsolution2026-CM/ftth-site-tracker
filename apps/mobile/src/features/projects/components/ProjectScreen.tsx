@@ -38,6 +38,7 @@ export function ProjectScreen({
   onBack,
   onOpen,
   loadDrawings,
+  refreshKey = 0,
 }: {
   projectName: string;
   sections: readonly ProjectSection[];
@@ -45,6 +46,11 @@ export function ProjectScreen({
   onOpen: (section: ProjectSection) => void;
   /** Given to whoever reads the drawings; a failure just hides the card. */
   loadDrawings?: (() => Promise<DrawingsSnapshot>) | undefined;
+  /**
+   * Changes when the page comes back into view (useReturnCount): the drawings are read again, so
+   * «مستنيك دلوقتي» follows what was done in the screens opened from it.
+   */
+  refreshKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -77,7 +83,7 @@ export function ProjectScreen({
     return () => {
       live = false;
     };
-  }, [loadDrawings, t]);
+  }, [loadDrawings, refreshKey, t]);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>

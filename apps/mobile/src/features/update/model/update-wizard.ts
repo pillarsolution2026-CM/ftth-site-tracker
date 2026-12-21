@@ -477,8 +477,27 @@ export function contractorOverruns(
 }
 
 /**
- * What this device recorded since the bundle was built and the server does not count yet (outbox):
- * per item, and per contractor line (work lines only).
+ * Whether the bundle built at `bundleServerTime` leaves this outbox entry out of its numbers, so
+ * the phone adds it itself. The bundle is refreshed quietly while the site map is open, so this
+ * must hold at any moment, and never lean on the phone's clock (it may be wrong):
+ * - not sent yet (`pending`): the server does not have it, whenever it was captured;
+ * - refused (`rejected`): nobody counts it;
+ * - applied: the push answer's `serverTime` is stamped after the server saved it, and the bundle's
+ *   `serverTime` before it reads the quantities, so a bundle at or after `appliedAt` counts it.
+ *   An answer later than the bundle may still be counted by it (the two crossed): counting it on
+ *   the phone too only shows less left until the next refresh, never more;
+ * - applied by an older app version (no `appliedAt`): the capture time, as before.
+ */
+export function bundleLacks(entry: OutboxEntry, bundleServerTime: string): boolean {
+  if (entry.state === 'pending') return true;
+  if (entry.state === 'rejected') return false;
+  if (entry.appliedAt) return !(Date.parse(entry.appliedAt) <= Date.parse(bundleServerTime));
+  return entry.op.capturedAt >= bundleServerTime;
+}
+
+/**
+ * What this device recorded that the bundle does not count (see `bundleLacks`): per item, and per
+ * contractor line (work lines only).
  */
 export function unsyncedTotals(
   entries: readonly OutboxEntry[],
@@ -488,7 +507,7 @@ export function unsyncedTotals(
   const byContractorLine: Record<string, string> = {};
   for (const entry of entries) {
     if (entry.op.kind !== 'execution_update.record') continue;
-    if (entry.state === 'rejected' || entry.op.capturedAt < since) continue;
+    if (!bundleLacks(entry, since)) continue;
     for (const line of entry.op.payload.lines) {
       byItem[line.workOrderItemId] = addQuantities(
         byItem[line.workOrderItemId] ?? '0',

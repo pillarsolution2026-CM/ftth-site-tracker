@@ -23,6 +23,12 @@ export interface OutboxEntry {
   attempts: number;
   updateId: string | null;
   rejection: EntryRejection | null;
+  /**
+   * Server clock (`serverTime` of the push answer) when the server confirmed an applied entry; a
+   * bundle built at or after it counts the entry already. Absent or null on entries applied by an
+   * older app version.
+   */
+  appliedAt?: string | null;
 }
 
 export type PhotoState = 'waiting' | 'stored' | 'failed';
@@ -45,7 +51,8 @@ export interface PendingPhoto {
 export interface SyncStore {
   /** Entries in state `pending`, oldest first. */
   pendingOps(limit: number): Promise<OutboxEntry[]>;
-  markApplied(clientOpId: string, updateId: string): Promise<void>;
+  /** `appliedAt`: `serverTime` of the push answer (server clock), kept on the entry. */
+  markApplied(clientOpId: string, updateId: string, appliedAt?: string): Promise<void>;
   markRejected(clientOpId: string, rejection: EntryRejection): Promise<void>;
   markAttemptFailed(clientOpIds: readonly string[]): Promise<void>;
   /** Photos of applied entries that are neither stored nor failed. */

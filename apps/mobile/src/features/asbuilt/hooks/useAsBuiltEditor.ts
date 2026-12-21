@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GpsFix, PointFeatureType } from '@ftth/shared';
 import { useField } from '../../sync/hooks/FieldProvider';
 import { buildAsBuiltState, type AsBuiltState } from '../model/asbuilt-state';
@@ -43,7 +43,10 @@ export interface AsBuiltDeps {
 const GPS_WAIT_MS = 3000;
 
 export function useAsBuiltEditor(deps: AsBuiltDeps) {
-  const { bundle, entries, asBuiltEdits, userId, recordAsBuilt } = useField();
+  const { bundle, entries, asBuiltEdits, userId, recordAsBuilt, pauseBundleRefresh } = useField();
+  // While the As-Built tools are open on the map, the bundle under them is not swapped by the
+  // quiet refresh (its base versions are what the edits are checked against).
+  useEffect(() => pauseBundleRefresh(), [pauseBundleRefresh]);
   const [ui, setUiState] = useState<EditorUi>(startEditorUi);
   const uiRef = useRef(ui);
   const [saving, setSaving] = useState(false);

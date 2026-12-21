@@ -13,6 +13,7 @@ import type { OutboxEntry } from '@ftth/sync';
 import {
   acknowledge,
   buildRecordOp,
+  bundleLacks,
   canSave,
   chooseWorkType,
   computeWarnings,
@@ -264,65 +265,69 @@ describe('update wizard', () => {
       expect(contractorOverruns(draftWith(SELF, '9999'), withContractors, {})).toEqual([]);
     });
 
-    it('counts the own outbox, without rejected updates or those older than the bundle', () => {
-      const entry = (
-        state: OutboxEntry['state'],
-        capturedAt: string,
-        quantity: string,
-      ): OutboxEntry => ({
+    const entry = (
+      state: OutboxEntry['state'],
+      capturedAt: string,
+      quantity: string,
+      appliedAt: string | null = null,
+    ): OutboxEntry => ({
+      clientOpId: id(700),
+      state,
+      attempts: 0,
+      updateId: null,
+      rejection: null,
+      appliedAt,
+      op: {
+        kind: 'execution_update.record',
         clientOpId: id(700),
-        state,
-        attempts: 0,
-        updateId: null,
-        rejection: null,
-        op: {
-          kind: 'execution_update.record',
-          clientOpId: id(700),
-          capturedAt,
-          payload: {
-            featureId: id(1),
-            drawingId: null,
-            designRevisionId: id(2),
-            workType: 'civil',
-            lines: [
-              {
-                workOrderItemId: id(101),
-                quantity,
-                role: 'work',
-                performer: via(1),
-                dimensions: null,
-              },
-              {
-                workOrderItemId: id(101),
-                quantity: '1',
-                role: 'work',
-                performer: SELF,
-                dimensions: null,
-              },
-              {
-                workOrderItemId: id(102),
-                quantity: '1',
-                role: 'material',
-                performer: null,
-                dimensions: null,
-              },
-            ],
-            label: null,
-            note: null,
-            gps: null,
-            photos: [],
-            acknowledgedWarnings: [],
-            workDate: null,
-          },
+        capturedAt,
+        payload: {
+          featureId: id(1),
+          drawingId: null,
+          designRevisionId: id(2),
+          workType: 'civil',
+          lines: [
+            {
+              workOrderItemId: id(101),
+              quantity,
+              role: 'work',
+              performer: via(1),
+              dimensions: null,
+            },
+            {
+              workOrderItemId: id(101),
+              quantity: '1',
+              role: 'work',
+              performer: SELF,
+              dimensions: null,
+            },
+            {
+              workOrderItemId: id(102),
+              quantity: '1',
+              role: 'material',
+              performer: null,
+              dimensions: null,
+            },
+          ],
+          label: null,
+          note: null,
+          gps: null,
+          photos: [],
+          acknowledgedWarnings: [],
+          workDate: null,
         },
-      });
+      },
+    });
+
+    it('counts the own outbox, without rejected updates or those the bundle counts', () => {
       const since = '2026-10-30T08:00:00.000Z';
       const totals = unsyncedTotals(
         [
           entry('pending', '2026-10-30T09:00:00.000Z', '2'),
           entry('applied', '2026-10-30T09:30:00.000Z', '1'),
           entry('rejected', '2026-10-30T09:40:00.000Z', '100'),
-          entry('pending', '2026-10-30T07:00:00.000Z', '100'),
+          // Applied by an older app version before the bundle was built: counted by the server.
+          entry('applied', '2026-10-30T07:00:00.000Z', '100'),
         ],
         since,
       );
@@ -335,6 +340,65 @@ describe('update wizard', () => {
       expect(
         contractorOverruns(draftWith(via(1), '2'), withContractors, totals.byContractorLine),
       ).toHaveLength(0);
+    });
+
+    // The bundle is refreshed quietly while the map is open (owner trial 2026-12-21): what is left
+    // of a contractor must stay right before and after each refresh.
+    describe('across a refresh of the bundle', () => {
+      const left = (entries: OutboxEntry[], bundleTime: string, recorded: string) =>
+        contractorLeft(
+          contractorLine(1, '20', recorded),
+          unsyncedTotals(entries, bundleTime).byContractorLine,
+        );
+
+      it('always counts an update not sent yet, even captured before the bundle', () => {
+        // Recorded offline at 07:00; the bundle refreshed at 10:00 while the push still failed.
+        const unsent = [entry('pending', '2026-10-30T07:00:00.000Z', '4')];
+        expect(left(unsent, '2026-10-30T06:00:00.000Z', '15')).toBe('1');
+        expect(left(unsent, '2026-10-30T10:00:00.000Z', '15')).toBe('1');
+      });
+
+      it('counts a sent update once: by the phone before the refresh, by the server after it', () => {
+        // Applied by the server at 09:00 (its clock); the phone's clock is a day ahead.
+        const sent = [
+          entry('applied', '2026-10-31T09:00:00.000Z', '4', '2026-10-30T09:00:00.000Z'),
+        ];
+        // Bundle of 08:00: the server did not have it yet → 20 - 15 - 4.
+        expect(left(sent, '2026-10-30T08:00:00.000Z', '15')).toBe('1');
+        // Bundle of 10:00 counts it in its 19 → 20 - 19, not 20 - 19 - 4.
+        expect(left(sent, '2026-10-30T10:00:00.000Z', '19')).toBe('1');
+        // Built in the same millisecond as the answer: already in the server's number.
+        expect(left(sent, '2026-10-30T09:00:00.000Z', '19')).toBe('1');
+      });
+
+      it('never loses a sent update when the phone clock is behind', () => {
+        // Captured "yesterday" by a phone clock a day behind, applied after the bundle was built.
+        const sent = [
+          entry('applied', '2026-10-29T09:00:00.000Z', '4', '2026-10-30T09:00:00.000Z'),
+        ];
+        expect(left(sent, '2026-10-30T08:00:00.000Z', '15')).toBe('1');
+      });
+
+      it('counts a push whose answer was lost until it is confirmed, then leaves it to the server', () => {
+        // The server saved it, the answer never came: the phone still holds it as unsent. The
+        // refreshed bundle counts it too, so for a while less is shown left, never more.
+        const cut = [entry('pending', '2026-10-30T07:00:00.000Z', '4')];
+        expect(left(cut, '2026-10-30T10:00:00.000Z', '19')).toBe('0');
+        // The resend comes back as a duplicate at 10:05; the next refresh at 10:06 settles it.
+        const confirmed = [
+          entry('applied', '2026-10-30T07:00:00.000Z', '4', '2026-10-30T10:05:00.000Z'),
+        ];
+        expect(left(confirmed, '2026-10-30T10:06:00.000Z', '19')).toBe('1');
+      });
+
+      it('compares server times as instants, whatever their offset', () => {
+        const sent = [
+          entry('applied', '2026-10-30T09:00:00.000Z', '4', '2026-10-30T11:00:00+02:00'),
+        ];
+        expect(bundleLacks(sent[0] as OutboxEntry, '2026-10-30T09:30:00.000Z')).toBe(false);
+        expect(bundleLacks(sent[0] as OutboxEntry, '2026-10-30T08:30:00.000Z')).toBe(true);
+        expect(bundleLacks(entry('rejected', '2026-10-30T09:00:00.000Z', '4'), '')).toBe(false);
+      });
     });
   });
 

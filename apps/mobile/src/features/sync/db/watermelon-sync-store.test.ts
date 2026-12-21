@@ -88,12 +88,14 @@ describe('WatermelonSyncStore', () => {
     expect(await store.photosToUpload()).toEqual([]);
 
     await store.markAttemptFailed([ops[0]?.clientOpId ?? '']);
-    await store.markApplied(ops[0]?.clientOpId ?? '', uuid());
+    await store.markApplied(ops[0]?.clientOpId ?? '', uuid(), '2026-12-21T09:00:00.000Z');
     await store.markRejected(ops[1]?.clientOpId ?? '', 'FEATURE_OUT_OF_SCOPE');
     const entries = await store.entries();
     expect(entries.map((e) => e.state)).toEqual(['pending', 'rejected', 'applied']);
     expect(entries[2]?.attempts).toBe(1);
     expect(entries[1]?.rejection).toBe('FEATURE_OUT_OF_SCOPE');
+    // The server clock of the answer that applied it; nothing on the others.
+    expect(entries.map((e) => e.appliedAt)).toEqual([null, null, '2026-12-21T09:00:00.000Z']);
 
     const toUpload = await store.photosToUpload();
     expect(toUpload.map((p) => p.photoId)).toEqual([photos[0]]);

@@ -1,5 +1,5 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
-import { createTable, schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
+import { addColumns, createTable, schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
 
 /**
  * Local database of the supervisor app (WatermelonDB / SQLite, ADR-024). Bump `version` and add
@@ -28,11 +28,24 @@ const remoteAsBuiltEditsTable: Parameters<typeof tableSchema>[0] = {
   ],
 };
 
-export const LOCAL_SCHEMA_VERSION = 2;
+/**
+ * Server clock of the push answer that applied an outbox row (added in schema version 3): the
+ * quiet refresh of the bundle compares it with the bundle's own server time, so the phone's own
+ * work is neither counted twice nor forgotten, whatever the phone's clock says.
+ */
+const outboxAppliedAt = { name: 'applied_at', type: 'string', isOptional: true } as const;
 
-/** Phones keep their data across updates: version 1 → 2 adds the As-Built edits table. */
+export const LOCAL_SCHEMA_VERSION = 3;
+
+/**
+ * Phones keep their data across updates: version 1 → 2 adds the As-Built edits table, 2 → 3 the
+ * server time an outbox row was applied at (rows applied before stay without it).
+ */
 export const localMigrations = schemaMigrations({
-  migrations: [{ toVersion: 2, steps: [createTable(remoteAsBuiltEditsTable)] }],
+  migrations: [
+    { toVersion: 2, steps: [createTable(remoteAsBuiltEditsTable)] },
+    { toVersion: 3, steps: [addColumns({ table: TABLES.outbox, columns: [outboxAppliedAt] })] },
+  ],
 });
 
 export const localSchema = appSchema({
@@ -53,6 +66,7 @@ export const localSchema = appSchema({
         { name: 'attempts', type: 'number' },
         { name: 'update_id', type: 'string', isOptional: true },
         { name: 'rejection', type: 'string', isOptional: true },
+        outboxAppliedAt,
       ],
     }),
     tableSchema({

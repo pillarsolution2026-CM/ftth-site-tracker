@@ -62,15 +62,32 @@ function moveOp(x = E + 1): RecordAsBuiltEditOp {
 
 describe('local schema migration', () => {
   it('bumps the version and the migration creates exactly the table of the new schema', () => {
-    expect(LOCAL_SCHEMA_VERSION).toBe(2);
-    expect(localSchema.version).toBe(2);
+    expect(LOCAL_SCHEMA_VERSION).toBe(3);
+    expect(localSchema.version).toBe(3);
     expect(localMigrations.minVersion).toBe(1);
-    expect(localMigrations.maxVersion).toBe(2);
+    expect(localMigrations.maxVersion).toBe(3);
     const step = localMigrations.sortedMigrations[0]?.steps[0];
     expect(step).toMatchObject({ type: 'create_table' });
     const created = (step as unknown as { schema: { name: string; columns: unknown } }).schema;
     expect(created.name).toBe(TABLES.remoteAsBuilt);
     expect(created.columns).toEqual(localSchema.tables[TABLES.remoteAsBuilt]?.columns);
+  });
+
+  it('adds the applied-at server time to the outbox in version 3, as the schema has it', () => {
+    const migration = localMigrations.sortedMigrations[1];
+    expect(migration?.toVersion).toBe(3);
+    expect(migration?.steps).toEqual([
+      {
+        type: 'add_columns',
+        table: TABLES.outbox,
+        columns: [{ name: 'applied_at', type: 'string', isOptional: true }],
+      },
+    ]);
+    expect(localSchema.tables[TABLES.outbox]?.columns.applied_at).toEqual({
+      name: 'applied_at',
+      type: 'string',
+      isOptional: true,
+    });
   });
 });
 
