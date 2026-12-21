@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import LokiJSAdapter from '@nozbe/watermelondb/adapters/lokijs';
 import { createProjectCrs } from '@ftth/geo';
 import { ltr, translate } from '@ftth/i18n';
@@ -725,6 +725,29 @@ describe('supervisor field flow', () => {
       expect(disabled('wizard-next')).toBe(false);
     });
 
+    it('shows the contractor message under his own stepper as soon as the quantity goes over (owner trial 2026-12-21)', async () => {
+      await openWork();
+      for (let i = 0; i < 5; i++) await press(`work-C-01-${CONTRACTOR_A}-+1`);
+      expect(screen.queryByTestId(`contractor-exceeded-${CONTRACTOR_A}`)).toBeNull();
+      await press(`work-C-01-${CONTRACTOR_A}-+1`);
+      // In the contractor's own block, beside the number he is changing, not only at the page end.
+      const block = screen.getByTestId(`work-C-01-${CONTRACTOR_A}`);
+      expect(within(block).getByTestId(`contractor-exceeded-${CONTRACTOR_A}`)).toBeTruthy();
+      expect(
+        within(screen.getByTestId('work-C-01-self')).queryByTestId(/contractor-exceeded/),
+      ).toBeNull();
+    });
+
+    it('says on the line itself when it goes above the work order quantity (owner trial 2026-12-21)', async () => {
+      await openWork();
+      await press('work-C-01-self-+10');
+      expect(screen.queryByTestId('item-overrun-C-01')).toBeNull();
+      await press('work-C-01-self-+1');
+      expect(screen.getByTestId('item-overrun-C-01').props.children).toBe(
+        t('field.warnings.ITEM_OVERRUN'),
+      );
+    });
+
     it('counts the own unsent updates of the phone in what is left', async () => {
       await openWork();
       for (let i = 0; i < 4; i++) await press(`work-C-01-${CONTRACTOR_A}-+1`);
@@ -872,7 +895,12 @@ describe('supervisor field flow', () => {
       await fireEvent.press(button);
       expect(await screen.findByTestId('correct-reason')).toBeTruthy();
       await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '0');
-      expect(screen.getByTestId('correct-problem-QUANTITY_INVALID')).toBeTruthy();
+      // Under the quantity box itself (owner trial 2026-12-21), not at the end of the page.
+      expect(
+        within(screen.getByTestId('correct-1-quantity-field')).getByTestId(
+          'correct-problem-QUANTITY_INVALID',
+        ),
+      ).toBeTruthy();
       expect(disabled('correct-save')).toBe(true);
       await fireEvent.changeText(screen.getByTestId('correct-1-quantity'), '١');
       await waitFor(() => expect(disabled('correct-save')).toBe(false));
@@ -1139,6 +1167,41 @@ describe('supervisor field flow', () => {
       expect(
         screen.getByText(new RegExp(t('field.update.groups.enteredLines', { count: ltr('1') }))),
       ).toBeTruthy();
+    });
+
+    it('marks a group that holds a line with a blocking problem (owner trial 2026-12-21)', async () => {
+      const withContractor: OfflineBundle = {
+        ...grouped,
+        catalog: grouped.catalog.map((entry) =>
+          entry.id === ITEM
+            ? {
+                ...entry,
+                contractors: [
+                  {
+                    contractorLineId: CONTRACTOR_A,
+                    contractorId: '00000000-0000-4000-8000-0000000000d2',
+                    contractorName: 'شركة الأمل',
+                    scope: null,
+                    quantity: '5',
+                    recordedQuantity: '0',
+                    registeredOn: null,
+                  },
+                ],
+              }
+            : entry,
+        ),
+      };
+      await open(boxTarget, withContractor);
+      await fireEvent.press(await screen.findByTestId('activity-civil'));
+      await press('wizard-next');
+      await press('group-main-حفر');
+      await press(`work-D-02-${CONTRACTOR_A}-+10`);
+      await press('group-back');
+      expect(screen.getByTestId('group-problem-main-حفر')).toBeTruthy();
+      await press('group-main-حفر');
+      await press(`work-D-02-${CONTRACTOR_A}--10`);
+      await press('group-back');
+      expect(screen.queryByTestId('group-problem-main-حفر')).toBeNull();
     });
 
     it('types length, width and depth on a digging line and sends the dimensions', async () => {

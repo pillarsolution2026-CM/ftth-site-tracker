@@ -3228,6 +3228,7 @@
         "noGroups": "لا توجد مجموعات بنود لهذا العنصر في أوامر التكليف.",
         "lineCount": "{count} بند",
         "enteredLines": "مُدخل في {count}",
+        "hasProblem": "يوجد خطأ في أحد البنود هنا",
         "entered": "المُدخل {quantity}",
         "length": "الطول (م)",
         "width": "العرض (م)",

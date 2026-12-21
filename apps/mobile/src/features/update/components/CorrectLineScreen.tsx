@@ -78,6 +78,14 @@ export function CorrectLineScreen({
     }
   };
 
+  // Each message under the box it is about (owner trial 2026-12-21), not at the end of the page.
+  const problemText = (problem: (typeof problems)[number]) =>
+    problems.includes(problem) ? (
+      <Text style={{ color: theme.danger }} testID={`correct-problem-${problem}`}>
+        {t(`field.correct.problems.${problem}`)}
+      </Text>
+    ) : null;
+
   const editDimension = (field: keyof DimensionTexts, text: string) =>
     setDraft((d) => (d.dimensions ? { ...d, dimensions: { ...d.dimensions, [field]: text } } : d));
 
@@ -118,19 +126,25 @@ export function CorrectLineScreen({
                     style={[
                       styles.input,
                       styles.number,
-                      { color: theme.text, borderColor: theme.border },
+                      {
+                        color: theme.text,
+                        borderColor: problems.includes('DIMENSIONS_INVALID')
+                          ? theme.danger
+                          : theme.border,
+                      },
                     ]}
                     testID={`${idPrefix}-${label}`}
                   />
                 </View>
               ))}
             </View>
+            {problemText('DIMENSIONS_INVALID')}
             <Text style={[styles.quantity, { color: theme.text }]} testID={`${idPrefix}-volume`}>
               {quantity === null ? '—' : ltr(quantity)} {unit}
             </Text>
           </>
         ) : (
-          <>
+          <View style={styles.field} testID={`${idPrefix}-quantity-field`}>
             <Text style={[styles.label, { color: theme.text }]}>
               {t('field.correct.quantity', { unit })}
             </Text>
@@ -149,7 +163,8 @@ export function CorrectLineScreen({
               ]}
               testID={`${idPrefix}-quantity`}
             />
-          </>
+            {problemText('QUANTITY_INVALID')}
+          </View>
         )}
 
         <Text style={[styles.label, { color: theme.text }]}>{t('field.correct.note')}</Text>
@@ -158,9 +173,17 @@ export function CorrectLineScreen({
           onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
           maxLength={NOTE_MAX_LENGTH}
           multiline
-          style={[styles.input, styles.note, { color: theme.text, borderColor: theme.border }]}
+          style={[
+            styles.input,
+            styles.note,
+            {
+              color: theme.text,
+              borderColor: problems.includes('NOTE_TOO_LONG') ? theme.danger : theme.border,
+            },
+          ]}
           testID={`${idPrefix}-note`}
         />
+        {problemText('NOTE_TOO_LONG')}
 
         <LineMaterials
           idPrefix={idPrefix}
@@ -171,11 +194,8 @@ export function CorrectLineScreen({
           line={{ main: item?.group?.main ?? null, quantity }}
         />
 
-        {problems.map((problem) => (
-          <Text key={problem} style={{ color: theme.danger }} testID={`correct-problem-${problem}`}>
-            {t(`field.correct.problems.${problem}`)}
-          </Text>
-        ))}
+        {/* Right under the materials; their own fields say what is wrong. */}
+        {problemText('MATERIALS')}
         <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
           {t('field.correct.offlineHint')}
         </Text>
@@ -207,6 +227,7 @@ const styles = StyleSheet.create({
   reason: { borderWidth: 2, borderRadius: radius.md, padding: spacing.md },
   row: { flexDirection: 'row', gap: spacing.sm },
   cell: { flex: 1, gap: spacing.xs },
+  field: { gap: spacing.md },
   input: {
     borderWidth: 2,
     borderRadius: radius.md,

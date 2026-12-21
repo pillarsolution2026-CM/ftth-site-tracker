@@ -935,3 +935,13 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The tap test fails on the old code.
   - Each branch's mobile, web and shared suites, lint and typecheck were green locally. CI was green on #137–#139.
 - **Not checked:** on a real iPhone or Android phone against staging. Android needs the teammate's EAS update after merge.
+
+### iPhone trial round 2: an error is shown at its field (owner, 2026-12-21)
+- **Owner on the iPhone:** in «بنود الأعمال» the red «more than what is left of the contractor» message showed only at the bottom of the page, after all lines. He wants it at the field he is typing in, as soon as the number goes over, and the same everywhere in the program.
+- **Done (Android and the iPhone web app /field/ share the code; the web where it had the same gap):**
+  - recording, step «بنود الأعمال»: the contractor message sits under that contractor's own stepper, whose block turns red; the line's «above the work order quantity» warning is written on the line, not only in step 5; a group that holds a line with a blocking problem is marked red with «يوجد خطأ في أحد البنود هنا»; the short banner by «التالي» stays;
+  - phone «تصحيح الكمية»: the quantity, L × W × D and note messages sit under their own boxes, which turn red; the materials message stays right under the materials;
+  - web «الشغل المسجّل», a returned line's correction: a wrong quantity or dimension is said on its box as it is typed (an empty one once a send was tried), not under the buttons;
+  - already at the field: the web «سجّل شغل» rows, the phone material fields and the other phone and web forms (their own field errors).
+- **Tests:** `field-flow.test.tsx` (4 new or extended), `update-list.spec.tsx` (2 new, 1 changed); each failed on the old code.
+- **Not checked:** on a real phone against staging. Android needs the teammate's EAS update after merge.

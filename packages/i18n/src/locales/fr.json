@@ -3228,6 +3228,7 @@
         "noGroups": "Aucun groupe de lignes pour cet élément dans les ordres de travail.",
         "lineCount": "{count} lignes",
         "enteredLines": "{count} saisies",
+        "hasProblem": "Une ligne ici a un problème",
         "entered": "Saisi {quantity}",
         "length": "Longueur (m)",
         "width": "Largeur (m)",
