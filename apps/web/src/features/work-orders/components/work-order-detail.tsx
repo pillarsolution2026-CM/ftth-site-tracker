@@ -24,6 +24,8 @@ import { WorkOrderErrorNotice } from './work-order-error';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 import { PANEL } from '@/shared/ui/page-intro';
 import { Pagination, pageCount } from '@/shared/ui/pagination';
+import { TableSearch } from '@/shared/ui/table-search';
+import { matchesSearch } from '@/shared/lib/search-form';
 
 /** Lines shown per page of the items table (owner request 2026-12-21). */
 export const ITEMS_PAGE_SIZE = 10;
@@ -187,12 +189,24 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
   const showContract = state.canWrite && state.availabilityItems.length > 0;
   const duplicateCodes = new Set(workOrder.duplicateCodes.map((entry) => entry.code));
   const [page, setPage] = useState(1);
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const shownItems = searching
+    ? workOrder.items.filter((item) =>
+        matchesSearch(query, [
+          item.lineNo,
+          item.code,
+          item.description,
+          item.unit,
+          item.group?.main,
+          item.group?.sub,
+          item.workType ? t(`items.workTypes.${item.workType}`) : null,
+        ]),
+      )
+    : workOrder.items;
   // A delete can shrink the list under the current page: stay on the last page that exists.
-  const current = Math.min(page, pageCount(workOrder.items.length, ITEMS_PAGE_SIZE));
-  const pageItems = workOrder.items.slice(
-    (current - 1) * ITEMS_PAGE_SIZE,
-    current * ITEMS_PAGE_SIZE,
-  );
+  const current = Math.min(page, pageCount(shownItems.length, ITEMS_PAGE_SIZE));
+  const pageItems = shownItems.slice((current - 1) * ITEMS_PAGE_SIZE, current * ITEMS_PAGE_SIZE);
   return (
     <section aria-labelledby="items-title">
       <PageHeader>
@@ -251,8 +265,24 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
           />
         </div>
       ) : null}
+      {workOrder.items.length > ITEMS_PAGE_SIZE ? (
+        <TableSearch
+          id="items-search"
+          label={t('items.tableSearch.label')}
+          placeholder={t('items.tableSearch.placeholder')}
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+          shown={shownItems.length}
+          total={workOrder.items.length}
+        />
+      ) : null}
       {workOrder.items.length === 0 ? (
         <EmptyList>{t('items.empty')}</EmptyList>
+      ) : searching && shownItems.length === 0 ? (
+        <EmptyList>{t('items.tableSearch.noMatch')}</EmptyList>
       ) : (
         <Table aria-label={t('items.title')}>
           <thead>
@@ -370,11 +400,11 @@ function ItemsTable({ workOrder, state }: { workOrder: WorkOrderDetailData; stat
           </tbody>
         </Table>
       )}
-      {workOrder.items.length > ITEMS_PAGE_SIZE ? (
+      {shownItems.length > ITEMS_PAGE_SIZE ? (
         <Pagination
           page={current}
           pageSize={ITEMS_PAGE_SIZE}
-          total={workOrder.items.length}
+          total={shownItems.length}
           onPageChange={setPage}
         />
       ) : null}

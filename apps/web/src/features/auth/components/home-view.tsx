@@ -8,6 +8,7 @@ import { readRecentProjects } from '@/features/projects/model/recent-projects';
 import { Button } from '@/shared/ui/button';
 import { Select } from '@/shared/ui/form-controls';
 import { Input } from '@/shared/ui/input';
+import { searchForm } from '@/shared/lib/search-form';
 import { PANEL } from '@/shared/ui/page-intro';
 import { Pagination, pageCount } from '@/shared/ui/pagination';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -59,16 +60,7 @@ function initial(name: string): string {
   return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 }
 
-/** Case-, hamza- and taa-marbuta-insensitive form, so «احمد» finds «أحمد». */
-export function searchForm(text: string): string {
-  return text
-    .toLocaleLowerCase()
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export { searchForm };
 
 /** One row per project; an admin sees every project, with their own roles where they have any. */
 function projectRows(me: MeResponse, allProjects: Project[] | null): ProjectRow[] {

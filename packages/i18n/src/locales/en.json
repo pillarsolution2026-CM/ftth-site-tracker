@@ -27,6 +27,10 @@
       "text": "Discarding the changes clears everything you entered on this page.",
       "yes": "Discard changes",
       "no": "Cancel"
+    },
+    "tableSearch": {
+      "showing": "{shown} of {total}",
+      "clear": "Clear search"
     }
   },
   "auth": {
@@ -481,7 +485,12 @@
       "clearAll": "Clear the selection"
     },
     "mainGroup": "Main work group",
-    "subGroup": "Sub work group"
+    "subGroup": "Sub work group",
+    "tableSearch": {
+      "label": "Search the items",
+      "placeholder": "Code, description, unit or group",
+      "noMatch": "No items match the search"
+    }
   },
   "attachments": {
     "title": "Attachments",

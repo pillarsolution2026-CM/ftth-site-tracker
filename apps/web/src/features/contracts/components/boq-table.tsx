@@ -7,6 +7,8 @@ import { ClampText } from '@/shared/ui/clamp-text';
 import { Ltr } from '@/shared/ui/ltr';
 import { Pagination, pageCount } from '@/shared/ui/pagination';
 import { Table, Td, Th } from '@/shared/ui/table';
+import { TableSearch } from '@/shared/ui/table-search';
+import { matchesSearch } from '@/shared/lib/search-form';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDecimal, formatMoney } from '@/shared/lib/decimal';
 import { boqDepths, isUngrouped } from '../model/contract-forms';
@@ -163,8 +165,23 @@ export function BoqTable({
   onlyUngrouped = false,
 }: BoqTableProps) {
   const hasActions = Boolean(editing || groupEditing);
-  const rows = onlyUngrouped ? contract.items.filter(isUngrouped) : contract.items;
+  const allRows = onlyUngrouped ? contract.items.filter(isUngrouped) : contract.items;
   const { t, locale } = useI18n();
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const rows = searching
+    ? allRows.filter((item) =>
+        matchesSearch(query, [
+          item.lineNo,
+          item.code,
+          item.description,
+          item.unit,
+          item.group?.group?.main,
+          item.group?.group?.sub,
+          item.workType ? t(`items.workTypes.${item.workType}`) : null,
+        ]),
+      )
+    : allRows;
   const depths = boqDepths(contract.items);
   const duplicates = new Set(contract.duplicateCodes.map((entry) => entry.code));
   const [page, setPage] = useState(1);
@@ -172,6 +189,20 @@ export function BoqTable({
   const visible = rows.slice((current - 1) * BOQ_PAGE_SIZE, current * BOQ_PAGE_SIZE);
   return (
     <>
+      {allRows.length > BOQ_PAGE_SIZE ? (
+        <TableSearch
+          id="boq-search"
+          label={t('items.tableSearch.label')}
+          placeholder={t('items.tableSearch.placeholder')}
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+          shown={rows.length}
+          total={allRows.length}
+        />
+      ) : null}
       <Table aria-label={t('admin.contracts.boq.title')}>
         <thead>
           <tr>
@@ -189,6 +220,13 @@ export function BoqTable({
           </tr>
         </thead>
         <tbody>
+          {searching && rows.length === 0 ? (
+            <tr>
+              <Td colSpan={hasActions ? 11 : 10} data-testid="boq-no-match">
+                <span className="text-(--color-textMuted)">{t('items.tableSearch.noMatch')}</span>
+              </Td>
+            </tr>
+          ) : null}
           {visible.map((item) => {
             const depth = depths.get(item.id) ?? 0;
             const codeCell = (
