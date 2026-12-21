@@ -17,6 +17,8 @@
     "previous": "Previous",
     "pagination": "Pagination",
     "pageOf": "Page {page} of {pages} ({total})",
+    "showAll": "Show all",
+    "showLess": "Show less",
     "uploading": "Uploading…",
     "filters": "Filters",
     "clearFilters": "Clear filters",

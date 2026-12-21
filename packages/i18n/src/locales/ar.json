@@ -17,6 +17,8 @@
     "previous": "السابق",
     "pagination": "التنقل بين الصفحات",
     "pageOf": "صفحة {page} من {pages} ({total})",
+    "showAll": "عرض الكل",
+    "showLess": "عرض أقل",
     "uploading": "جارٍ الرفع…",
     "filters": "تصفية",
     "clearFilters": "مسح التصفية",
