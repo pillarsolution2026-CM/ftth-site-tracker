@@ -340,6 +340,16 @@ describe('supervisor field flow', () => {
     await fireEvent.press(screen.getByTestId('layer-box'));
     expect(await screen.findByText(t('field.cad.tapToSelect'))).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mode-toggle'));
+    // Full screen: only the drawing, then everything comes back.
+    await fireEvent.press(screen.getByTestId('map-fullscreen'));
+    expect(screen.queryByTestId('site-map-rail')).toBeNull();
+    expect(screen.queryByTestId('site-map-top-bar')).toBeNull();
+    expect(screen.queryByTestId('element-card')).toBeNull();
+    expect(screen.getByTestId('cad-area')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('map-full-fit'));
+    await fireEvent.press(screen.getByTestId('map-fullscreen-exit'));
+    expect(screen.getByTestId('site-map-rail')).toBeTruthy();
+    expect(screen.getByTestId('site-map-top-bar')).toBeTruthy();
   });
 
   it('records an update through the 5 steps offline and syncs it when the network returns', async () => {

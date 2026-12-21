@@ -119,6 +119,23 @@ describe('DrawingViewerScreen (ADR-077)', () => {
     expect(screen.getByTestId('viewer-stroke-#0000ff')).toBeTruthy();
   });
 
+  it('shows only the drawing in full screen, with zoom over it, and comes back', async () => {
+    await setup({ api: readyApi() });
+    await layOut();
+    await fireEvent.press(screen.getByTestId('viewer-fullscreen'));
+    expect(screen.queryByText('عارض الرسومات')).toBeNull();
+    expect(screen.queryByTestId('viewer-back')).toBeNull();
+    expect(screen.queryByTestId('viewer-zoom-in')).toBeNull();
+    expect(screen.getByTestId('drawing-viewer-canvas')).toBeTruthy();
+    for (let i = 0; i < 8; i++) await fireEvent.press(screen.getByTestId('viewer-full-zoom-in'));
+    expect(screen.queryByTestId('viewer-stroke-#0000ff')).toBeNull();
+    await fireEvent.press(screen.getByTestId('viewer-full-fit'));
+    expect(screen.getByTestId('viewer-stroke-#0000ff')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('viewer-fullscreen-exit'));
+    expect(screen.getByText('عارض الرسومات')).toBeTruthy();
+    expect(screen.getByTestId('viewer-zoom-in')).toBeTruthy();
+  });
+
   it('rings the draft’s errors and goes from one to the next', async () => {
     const publishApi = fakePublishApi({
       getRevision: jest.fn(async () => revisionDetail()),

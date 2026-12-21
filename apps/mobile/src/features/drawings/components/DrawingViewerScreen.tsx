@@ -39,6 +39,7 @@ import {
 } from '../model/drawing-viewer';
 import { DrawingCanvas } from './DrawingCanvas';
 import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
+import { FullscreenControls, useFullscreen } from '../../../shared/ui/Fullscreen';
 
 type Phase = 'loading' | 'none' | 'queued' | 'failed' | 'loadingView' | 'ready' | 'error';
 
@@ -86,6 +87,8 @@ export function DrawingViewerScreen({
   const [layersOpen, setLayersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const area = useRef<ComponentRef<typeof View>>(null);
+  const full = useFullscreen();
+  const isFull = full.on && phase === 'ready';
 
   const open = useCallback(async () => {
     try {
@@ -219,17 +222,19 @@ export function DrawingViewerScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]} testID="drawing-viewer">
-      <View style={styles.header}>
-        <Button
-          variant="ghost"
-          icon="chevronBack"
-          label={t('mobileFinance.back')}
-          onPress={() => leave(onBack)}
-          testID="viewer-back"
-        />
-        <Text style={[styles.title, { color: theme.text }]}>{t('design.viewer.title')}</Text>
-        <Text style={[ltrText, { color: theme.muted }]}>{fileName}</Text>
-      </View>
+      {isFull ? null : (
+        <View style={styles.header}>
+          <Button
+            variant="ghost"
+            icon="chevronBack"
+            label={t('mobileFinance.back')}
+            onPress={() => leave(onBack)}
+            testID="viewer-back"
+          />
+          <Text style={[styles.title, { color: theme.text }]}>{t('design.viewer.title')}</Text>
+          <Text style={[ltrText, { color: theme.muted }]}>{fileName}</Text>
+        </View>
+      )}
 
       {phase === 'loading' ? (
         <Text style={[styles.note, { color: theme.muted }]}>{t('common.loading')}</Text>
@@ -288,59 +293,70 @@ export function DrawingViewerScreen({
 
       {phase === 'ready' && scene ? (
         <>
-          <View style={styles.toolbar}>
-            <ToolIcon
-              icon="plus"
-              label={t('design.viewer.zoomIn')}
-              onPress={() => zoom(ZOOM_STEP)}
-              testID="viewer-zoom-in"
-            />
-            <ToolIcon
-              icon="minus"
-              label={t('design.viewer.zoomOut')}
-              onPress={() => zoom(1 / ZOOM_STEP)}
-              testID="viewer-zoom-out"
-            />
-            <ToolIcon
-              icon="fit"
-              label={t('design.viewer.fit')}
-              onPress={() => setCustom(null)}
-              testID="viewer-fit"
-            />
-            <ToolIcon
-              icon="layers"
-              label={t('design.viewer.layers')}
-              active={layersOpen}
-              onPress={() => setLayersOpen((was) => !was)}
-              testID="viewer-layers"
-            />
-            {places.length > 0 ? (
-              <View style={styles.problemNav}>
-                <ToolIcon
-                  icon={back}
-                  label={t('mobileDrawings.viewer.previous')}
-                  onPress={() => step(-1)}
-                  testID="viewer-problem-previous"
-                />
-                <Text
-                  style={{ color: theme.text, fontWeight: '700' }}
-                  testID="viewer-problem-count"
-                >
-                  {t('mobileDrawings.viewer.problemOf', {
-                    n: focused === null ? '–' : ltr(focused + 1),
-                    total: ltr(places.length),
-                  })}
-                </Text>
-                <ToolIcon
-                  icon={forward}
-                  label={t('mobileDrawings.viewer.next')}
-                  onPress={() => step(1)}
-                  testID="viewer-problem-next"
-                />
-              </View>
-            ) : null}
-          </View>
-          {focusedPlace ? (
+          {isFull ? null : (
+            <View style={styles.toolbar}>
+              <ToolIcon
+                icon="plus"
+                label={t('design.viewer.zoomIn')}
+                onPress={() => zoom(ZOOM_STEP)}
+                testID="viewer-zoom-in"
+              />
+              <ToolIcon
+                icon="minus"
+                label={t('design.viewer.zoomOut')}
+                onPress={() => zoom(1 / ZOOM_STEP)}
+                testID="viewer-zoom-out"
+              />
+              <ToolIcon
+                icon="fit"
+                label={t('design.viewer.fit')}
+                onPress={() => setCustom(null)}
+                testID="viewer-fit"
+              />
+              <ToolIcon
+                icon="expand"
+                label={t('mobileUx.fullscreen.enter')}
+                onPress={() => {
+                  setLayersOpen(false);
+                  full.enter();
+                }}
+                testID="viewer-fullscreen"
+              />
+              <ToolIcon
+                icon="layers"
+                label={t('design.viewer.layers')}
+                active={layersOpen}
+                onPress={() => setLayersOpen((was) => !was)}
+                testID="viewer-layers"
+              />
+              {places.length > 0 ? (
+                <View style={styles.problemNav}>
+                  <ToolIcon
+                    icon={back}
+                    label={t('mobileDrawings.viewer.previous')}
+                    onPress={() => step(-1)}
+                    testID="viewer-problem-previous"
+                  />
+                  <Text
+                    style={{ color: theme.text, fontWeight: '700' }}
+                    testID="viewer-problem-count"
+                  >
+                    {t('mobileDrawings.viewer.problemOf', {
+                      n: focused === null ? '–' : ltr(focused + 1),
+                      total: ltr(places.length),
+                    })}
+                  </Text>
+                  <ToolIcon
+                    icon={forward}
+                    label={t('mobileDrawings.viewer.next')}
+                    onPress={() => step(1)}
+                    testID="viewer-problem-next"
+                  />
+                </View>
+              ) : null}
+            </View>
+          )}
+          {focusedPlace && !isFull ? (
             <Text
               style={[styles.note, { color: focusedPlace.blocking ? theme.danger : theme.warning }]}
               testID="viewer-problem-name"
@@ -348,7 +364,7 @@ export function DrawingViewerScreen({
               {t(`design.problems.code.${focusedPlace.code}`)}
             </Text>
           ) : null}
-          {scene.view.truncated ? (
+          {scene.view.truncated && !isFull ? (
             <Text style={[styles.note, { color: theme.warning }]}>
               {t('design.viewer.truncated')}
             </Text>
@@ -415,13 +431,49 @@ export function DrawingViewerScreen({
                 </ScrollView>
               </View>
             ) : null}
+            {isFull ? (
+              <FullscreenControls
+                onExit={full.exit}
+                testID="viewer-fullscreen-exit"
+                tools={[
+                  {
+                    icon: 'plus',
+                    label: t('design.viewer.zoomIn'),
+                    onPress: () => zoom(ZOOM_STEP),
+                    testID: 'viewer-full-zoom-in',
+                  },
+                  {
+                    icon: 'minus',
+                    label: t('design.viewer.zoomOut'),
+                    onPress: () => zoom(1 / ZOOM_STEP),
+                    testID: 'viewer-full-zoom-out',
+                  },
+                  {
+                    icon: 'fit',
+                    label: t('design.viewer.fit'),
+                    onPress: () => setCustom(null),
+                    testID: 'viewer-full-fit',
+                  },
+                  ...(places.length > 0
+                    ? [
+                        {
+                          icon: forward,
+                          label: t('mobileDrawings.viewer.next'),
+                          onPress: () => step(1),
+                          testID: 'viewer-full-next',
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            ) : null}
           </View>
-          {frame?.capped ? (
+          {frame?.capped && !isFull ? (
             <Text style={[styles.note, { color: theme.muted }]} testID="viewer-capped">
               {t('mobileDrawings.viewer.capped')}
             </Text>
           ) : null}
-          {places.length > 0 ? (
+          {places.length > 0 && !isFull ? (
             <Text style={[styles.note, { color: theme.muted }]}>
               {t('mobileDrawings.viewer.legend')}
             </Text>

@@ -5095,7 +5095,11 @@
       "account": "Account"
     },
     "withdraw": "Remove from the site",
-    "mappingTitle": "Map layers and build"
+    "mappingTitle": "Map layers and build",
+    "fullscreen": {
+      "enter": "Full screen",
+      "exit": "Exit full screen"
+    }
   },
   "flow": {
     "label": "Steps of this drawing",

@@ -5095,7 +5095,11 @@
       "account": "Compte"
     },
     "withdraw": "Retirer du site",
-    "mappingTitle": "Calques et construction"
+    "mappingTitle": "Calques et construction",
+    "fullscreen": {
+      "enter": "Plein écran",
+      "exit": "Quitter le plein écran"
+    }
   },
   "flow": {
     "label": "Étapes de ce dessin",
