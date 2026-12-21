@@ -72,11 +72,11 @@ describe('InstallationQuestionCard (ADR-042)', () => {
     );
     expect(
       await screen.findByText(
-        'المسار كله سحب في مواسير قديمة، ولا فيه جزء محتاج حفر وتركيب مواسير؟',
+        'هل المسار كله سحب في مواسير قديمة، أم يوجد جزء يحتاج إلى حفر وتركيب مواسير؟',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'كله سحب في مواسير قديمة' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'فيه جزء حفر وتركيب مواسير' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'يوجد جزء حفر وتركيب مواسير' })).toBeInTheDocument();
   });
 
   it('saves the chosen answer', async () => {

@@ -41,9 +41,9 @@ describe('OutliersWarning', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByText(/New CH or HH/)).toHaveTextContent(/HANDHOLES NEW/);
     expect(screen.getByText(/New CH or HH/)).toHaveTextContent(/5,233/);
-    await userEvent.click(screen.getByRole('button', { name: 'هصلّحها بنفسي في الأوتوكاد' }));
+    await userEvent.click(screen.getByRole('button', { name: 'الإصلاح بنفسي في الأوتوكاد' }));
     expect(onFix).toHaveBeenCalledOnce();
-    await userEvent.click(screen.getByRole('button', { name: 'تجاهل وكمّل' }));
+    await userEvent.click(screen.getByRole('button', { name: 'تجاهل ومتابعة' }));
     expect(onIgnore).toHaveBeenCalledOnce();
   });
 });

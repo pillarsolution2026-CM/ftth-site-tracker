@@ -89,7 +89,7 @@ describe('import issue messages', () => {
     };
     const text = (locale: (typeof LOCALES)[number]) =>
       rowIssueText(issue, (key, params) => translate(locale, key, params));
-    expect(text('ar')).toBe('سعر الوحدة مختلف عن العقد — هيتاخد من العقد: 12.5');
+    expect(text('ar')).toBe('سعر الوحدة مختلف عن العقد — سيؤخذ من العقد: 12.5');
     expect(text('en')).toBe(
       'Unit price differs from the contract — the contract value is used: 12.5',
     );

@@ -47,10 +47,7 @@ describe('MobileAppDownloadCard (login page)', () => {
       'href',
       APP.url,
     );
-    expect(screen.getByRole('link', { name: /افتح نسخة الويب/ })).toHaveAttribute(
-      'href',
-      '/field/',
-    );
+    expect(screen.getByRole('link', { name: /فتح نسخة الويب/ })).toHaveAttribute('href', '/field/');
     expect(screen.getByText(/إضافة إلى الشاشة الرئيسية/)).toBeInTheDocument();
   });
 

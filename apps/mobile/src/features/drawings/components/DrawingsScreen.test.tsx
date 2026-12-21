@@ -164,7 +164,7 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     expect((await screen.findByTestId('upload-message')).props.children).toContain('photo.jpg');
     await fireEvent.press(screen.getByTestId('upload-pick'));
     expect(
-      await screen.findByText('نسخة التطبيق دي ما تقدرش تختار ملف. نزّل آخر نسخة APK.'),
+      await screen.findByText('هذه النسخة من التطبيق لا تستطيع اختيار ملف. نزّل آخر نسخة APK.'),
     ).toBeTruthy();
     expect(screen.getByTestId('upload-send').props.accessibilityState?.disabled).toBe(true);
   });
@@ -297,8 +297,8 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
       fakePublishApi({ siteReadiness: jest.fn(async () => locked) }),
     );
     await screen.findByTestId(`publish-${SITE1}`);
-    expect(await screen.findByText(/لسه مش جاهز للنشر/)).toBeTruthy();
-    expect(screen.getByTestId('check-no_problems')).toHaveTextContent(/فيه أخطاء في الرسمة/);
+    expect(await screen.findByText(/غير جاهز للنشر بعد/)).toBeTruthy();
+    expect(screen.getByTestId('check-no_problems')).toHaveTextContent(/توجد أخطاء في الرسمة/);
     expect(screen.getByTestId('check-no_problems')).toHaveTextContent(/2/);
     // The done checks are folded into one line, and no count is ever empty.
     expect(screen.queryByText(/\(\s*\)/)).toBeNull();

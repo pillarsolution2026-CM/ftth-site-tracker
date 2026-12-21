@@ -271,7 +271,7 @@ describe('MaterialsAdmin', () => {
   it('shows the Arabic texts in the Arabic locale', async () => {
     renderScreen(<MaterialsAdmin />, { locale: 'ar' });
     expect(
-      await screen.findByRole('heading', { name: 'أصناف السيستم ماقراهاش' }),
+      await screen.findByRole('heading', { name: 'أصناف لم يقرأها النظام' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'المهمات' })).toBeInTheDocument();
   });

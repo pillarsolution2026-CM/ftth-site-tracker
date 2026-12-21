@@ -401,7 +401,7 @@ describe('CAD reads', () => {
     expect(list.mainArea).not.toBeNull();
     expect(list.mainArea?.maxX).toBeLessThan(1000);
 
-    // «تجاهل وكمّل» erases the strays: they are not asked about again.
+    // «تجاهل ومتابعة» erases the strays: they are not asked about again.
     const erased = await as(pm)(
       http()
         .post(`${base(projectA)}/${id}/corrections/batch`)

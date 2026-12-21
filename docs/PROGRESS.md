@@ -956,3 +956,15 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Delete confirmations already asked; they are unchanged.
 - **Tests:** phone `DiscardConfirm.test.tsx` (4), `update-wizard.test.ts` (1), `field-flow.test.tsx` (2 new, 1 changed), `WorkOrderScreens.test.tsx` (1); web `recording-screen.spec.tsx` (1 new, 1 changed), `update-list.spec.tsx` (1), `scope-picker.spec.tsx` (1). Each fails on the old code.
 - **Not checked:** on a real phone against staging. Android needs the teammate's EAS update after merge.
+
+### iPhone trial round 2: standard Arabic wording everywhere (owner, 2026-12-21)
+- **Owner on the iPhone:** the button «شيل» is not app language; buttons, statuses and messages across the whole program should use the known wording. He chose the noun form for buttons: «حذف، حفظ، إرسال».
+- **Done (all UI text sits in `packages/i18n` ar.json, so one change reaches the web, Android and the iPhone web app):**
+  - about 900 Arabic strings rewritten in standard Arabic, meaning unchanged, every `{placeholder}` kept;
+  - buttons in the noun form: «حذف، إضافة، حفظ، إرسال، اختيار، إغلاق، عرض، إخفاء، فتح، رفع، استبدال، اعتماد، رفض، إعادة المحاولة، متابعة»; confirmations «نعم، …» / «لا»;
+  - statuses: «مقبول»، «مرفوض»، «بانتظار المراجعة»، «تم التصحيح»، «تم التخطي»، «تم الرفع بواسطة»;
+  - one word per action: remove = «حذف», busy = «جارٍ», retry = «إعادة المحاولة»; «الأدمن» → «مدير النظام», «السيستم» → «النظام», «السيرفر» → «الخادم», «التليفون / الموبايل» → «الهاتف»;
+  - messages that name a button now quote its new label (for example «تطبيق التصحيحات والبناء من جديد», «تجاهل ومتابعة»).
+  - Kept as they are: «سجّل شغل» (owner's choice), «أمر الشغل», and the domain words (جينيرال، ثانوي، بوكس، باندل، جروب، شيت، مستخلص).
+- **Tests:** `packages/i18n` «writes Arabic in standard wording, not colloquial» lists colloquial words that may not come back; it catches 497 strings in the old file. Tests that matched the old Arabic text were updated.
+- **Not checked:** on a real phone against staging. Android needs the teammate's EAS update after merge.

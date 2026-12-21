@@ -25,7 +25,7 @@ describe('LineMaterials, the read-only materials of a works line (ADR-066)', () 
 
   it('says it in Egyptian Arabic', () => {
     view({ materials: [], missing: true }, 'ar');
-    expect(screen.getByText('البند ده مالوش مهمات مسجّلة')).toBeInTheDocument();
+    expect(screen.getByText('هذا البند ليس له مهمات مسجّلة')).toBeInTheDocument();
   });
 
   it('shows name, quantity with unit and no status or review button of its own', () => {

@@ -191,7 +191,7 @@ describe('DrawingViewerScreen (ADR-077)', () => {
       .mockResolvedValue(state('ready'));
     await setup({ api: readyApi({ viewState }) });
     expect(await screen.findByTestId('viewer-error')).toBeTruthy();
-    await fireEvent.press(screen.getByText('جرّب تاني'));
+    await fireEvent.press(screen.getByText('إعادة المحاولة'));
     expect(await screen.findByTestId('viewer-area')).toBeTruthy();
   });
 });
