@@ -10,6 +10,7 @@ import {
   projectSections,
 } from '../../../src/features/projects/model/project-sections';
 import { goBack, openSection } from '../../../src/features/projects/navigation';
+import { useReturnCount } from '../../../src/shared/navigation/use-return-count';
 
 /** The project page: its sections, and what waits in its drawings. */
 export default function Overview() {
@@ -18,6 +19,7 @@ export default function Overview() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const api = useMemo(() => createDrawingsApi(authApi), []);
   const readsDrawings = me ? mayReadDrawings(me, projectId) : false;
+  const returns = useReturnCount();
   const loadDrawings = useCallback(async () => {
     const [drawings, list] = await Promise.all([
       api.siteDrawings(projectId),
@@ -32,6 +34,7 @@ export default function Overview() {
       onBack={() => goBack(router)}
       onOpen={(section) => openSection(router, projectId, section)}
       loadDrawings={readsDrawings ? loadDrawings : undefined}
+      refreshKey={returns}
     />
   );
 }

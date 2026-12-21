@@ -80,6 +80,7 @@ async function toEntry(vault: Vault, record: Model): Promise<OutboxEntry> {
     attempts: num(record, 'attempts'),
     updateId: optionalStr(record, 'update_id'),
     rejection: optionalStr(record, 'rejection') as EntryRejection | null,
+    appliedAt: optionalStr(record, 'applied_at'),
   };
 }
 
@@ -227,12 +228,13 @@ export class WatermelonSyncStore implements SyncStore, PhotoSource {
     return record;
   }
 
-  async markApplied(clientOpId: string, updateId: string): Promise<void> {
+  async markApplied(clientOpId: string, updateId: string, appliedAt?: string): Promise<void> {
     const record = await this.findOp(clientOpId);
     await this.db.write(() =>
       record.update((r) => {
         r._setRaw('state', 'applied');
         r._setRaw('update_id', updateId);
+        r._setRaw('applied_at', appliedAt ?? null);
       }),
     );
   }

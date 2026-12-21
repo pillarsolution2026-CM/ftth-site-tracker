@@ -136,6 +136,8 @@ class FakeServer implements SyncTransport {
   dropResponseAfterChunk = false;
   rejectFeature: string | null = null;
   invalidOp: string | null = null;
+  /** Server clock of the push answers (null: now). */
+  pushTime: string | null = null;
 
   async push(request: SyncPushRequest): Promise<SyncPushResponse> {
     this.pushCalls += 1;
@@ -203,7 +205,7 @@ class FakeServer implements SyncTransport {
       this.dropResponseAfterPush = false;
       throw new TransportError('network');
     }
-    return { serverTime: new Date().toISOString(), results };
+    return { serverTime: this.pushTime ?? new Date().toISOString(), results };
   }
 
   async changes(cursor: string, limit: number): Promise<SyncChangesResponse> {
@@ -353,6 +355,30 @@ describe('SyncEngine', () => {
     expect(retry).toMatchObject({ outcome: 'ok', applied: 0, duplicates: 5 });
     expect(server.updates).toHaveLength(5);
     expect(store.all().every((entry) => entry.state === 'applied')).toBe(true);
+  });
+
+  it('keeps the server clock of the push answer on applied entries, never the device clock', async () => {
+    const { server, store, engine, record } = setup();
+    // The ops say 2026-10-30 (device clock); the server answers at its own time.
+    record();
+    record();
+    server.pushTime = '2026-12-21T09:00:00.000Z';
+    await engine.syncOnce();
+    expect(store.all().map((entry) => entry.appliedAt)).toEqual([
+      '2026-12-21T09:00:00.000Z',
+      '2026-12-21T09:00:00.000Z',
+    ]);
+    // A resend after a lost answer takes the time of the answer that confirmed it.
+    record();
+    server.dropResponseAfterPush = true;
+    await engine.syncOnce();
+    expect(store.all()[2]).toMatchObject({ state: 'pending', appliedAt: null });
+    server.pushTime = '2026-12-21T09:05:00.000Z';
+    await engine.syncOnce();
+    expect(store.all()[2]).toMatchObject({
+      state: 'applied',
+      appliedAt: '2026-12-21T09:05:00.000Z',
+    });
   });
 
   it('marks rejected entries and does not upload their photos', async () => {

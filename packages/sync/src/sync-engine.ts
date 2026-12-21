@@ -134,12 +134,14 @@ export class SyncEngine {
 
   private async pushBatch(batch: readonly OutboxEntry[], report: SyncReport): Promise<void> {
     let results: OpResult[];
+    let serverTime: string;
     try {
       const response = await this.options.transport.push({
         deviceId: this.options.deviceId,
         ops: batch.map((entry) => entry.op),
       });
       results = response.results;
+      serverTime = response.serverTime;
     } catch (error) {
       const outcome = outcomeOf(error);
       if (outcome) {
@@ -154,7 +156,7 @@ export class SyncEngine {
       }
       throw error;
     }
-    await this.recordResults(batch, results, report);
+    await this.recordResults(batch, results, serverTime, report);
   }
 
   /**
@@ -173,9 +175,14 @@ export class SyncEngine {
     for (const entry of batch) await this.pushBatch([entry], report);
   }
 
+  /**
+   * `serverTime` of the answer is kept on applied entries: the phone compares it with the bundle's
+   * own `serverTime` (both server clock) to know whether the bundle counts the entry already.
+   */
   private async recordResults(
     batch: readonly OutboxEntry[],
     results: readonly OpResult[],
+    serverTime: string,
     report: SyncReport,
   ): Promise<void> {
     const byId = new Map(results.map((result) => [result.clientOpId, result]));
@@ -190,7 +197,7 @@ export class SyncEngine {
         await this.options.store.markRejected(entry.clientOpId, result.code);
         report.rejected += 1;
       } else {
-        await this.options.store.markApplied(entry.clientOpId, result.updateId);
+        await this.options.store.markApplied(entry.clientOpId, result.updateId, serverTime);
         if (result.outcome === 'applied') report.applied += 1;
         else report.duplicates += 1;
       }

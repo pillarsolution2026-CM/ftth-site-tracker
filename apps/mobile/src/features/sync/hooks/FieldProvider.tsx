@@ -49,8 +49,22 @@ import {
   type DrawingIndex,
   type TextFiles,
 } from '../model/bundle-cache';
+import { RefreshThrottle, refreshKeyOf, withSteadyFeatures } from '../model/bundle-refresh';
 import { drawingsToDownload, pickInitialDrawing } from '../model/drawing-picker';
 import { SyncScheduler } from '../model/sync-scheduler';
+
+/** Clock and timers of the automatic bundle refresh (tests drive them by hand). */
+export interface RefreshClock {
+  now(): number;
+  setTimer(callback: () => void, ms: number): unknown;
+  clearTimer(handle: unknown): void;
+}
+
+const SYSTEM_CLOCK: RefreshClock = {
+  now: () => Date.now(),
+  setTimer: (callback, ms) => setTimeout(callback, ms),
+  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
 
 /** Everything the field screens need from the device; the app wires the native ones. */
 export interface FieldDeps {
@@ -70,6 +84,8 @@ export interface FieldDeps {
   /** Calls back when the app comes to the foreground. */
   onForeground(callback: () => void): () => void;
   fetchFn?: typeof fetch;
+  /** Default: the system clock and setTimeout. */
+  refreshClock?: RefreshClock;
 }
 
 export type BundleStatus = 'loading' | 'missing' | 'downloading' | 'ready' | 'error';
@@ -103,6 +119,22 @@ interface FieldContextValue {
   clearDrawingUnavailable(): void;
   /** Opens a drawing from the phone, or downloads it when it is not there yet. */
   selectDrawing(drawing: OfflineDrawing): Promise<boolean>;
+  /**
+   * Downloads the open drawing again without touching the screen: the drawing shown stays while
+   * it loads and when it fails (offline, server error, session ended). True when the fresh copy
+   * was taken. Brings what changed on the server since the download: contractors of each line,
+   * recorded quantities, groups, materials, settings and the list of drawings.
+   */
+  refreshBundle(): Promise<boolean>;
+  /**
+   * The site map calls it when it comes into view (its focus effect) and the returned function
+   * when it leaves. Automatic refreshes (coming into view, after a sync, network back, app back in
+   * front) run only while it is in front, so a bundle is never swapped under an update being filled
+   * in; at most one per drawing every 30 s.
+   */
+  siteMapFocused(): () => void;
+  /** Holds automatic refreshes (As-Built editing on the map); call the result to let them run. */
+  pauseBundleRefresh(): () => void;
   syncNow(): void;
   /** Saves an update and its photos on the device, then asks for a sync. */
   record(op: SyncOp, files: readonly LocalPhotoFile[]): Promise<void>;
@@ -154,6 +186,32 @@ export function FieldProvider({
     return () => {
       mounted.current = false;
     };
+  }, []);
+
+  // ---- quiet refresh of the open drawing (owner's iPhone trial, 2026-12-21) ----
+  const clock = deps.refreshClock ?? SYSTEM_CLOCK;
+  /** The bundle on screen, for callbacks that must not wait for a render. */
+  const bundleRef = useRef<OfflineBundle | null>(null);
+  const throttle = useRef(new RefreshThrottle());
+  /** Site maps in front (their focus effects) and holds (As-Built editing). */
+  const focusCount = useRef(0);
+  const pauseCount = useRef(0);
+  const downloading = useRef(false);
+  const inflight = useRef<{
+    key: string;
+    promise: Promise<boolean>;
+    /** An explicit refresh shows its result even when the map is not in front. */
+    always: boolean;
+  } | null>(null);
+  /** A fresh copy of the open drawing that came while the map was not free to show it. */
+  const parked = useRef<{ target: string | null; bundle: OfflineBundle } | null>(null);
+  const trailing = useRef<unknown>(null);
+
+  const showBundle = useCallback((next: OfflineBundle | null) => {
+    bundleRef.current = next;
+    // Whatever is shown now is at least as fresh as a copy kept for later.
+    parked.current = null;
+    setBundle(next);
   }, []);
 
   /** One bundle of one drawing, refreshing the session once on 401. */
@@ -299,6 +357,139 @@ export function FieldProvider({
     };
   }, [backgroundDrawing, backgroundRevision, backgroundRetry, keepBackground]);
 
+  /** The map is in front and nothing is being edited on it: a fresh bundle may be swapped in. */
+  const mayShowFresh = useCallback(() => focusCount.current > 0 && pauseCount.current === 0, []);
+
+  /**
+   * Downloads the open drawing again and saves it, like `download` but without any status change:
+   * the drawing on screen stays while it loads and on failure. One at a time: a second ask for the
+   * same drawing shares the running one; one for another drawing waits for it.
+   */
+  const runRefresh = useCallback(
+    async (always: boolean): Promise<boolean> => {
+      const shownKey = () => (bundleRef.current ? refreshKeyOf(bundleRef.current) : null);
+      while (inflight.current && inflight.current.key !== shownKey()) {
+        await inflight.current.promise;
+      }
+      const shown = bundleRef.current;
+      // Nothing open yet (the download screen), or a download running: nothing to refresh.
+      if (!shown || downloading.current) return false;
+      const running = inflight.current;
+      if (running) {
+        running.always ||= always;
+        return running.promise;
+      }
+      const target = shown.revision?.drawingId ?? null;
+      const key = refreshKeyOf(shown);
+      const startedAt = clock.now();
+      throttle.current.mark(key, startedAt);
+      const job = { key, always, promise: Promise.resolve(false) };
+      job.promise = (async () => {
+        try {
+          const fresh = await fetchBundle(target);
+          await saveBundle(deps.files, deps.vault, userId, fresh, target);
+          await pruneRemovedDrawings(
+            deps.files,
+            userId,
+            projectId,
+            indexRef.current.downloaded,
+            fresh,
+          );
+          if (!mounted.current) return false;
+          // New drawings and revisions in the list; the others download in the background.
+          await updateIndex(withDownloadedBundle(indexRef.current, fresh));
+          // Shown only if the supervisor did not open another drawing (or download it) meanwhile.
+          if (!downloading.current && (bundleRef.current?.revision?.drawingId ?? null) === target) {
+            if (job.always || mayShowFresh()) {
+              showBundle(withSteadyFeatures(bundleRef.current, fresh));
+            } else {
+              parked.current = { target, bundle: fresh };
+            }
+          }
+          void autoDownload();
+          return true;
+        } catch {
+          // Offline, server error, session ended: keep what is shown; the next trigger retries.
+          throttle.current.forget(key, startedAt);
+          return false;
+        } finally {
+          if (inflight.current === job) inflight.current = null;
+        }
+      })();
+      inflight.current = job;
+      return job.promise;
+    },
+    [
+      autoDownload,
+      clock,
+      deps.files,
+      deps.vault,
+      fetchBundle,
+      mayShowFresh,
+      projectId,
+      showBundle,
+      updateIndex,
+      userId,
+    ],
+  );
+
+  /** Shows a fresh copy kept while the map was not free, if it is still the open drawing. */
+  const showParked = useCallback(() => {
+    const kept = parked.current;
+    if (!kept || !mayShowFresh()) return;
+    parked.current = null;
+    if ((bundleRef.current?.revision?.drawingId ?? null) !== kept.target) return;
+    showBundle(withSteadyFeatures(bundleRef.current, kept.bundle));
+  }, [mayShowFresh, showBundle]);
+
+  /**
+   * An automatic refresh: only while the map is free, at most once per drawing every 30 s. With
+   * `later`, an ask held back by the 30 s runs at their end (if the map is still free then).
+   */
+  const autoRefresh = useCallback(
+    (options: { later?: boolean } = {}) => {
+      if (!mayShowFresh() || !bundleRef.current || downloading.current) return;
+      const wait = throttle.current.waitFor(refreshKeyOf(bundleRef.current), clock.now());
+      if (wait === 0) {
+        void runRefresh(false);
+        return;
+      }
+      if (options.later && trailing.current === null) {
+        trailing.current = clock.setTimer(() => {
+          trailing.current = null;
+          autoRefresh();
+        }, wait);
+      }
+    },
+    [clock, mayShowFresh, runRefresh],
+  );
+
+  const refreshBundle = useCallback(() => runRefresh(true), [runRefresh]);
+
+  const siteMapFocused = useCallback(() => {
+    focusCount.current += 1;
+    showParked();
+    autoRefresh();
+    let left = false;
+    return () => {
+      if (left) return;
+      left = true;
+      focusCount.current -= 1;
+    };
+  }, [autoRefresh, showParked]);
+
+  const pauseBundleRefresh = useCallback(() => {
+    pauseCount.current += 1;
+    let resumed = false;
+    return () => {
+      if (resumed) return;
+      resumed = true;
+      pauseCount.current -= 1;
+      showParked();
+      autoRefresh();
+    };
+  }, [autoRefresh, showParked]);
+
   const refreshLocal = useCallback(async () => {
     setSummary(await store.summary());
     setEntries(await store.entries());
@@ -336,6 +527,12 @@ export function FieldProvider({
         void (async () => {
           if (report.outcome === 'ok') await store.setLastSyncAt(new Date().toISOString());
           await refreshLocal();
+          // The server was reached: what it counts (and registered) may have changed. When this
+          // round sent work, a refresh held back by the 30 s limit runs at its end, so the
+          // server's numbers replace the phone's own count soon (see `bundleLacks`).
+          if (report.outcome === 'ok' && active) {
+            autoRefresh({ later: report.applied + report.duplicates > 0 });
+          }
         })();
       },
       setTimer: (callback, ms) => setTimeout(callback, ms),
@@ -363,8 +560,10 @@ export function FieldProvider({
           : known;
       indexRef.current = seeded;
       setIndex(seeded);
-      setBundle(cached);
+      showBundle(cached);
       setBundleStatus(cached ? 'ready' : 'missing');
+      // The cached copy is on screen; a fresh one follows quietly when the map is in front.
+      if (cached) autoRefresh();
       await refreshLocal();
       scheduler.trigger();
       void autoDownload();
@@ -372,20 +571,33 @@ export function FieldProvider({
     const offOnline = deps.onOnline(() => {
       scheduler.trigger();
       void autoDownload();
+      autoRefresh();
     });
-    const offForeground = deps.onForeground(() => scheduler.trigger());
+    const offForeground = deps.onForeground(() => {
+      scheduler.trigger();
+      autoRefresh();
+    });
     return () => {
       active = false;
       scheduler.stop();
       offOnline();
       offForeground();
     };
-  }, [autoDownload, deps, projectId, refreshLocal, store, userId]);
+  }, [autoDownload, autoRefresh, deps, projectId, refreshLocal, showBundle, store, userId]);
+
+  useEffect(
+    () => () => {
+      if (trailing.current !== null) clock.clearTimer(trailing.current);
+      trailing.current = null;
+    },
+    [clock],
+  );
 
   const download = useCallback(
     async (drawingId?: string | null): Promise<boolean> => {
       const target = drawingId ?? bundle?.revision?.drawingId ?? null;
       setBundleStatus('downloading');
+      downloading.current = true;
       try {
         const fresh = await fetchBundle(target);
         await saveBundle(deps.files, deps.vault, userId, fresh, target);
@@ -402,8 +614,10 @@ export function FieldProvider({
           ...withDownloadedBundle(indexRef.current, fresh),
           last: held ? { siteId: listed?.siteId ?? null, drawingId: held } : indexRef.current.last,
         });
-        setBundle(fresh);
+        showBundle(fresh);
         setBundleStatus('ready');
+        // Just downloaded: no automatic refresh of it for the next 30 s.
+        throttle.current.mark(refreshKeyOf(fresh), clock.now());
         // The list of drawings is fresh now: fetch the others in the background.
         void autoDownload();
         return true;
@@ -411,9 +625,22 @@ export function FieldProvider({
         // A failed download keeps the drawing already on the device.
         setBundleStatus(bundle ? 'ready' : 'error');
         return false;
+      } finally {
+        downloading.current = false;
       }
     },
-    [autoDownload, bundle, deps.files, deps.vault, fetchBundle, projectId, updateIndex, userId],
+    [
+      autoDownload,
+      bundle,
+      clock,
+      deps.files,
+      deps.vault,
+      fetchBundle,
+      projectId,
+      showBundle,
+      updateIndex,
+      userId,
+    ],
   );
 
   const selectDrawing = useCallback(
@@ -428,8 +655,10 @@ export function FieldProvider({
           ...indexRef.current,
           last: { siteId: drawing.siteId, drawingId: drawing.drawingId },
         });
-        setBundle(cached);
+        showBundle(cached);
         setBundleStatus('ready');
+        // The phone's copy is on screen at once; a fresh one follows quietly.
+        autoRefresh();
         return true;
       }
       // Not on the phone: needs the network; the open drawing stays if it fails.
@@ -437,7 +666,17 @@ export function FieldProvider({
       setDrawingUnavailable(true);
       return false;
     },
-    [bundle, deps.files, deps.vault, download, projectId, updateIndex, userId],
+    [
+      autoRefresh,
+      bundle,
+      deps.files,
+      deps.vault,
+      download,
+      projectId,
+      showBundle,
+      updateIndex,
+      userId,
+    ],
   );
 
   const clearDrawingUnavailable = useCallback(() => setDrawingUnavailable(false), []);
@@ -480,6 +719,9 @@ export function FieldProvider({
       downloadedDrawings: index.downloaded,
       download,
       selectDrawing,
+      refreshBundle,
+      siteMapFocused,
+      pauseBundleRefresh,
       autoProgress,
       drawingUnavailable,
       clearDrawingUnavailable,
@@ -500,10 +742,13 @@ export function FieldProvider({
       entries,
       index,
       lastSyncAt,
+      pauseBundleRefresh,
       projectId,
       record,
       recordAsBuilt,
+      refreshBundle,
       selectDrawing,
+      siteMapFocused,
       store,
       summary,
       syncNow,

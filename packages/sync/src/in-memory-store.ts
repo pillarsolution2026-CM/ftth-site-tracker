@@ -28,6 +28,7 @@ export class InMemorySyncStore implements SyncStore, PhotoSource {
       attempts: 0,
       updateId: null,
       rejection: null,
+      appliedAt: null,
     });
     // As-Built edits carry no photos (ADR-030).
     const photos =
@@ -63,10 +64,11 @@ export class InMemorySyncStore implements SyncStore, PhotoSource {
     return this.entries.filter((entry) => entry.state === 'pending').slice(0, limit);
   }
 
-  async markApplied(clientOpId: string, updateId: string): Promise<void> {
+  async markApplied(clientOpId: string, updateId: string, appliedAt?: string): Promise<void> {
     const entry = this.find(clientOpId);
     entry.state = 'applied';
     entry.updateId = updateId;
+    entry.appliedAt = appliedAt ?? null;
   }
 
   async markRejected(clientOpId: string, rejection: EntryRejection): Promise<void> {
