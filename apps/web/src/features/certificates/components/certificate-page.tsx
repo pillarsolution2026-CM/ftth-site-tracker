@@ -15,7 +15,8 @@ import { useWorkOrderSites } from '@/features/work-orders/api/queries';
 import { useCertificatePage } from '../hooks/use-certificate-page';
 import { hasPlanningMissing, issueBlocked, textOrDash } from '../model/certificate-model';
 import { CertificateChecks } from './certificate-checks';
-import { CertificateStatusLabel } from './certificate-list';
+import { BACK_LINK, CertificateStatusLabel } from './certificate-list';
+import { PANEL } from '@/shared/ui/page-intro';
 import { CertificateLinesTable, CertificateTotalsBlock } from './certificate-tables';
 import { CertificateMaterials } from './certificate-materials';
 import { CertificateDocuments } from './certificate-documents';
@@ -23,14 +24,34 @@ import { ClientApprovalForm } from './client-approval-form';
 import { LoadingState } from '@/shared/ui/list-state';
 
 const LINK =
-  'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
+  'inline-flex min-h-11 items-center rounded-lg border border-(--color-link) px-4 font-semibold text-(--color-link) transition-colors hover:bg-(--color-brand)/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) motion-reduce:transition-none';
 
+/** One headline fact of the certificate, as a tile of the summary strip. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="text-sm opacity-80">{label}</dt>
-      <dd className="m-0 font-semibold">{children}</dd>
+    <div className="bg-(--color-surface) px-5 py-4">
+      <dt className="text-xs font-medium text-(--color-textMuted)">{label}</dt>
+      <dd className="m-0 mt-1 text-lg font-bold">{children}</dd>
     </div>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+    >
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
   );
 }
 
@@ -50,7 +71,7 @@ function History({
 }) {
   const { t, locale } = useI18n();
   return (
-    <section aria-label={t('certificates.history.title')}>
+    <section aria-label={t('certificates.history.title')} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t('certificates.history.title')}</h2>
       <Table aria-label={t('certificates.history.title')}>
         <thead>
@@ -126,22 +147,31 @@ export function CertificatePage({
   const issueDisabled = blocked || (needsConfirm && !state.confirmNoPlanning) || state.issuing;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader className="mb-0">
-        <h1 className="text-xl font-semibold">
-          {t('certificates.one')}{' '}
-          {certificate.number === null ? (
-            t('certificates.draftNumber')
-          ) : (
-            <Ltr>{certificate.number}</Ltr>
-          )}
-        </h1>
-        <Link href={basePath} className={LINK}>
-          {t('certificates.backToList')}
-        </Link>
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link href={basePath} className={BACK_LINK}>
+            <span aria-hidden="true" className="inline-block rtl:-scale-x-100">
+              ←
+            </span>
+            {t('certificates.backToList')}
+          </Link>
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold">
+            {t('certificates.one')}{' '}
+            {certificate.number === null ? (
+              t('certificates.draftNumber')
+            ) : (
+              <Ltr className="rounded-lg bg-(--color-brand)/10 px-2.5 py-0.5 text-(--color-link)">
+                {certificate.number}
+              </Ltr>
+            )}
+          </h1>
+        </div>
       </PageHeader>
 
-      <dl className="m-0 grid gap-3 sm:grid-cols-4">
+      <dl
+        className={`${PANEL} m-0 grid grid-cols-2 gap-px overflow-hidden border-t-[3px] border-t-(--color-accent) bg-(--color-border) ${certificate.clientApprovedOn ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}
+      >
         <Field label={t('certificates.statusLabel')}>
           <CertificateStatusLabel status={certificate.status} />
         </Field>
@@ -198,12 +228,12 @@ export function CertificatePage({
       ) : null}
 
       {download ? (
-        <div className="flex flex-wrap gap-2">
+        <div className={`${PANEL} flex flex-wrap gap-2 p-3 sm:p-4`}>
           <Button
-            variant="outline"
             disabled={state.downloadingVersion !== null}
             onClick={() => state.downloadInvoiceFile(certificate.version)}
           >
+            <DownloadIcon />
             {state.downloadingVersion === certificate.version
               ? t('certificates.invoice.downloading')
               : t('certificates.invoice.download')}
@@ -217,6 +247,7 @@ export function CertificatePage({
               disabled={state.downloadingSheet !== null}
               onClick={() => state.downloadSheetFile(kind)}
             >
+              <DownloadIcon />
               {state.downloadingSheet === kind
                 ? t('certificates.invoice.downloading')
                 : t(`certificates.sheets.${kind}`)}
@@ -227,6 +258,7 @@ export function CertificatePage({
             disabled={state.downloadingMaterials}
             onClick={state.downloadMaterialsFile}
           >
+            <DownloadIcon />
             {state.downloadingMaterials
               ? t('certificates.invoice.downloading')
               : t('certificates.materials.download')}
@@ -248,7 +280,15 @@ export function CertificatePage({
           {certificate.status !== 'client_approved' ? (
             <CertificateChecks checks={certificate.checks} siteName={siteName} />
           ) : null}
-          <CertificateLinesTable lines={certificate.lines} />
+          <section aria-labelledby="cert-lines-title" className="flex flex-col gap-3">
+            <h2 id="cert-lines-title" className="flex items-center gap-2 text-lg font-semibold">
+              {t('certificates.lines')}
+              <Ltr className="rounded-full bg-(--color-surfaceMuted) px-2 py-0.5 text-sm font-medium text-(--color-textMuted)">
+                {certificate.lines.length}
+              </Ltr>
+            </h2>
+            <CertificateLinesTable lines={certificate.lines} />
+          </section>
           <CertificateTotalsBlock totals={certificate.totals} currency={certificate.currency} />
           <CertificateMaterials
             projectId={projectId}
@@ -260,7 +300,10 @@ export function CertificatePage({
       ) : null}
 
       {state.canWrite && draft ? (
-        <section aria-label={t('certificates.actions')} className="flex flex-col gap-3">
+        <section
+          aria-label={t('certificates.actions')}
+          className={`${PANEL} flex flex-col gap-3 border-t-[3px] border-t-(--color-brand) p-4 sm:p-5`}
+        >
           <div className="flex flex-wrap items-end gap-3">
             <Input
               id="cert-issue-date"
@@ -306,7 +349,10 @@ export function CertificatePage({
       ) : null}
 
       {state.canWrite && issued && !state.approving ? (
-        <section aria-label={t('certificates.actions')} className="flex flex-wrap gap-3">
+        <section
+          aria-label={t('certificates.actions')}
+          className={`${PANEL} flex flex-wrap gap-3 border-t-[3px] border-t-(--color-brand) p-4 sm:p-5`}
+        >
           <Link href={`${basePath}/${certificate.id}/edit`} className={LINK}>
             {t('certificates.revise.open')}
           </Link>
