@@ -13,13 +13,13 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build 7d02dc88 (preview profile, channel staging, project @pillarsolution2026), 2026-12-21:
- * version 0.3.0 rebuilt from main 2745647 (#135), so a fresh install already draws the drawing on
- * the site map like the CAD screen. Same key and version code as 06835d76: it installs over it.
+ * EAS build bf0e4998 (preview profile, channel staging, project @pillarsolution2026), 2026-12-21:
+ * version 0.4.0 / versionCode 4 built from 4a327fd (#154): the app is «مستخلصي» with its new icon
+ * and brand look. Same signing key as 7d02dc88 and a higher version code: it installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
-  version: '0.3.0',
-  url: 'https://expo.dev/artifacts/eas/RErl2EDgQS0bvUbAPzHdIfUuqYM5LSVRbuMP4Q-L_OI.apk',
+  version: '0.4.0',
+  url: 'https://expo.dev/artifacts/eas/23p1x1cOTpJx3oz67S1gsdHBfMQVBc44VzoI6-U2GDs.apk',
 };
 
 /**
