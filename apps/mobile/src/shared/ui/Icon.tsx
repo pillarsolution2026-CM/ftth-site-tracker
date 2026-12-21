@@ -15,6 +15,8 @@ export type IconName =
   | 'moon'
   | 'sun'
   | 'fit'
+  | 'expand'
+  | 'collapse'
   | 'pencil'
   | 'pin'
   | 'camera'
@@ -74,6 +76,10 @@ const PATHS: Record<IconName, string[]> = {
     'M5.6 18.4L7 17',
     'M17 7l1.4-1.4',
   ],
+  /** Full screen: two arrows going out to the corners. */
+  expand: ['M14 4h6v6', 'M20 4l-6 6', 'M10 20H4v-6', 'M4 20l6-6'],
+  /** Leave full screen: two arrows coming in from the corners. */
+  collapse: ['M20 10h-6V4', 'M14 10l6-6', 'M4 14h6v6', 'M10 14l-6 6'],
   fit: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
   search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M16.2 16.2L20 20'],
   pencil: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],

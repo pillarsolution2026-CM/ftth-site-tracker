@@ -45,6 +45,7 @@ import { CadBackground } from './CadBackground';
 import { CadCanvas } from './CadCanvas';
 import { FeatureSearchPanel, LayersGrid, SiteMapSheet, ToolTile, reportBox } from './SiteMapChrome';
 import { DrawingPicker } from '../../sync/components/DrawingPicker';
+import { FullscreenControls, useFullscreen } from '../../../shared/ui/Fullscreen';
 import { bundleHasNoSites } from '../../sync/model/drawing-picker';
 
 interface CadScreenProps {
@@ -110,6 +111,9 @@ export function CadScreen({
   const shownScene = drawingOn ? scene : null;
   const [visible, setVisible] = useState<ReadonlySet<FeatureType>>(new Set(FEATURE_TYPES));
   const [asBuiltOn, setAsBuiltOn] = useState(false);
+  // «ملء الشاشة»: only the drawing, without the top bar, the rail and the card.
+  const full = useFullscreen();
+  const isFull = full.on && !asBuiltOn;
   /** The element card made small to one row (more drawing). */
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState('');
@@ -432,7 +436,7 @@ export function CadScreen({
         </View>
       )}
 
-      {statusTexts.length > 0 ? (
+      {statusTexts.length > 0 && !isFull ? (
         <View
           pointerEvents="none"
           style={[styles.status, { top: railTop, backgroundColor: theme.surface }]}
@@ -453,7 +457,7 @@ export function CadScreen({
         </View>
       ) : null}
 
-      {asBuiltOn ? null : (
+      {asBuiltOn || isFull ? null : (
         <View
           style={[
             styles.rail,
@@ -477,6 +481,15 @@ export function CadScreen({
             testID="mode-toggle"
           />
           <ToolTile icon="fit" label={t('field.cad.fit')} onPress={fit} testID="fit" />
+          <ToolTile
+            icon="expand"
+            label={t('mobileUx.fullscreen.enter')}
+            onPress={() => {
+              setSheet('none');
+              full.enter();
+            }}
+            testID="map-fullscreen"
+          />
           {features.length > 0 ? (
             <ToolTile
               icon="search"
@@ -500,7 +513,7 @@ export function CadScreen({
         </View>
       )}
 
-      {asBuiltOn ? null : (
+      {asBuiltOn || isFull ? null : (
         <View
           style={[
             styles.card,
@@ -617,7 +630,15 @@ export function CadScreen({
         </View>
       )}
 
-      {topBarView}
+      {isFull ? (
+        <FullscreenControls
+          onExit={full.exit}
+          testID="map-fullscreen-exit"
+          tools={[{ icon: 'fit', label: t('field.cad.fit'), onPress: fit, testID: 'map-full-fit' }]}
+        />
+      ) : (
+        topBarView
+      )}
 
       {sheet === 'picker' && drawings.length > 0 ? (
         <SiteMapSheet
