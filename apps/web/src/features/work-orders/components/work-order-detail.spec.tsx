@@ -183,6 +183,43 @@ describe('WorkOrderDetail lines (ADR-028)', () => {
   });
 });
 
+describe('WorkOrderDetail items paging', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      workOrderItem({
+        id: `c2000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+        lineNo: index + 1,
+        code: `P-${index + 1}`,
+        contractItemId: null,
+      }),
+    );
+
+  it('shows 10 lines a page and moves to the next page', async () => {
+    getWorkOrder.mockResolvedValue(workOrderDetail(many(23)));
+    renderDetail();
+    const table = await screen.findByRole('table', { name: 'Items' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11); // header + 10
+    expect(within(table).getByText('P-10')).toBeInTheDocument();
+    expect(within(table).queryByText('P-11')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(within(table).getByText('P-11')).toBeInTheDocument();
+    expect(within(table).queryByText('P-1', { exact: true })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(within(table).getAllByRole('row')).toHaveLength(4); // header + 3
+    expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled();
+  });
+
+  it('shows no pager for 10 lines or fewer', async () => {
+    getWorkOrder.mockResolvedValue(workOrderDetail(many(10)));
+    renderDetail();
+    const table = await screen.findByRole('table', { name: 'Items' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11);
+    expect(screen.queryByRole('navigation', { name: /Pag/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('WorkOrderDetail takeoff link (ADR-063)', () => {
   it('links to the takeoff for users with certificates:read', async () => {
     renderDetail();
