@@ -13,13 +13,13 @@ export interface MobileAppDownload {
 }
 
 /**
- * EAS build bf0e4998 (preview profile, channel staging, project @pillarsolution2026), 2026-12-21:
- * version 0.4.0 / versionCode 4 built from 4a327fd (#154): the app is «مستخلصي» with its new icon
- * and brand look. Same signing key as 7d02dc88 and a higher version code: it installs over it.
+ * EAS build 0109fdfb (preview profile, channel staging, project @pillarsolution2026), 2026-12-22:
+ * version 0.4.0 / versionCode 4 rebuilt from main 9512993 (#157), so a fresh install already has
+ * «ملء الشاشة» for the drawings. Same key and version code as bf0e4998: it installs over it.
  */
 export const ANDROID_APP: MobileAppDownload | null = {
   version: '0.4.0',
-  url: 'https://expo.dev/artifacts/eas/23p1x1cOTpJx3oz67S1gsdHBfMQVBc44VzoI6-U2GDs.apk',
+  url: 'https://expo.dev/artifacts/eas/dGF6PCuWo2L1Du_jHNnYa68IuU9XV_Jgrb_7Ie0V8HM.apk',
 };
 
 /**
