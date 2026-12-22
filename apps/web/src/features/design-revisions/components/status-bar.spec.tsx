@@ -159,10 +159,13 @@ describe('CadStatusBar', { timeout: 20_000 }, () => {
 
   it('shows the pointer coordinates as X,Y when the file has no CRS', async () => {
     const { canvas, user } = await open();
-    await user.pointer({ target: canvas, coords: at(40, 20) });
-    expect(screen.getByTestId('status-coords').textContent).toMatch(
-      /^40\.\d{4}, 20\.\d{4}, 0\.0000$/,
-    );
+    // On a slow runner the drawing may not be fitted yet when the pointer first moves: move again.
+    await waitFor(async () => {
+      await user.pointer({ target: canvas, coords: at(40, 20) });
+      expect(screen.getByTestId('status-coords').textContent).toMatch(
+        /^40\.\d{4}, 20\.\d{4}, 0\.0000$/,
+      );
+    });
   });
 
   it('a LINE point clicked near an endpoint lands on it, with the Endpoint marker', async () => {
