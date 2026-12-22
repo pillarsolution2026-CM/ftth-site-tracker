@@ -115,7 +115,18 @@ export type CommandId =
   | 'extend'
   | 'explode'
   | 'qselect'
-  | 'pedit';
+  | 'pedit'
+  // The owner's own AutoLISP commands (owner 2026-12-22)
+  | 'ddfiber'
+  | 'civilpath'
+  | 'myfillet'
+  | 'explodem'
+  | 'oa'
+  | 'labelmachine'
+  | 'mte'
+  | 'rpl'
+  | 'add'
+  | 'tl';
 
 export interface CommandDef {
   /** The AutoCAD command name, as typed and as shown before each prompt. */
@@ -224,6 +235,16 @@ export const COMMANDS: Readonly<Record<CommandId, CommandDef>> = {
   explode: { name: 'EXPLODE', aliases: ['X'] },
   qselect: { name: 'QSELECT', aliases: [] },
   pedit: { name: 'PEDIT', aliases: ['PE'] },
+  ddfiber: { name: 'DDFIBER', aliases: [] },
+  civilpath: { name: 'CIVILPATH', aliases: [] },
+  myfillet: { name: 'MYFILLET', aliases: [] },
+  explodem: { name: 'EXPLODEM', aliases: [] },
+  oa: { name: 'OA', aliases: [] },
+  labelmachine: { name: 'LABELMACHINE', aliases: [] },
+  mte: { name: 'MTE', aliases: [] },
+  rpl: { name: 'RPL', aliases: [] },
+  add: { name: 'ADD', aliases: [] },
+  tl: { name: 'TL', aliases: [] },
 };
 
 /** Commands that may run inside another one, typed with an apostrophe (`'ZOOM`, AutoCAD). */
@@ -429,6 +450,17 @@ export const PROMPTS_WITHOUT_OR: ReadonlySet<string> = new Set([
   'undoEverything',
   'mgOption',
   'peditOption',
+  // The owner's LISP commands: their prompts are worded as in his files.
+  'ddfMode',
+  'oaPlace',
+  'lmMode',
+  'lmHead',
+  'lmAdjust',
+  'lmStep',
+  'lmUpdate',
+  'lm2Fiber',
+  'mteEdit',
+  'addLayer',
 ]);
 
 /** An angle as AutoCAD prints it in a default (AUPREC 0: whole degrees). */

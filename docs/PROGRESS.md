@@ -968,3 +968,14 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Kept as they are: «سجّل شغل» (owner's choice), «أمر الشغل», and the domain words (جينيرال، ثانوي، بوكس، باندل، جروب، شيت، مستخلص).
 - **Tests:** `packages/i18n` «writes Arabic in standard wording, not colloquial» lists colloquial words that may not come back; it catches 497 strings in the old file. Tests that matched the old Arabic text were updated.
 - **Not checked:** on a real phone against staging. Android needs the teammate's EAS update after merge.
+
+### The owner's AutoLISP commands in the web CAD screen (owner, 2026-12-22)
+- **Done (native TypeScript, same prompts and options as the LISP; ribbon + command line; PickFirst; one undo step each; results are corrections over the drawing, the original is never changed; no new correction kinds were needed):**
+  - **Draw:** `DDFIBER` (Manual / Auto drop cables from the master: trunk to End A, bulges kept), `CIVILPATH` (merges the selected cables into one route on layer «Civil Path» — the LISP code's name, not the TRENCH-PATH of its header comment — with snap tolerance and units, reports raw and merged lengths).
+  - **Modify:** `MYFILLET` (fillets every vertex of a polyline as bulges, an earlier fillet is undone first, too-short segments skipped), `EXPLODEM` (the .vlx is not readable, so AutoCAD EXPLODE applied fully: nested blocks, MText, dimensions and leaders down to primitives), `OA` (object align along a curve: rotation, offset, multiple; behaviour re-implemented, Lee Mac's text not copied).
+  - **Annotation:** `LABELMACHINE` Mode 1 (copy a label to the head of every polyline of a layer, live +/- offset, </> rotation, step, update length text) and Mode 2 (label by picking).
+  - **Text:** `ADD` replaces Auto Number on the Text panel (pattern numbering, layer pick or name, height; TCOUNT kept under Modify Text); `MTE` and `RPL` under Modify Text.
+  - **Utilities → Measure:** `TL` (total length of the selection).
+- **Limits:** MTE cannot change the text style (styles are not in the drawing view) and changes height / rotation of TEXT and MTEXT only; EXPLODEM pieces keep the parent's layer; ADD middle justification is approximate; LABELMACHINE Mode 2 uses a plain leader (no MLEADER scale 2.5).
+- **Tests:** `model/lisp-tools.spec.ts` (30, LISP geometry cases), `components/lisp-commands.spec.tsx` (11, one per command flow); autocomplete and command-line specs updated for the new `LABELMACHINE` name.
+- **Not checked:** on staging by eye (no sign-in from here); not compared side by side with AutoCAD on a real drawing.

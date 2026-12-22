@@ -102,6 +102,54 @@ type IconKey =
   | 'qselect'
   | 'selectall';
 const ICONS: Partial<Record<IconKey, ReactNode>> = {
+  // The owner's LISP commands (owner 2026-12-22).
+  ddfiber: (
+    <>
+      <path d="M3 5v14h9v-6h8" />
+      <path d="M12 19h8" />
+      <rect x="18.5" y="11.5" width="3" height="3" />
+      <rect x="18.5" y="17.5" width="3" height="3" />
+      <circle cx="3" cy="5" r="1.5" fill="currentColor" />
+    </>
+  ),
+  civilpath: (
+    <>
+      <path d="M3 8h18M3 16h18" strokeDasharray="2 2" />
+      <path d="M3 12h18" strokeWidth="2.5" />
+    </>
+  ),
+  myfillet: (
+    <>
+      <path d="M4 20V12a6 6 0 0 1 6-6h10" />
+      <path d="M14 20v-3a3 3 0 0 1 3-3h3" />
+    </>
+  ),
+  explodem: (
+    <>
+      <rect x="9" y="9" width="6" height="6" />
+      <path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
+  oa: (
+    <>
+      <path d="M3 18c5-10 13-10 18 0" />
+      <rect x="9" y="6" width="6" height="5" />
+      <path d="M12 11v3" />
+    </>
+  ),
+  labelmachine: (
+    <>
+      <path d="M3 19h18" />
+      <path d="M8 19l3-6h8" />
+      <path d="M12 9h7M12 6h5" />
+    </>
+  ),
+  tl: (
+    <>
+      <path d="M3 17c3-6 6-6 9 0s6 6 9 0" />
+      <path d="M3 7h18M3 5v4M21 5v4" />
+    </>
+  ),
   line: (
     <>
       <path d="M4 19 19 5" />
@@ -1464,6 +1512,8 @@ export function CadRibbon({
                   ]}
                 />
                 <Tile edit={edit} id="point" />
+                <Tile edit={edit} id="ddfiber" />
+                <Tile edit={edit} id="civilpath" />
               </Rows>
             </Panel>
             <Panel
@@ -1528,6 +1578,9 @@ export function CadRibbon({
                 <Tile edit={edit} id="join" />
                 <Tile edit={edit} id="erase" />
                 <Tile edit={edit} id="offset" />
+                <Tile edit={edit} id="myfillet" />
+                <Tile edit={edit} id="explodem" />
+                <Tile edit={edit} id="oa" />
               </Rows>
             </Panel>
             <Panel id="annotation" title={t('design.cad.panel.annotation')}>
@@ -1537,13 +1590,14 @@ export function CadRibbon({
                 <Tile edit={edit} id="leader" />
                 <Tile edit={edit} id="textedit" />
                 <TableTile edit={edit} />
+                <Tile edit={edit} id="labelmachine" />
               </Rows>
             </Panel>
             <Panel id="text" title={t('design.cad.panel.text')}>
               <Rows>
                 <ModifyText edit={edit} />
                 <TextTool edit={edit} id="txt2mtxt" />
-                <TextTool edit={edit} id="tcount" />
+                <TextTool edit={edit} id="add" />
                 <TextTool edit={edit} id="tcircle" />
                 <TextTool edit={edit} id="textmask" />
                 <TextTool edit={edit} id="textunmask" />
@@ -1678,6 +1732,7 @@ export function CadRibbon({
                       id: 'measuregeom',
                       option: 'AR',
                     },
+                    { label: t('design.cad.tool.tl'), icon: 'tl', id: 'tl' },
                   ]}
                 />
                 <Tile edit={edit} id="qselect" />
@@ -2029,7 +2084,7 @@ export function CadCommandLine({
     setRecall(null);
     edit.run(id);
   };
-  const text = t(`design.cad.cmd.${prompt.key}` as MessageKey);
+  const text = t(`design.cad.cmd.${prompt.key}` as MessageKey, prompt.params);
   // AutoCAD's floating command line: a translucent grey bar over the bottom of the drawing, the
   // last lines fading above it; the text keeps a shadow so it reads on any drawing (owner 2026-11-26).
   const lines = historyOpen ? edit.history : edit.history.slice(-3);

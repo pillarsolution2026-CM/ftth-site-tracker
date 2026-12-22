@@ -18,6 +18,25 @@ const TILE = 'text-[#e8eaed] hover:bg-white/10';
 const ON = 'bg-[#3d6fb6] text-white';
 
 const ICONS: Record<string, ReactNode> = {
+  add: (
+    <>
+      <path d="M5 7h2v10M5 17h4" />
+      <path d="M13 12h7M16.5 8.5v7" />
+    </>
+  ),
+  mte: (
+    <>
+      <path d="M4 6h10M9 6v12" />
+      <path d="M14 18l5-5 2 2-5 5h-2z" />
+    </>
+  ),
+  rpl: (
+    <>
+      <path d="M4 7h8M4 11h6" />
+      <path d="M14 15h6M17 12l3 3-3 3" />
+      <path d="M4 17h7" />
+    </>
+  ),
   tcase: (
     <>
       <path d="M3 18 7 6l4 12M4.5 14h5" />
@@ -145,7 +164,9 @@ export function ModifyText({ edit }: { edit: CanvasEditState }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const label = t('design.cad.tool.modifyText');
-  const items: CommandId[] = ['tcase', 'torient', 'textfit'];
+  // MTE and RPL (the owner's LISP, 2026-12-22); Auto Number (TCOUNT) moved here when ADD took
+  // its button, so numbering existing texts stays one click away.
+  const items: CommandId[] = ['tcase', 'torient', 'textfit', 'mte', 'rpl', 'tcount'];
   return (
     <div className="relative flex">
       <button

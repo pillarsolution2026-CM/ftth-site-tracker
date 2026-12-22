@@ -21,7 +21,7 @@ describe('AutoComplete of the command line', () => {
     const la = names('LA');
     expect(la[0]).toBe('LA (LAYER)');
     // LAYER is already first (its alias), so it is not listed twice.
-    expect(la.slice(1, 4)).toEqual(['LAYCUR', 'LAYDEL', 'LAYERP']);
+    expect(la.slice(1, 4)).toEqual(['LABELMACHINE', 'LAYCUR', 'LAYDEL']);
   });
   it('aliases that start with the text are offered with their command', () => {
     expect(names('dl')).toContain('DLI (DIMLINEAR)');

@@ -275,6 +275,19 @@ function Workspace({
         const onLine = target.dataset.cadInput === 'true';
         if (!onCanvas && !onLine) return;
         const line = onLine ? (target as HTMLInputElement) : null;
+        // OA / LABELMACHINE: + - < > act at once from the command line too (the LISP's grread).
+        if (
+          line !== null &&
+          line.value === '' &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          event.key.length === 1 &&
+          edit.liveKey(event.key)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         const result = cadShortcut(event, {
           editing: edit.available && edit.editing,
           // In the command line a typed text keeps the browser's copy / paste / select-all.

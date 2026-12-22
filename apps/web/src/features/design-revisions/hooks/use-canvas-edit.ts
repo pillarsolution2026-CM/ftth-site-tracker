@@ -165,6 +165,7 @@ import { useHistory, type HistoryPart, type UndoHistory } from './use-history';
 import { loadUnsaved, saveUnsaved } from '../model/edit-autosave';
 import type { LayerScreen } from './use-layer-screen';
 import { moreTransparent, moreWord, transparentLabel } from './more-commands';
+import { LISP_TEXT_STEPS, lispKeepOnCancel, lispLiveKey, lispPending } from './lisp-commands';
 import type { UndoControl, ZoomView } from './view-commands';
 
 export type { Point } from '../model/cad-commands';
@@ -290,6 +291,8 @@ export interface CommandPrompt {
   options: readonly CommandOption[];
   /** The default in AutoCAD's angle brackets. */
   fallback: string | null;
+  /** Values inside the prompt's text (the number ADD places next, LABELMACHINE's offset). */
+  params?: Record<string, string | number>;
 }
 
 type Step =
@@ -516,7 +519,8 @@ const isTrimQuick = (run: Run | null): boolean =>
 const isTextStep = (step: Step) =>
   TEXT_STEPS.includes(step) ||
   LAYER_TEXT_STEPS.includes(step) ||
-  TEXT_TOOL_TEXT_STEPS.includes(step);
+  TEXT_TOOL_TEXT_STEPS.includes(step) ||
+  LISP_TEXT_STEPS.includes(step);
 const isTracked = (step: Step) => TRACKED.includes(step) || EXTRA_TRACKED.includes(step);
 const isObjectStep = (step: Step) =>
   OBJECT_STEPS.includes(step) || EXTRA_OBJECT_STEPS.includes(step);
@@ -642,6 +646,8 @@ export interface CanvasEditState {
   chooseOption: (key: string) => void;
   /** Free text is typed now (a space is a space, not Enter). */
   textEntry: boolean;
+  /** A single key on a live step (OA, LABELMACHINE: + - < >): true when it was taken. */
+  liveKey: (key: string) => boolean;
   /** Changes when the command line should take the keyboard. */
   focusNonce: number;
   /** A key on the canvas; true when it was used. */
@@ -953,7 +959,13 @@ export function useCanvasEdit(input: Input): CanvasEditState {
   // What a running command shows before it is kept (a table being filled; ADR-055 part 7).
   const pending = useMemo(
     () =>
-      run ? [...textPending(run), ...hatchPending(run, extraSettings.hatch, currentLayer)] : [],
+      run
+        ? [
+            ...textPending(run),
+            ...hatchPending(run, extraSettings.hatch, currentLayer),
+            ...lispPending(run),
+          ]
+        : [],
     [run, extraSettings.hatch, currentLayer],
   );
   const shown = useMemo(
@@ -1526,6 +1538,15 @@ export function useCanvasEdit(input: Input): CanvasEditState {
           openDialog: input.openDialog,
           view: input.view?.current ?? undefined,
           undo: undoControl,
+          alert: (text) => {
+            if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+              try {
+                window.alert(text);
+              } catch {
+                // jsdom has no dialogs; the line is in the history anyway.
+              }
+            }
+          },
         }
       : null;
 
@@ -3315,10 +3336,19 @@ export function useCanvasEdit(input: Input): CanvasEditState {
     } else say(msg('badPoint'));
   };
 
+  /** OA / LABELMACHINE: + - < > act at once, as the LISP's grread. */
+  const liveKey = (k: string): boolean => {
+    if (!run) return false;
+    const ctx = extraFor(run);
+    if (!ctx || !lispLiveKey(ctx, run, k)) return false;
+    say(`${promptLine(run)} ${k}`);
+    return true;
+  };
+
   const cancelRun = () => {
     if (run) say(msg('cancel'));
     // Esc in a table's cells keeps the table (AutoCAD's cell editor).
-    const kept = run ? textKeepOnCancel(run) : [];
+    const kept = run ? [...textKeepOnCancel(run), ...lispKeepOnCancel(run)] : [];
     if (kept.length > 0) add(kept);
     finish();
   };
@@ -3806,6 +3836,7 @@ export function useCanvasEdit(input: Input): CanvasEditState {
       feedOption(run, key);
     },
     textEntry: run !== null && isTextStep(run.step),
+    liveKey: (k: string) => (editing ? liveKey(k) : false),
     focusNonce,
     key: (k, ctrl) => {
       if (!editing) return false;
@@ -3829,6 +3860,7 @@ export function useCanvasEdit(input: Input): CanvasEditState {
         }
         return true;
       }
+      if (run && k.length === 1 && !ctrl && text === '' && liveKey(k)) return true;
       if (k === 'Enter' || (k === ' ' && !(run && isTextStep(run.step)))) {
         submitAll();
         return true;
@@ -4232,7 +4264,7 @@ export function formatPrompt(
   name: string | null,
   prompt: CommandPrompt,
 ): string {
-  const text = t(`design.cad.cmd.${prompt.key}` as MessageKey);
+  const text = t(`design.cad.cmd.${prompt.key}` as MessageKey, prompt.params);
   if (prompt.key === 'command') return text;
   const or = PROMPTS_WITHOUT_OR.has(prompt.key) ? '' : ` ${t('design.cad.or')}`;
   const options =

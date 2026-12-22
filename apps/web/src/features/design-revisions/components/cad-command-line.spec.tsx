@@ -121,7 +121,7 @@ describe('command line AutoComplete (item 33)', { timeout: 20_000 }, () => {
   it('lists names and aliases while typing; ↓ picks; Enter takes the highlighted one', async () => {
     const { user } = await openWorkspace();
     await user.type(command(), 'la');
-    expect(options().slice(0, 3)).toEqual(['LA (LAYER)', 'LAYCUR', 'LAYDEL']);
+    expect(options().slice(0, 3)).toEqual(['LA (LAYER)', 'LABELMACHINE', 'LAYCUR']);
     const first = listItems()[0];
     expect(first).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowDown}');
@@ -132,7 +132,7 @@ describe('command line AutoComplete (item 33)', { timeout: 20_000 }, () => {
     expect(all[all.length - 1]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(history()).toMatch(/LAYCUR/);
+    expect(history()).toMatch(/LABELMACHINE/);
   });
 
   it('Space takes the first suggestion; a click on a suggestion starts it', async () => {

@@ -109,6 +109,13 @@ import {
   type MoreStep,
 } from './more-commands';
 import { DEFAULT_MODIFY3_SETTINGS, type Modify3Settings } from './modify3-commands';
+import {
+  DEFAULT_LISP_SETTINGS,
+  isLispCommand,
+  lispSketch,
+  lispText,
+  type LispSettings,
+} from './lisp-commands';
 import type { UndoControl, ZoomView } from './view-commands';
 
 /**
@@ -330,6 +337,8 @@ export interface ExtraSettings {
   match: MatchSettings;
   /** ARRAYPOLAR / ARRAYPATH / CHAMFER answers (round 3). */
   modify3?: Modify3Settings;
+  /** The owner's LISP commands' remembered values (owner 2026-12-22). */
+  lisp?: LispSettings;
 }
 
 export const DEFAULT_EXTRA_SETTINGS: ExtraSettings = {
@@ -344,6 +353,7 @@ export const DEFAULT_EXTRA_SETTINGS: ExtraSettings = {
   text: DEFAULT_TEXT_SETTINGS,
   match: DEFAULT_MATCH_SETTINGS,
   modify3: DEFAULT_MODIFY3_SETTINGS,
+  lisp: DEFAULT_LISP_SETTINGS,
 };
 
 /** Per run: what the added command has taken so far. */
@@ -409,12 +419,15 @@ export interface ExtraContext<R extends ExtraRun> {
   view?: ZoomView;
   /** U / UNDO / REDO / OOPS typed (round 3). */
   undo?: UndoControl;
+  /** AutoLISP's alert: a message box (TL, CIVILPATH). */
+  alert?: (text: string) => void;
 }
 
 interface Prompt {
   key: ExtraPromptKey | 'selectObjects';
   options: CommandOption[];
   fallback: string | null;
+  params?: Record<string, string | number>;
 }
 
 const opt = (word: string, key: string): CommandOption => ({ word, key });
@@ -1149,6 +1162,7 @@ export function extraOption<R extends ExtraRun>(ctx: ExtraContext<R>, r: R, key:
 export function extraText<R extends ExtraRun>(ctx: ExtraContext<R>, r: R, value: string): void {
   if (isLayerCommand(r.cmd)) layerText(ctx, r, value);
   else if (isTextCommand(r.cmd)) textText(ctx, r, value);
+  else if (isLispCommand(r.cmd)) lispText(ctx, r, value);
 }
 
 export function extraEnter<R extends ExtraRun>(ctx: ExtraContext<R>, r: R): void {
@@ -1332,6 +1346,7 @@ export function extraSketch(
 ): { points: Point[]; closed: boolean } | null {
   if (isLayerCommand(r.cmd)) return layerSketch(r, at);
   if (isTextCommand(r.cmd)) return textSketch(r, at);
+  if (isLispCommand(r.cmd)) return lispSketch(r, at, settings.lisp);
   if (isMoreCommand(r.cmd)) return moreSketch(r, at);
   const d = data(r);
   const a = pt(at);
