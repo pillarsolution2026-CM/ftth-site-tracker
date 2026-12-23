@@ -37,6 +37,7 @@ const MESSAGES: Record<LineReviewConflictReason, string> = {
   DRUM_MISMATCH: 'The drum difference is not the quantity of the material',
   CABLE_MISMATCH: 'The blown cable is not equal to the blowing line',
   PATCH_CORDS_BELOW_MIN: 'The patch cords are below the minimum of the cabinet',
+  BOX_MATERIAL_REQUIRED: 'A line that installs the box needs its box material',
 };
 
 function conflict(

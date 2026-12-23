@@ -6,8 +6,10 @@ import {
   draftsOfMaterials,
   hasDraftProblems,
   lineProblemOf,
+  needsBoxMaterial,
   normalizeDecimalInput,
   offeredForLine,
+  performerScopeOf,
   volumeOf,
   type CatalogItem,
   type CorrectLineOp,
@@ -158,6 +160,27 @@ export function offeredForCorrection(
   return offeredForLine(bundle.materials ?? [], item?.group?.main ?? null, update.featureType);
 }
 
+/**
+ * ADR-084: the returned line installs a box (a BOX line on a box, given whole or its part «تركيب
+ * البوكس») and a box material may be added (`offered`), so the correction keeps one.
+ */
+export function correctionNeedsBox(
+  update: Pick<ExecutionUpdate, 'featureType' | 'workType'>,
+  line: Pick<Line, 'role' | 'performer'>,
+  item: Pick<CatalogItem, 'group' | 'contractors'> | undefined,
+  offered: readonly OfferedMaterial[],
+): boolean {
+  if (!item || line.role !== 'work' || update.workType === 'planning') return false;
+  return needsBoxMaterial(
+    {
+      featureType: update.featureType,
+      main: item.group?.main ?? null,
+      scope: performerScopeOf(line.performer, item.contractors),
+    },
+    offered,
+  );
+}
+
 export type CorrectionProblem =
   'QUANTITY_INVALID' | 'DIMENSIONS_INVALID' | 'NOTE_TOO_LONG' | 'MATERIALS';
 
@@ -166,6 +189,8 @@ export const NOTE_MAX_LENGTH = 2000;
 export interface CorrectionContext {
   item: Pick<CatalogItem, 'group'> | undefined;
   hasCabinet: boolean;
+  /** ADR-084: the line installs a box (`correctionNeedsBox`). */
+  needsBox: boolean;
 }
 
 /** The shared check the server runs on the materials against the corrected quantity. */
@@ -173,9 +198,9 @@ export function correctionMaterialsFailure(
   draft: CorrectionDraft,
   ctx: CorrectionContext,
 ): MaterialFailure | null {
-  if (draft.materials.length === 0) return null;
+  if (draft.materials.length === 0 && !ctx.needsBox) return null;
   return lineProblemOf(
-    { main: ctx.item?.group?.main ?? null, quantity: quantityOf(draft) },
+    { main: ctx.item?.group?.main ?? null, quantity: quantityOf(draft), needsBox: ctx.needsBox },
     draft.materials,
     ctx.hasCabinet,
   );

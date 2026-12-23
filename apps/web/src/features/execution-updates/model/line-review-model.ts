@@ -3,6 +3,7 @@ import type { MessageKey } from '@ftth/i18n';
 import {
   CorrectReturnedLineRequestSchema,
   LineDimensionsSchema,
+  needsBoxMaterial,
   volumeOf,
   type CorrectReturnedLineRequest,
   type LineDecisionInput,
@@ -150,6 +151,8 @@ export const CONFLICT_MESSAGE: Record<LineReviewConflictReason, MessageKey> = {
   DRUM_MISMATCH: 'installedMaterials.conflict.DRUM_MISMATCH',
   CABLE_MISMATCH: 'installedMaterials.conflict.CABLE_MISMATCH',
   PATCH_CORDS_BELOW_MIN: 'installedMaterials.conflict.PATCH_CORDS_BELOW_MIN',
+  // ADR-084: a line that installs the box keeps its box material.
+  BOX_MATERIAL_REQUIRED: 'installedMaterials.conflict.BOX_MATERIAL_REQUIRED',
 };
 
 const CONFLICT_REASONS = new Set<string>(Object.keys(CONFLICT_MESSAGE));
@@ -242,6 +245,19 @@ export function formQuantity(line: UpdateListLine, form: CorrectionForm): string
 export const takesMaterials = (line: UpdateListLine): boolean =>
   line.materials.length > 0 || line.offeredMaterials.length > 0;
 
+/**
+ * ADR-084: the returned line installs a box (a BOX line on a box, given whole or its part
+ * «تركيب البوكس») and a box material may be added, so the correction keeps one.
+ */
+export const correctionNeedsBox = (
+  line: Pick<UpdateListLine, 'mainGroup' | 'performer' | 'offeredMaterials'>,
+  featureType: string | null,
+): boolean =>
+  needsBoxMaterial(
+    { featureType, main: line.mainGroup, scope: line.performer?.scope ?? null },
+    line.offeredMaterials,
+  );
+
 export type CorrectionResult =
   | { ok: true; request: CorrectReturnedLineRequest }
   | { ok: false; error: Message; material: MaterialFailure | null };
@@ -249,9 +265,10 @@ export type CorrectionResult =
 export function buildCorrection(
   line: UpdateListLine,
   form: CorrectionForm,
-  hasCabinet: boolean,
+  element: { hasCabinet: boolean; featureType: string | null },
   expectedDecisionCount: number,
 ): CorrectionResult {
+  const { hasCabinet } = element;
   const fail = (key: MessageKey): CorrectionResult => ({
     ok: false,
     error: { key },
@@ -286,7 +303,11 @@ export function buildCorrection(
   if (takesMaterials(line)) {
     // The same check as the server: refused here until corrected, with the numbers.
     const problem = lineProblemOf(
-      { main: line.mainGroup, quantity: parsed.data.quantity },
+      {
+        main: line.mainGroup,
+        quantity: parsed.data.quantity,
+        needsBox: correctionNeedsBox(line, element.featureType),
+      },
       form.materials,
       hasCabinet,
     );

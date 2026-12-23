@@ -12,6 +12,7 @@ export const NAMES = {
   abf: nameOf('abf'),
   bundle: nameOf('bundle'),
   box: nameOf('box'),
+  riser: nameOf('box_riser'),
   cord: nameOf('patch_cord'),
   splitter: nameOf('cabinet_splitter'),
 };
@@ -58,6 +59,7 @@ export function fakeStore(
     planning: false,
     siteId: 's',
     cabinetKey: 'K1',
+    scope: null,
     ...facts.context,
   };
   return {

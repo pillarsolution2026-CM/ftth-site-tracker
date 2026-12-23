@@ -53,6 +53,7 @@ import {
   stepWork,
   unsyncedTotals,
   workDateOf,
+  workLineNeedsBox,
   workQuantity,
   type CapturedPhoto,
   type UpdateDraft,
@@ -773,12 +774,72 @@ describe('materials under a works line (ADR-066)', () => {
     const incomplete = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '')]);
     expect(stepProblems(incomplete, 'work', requirements, ctx)).toEqual(['MATERIALS']);
     const short = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '9')]);
-    expect(lineMaterialsFailure(short, short.work[0] as WorkLine, blowing)?.problem).toBe(
+    expect(lineMaterialsFailure(short, short.work[0] as WorkLine, blowing, false)?.problem).toBe(
       'CABLE_MISMATCH',
     );
     expect(stepProblems(short, 'work', requirements, ctx)).toEqual(['MATERIALS']);
     const exact = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '١٠')]);
     expect(stepProblems(exact, 'work', requirements, ctx)).toEqual([]);
+  });
+
+  describe('a box is not saved without its box material (ADR-084)', () => {
+    // A BOX line split by part, as the owner's trial contractor sheets split 2-12-4-2.
+    const RISER = {
+      ...offered('طالعة بوكس', 'box', BOX_MAIN_GROUP),
+      state: { ...BOX.state, kind: 'box_riser' as const },
+    };
+    const boxList = { materials: [ABF, BOX, RISER] };
+    const part = (n: number, scope: string) => ({ ...contractorLine(n, '10'), scope });
+    const boxLine: CatalogItem = {
+      ...item(5, 'installation', '10'),
+      group: { main: BOX_MAIN_GROUP, sub: null },
+      contractors: [part(1, 'تركيب البوكس'), part(2, 'لحام البوكس')],
+    };
+    const whole: CatalogItem = { ...item(6, 'installation', '10'), group: boxLine.group };
+    const boxCtx = {
+      catalog: [boxLine, whole],
+      unsyncedByContractorLine: {},
+      materials: boxList.materials,
+    };
+    const on = (target: OfflineFeature, line: CatalogItem, performer: LinePerformer) =>
+      stepWork(chooseWorkType(startDraft(target), 'installation'), line.id, performer, 1);
+    const withBox = (draft: UpdateDraft, line: CatalogItem, performer: LinePerformer) =>
+      setLineMaterials(draft, line.id, performer, [
+        { ...draftOfOffered(BOX, '1'), bundleNo: '1', tubeColour: 'أزرق' },
+      ]);
+
+    it('blocks «تركيب البوكس» and a line given whole until the box is under it', () => {
+      for (const [line, performer] of [
+        [boxLine, via(1)],
+        [boxLine, { kind: 'self', scope: 'تركيب البوكس' }],
+        [whole, SELF],
+      ] as const) {
+        const draft = on(onCabinet, line, performer);
+        expect(stepProblems(draft, 'work', requirements, boxCtx)).toEqual(['MATERIALS']);
+        const offeredHere = offeredMaterialsFor(boxList, draft, line);
+        expect(workLineNeedsBox(draft, performer, line, offeredHere)).toBe(true);
+        expect(
+          lineMaterialsFailure(draft, draft.work[0] as WorkLine, line, true)?.message.key,
+        ).toBe('installedMaterials.conflict.BOX_MATERIAL_REQUIRED');
+        const riserOnly = setLineMaterials(draft, line.id, performer, [draftOfOffered(RISER, '1')]);
+        expect(stepProblems(riserOnly, 'work', requirements, boxCtx)).toEqual(['MATERIALS']);
+        expect(stepProblems(withBox(draft, line, performer), 'work', requirements, boxCtx)).toEqual(
+          [],
+        );
+      }
+    });
+
+    it('asks nothing of the other parts, of another element, or with no box in the list', () => {
+      const splice = on(onCabinet, boxLine, via(2));
+      expect(stepProblems(splice, 'work', requirements, boxCtx)).toEqual([]);
+      const cabinet: OfflineFeature = { ...onCabinet, id: id(2), type: 'cabinet' };
+      const onOther = on(cabinet, whole, SELF);
+      expect(
+        workLineNeedsBox(onOther, SELF, whole, offeredMaterialsFor(boxList, onOther, whole)),
+      ).toBe(false);
+      const noBox = { ...boxCtx, materials: [ABF, RISER] };
+      expect(stepProblems(on(onCabinet, whole, SELF), 'work', requirements, noBox)).toEqual([]);
+    });
   });
 
   it('sends the materials with their line, numbers converted, and nothing under a bare line', () => {

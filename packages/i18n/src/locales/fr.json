@@ -3489,6 +3489,7 @@
         "DRUM_MISMATCH": "L'écart du touret n'est pas la quantité du matériel — enregistrez à nouveau et corrigez-le",
         "CABLE_MISMATCH": "Le câble soufflé n'est pas la quantité de soufflage — enregistrez à nouveau et corrigez-le",
         "PATCH_CORDS_BELOW_MIN": "Jarretières sous le minimum de l'armoire — enregistrez à nouveau avec le bon nombre",
+        "BOX_MATERIAL_REQUIRED": "Boîtier installé sans le matériel du boîtier — enregistrez à nouveau et ajoutez le boîtier",
         "LINE_NOT_FOUND": "La ligne n'existe pas ou est hors de vos sites",
         "NOT_OWN_LINE": "Seul le superviseur qui a saisi la ligne peut la corriger",
         "LINE_NOT_RETURNED": "La ligne n'est plus renvoyée — décidée à nouveau ou déjà corrigée",
@@ -4748,7 +4749,8 @@
       "MATERIAL_DETAIL_INVALID": "Un détail du matériel est incorrect : {detail}.",
       "DRUM_MISMATCH": "L’écart du touret ({drumLength}) n’est pas la quantité ({quantity}). Corrigez la quantité ou les repères du touret.",
       "CABLE_MISMATCH": "Le câble soufflé du matériel ({materials}) n’est pas la quantité de soufflage de la ligne ({works}). Corrigez la quantité.",
-      "PATCH_CORDS_BELOW_MIN": "Sous le minimum de cordons de brassage : saisi {recorded}, requis {minimum}. Corrigez le nombre."
+      "PATCH_CORDS_BELOW_MIN": "Sous le minimum de cordons de brassage : saisi {recorded}, requis {minimum}. Corrigez le nombre.",
+      "BOX_MATERIAL_REQUIRED": "L’installation d’un boîtier n’est pas enregistrée sans le boîtier lui-même. Ajoutez le boîtier depuis la liste du matériel."
     },
     "detail": {
       "required": "{field} est obligatoire",

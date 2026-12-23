@@ -1,4 +1,9 @@
-import { BLOWING_MAIN_GROUP, MATERIAL_KIND_INFO, type CorrectedMaterials } from '@ftth/shared';
+import {
+  BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  MATERIAL_KIND_INFO,
+  type CorrectedMaterials,
+} from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import { fakeStore, lineMaterial, NAMES, NO_DETAILS } from '../testing/fake-line-materials.js';
@@ -35,6 +40,7 @@ const cordLine = (index: number) => ({
   main: SPLIT,
   quantity: '1',
   materials: [material(NAMES.cord, '2')],
+  boxInstall: false,
 });
 
 describe('recording', () => {
@@ -44,6 +50,7 @@ describe('recording', () => {
       main: BLOWING_MAIN_GROUP,
       quantity,
       materials: [material(NAMES.abf, cable)],
+      boxInstall: false,
     });
     const good = await prepareRecording(fakeStore(), counter(), target, [
       blow(0, '4', '4'),
@@ -94,7 +101,13 @@ describe('recording', () => {
     const run = async (name: string, context = {}) => {
       const store = fakeStore({ totals, context });
       const planned = await prepareRecording(store, counter(), target, [
-        { index: 3, main: SPLIT, quantity: '1', materials: [material(name, '2')] },
+        {
+          index: 3,
+          main: SPLIT,
+          quantity: '1',
+          materials: [material(name, '2')],
+          boxInstall: false,
+        },
       ]);
       if (!('prepared' in planned)) throw new Error('refused');
       const refusal = await storeRecording(store, planned.prepared, input);
@@ -170,12 +183,45 @@ describe('correction', () => {
     expect(store.saves).toEqual([]);
   });
 
-  it('reads nothing more for a line without materials', async () => {
+  it('reads only the line for a line without materials that installs no box', async () => {
     const store = fakeStore();
     for (const sent of [null, []]) {
       expect(await run(store, '8', sent)).toMatchObject({ refusal: null, events: [] });
     }
-    expect([store.calls, store.saves]).toEqual([[], []]);
+    expect([store.calls, store.saves]).toEqual([['lineContext', 'lineContext'], []]);
+  });
+
+  it('keeps the box material of a line that installs the box (ADR-084)', async () => {
+    // Part names of the owner's trial contractor sheets (line 2-12-4-2).
+    const installs = { main: BOX_MAIN_GROUP, featureType: 'box', scope: 'تركيب البوكس' };
+    const details = { ...NO_DETAILS, bundleNo: 1, tubeColour: 'أزرق' };
+    const boxed = lineMaterial('a', { name: NAMES.box, kind: 'box', quantity: '1', details });
+    const refusal = { refusal: { problem: 'BOX_MATERIAL_REQUIRED', details: {} } };
+    for (const sent of [null, []]) {
+      expect((await run(fakeStore({ context: installs }), '1', sent)).prepared).toEqual(refusal);
+    }
+    // Taken out by the correction.
+    const removed = fakeStore({ current: [boxed], context: installs });
+    expect((await run(removed, '1', [])).prepared).toEqual(refusal);
+    expect(removed.saves).toEqual([]);
+    // Kept, as recorded or sent again.
+    for (const sent of [null, [{ id: 'a', name: NAMES.box, quantity: '1', details }]]) {
+      const store = fakeStore({ current: [boxed], context: installs });
+      expect(await run(store, '1', sent)).toMatchObject({ refusal: null, events: [] });
+    }
+    // Added by the correction.
+    expect(
+      await run(fakeStore({ context: installs }), '1', [
+        { id: null, name: NAMES.box, quantity: '1', details },
+      ]),
+    ).toMatchObject({ refusal: null, events: [{ type: expect.any(String) }] });
+    // Another part of the line, or another element: nothing asked.
+    for (const context of [
+      { ...installs, scope: 'لحام البوكس' },
+      { ...installs, featureType: 'cabinet' },
+    ]) {
+      expect(await run(fakeStore({ context }), '1', [])).toMatchObject({ refusal: null });
+    }
   });
 
   it('writes one save and one event for what changed', async () => {

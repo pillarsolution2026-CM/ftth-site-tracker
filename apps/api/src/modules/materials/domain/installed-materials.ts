@@ -5,6 +5,7 @@ import {
   materialNameKey,
   missingPatchCords,
   offeredForLine,
+  offersBox,
   sameQuantity,
   type CorrectedMaterials,
   type LineMaterialRefusal,
@@ -57,6 +58,11 @@ export interface CheckedLine {
   planning: boolean;
   hasCabinet: boolean;
   quantity: string;
+  /**
+   * ADR-084: the works line installs a box (`installsBox`: a BOX line on a box, given whole or its
+   * part «تركيب البوكس»); it then needs a box material when one is offered under it.
+   */
+  boxInstall: boolean;
 }
 
 /** What is offered under a line; nothing on a «التخطيط» update. */
@@ -69,14 +75,23 @@ export function offeredUnder<T extends { state: MaterialState }>(
 
 type OfferedByKey = ReadonlyMap<string, FrozenMaterial>;
 
-function offeredByKey(list: readonly MaterialRow[], line: CheckedLine): OfferedByKey {
+function offeredByKey(rows: readonly MaterialRow[]): OfferedByKey {
   const result = new Map<string, FrozenMaterial>();
-  for (const { key, name, unit, state } of offeredUnder(list, line)) {
+  for (const { key, name, unit, state } of rows) {
     if (state.kind === null || state.main === null) continue;
     const { kind, specs, main } = state;
     result.set(key, { name, nameKey: key, unit, kind, specs, main });
   }
   return result;
+}
+
+/** What is offered under the line, by name key, and the line as the shared check takes it. */
+function offeredFor(list: readonly MaterialRow[], line: CheckedLine) {
+  const rows = offeredUnder(list, line);
+  return {
+    offered: offeredByKey(rows),
+    checked: { ...line, needsBox: line.boxInstall && offersBox(rows) },
+  };
 }
 
 const freeze = (offered: OfferedByKey, material: RecordedMaterial): NewMaterial[] => {
@@ -90,9 +105,9 @@ export function planRecording(
   sent: readonly RecordedMaterial[],
   list: readonly MaterialRow[],
 ): { added: NewMaterial[] } | { refusal: LineMaterialRefusal } {
-  const offered = offeredByKey(list, line);
+  const { offered, checked } = offeredFor(list, line);
   const refusal = lineMaterialsProblem(
-    line,
+    checked,
     sent,
     (material) => offered.get(materialNameKey(material.name))?.kind ?? null,
   );
@@ -152,8 +167,8 @@ export function planCorrection(
   for (const { id } of sent) {
     if (id !== null && !recorded.has(id)) return { unknownId: id };
   }
-  const offered = offeredByKey(list, line);
-  const refusal = lineMaterialsProblem(line, sent, ({ id, name }) =>
+  const { offered, checked } = offeredFor(list, line);
+  const refusal = lineMaterialsProblem(checked, sent, ({ id, name }) =>
     id === null
       ? (offered.get(materialNameKey(name))?.kind ?? null)
       : (recorded.get(id)?.kind ?? null),
@@ -171,6 +186,21 @@ export function planCorrection(
   const kept = new Set(sent.map(({ id }) => id));
   plan.removed = current.filter((material) => !kept.has(material.id));
   return { plan };
+}
+
+/**
+ * ADR-084: a correction that keeps the recorded materials (`sent: null`) of a line that installs a
+ * box, with no box material among them, while one is offered: refused as on recording.
+ */
+export function keptWithoutBox(
+  line: CheckedLine,
+  current: readonly Pick<LineMaterial, 'kind'>[],
+  list: readonly MaterialRow[],
+): LineMaterialRefusal | null {
+  if (!line.boxInstall || !offersBox(offeredUnder(list, line))) return null;
+  return current.some((material) => material.kind === 'box')
+    ? null
+    : { problem: 'BOX_MATERIAL_REQUIRED', details: {} };
 }
 
 /** Why the materials in force do not fit the quantity of their line (DRUM / CABLE), or null. */

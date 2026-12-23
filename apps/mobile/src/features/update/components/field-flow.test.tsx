@@ -666,7 +666,20 @@ describe('supervisor field flow', () => {
       for (let i = 0; i < 3; i++) await press(`work-C-01-${CONTRACTOR_A}-+1`);
       await press(`work-C-01-${CONTRACTOR_B}-+10`);
       await press('work-C-01-self:حفر-+1');
-      expect(disabled('wizard-next')).toBe(false);
+      // ADR-084: شركة النور has the box line whole, so it installs the box: not without its box.
+      const B = `work-C-01-${CONTRACTOR_B}`;
+      expect(screen.getByTestId(`${B}-materials-problem`)).toHaveTextContent(
+        `⚠ ${t('installedMaterials.conflict.BOX_MATERIAL_REQUIRED')}`,
+      );
+      expect(screen.queryByTestId('work-C-01-self:حفر-materials-problem')).toBeNull();
+      expect(disabled('wizard-next')).toBe(true);
+      await press(`${B}-add-material`);
+      await press(`${B}-offer-0`);
+      await fireEvent.changeText(screen.getByTestId(`${B}-material-0-quantity`), '10');
+      await fireEvent.changeText(screen.getByTestId(`${B}-material-0-bundleNo`), '1');
+      await fireEvent.changeText(screen.getByTestId(`${B}-material-0-tubeColour`), 'أحمر');
+      await waitFor(() => expect(disabled('wizard-next')).toBe(false));
+      expect(screen.queryByTestId(`${B}-materials-problem`)).toBeNull();
       await finish();
       await waitFor(() => expect(screen.getAllByText(/لم يُرسل/).length).toBeGreaterThan(0));
       api.online = true;
@@ -688,6 +701,7 @@ describe('supervisor field flow', () => {
               quantity: '10',
               role: 'work',
               performer: { kind: 'contractor', contractorLineId: CONTRACTOR_B },
+              materials: [{ name: 'بوكس 8', quantity: '10' }],
             },
             {
               workOrderItemId: ITEM,
@@ -911,7 +925,8 @@ describe('supervisor field flow', () => {
               workOrderItemId: ITEM,
               quantity: '2',
               role: 'work',
-              performer: { kind: 'self' },
+              // The part it was recorded on (ADR-083); «حفر» does not install the box (ADR-084).
+              performer: { kind: 'self', scope: 'حفر' },
               dimensions: null,
               review: {
                 lineNo: 1,

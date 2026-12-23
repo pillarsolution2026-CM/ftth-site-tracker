@@ -25,6 +25,11 @@ export interface LineContext extends ElementPlace {
   featureType: string | null;
   /** A «التخطيط» update: nothing is offered. */
   planning: boolean;
+  /**
+   * ADR-084: the part of the line its performer did — the contractor line's scope or the own
+   * crew's part (ADR-083); null = the line given whole.
+   */
+  scope: string | null;
 }
 
 /**

@@ -1296,3 +1296,26 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - Phone (Android and iPhone `/field/`): one stepper per part with «نطاق العمل: part»; the review shows the part of each line.
 - An Android app older than this update offers «الشركة نفسها» without a part. On a split line its op is refused with `OWN_CREW_PART_REQUIRED` until the teammate's EAS update reaches the phone.
 - Next ADR: 084. Next migration: 0046.
+
+## ADR-084: a box is not saved as installed without its box material — Accepted (owner «امنع الحفظ», «تركيب البوكس بس», «من اسمه», then «نفّذ», 2026-12-24); extends ADR-066 / ADR-069
+**Context:** Claude's user test of the trial work order «تجربه أ» (2026-12-23) recorded a box installation with no box material, and nothing was said on the web, Android or iPhone. Under ADR-066 a works line's materials are optional: only what is typed is checked.
+
+**Decision:**
+- **Rule.** On a box element, a line of the BOX main group that installs the box needs at least one material of kind `box` under it. «طالعة بوكس» (`box_riser`) alone is not enough. Without it the line is not saved (owner «امنع الحفظ»: blocked, not a warning).
+- **Which line installs the box** (owner «تركيب البوكس بس», «من اسمه»):
+  - A BOX line given whole (the contractor line or the own crew has no part).
+  - The part named «تركيب البوكس», read by its name with `scopeKeyOf` (spaces, diacritics and letter forms ignored), from the contractor line or the own crew's part (ADR-083).
+  - Other parts («تركيب الخوصة», «لحام البوكس», …) save freely.
+- **Guard (technical, not a business rule).** The box is asked only when the contract's materials list offers a box material under the line (`offeredForLine`). A supervisor is never blocked when the list has no box to pick.
+- **Where.**
+  - Recording: web line picker, phone work step (Android and iPhone `/field/`); the message is at the line's materials.
+  - Correction of a returned line (web and phone): the box cannot be removed, and a line returned without one must get it.
+  - Server: `record` and `correct` refuse with `BOX_MATERIAL_REQUIRED` (same shared check, `lineMaterialsProblem` with `needsBox`).
+- Approval does not check it again.
+
+**Consequences:**
+- Shared: `box-install.ts` (`installsBox`, `offersBox`, `needsBoxMaterial`, `performerScopeOf`, `BOX_INSTALL_SCOPE`); `BOX_MATERIAL_REQUIRED` in `LINE_MATERIAL_PROBLEMS`, so it is also an op rejection code and a line-review conflict reason; `MaterialsLine.needsBox`.
+- API: the line context reads the contractor line's scope or the own crew's part; the push reads the scope of each locked contractor line; a correction with no materials sent still checks the box kept.
+- No migration. Existing records are not checked again.
+- An Android app older than this update does not block at the line; the server refuses the op and «في الانتظار» shows `field.pending.rejections.BOX_MATERIAL_REQUIRED` until the teammate's EAS update reaches the phone.
+- Next ADR: 085. Next migration: 0046.

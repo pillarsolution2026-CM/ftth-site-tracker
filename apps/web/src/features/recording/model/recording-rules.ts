@@ -1,12 +1,16 @@
 import { createProjectCrs } from '@ftth/geo';
 import {
   EXECUTION_LIMITS,
+  needsBoxMaterial,
+  offeredForLine,
+  performerScopeOf,
   RecordUpdateOpSchema,
   workDayOf,
   type CatalogContractor,
   type CatalogItem,
   type ClientWarning,
   type GpsFix,
+  type OfferedMaterial,
   type OfflineBundle,
   type RecordUpdateOp,
 } from '@ftth/shared';
@@ -175,15 +179,39 @@ export type LineMaterialsState =
 export const isPlanningUpdate = (draft: Pick<RecordingDraft, 'target' | 'workType'>): boolean =>
   draft.target?.kind !== 'feature' || draft.workType === 'planning';
 
+/**
+ * ADR-084: the row installs a box (a BOX line on a box, given whole or its part «تركيب البوكس»)
+ * and a box material is offered under it, so it is not saved without one. `featureType` is null
+ * on a «التخطيط» update.
+ */
+export function rowNeedsBox(
+  line: Pick<DraftLine, 'performer'>,
+  item: CatalogItem | undefined,
+  featureType: string | null,
+  materials: readonly OfferedMaterial[],
+): boolean {
+  if (!item || featureType === null) return false;
+  const main = mainGroupOf(item);
+  return needsBoxMaterial(
+    { featureType, main, scope: performerScopeOf(line.performer, item.contractors) },
+    offeredForLine(materials, main, featureType),
+  );
+}
+
 export function materialsStateOf(
   line: DraftLine,
   item: CatalogItem | undefined,
   quantity: string | null,
   hasCabinet: boolean,
+  needsBox = false,
 ): LineMaterialsState {
-  if (line.materials.length === 0) return { kind: 'ok' };
+  if (line.materials.length === 0 && !needsBox) return { kind: 'ok' };
   if (hasDraftProblems(line.materials, hasCabinet)) return { kind: 'fields' };
-  const failure = lineProblemOf({ main: mainGroupOf(item), quantity }, line.materials, hasCabinet);
+  const failure = lineProblemOf(
+    { main: mainGroupOf(item), quantity, needsBox },
+    line.materials,
+    hasCabinet,
+  );
   return failure ? { kind: 'refused', failure } : { kind: 'ok' };
 }
 
@@ -214,7 +242,7 @@ export interface Problem {
 }
 
 export interface ProblemContext {
-  bundle: Pick<OfflineBundle, 'catalog'>;
+  bundle: Pick<OfflineBundle, 'catalog' | 'materials'>;
   feature: MapFeature | null;
   today: string;
   unsyncedByContractorLine: Readonly<Record<string, string>>;
@@ -228,16 +256,18 @@ export function recordingProblems(draft: RecordingDraft, ctx: ProblemContext): P
   if (draft.workType === null) problems.push({ code: 'NO_ACTIVITY' });
   if (draft.lines.length === 0) problems.push({ code: 'NO_LINES' });
   const hasCabinet = ctx.feature?.hasCabinet ?? false;
+  const featureType = isPlanningUpdate(draft) ? null : (ctx.feature?.type ?? null);
   for (const line of draft.lines) {
     const item = ctx.bundle.catalog.find((candidate) => candidate.id === line.itemId);
     const { quantity } = resolveLine(line, item);
+    const needsBox = rowNeedsBox(line, item, featureType, ctx.bundle.materials ?? []);
     if (quantity === null) {
       problems.push({
         code: item?.needsDimensions ? 'DIMENSIONS_INVALID' : 'QUANTITY_INVALID',
         lineKey: line.key,
       });
     }
-    if (materialsStateOf(line, item, quantity, hasCabinet).kind !== 'ok') {
+    if (materialsStateOf(line, item, quantity, hasCabinet, needsBox).kind !== 'ok') {
       problems.push({ code: 'MATERIALS', lineKey: line.key });
     }
   }

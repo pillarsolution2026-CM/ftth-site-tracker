@@ -1,5 +1,7 @@
 import {
   BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  draftOfOffered,
   type CatalogItem,
   type ExecutionUpdate,
   type UpdateLineReview,
@@ -8,6 +10,7 @@ import type { OutboxEntry } from '@ftth/sync';
 import {
   buildCorrectionOp,
   canCorrect,
+  correctionNeedsBox,
   correctionOf,
   correctionProblems,
   offeredForCorrection,
@@ -131,7 +134,7 @@ describe('the correction draft (ADR-071)', () => {
     if (!reviewed) throw new Error('no line');
     return startCorrection(u, reviewed);
   };
-  const ctx = { item: blowing, hasCabinet: false };
+  const ctx = { item: blowing, hasCabinet: false, needsBox: false };
 
   it('starts from the quantity in force and the materials in force, ids kept', () => {
     const draft = start({ review: review({ materials: [ABF_MATERIAL] }) });
@@ -169,6 +172,7 @@ describe('the correction draft (ADR-071)', () => {
         {
           item: undefined,
           hasCabinet: false,
+          needsBox: false,
         },
       ),
     ).toEqual(['DIMENSIONS_INVALID']);
@@ -229,5 +233,70 @@ describe('the correction draft (ADR-071)', () => {
     expect(
       offeredForCorrection(bundle, blowing, { featureType: null, workType: 'planning' }),
     ).toEqual([]);
+  });
+});
+
+describe('the correction of a box installation keeps its box (ADR-084)', () => {
+  // A BOX line split by part, as the owner's trial contractor sheets split 2-12-4-2.
+  const part = (n: number, scope: string) => ({
+    contractorLineId: id(300 + n),
+    contractorId: id(400 + n),
+    contractorName: `contractor ${n}`,
+    scope,
+    quantity: '10',
+    recordedQuantity: '0',
+    registeredOn: null,
+  });
+  const boxLine = {
+    group: { main: BOX_MAIN_GROUP, sub: null },
+    contractors: [part(1, 'تركيب البوكس'), part(2, 'لحام البوكس')],
+  } as Pick<CatalogItem, 'group' | 'contractors'>;
+  const BOX = {
+    name: 'بوكس 8',
+    unit: 'عدد',
+    state: {
+      kind: 'box' as const,
+      specs: {},
+      main: BOX_MAIN_GROUP,
+      place: null,
+      source: 'rule' as const,
+    },
+  };
+  const install = line({
+    quantity: '1',
+    performer: { kind: 'contractor', contractorLineId: id(301) },
+    review: review({ quantity: '1' }),
+  });
+  const splice = {
+    ...install,
+    performer: { kind: 'contractor' as const, contractorLineId: id(302) },
+  };
+  const draftOf = (l: typeof install) => {
+    const u = update([l]);
+    const [reviewed] = reviewedLines(u);
+    if (!reviewed) throw new Error('no line');
+    return { u, draft: startCorrection(u, reviewed) };
+  };
+
+  it('is blocked until the box is under the line, on the part «تركيب البوكس» only', () => {
+    const { u, draft } = draftOf(install);
+    const needsBox = correctionNeedsBox(u, install, boxLine, [BOX]);
+    expect(needsBox).toBe(true);
+    const ctx = { item: boxLine, hasCabinet: true, needsBox };
+    expect(correctionProblems(draft, ctx)).toEqual(['MATERIALS']);
+    const boxed = {
+      ...draft,
+      materials: [{ ...draftOfOffered(BOX, '1'), bundleNo: '1', tubeColour: 'أزرق' }],
+    };
+    expect(correctionProblems(boxed, ctx)).toEqual([]);
+    expect(correctionNeedsBox(u, splice, boxLine, [BOX])).toBe(false);
+  });
+
+  it('asks nothing with no box in the list or on another element', () => {
+    const { u } = draftOf(install);
+    expect(correctionNeedsBox(u, install, boxLine, [])).toBe(false);
+    expect(correctionNeedsBox({ ...u, featureType: 'cabinet' }, install, boxLine, [BOX])).toBe(
+      false,
+    );
   });
 });

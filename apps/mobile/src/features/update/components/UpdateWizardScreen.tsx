@@ -53,6 +53,7 @@ import {
   itemsForActivity,
   lineMaterialsBlocked,
   mainGroupOf,
+  workLineNeedsBox,
   materialCount,
   materialsOfLine,
   missingPhotos,
@@ -164,6 +165,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     catalog: bundle.catalog,
     unsyncedByContractorLine: unsynced.byContractorLine,
     today,
+    materials: bundle.materials,
   };
   const problems = stepProblems(draft, draft.step, requirements, contractorContext);
   const overruns = contractorOverruns(draft, bundle.catalog, unsynced.byContractorLine);
@@ -173,13 +175,16 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
   const blockedItemIds = new Set([
     ...overruns.map((overrun) => overrun.itemId),
     ...draft.work
-      .filter((line) =>
-        lineMaterialsBlocked(
+      .filter((line) => {
+        const item = bundle.catalog.find((candidate) => candidate.id === line.itemId);
+        const offered = item ? offeredMaterialsFor(bundle, draft, item) : [];
+        return lineMaterialsBlocked(
           draft,
           line,
-          bundle.catalog.find((item) => item.id === line.itemId),
-        ),
-      )
+          item,
+          workLineNeedsBox(draft, line.performer, item, offered),
+        );
+      })
       .map((line) => line.itemId),
   ]);
   const revisionId = bundle.revision.id;
@@ -702,6 +707,7 @@ function WorkItemCard({
                 line={{
                   main: mainGroupOf(item),
                   quantity: workQuantity(draft, item.id, performer),
+                  needsBox: workLineNeedsBox(draft, performer, item, offered),
                 }}
               />
             )}

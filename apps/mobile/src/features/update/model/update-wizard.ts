@@ -8,8 +8,10 @@ import {
   hasDraftProblems,
   lineProblemOf,
   normalizeDecimalInput,
+  needsBoxMaterial,
   offeredForLine,
   performerKeyOf,
+  performerScopeOf,
   volumeOf,
   workDayOf,
   type DrawingKind,
@@ -301,6 +303,29 @@ export function offeredMaterialsFor(
   return offeredForLine(bundle.materials ?? [], mainGroupOf(item), feature.type);
 }
 
+/**
+ * ADR-084: the works line installs a box (a BOX line on a box, given whole or its part «تركيب
+ * البوكس», read from the contractor line or the own crew's part) and a box material is offered
+ * under it (`offered`, from `offeredMaterialsFor`), so it is not saved without one.
+ */
+export function workLineNeedsBox(
+  draft: Pick<UpdateDraft, 'target' | 'workType'>,
+  performer: LinePerformer,
+  item: Pick<CatalogItem, 'group' | 'contractors'> | undefined,
+  offered: readonly OfferedMaterial[],
+): boolean {
+  const feature = featureOf(draft);
+  if (!item || feature === null || draft.workType === 'planning') return false;
+  return needsBoxMaterial(
+    {
+      featureType: feature.type,
+      main: mainGroupOf(item),
+      scope: performerScopeOf(performer, item.contractors),
+    },
+    offered,
+  );
+}
+
 export const materialsOfLine = (
   draft: Pick<UpdateDraft, 'lineMaterials'>,
   itemId: string,
@@ -337,17 +362,19 @@ export const materialCount = (draft: Pick<UpdateDraft, 'work' | 'lineMaterials'>
 
 /**
  * The shared check the server runs on the materials of one works line (drum, the blown cable
- * against the blowing quantity, a detail); null when there is nothing to say yet.
+ * against the blowing quantity, a detail, ADR-084 the box of a box installation: `needsBox`, from
+ * `workLineNeedsBox`); null when there is nothing to say yet.
  */
 export function lineMaterialsFailure(
   draft: Pick<UpdateDraft, 'target' | 'lineMaterials'>,
   line: WorkLine,
   item: Pick<CatalogItem, 'group'> | undefined,
+  needsBox: boolean,
 ): MaterialFailure | null {
   const materials = materialsOfLine(draft, line.itemId, line.performer);
-  if (materials.length === 0) return null;
+  if (materials.length === 0 && !needsBox) return null;
   return lineProblemOf(
-    { main: mainGroupOf(item), quantity: line.quantity },
+    { main: mainGroupOf(item), quantity: line.quantity, needsBox },
     materials,
     hasCabinetOf(draft),
   );
@@ -358,12 +385,13 @@ export function lineMaterialsBlocked(
   draft: Pick<UpdateDraft, 'target' | 'lineMaterials'>,
   line: WorkLine,
   item: Pick<CatalogItem, 'group'> | undefined,
+  needsBox: boolean,
 ): boolean {
   const materials = materialsOfLine(draft, line.itemId, line.performer);
-  if (materials.length === 0) return false;
+  if (materials.length === 0 && !needsBox) return false;
   return (
     hasDraftProblems(materials, hasCabinetOf(draft)) ||
-    lineMaterialsFailure(draft, line, item) !== null
+    lineMaterialsFailure(draft, line, item, needsBox) !== null
   );
 }
 
@@ -603,6 +631,8 @@ export interface ContractorContext {
   unsyncedByContractorLine: Readonly<Record<string, string>>;
   /** ADR-057: the Cairo day of now, to check the work date. */
   today?: string;
+  /** ADR-084: the contract's materials list (`OfflineBundle.materials`), for a box installation. */
+  materials?: OfflineBundle['materials'];
 }
 
 /** What blocks leaving `step` (save stays locked until mandatory photos are complete, plan). */
@@ -632,14 +662,18 @@ export function stepProblems(
         problems.push('CONTRACTOR_QUANTITY_EXCEEDED');
       }
       const catalog = contractors?.catalog ?? [];
+      const list = { materials: contractors?.materials };
       if (
-        draft.work.some((line) =>
-          lineMaterialsBlocked(
+        draft.work.some((line) => {
+          const item = catalog.find((candidate) => candidate.id === line.itemId);
+          const offered = item ? offeredMaterialsFor(list, draft, item) : [];
+          return lineMaterialsBlocked(
             draft,
             line,
-            catalog.find((item) => item.id === line.itemId),
-          ),
-        )
+            item,
+            workLineNeedsBox(draft, line.performer, item, offered),
+          );
+        })
       ) {
         problems.push('MATERIALS');
       }

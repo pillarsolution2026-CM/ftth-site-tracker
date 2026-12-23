@@ -251,10 +251,11 @@ export class DrizzleExecutionTx implements ExecutionTx {
       work_order_item_id: string;
       quantity: string;
       registered_on: string;
+      scope: string | null;
     }>(
       this.db,
       sql`SELECT cl.id, cl.work_order_item_id, cl.quantity::text AS quantity,
-                 to_char(r.registered_on, 'YYYY-MM-DD') AS registered_on
+                 to_char(r.registered_on, 'YYYY-MM-DD') AS registered_on, cl.scope
           FROM contractor_lines cl
           JOIN contractor_registrations r ON r.id = cl.registration_id
           WHERE cl.project_id = ${projectId} AND cl.id = ANY(${uuidArray(ids)})
@@ -276,6 +277,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
       quantity: row.quantity,
       recordedQuantity: recordedOf.get(row.id) ?? '0',
       registeredOn: row.registered_on,
+      scope: row.scope,
     }));
   }
 
