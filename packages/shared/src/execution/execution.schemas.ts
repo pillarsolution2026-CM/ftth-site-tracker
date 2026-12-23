@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js';
 import { DateInputSchema, freeText } from '../common/safe-input.js';
+import { SCOPE_MAX_LENGTH, scopeKeyOf } from '../contractors/contractor.schemas.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
@@ -35,18 +36,47 @@ export type UpdateLineRole = z.infer<typeof UpdateLineRoleSchema>;
  * work order (`contractor_lines.id`: one contractor on one work-order line and one scope), or the
  * company's own crew («الشركة نفسها», always offered). Material lines carry no performer: they are
  * recorded on the update's work as a whole (owner 2026-11-21).
+ *
+ * ADR-083 (owner «المشرف يختار الجزء», 2026-12-23): on a work-order line its contractors split by
+ * scope (تركيب / لحام …), the own crew names the part it did: one of the scopes of that line, as
+ * written there. Absent on a line that is not split (and from a phone built before ADR-083).
  */
 export const LINE_PERFORMER_KINDS = ['contractor', 'self'] as const;
 export const LinePerformerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('contractor'), contractorLineId: z.uuid() }),
-  z.object({ kind: z.literal('self') }),
+  z.object({
+    kind: z.literal('self'),
+    scope: z.string().trim().min(1).max(SCOPE_MAX_LENGTH).optional(),
+  }),
 ]);
 export type LinePerformer = z.infer<typeof LinePerformerSchema>;
 
-/** Key of a performer inside one update: the contractor line id, or `self`. */
+/**
+ * Key of a performer inside one update: the contractor line id, `self`, or `self:<scope key>` for
+ * the own crew on one part of a split line (ADR-083), so it may record each part once.
+ */
 export function performerKeyOf(performer: LinePerformer | null): string {
   if (performer === null) return '-';
-  return performer.kind === 'contractor' ? performer.contractorLineId : 'self';
+  if (performer.kind === 'contractor') return performer.contractorLineId;
+  const part = scopeKeyOf(performer.scope);
+  return part === null ? 'self' : `self:${part}`;
+}
+
+/**
+ * ADR-083: how «الشركة نفسها» is offered on a work-order line, from the line's contractor lines:
+ * once per scope when its contractors split it by scope (first writing of each scope, in the
+ * contractors' order), else once for the whole line.
+ */
+export function ownCrewPerformers(
+  contractors: readonly { scope: string | null }[],
+): LinePerformer[] {
+  const parts = new Map<string, string>();
+  for (const { scope } of contractors) {
+    const key = scopeKeyOf(scope);
+    if (key !== null && scope !== null && !parts.has(key)) parts.set(key, scope.trim());
+  }
+  if (parts.size === 0) return [{ kind: 'self' }];
+  return [...parts.values()].map((scope) => ({ kind: 'self', scope }));
 }
 
 export const UpdateLineInputSchema = z.object({

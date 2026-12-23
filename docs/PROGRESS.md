@@ -992,3 +992,18 @@ Added because staging had no way to create a project, a user or an assignment. I
   - API: `route-ends.int-spec.ts` on PostGIS (end on the outline, 1.5 m off, no area, inside two areas, column check).
 - **Not covered:** the joints of the trial drawing are 1.3 m symbols with their routes 3.5–4.8 m away; they stay bare nodes.
 - **Not checked yet:** staging. The General «أ-1 رئيسي» must be processed again and rebuilt after merge. No phone or web screen changes: web, Android and iPhone read the same server sheets.
+
+### User test of «تجربه أ», item 2: a box split تركيب + لحام counts once for the client (owner «لما الاتنين يخلصوا», «المشرف يختار الجزء», 2026-12-23) — ADR-083
+- **Found in Claude's user test:** the client takeoff of the trial work order showed 5 boxes for 3. The box line was split between two contractors (تركيب and لحام), and every line of every part was added.
+- **Done:**
+  - Client count per element is the least of its parts. It is used by the takeoff and its sheets, by «المسجّل» in the bundle, and by the open quantity of the client certificate (`apps/api/src/db/split-lines.ts`, `drizzle-certificate.repository.ts`).
+  - A contractor's own takeoff and contractor certificates are unchanged.
+  - The overrun flag when recording and the above-work-order warning when approving compare each part on its own.
+  - The own crew on a split line names its part. The server checks it (`OWN_CREW_PART_REQUIRED`, `OWN_CREW_PART_NOT_FOUND`), stores it (migration `0045`) and returns it in the changes feed and the updates list.
+  - Web: «الشركة نفسها (part)» per part in the line picker; the part in the updates list. Phone (Android, iPhone): one stepper per part; the part on the review.
+- **Tests:**
+  - Shared: `ownCrewPerformers`, `performerKeyOf`, the schema.
+  - API unit: `ownCrewParts`, `itemsAboveWorkOrder` per part.
+  - API int: `split-line-client-count.int-spec.ts` on PostGIS. It covers the refusals, the per-element count with a contractor filter, the own-crew part stored and read back, no false overrun and approval warning, one count per element on the certificate, and the per-part overrun.
+  - Web: line picker per part. Phone: field flow with the part.
+- **Not checked yet:** staging. On «تجربه أ», line 2-12-4-2 should show 2 boxes instead of 5: the third box waits for its «لحام». Android waits for the teammate's EAS update.

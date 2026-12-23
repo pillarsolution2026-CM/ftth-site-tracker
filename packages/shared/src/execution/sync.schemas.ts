@@ -138,6 +138,11 @@ export const OP_REJECTION_CODES = [
   'WORK_DATE_IN_FUTURE',
   /** A contractor picked on a work line was registered on the work order after the work date. */
   'CONTRACTOR_NOT_REGISTERED_ON_DATE',
+  // ---- Own crew on a split line (ADR-083) ----
+  /** «الشركة نفسها» on a work-order line its contractors split by scope, without the part it did. */
+  'OWN_CREW_PART_REQUIRED',
+  /** The own crew's part is not a scope of that work-order line (or the line is not split). */
+  'OWN_CREW_PART_NOT_FOUND',
   // ---- Secondary drawings (ADR-058) ----
   /**
    * The cabinet is shared by the General and a Secondary of the site (same name) and its work is

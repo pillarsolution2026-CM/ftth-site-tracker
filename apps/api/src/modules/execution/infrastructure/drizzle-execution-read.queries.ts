@@ -24,6 +24,7 @@ import {
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { clientCounts, countedLines } from '../../../db/split-lines.js';
 import type {
   DrawingBackgroundSource,
   ExecutionReadQueries,
@@ -242,14 +243,14 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
       contract_item_id: string | null;
     }>(
       this.db,
+      // ADR-083: «المسجّل» of a line split by scope counts per element the least of its parts.
       sql`SELECT i.id, i.work_order_id, o.number, i.line_no, i.code, i.description, i.unit,
                  i.quantity::text AS quantity, i.work_type, i.contract_item_id,
-                 COALESCE((
-                   SELECT sum(l.quantity) FROM execution_line_state l
-                   WHERE l.project_id = i.project_id AND l.work_order_item_id = i.id
-                     AND l.status <> 'rejected'), 0)::text AS recorded
+                 COALESCE(c.executed, 0)::text AS recorded
           FROM work_order_items i
           JOIN work_orders o ON o.project_id = i.project_id AND o.id = i.work_order_id
+          LEFT JOIN (${clientCounts(projectId, countedLines(sql`s.project_id = ${projectId}`))}) c
+            ON c.work_order_item_id = i.id
           WHERE i.project_id = ${projectId} AND ${inScope}
           ORDER BY o.number, i.line_no`,
     );
@@ -388,10 +389,13 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                      'workOrderItemId', l.work_order_item_id,
                      'quantity', l.quantity::text,
                      'role', l.role,
-                     'performer', CASE l.performer
-                       WHEN 'contractor' THEN json_build_object(
+                     'performer', CASE
+                       WHEN l.performer = 'contractor' THEN json_build_object(
                          'kind', 'contractor', 'contractorLineId', l.contractor_line_id)
-                       WHEN 'self' THEN json_build_object('kind', 'self')
+                       -- ADR-083: the own crew's part of a split line, absent elsewhere.
+                       WHEN l.performer = 'self' AND l.own_scope IS NOT NULL
+                         THEN json_build_object('kind', 'self', 'scope', l.own_scope)
+                       WHEN l.performer = 'self' THEN json_build_object('kind', 'self')
                      END,
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,

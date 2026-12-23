@@ -208,29 +208,72 @@ export class DrizzleCertificateTx implements CertificateTx {
     excludeCertificateId: string | null,
   ): Promise<CandidateLine[]> {
     if (siteIds.length === 0) return [];
+    // ADR-083: on a line split by scope an element is open only as far as every part is done on
+    // it (the least of its parts' approved quantity), less what the certificates took of it
+    // through any of its lines; that open quantity goes to its lines in allocation order.
     const rows = await rowsOf<LineRow>(
       this.db,
-      sql`SELECT ls.update_id, ls.line_no, ls.work_order_item_id, u.work_type, d.site_id,
-                 d.id AS drawing_id, d.drawing_kind, u.drawing_id AS planning_drawing_id,
-                 u.feature_id, df.feature_type, df.code AS feature_code,
-                 ${ELEMENT_CABINET} AS cabinet_key,
-                 (ls.quantity - COALESCE(t.taken, 0))::text AS open
-          FROM execution_line_state ls
-          JOIN execution_updates u ON u.project_id = ls.project_id AND u.id = ls.update_id
-          JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
-          JOIN site_drawings d
-            ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-          LEFT JOIN design_features df
-            ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
-          LEFT JOIN LATERAL (
-            SELECT sum(s.quantity) AS taken FROM client_certificate_sources_in_force s
-            WHERE s.update_id = ls.update_id AND s.line_no = ls.line_no
-              AND (${excludeCertificateId}::uuid IS NULL
-                   OR s.certificate_id <> ${excludeCertificateId}::uuid)) t ON true
-          WHERE ls.project_id = ${projectId} AND ls.role = 'work' AND ls.status = 'approved'
-            AND d.site_id = ANY(${uuidArray(siteIds)})
-            AND ls.quantity - COALESCE(t.taken, 0) > 0
-          ORDER BY u.work_date, u.received_at, u.id, ls.line_no`,
+      sql`WITH base AS (
+            SELECT ls.update_id, ls.line_no, ls.work_order_item_id, u.work_type, d.site_id,
+                   d.id AS drawing_id, d.drawing_kind, u.drawing_id AS planning_drawing_id,
+                   u.feature_id, df.feature_type, df.code AS feature_code,
+                   ${ELEMENT_CABINET} AS cabinet_key,
+                   ls.quantity, COALESCE(t.taken, 0) AS taken,
+                   COALESCE(u.feature_id::text, 'd:' || u.drawing_id::text) AS element,
+                   COALESCE(cl.scope_key, ls.own_scope_key) AS part,
+                   u.work_date, u.received_at
+            FROM execution_line_state ls
+            JOIN execution_updates u ON u.project_id = ls.project_id AND u.id = ls.update_id
+            JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
+            JOIN site_drawings d
+              ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
+            LEFT JOIN design_features df
+              ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+            LEFT JOIN contractor_lines cl
+              ON cl.project_id = ls.project_id AND cl.id = ls.contractor_line_id
+            LEFT JOIN LATERAL (
+              SELECT sum(s.quantity) AS taken FROM client_certificate_sources_in_force s
+              WHERE s.update_id = ls.update_id AND s.line_no = ls.line_no
+                AND (${excludeCertificateId}::uuid IS NULL
+                     OR s.certificate_id <> ${excludeCertificateId}::uuid)) t ON true
+            WHERE ls.project_id = ${projectId} AND ls.role = 'work' AND ls.status = 'approved'
+              AND d.site_id = ANY(${uuidArray(siteIds)})),
+          item_parts AS (
+            SELECT DISTINCT work_order_item_id, scope_key AS part FROM contractor_lines
+            WHERE project_id = ${projectId} AND scope_key IS NOT NULL),
+          element_done AS (
+            SELECT e.work_order_item_id, e.element, min(COALESCE(q.done, 0)) AS done
+            FROM (SELECT DISTINCT work_order_item_id, element FROM base
+                  WHERE work_order_item_id IN (SELECT work_order_item_id FROM item_parts)) e
+            JOIN item_parts p ON p.work_order_item_id = e.work_order_item_id
+            LEFT JOIN LATERAL (
+              SELECT sum(b.quantity) AS done FROM base b
+              WHERE b.work_order_item_id = e.work_order_item_id AND b.element = e.element
+                AND b.part = p.part) q ON true
+            GROUP BY e.work_order_item_id, e.element),
+          element_taken AS (
+            SELECT work_order_item_id, element, sum(taken) AS taken FROM base
+            GROUP BY work_order_item_id, element),
+          open_lines AS (
+            SELECT b.*,
+                   CASE WHEN ed.done IS NULL THEN b.quantity - b.taken
+                   ELSE LEAST(b.quantity - b.taken, GREATEST(
+                     ed.done - et.taken - COALESCE(sum(b.quantity - b.taken) OVER (
+                       PARTITION BY b.work_order_item_id, b.element
+                       ORDER BY b.work_date, b.received_at, b.update_id, b.line_no
+                       ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0), 0))
+                   END AS open
+            FROM base b
+            LEFT JOIN element_done ed
+              ON ed.work_order_item_id = b.work_order_item_id AND ed.element = b.element
+            LEFT JOIN element_taken et
+              ON et.work_order_item_id = b.work_order_item_id AND et.element = b.element)
+          SELECT update_id, line_no, work_order_item_id, work_type, site_id, drawing_id,
+                 drawing_kind, planning_drawing_id, feature_id, feature_type, feature_code,
+                 cabinet_key, open::text AS open
+          FROM open_lines
+          WHERE open > 0
+          ORDER BY work_date, received_at, update_id, line_no`,
     );
     return rows.map((row) => ({
       updateId: row.update_id,

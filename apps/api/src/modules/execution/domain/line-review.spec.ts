@@ -127,4 +127,25 @@ describe('itemsAboveWorkOrder', () => {
       ),
     ).toEqual([]);
   });
+
+  it('compares each part of a line split by scope on its own (ADR-083)', () => {
+    const parts = [
+      { ...item, workOrderQuantity: '2', part: 'install', acceptedNow: '2' },
+      { ...item, workOrderQuantity: '2', part: 'splice', acceptedNow: '1' },
+    ];
+    // The parts together hold 4 of 2, but the splice only reaches 2.
+    expect(
+      itemsAboveWorkOrder(parts, [
+        { line: line({ quantity: '1', part: 'splice' }), decision: 'approve' },
+      ]),
+    ).toEqual([]);
+    expect(
+      itemsAboveWorkOrder(parts, [
+        { line: line({ quantity: '1', part: 'install' }), decision: 'approve' },
+        { line: line({ quantity: '2', part: 'splice' }), decision: 'approve' },
+      ]),
+    ).toEqual([
+      { workOrderItemId: 'item-1', code: 'C-01', workOrderQuantity: '2', acceptedQuantity: '3' },
+    ]);
+  });
 });

@@ -125,7 +125,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'performer', CASE l.performer
                        WHEN 'contractor' THEN json_build_object(
                          'kind', 'contractor', 'contractorName', c.name, 'scope', cl.scope)
-                       WHEN 'self' THEN json_build_object('kind', 'self')
+                       WHEN 'self' THEN json_build_object('kind', 'self', 'scope', l.own_scope)
                      END) ORDER BY l.line_no), '[]')
                   FROM execution_update_lines l
                   JOIN execution_line_state ls

@@ -85,6 +85,7 @@ const bundle: OfflineBundle = {
       // ADR-066: the contract's materials are offered under a works line by its main group.
       group: { main: BOX_MAIN_GROUP, sub: null },
       needsDimensions: false,
+      // ADR-083: contractor A does the «حفر» part, so the own crew is offered on that part.
       contractors: [
         {
           contractorLineId: CONTRACTOR_A,
@@ -378,9 +379,9 @@ describe('supervisor field flow', () => {
     await fireEvent.press(screen.getByTestId('activity-civil'));
     await fireEvent.press(screen.getByTestId('wizard-next'));
     // 2 work items: stepper buttons, no keyboard
-    await fireEvent.press(await screen.findByTestId('work-C-01-self-+1'));
-    await fireEvent.press(screen.getByTestId('work-C-01-self-+1'));
-    expect(screen.getByTestId('work-C-01-self-qty').props.children).toContain('2');
+    await fireEvent.press(await screen.findByTestId('work-C-01-self:حفر-+1'));
+    await fireEvent.press(screen.getByTestId('work-C-01-self:حفر-+1'));
+    expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toContain('2');
     await fireEvent.press(screen.getByTestId('wizard-next'));
     // 3 label & location
     expect(await screen.findByTestId('label-input')).toBeTruthy();
@@ -425,7 +426,12 @@ describe('supervisor field flow', () => {
         designRevisionId: REVISION,
         workType: 'civil',
         lines: [
-          { workOrderItemId: ITEM, quantity: '2', role: 'work', performer: { kind: 'self' } },
+          {
+            workOrderItemId: ITEM,
+            quantity: '2',
+            role: 'work',
+            performer: { kind: 'self', scope: 'حفر' },
+          },
         ],
         note: 'حفر يدوي',
         label: '1-1',
@@ -642,20 +648,24 @@ describe('supervisor field flow', () => {
     it('offers each contractor of the line with scope and quantity left, and the company itself', async () => {
       await openWork();
       expect(screen.getByText('شركة الأمل')).toBeTruthy();
-      expect(screen.getByText(new RegExp('نطاق العمل: حفر'))).toBeTruthy();
+      // The contractor's part, and the own crew on the same part (ADR-083).
+      expect(screen.getAllByText(new RegExp('نطاق العمل: حفر'))).toHaveLength(2);
+      expect(
+        within(screen.getByTestId('work-C-01-self:حفر')).getByText('نطاق العمل: حفر'),
+      ).toBeTruthy();
       expect(screen.getByText(new RegExp(t('field.update.performerWholeLine')))).toBeTruthy();
       expect(
         screen.getByText(new RegExp(t('field.update.performerLeftQuantity', { left: ltr('5') }))),
       ).toBeTruthy();
       expect(screen.getByText(t('field.update.performerSelf'))).toBeTruthy();
-      expect(screen.getByTestId('work-C-01-self')).toBeTruthy();
+      expect(screen.getByTestId('work-C-01-self:حفر')).toBeTruthy();
     });
 
     it('splits one line between two contractors and the company, and sends each performer', async () => {
       const { api, goOnline } = await openWork();
       for (let i = 0; i < 3; i++) await press(`work-C-01-${CONTRACTOR_A}-+1`);
       await press(`work-C-01-${CONTRACTOR_B}-+10`);
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
       expect(disabled('wizard-next')).toBe(false);
       await finish();
       await waitFor(() => expect(screen.getAllByText(/لم يُرسل/).length).toBeGreaterThan(0));
@@ -679,7 +689,12 @@ describe('supervisor field flow', () => {
               role: 'work',
               performer: { kind: 'contractor', contractorLineId: CONTRACTOR_B },
             },
-            { workOrderItemId: ITEM, quantity: '1', role: 'work', performer: { kind: 'self' } },
+            {
+              workOrderItemId: ITEM,
+              quantity: '1',
+              role: 'work',
+              performer: { kind: 'self', scope: 'حفر' },
+            },
           ],
         },
       });
@@ -709,7 +724,7 @@ describe('supervisor field flow', () => {
       expect(screen.getByTestId(`work-C-01-${CONTRACTOR_B}`)).toBeTruthy();
       await press('work-date-previous');
       expect(shownDate('work-date-input')).toBe('2026-10-19');
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
       await finish();
       await waitFor(() => expect(screen.getAllByText(/لم يُرسل/).length).toBeGreaterThan(0));
       api.online = true;
@@ -731,7 +746,7 @@ describe('supervisor field flow', () => {
       await press(`work-C-01-${CONTRACTOR_A}--1`);
       expect(screen.queryByTestId(`contractor-exceeded-${CONTRACTOR_A}`)).toBeNull();
       expect(disabled('wizard-next')).toBe(false);
-      await press('work-C-01-self-+10');
+      await press('work-C-01-self:حفر-+10');
       expect(disabled('wizard-next')).toBe(false);
     });
 
@@ -744,15 +759,15 @@ describe('supervisor field flow', () => {
       const block = screen.getByTestId(`work-C-01-${CONTRACTOR_A}`);
       expect(within(block).getByTestId(`contractor-exceeded-${CONTRACTOR_A}`)).toBeTruthy();
       expect(
-        within(screen.getByTestId('work-C-01-self')).queryByTestId(/contractor-exceeded/),
+        within(screen.getByTestId('work-C-01-self:حفر')).queryByTestId(/contractor-exceeded/),
       ).toBeNull();
     });
 
     it('says on the line itself when it goes above the work order quantity (owner trial 2026-12-21)', async () => {
       await openWork();
-      await press('work-C-01-self-+10');
+      await press('work-C-01-self:حفر-+10');
       expect(screen.queryByTestId('item-overrun-C-01')).toBeNull();
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
       expect(screen.getByTestId('item-overrun-C-01').props.children).toBe(
         t('field.warnings.ITEM_OVERRUN'),
       );
@@ -760,21 +775,21 @@ describe('supervisor field flow', () => {
 
     it('asks before «رجوع» drops what was typed: «إلغاء» keeps it, «حذف التعديلات» puts it back to zero (owner trial 2026-12-21)', async () => {
       await openWork();
-      await press('work-C-01-self-+1');
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
+      await press('work-C-01-self:حفر-+1');
       await press('wizard-back');
       // Still on the lines, with the question above the buttons.
       expect(screen.getByTestId('discard')).toBeTruthy();
-      expect(screen.getByTestId('work-C-01-self')).toBeTruthy();
+      expect(screen.getByTestId('work-C-01-self:حفر')).toBeTruthy();
       await press('discard-no');
       expect(screen.queryByTestId('discard')).toBeNull();
-      expect(screen.getByTestId('work-C-01-self-qty').props.children).toBe(ltr('2'));
+      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toBe(ltr('2'));
       await press('wizard-back');
       await press('discard-yes');
       // Back on the activity step; the same activity again shows nothing of the dropped lines.
       await press('activity-civil');
       await press('wizard-next');
-      expect(screen.getByTestId('work-C-01-self-qty').props.children).toBe(ltr('0'));
+      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toBe(ltr('0'));
     });
 
     it('goes back at once when nothing was typed (owner trial 2026-12-21)', async () => {
@@ -805,18 +820,20 @@ describe('supervisor field flow', () => {
     it('records the materials under their works line, never as material lines (ADR-066)', async () => {
       const { api, goOnline } = await openWork();
       // No materials before the line has a quantity.
-      expect(screen.queryByTestId('work-C-01-self-add-material')).toBeNull();
-      await press('work-C-01-self-+1');
-      await press('work-C-01-self-add-material');
-      await press('work-C-01-self-offer-0');
+      expect(screen.queryByTestId('work-C-01-self:حفر-add-material')).toBeNull();
+      await press('work-C-01-self:حفر-+1');
+      await press('work-C-01-self:حفر-add-material');
+      await press('work-C-01-self:حفر-offer-0');
       // A box needs its quantity, bundle number and tube colour: the step is blocked until then.
-      expect(await screen.findByTestId('work-C-01-self-material-0-bundleNo-error')).toBeTruthy();
+      expect(
+        await screen.findByTestId('work-C-01-self:حفر-material-0-bundleNo-error'),
+      ).toBeTruthy();
       expect(screen.getByTestId('problem-MATERIALS')).toBeTruthy();
       expect(disabled('wizard-next')).toBe(true);
-      await fireEvent.changeText(screen.getByTestId('work-C-01-self-material-0-quantity'), '١');
-      await fireEvent.changeText(screen.getByTestId('work-C-01-self-material-0-bundleNo'), '٣');
+      await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-quantity'), '١');
+      await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-bundleNo'), '٣');
       await fireEvent.changeText(
-        screen.getByTestId('work-C-01-self-material-0-tubeColour'),
+        screen.getByTestId('work-C-01-self:حفر-material-0-tubeColour'),
         'أزرق',
       );
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
@@ -848,19 +865,19 @@ describe('supervisor field flow', () => {
 
     it('removes a material from its line', async () => {
       await openWork();
-      await press('work-C-01-self-+1');
-      await press('work-C-01-self-add-material');
-      await press('work-C-01-self-offer-0');
-      expect(await screen.findByTestId('work-C-01-self-material-0')).toBeTruthy();
-      await press('work-C-01-self-material-0-remove');
-      expect(screen.queryByTestId('work-C-01-self-material-0')).toBeNull();
+      await press('work-C-01-self:حفر-+1');
+      await press('work-C-01-self:حفر-add-material');
+      await press('work-C-01-self:حفر-offer-0');
+      expect(await screen.findByTestId('work-C-01-self:حفر-material-0')).toBeTruthy();
+      await press('work-C-01-self:حفر-material-0-remove');
+      expect(screen.queryByTestId('work-C-01-self:حفر-material-0')).toBeNull();
       expect(disabled('wizard-next')).toBe(false);
     });
 
     it('shows the translated reason when the server refuses the materials of a line', async () => {
       const { api, goOnline } = await openWork();
       api.rejectWith = 'CABLE_MISMATCH';
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
       await finish();
       api.online = true;
       await act(async () => {
@@ -872,8 +889,8 @@ describe('supervisor field flow', () => {
     it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-071)', async () => {
       const UPDATE_ID = '00000000-0000-4000-8000-0000000000aa';
       const { api, goOnline } = await openWork();
-      await press('work-C-01-self-+1');
-      await press('work-C-01-self-+1');
+      await press('work-C-01-self:حفر-+1');
+      await press('work-C-01-self:حفر-+1');
       await finish();
       // The server returned line 1 for a quantity correction; the pull brings its review.
       api.changes = [

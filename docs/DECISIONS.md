@@ -1270,3 +1270,29 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - Joints of the trial drawing are small symbols (1.3 m); their routes stop 3.5–4.8 m away. They stay bare nodes: the drawn area does not reach them.
 - No change on the phone or the web screens: the server computes the sheets; web, Android and iPhone show the same result.
 - Next ADR: 083. Next migration: 0045.
+
+## ADR-083: a work-order line split by scope counts once per element for the client, when every part is done; the own crew names its part — Accepted (owner «لما الاتنين يخلصوا» and «المشرف يختار الجزء», 2026-12-23); refines ADR-036 and ADR-052
+**Context:** Claude's user test of the trial work order «تجربه أ» (2026-12-23) found its box line counted twice in the client takeoff: 3 boxes were shown as 5. The line was split between two contractors by scope (تركيب and لحام, ADR-036). The takeoff, the client certificate, the bundle's «المسجّل», the overrun flag and the approval warning added every line of the work-order line, whatever its scope. Under ADR-036 the scopes are parts of one client unit: their prices add up to the contract price.
+
+**Decision:**
+- **Client count.** On a work-order line its contractors split by scope (any contractor line with a scope), an element counts for the client once, and only as far as every part is done on it. Per element, the count is the least of what each part holds there; the elements' counts are then added.
+  - Executed uses the lines not rejected; accepted uses the approved lines.
+  - Quantities inside one part still add up (ADR-052: 20 + 30 + 50 m of one part are 100 m).
+  - A line not split counts every line, as before.
+  - An element is the update's feature, or the drawing of a «التخطيط» update.
+- **Where.** The takeoff (and the sheets built on it), the client certificate's open quantity per line, and «المسجّل» in the bundle. A contractor's own takeoff (`contractorId` filter) counts his lines as they are. Contractor certificates are unchanged: each contractor is paid for his own part.
+- **Client certificate.** On a split line an element is open as far as the least of its parts' approved quantity, less what certificates already took from any of its lines. The open quantity goes to the element's lines in allocation order (work date, received, update, line).
+- **Overrun and approval warning.** On a split line each part is compared with the work-order quantity on its own: `ITEM_OVERRUN` when recording, and `ABOVE_WORK_ORDER` when approving (the part that goes highest is reported).
+- **Own crew.** «الشركة نفسها» on a split line names the part it did. It is offered once per part, as the contractors first wrote it. On a line not split it is offered once, without a part.
+  - The server refuses own-crew work on a split line without a part (`OWN_CREW_PART_REQUIRED`).
+  - It refuses a part the line does not have, or any part on a line not split (`OWN_CREW_PART_NOT_FOUND`).
+  - The part is stored as the contractors wrote it.
+
+**Consequences:**
+- Shared: the self performer takes an optional `scope`; `performerKeyOf` keys each part apart (`self:<scope key>`); `ownCrewPerformers`; the two rejection codes. Old ops hash unchanged: the scope is left out when absent.
+- Migration `0045`: `execution_update_lines.own_scope` / `own_scope_key` (self lines only, set together). The line key index takes the part. The view `execution_line_state` adds `own_scope_key`.
+- API: the part check in the push; the count helper `apps/api/src/db/split-lines.ts` used by the takeoff and the catalog; the certificate's per-element open quantity; per-part overrun and approval warning; the part in the changes feed and the updates list.
+- Web: the line picker offers «الشركة نفسها (part)» per part; the updates list shows the part.
+- Phone (Android and iPhone `/field/`): one stepper per part with «نطاق العمل: part»; the review shows the part of each line.
+- An Android app older than this update offers «الشركة نفسها» without a part. On a split line its op is refused with `OWN_CREW_PART_REQUIRED` until the teammate's EAS update reaches the phone.
+- Next ADR: 084. Next migration: 0046.

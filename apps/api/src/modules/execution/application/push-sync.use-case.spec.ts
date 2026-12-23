@@ -16,7 +16,7 @@ import {
 } from '../../materials/testing/fake-line-materials.js';
 import type { LineReviewTx } from './line-review.ports.js';
 import { Phase2UnavailableCapabilities } from './phase2-capabilities.js';
-import { PushSyncUseCase } from './push-sync.use-case.js';
+import { ownCrewParts, PushSyncUseCase } from './push-sync.use-case.js';
 
 /** The As-Built side is not used by these Phase 3 races (see push-asbuilt.use-case.spec.ts). */
 const asBuiltStubs: Pick<
@@ -114,7 +114,7 @@ function uowFailingOn(
       hasTiles: false,
     }),
     featureInRevision: async () => true,
-    findItems: async () => [{ id: id(4), workType: 'civil', unit: 'م', group: null }],
+    findItems: async () => [{ id: id(4), workType: 'civil', unit: 'م', group: null, scopes: [] }],
     lockContractorLines: async () => [],
     wouldOverrun: async () => false,
     gpsDistanceM: async () => 0,
@@ -296,7 +296,9 @@ describe('PushSyncUseCase contractor lines (ADR-052)', () => {
         hasTiles: false,
       }),
       featureInRevision: async () => true,
-      findItems: async () => [{ id: ITEM, workType: 'civil' as const, unit: 'م', group: null }],
+      findItems: async () => [
+        { id: ITEM, workType: 'civil' as const, unit: 'م', group: null, scopes: [] },
+      ],
       // Only the known contractor lines of this project are found, like the real query.
       lockContractorLines: async (_project: string, ids: readonly string[]) =>
         lines.filter((line) => ids.includes(line.id)),
@@ -447,7 +449,7 @@ describe('PushSyncUseCase dimensions and planning updates (ADR-056)', () => {
       featureInRevision: async () => true,
       findItems: async (_project: string, ids: readonly string[]) =>
         [
-          { id: ITEM, workType: 'civil' as const, unit: 'م', group: null },
+          { id: ITEM, workType: 'civil' as const, unit: 'م', group: null, scopes: [] },
           {
             id: DIGGING,
             workType: 'civil' as const,
@@ -592,7 +594,9 @@ describe('PushSyncUseCase work date (ADR-057)', () => {
         hasTiles: false,
       }),
       featureInRevision: async () => true,
-      findItems: async () => [{ id: ITEM, workType: 'civil' as const, unit: 'م', group: null }],
+      findItems: async () => [
+        { id: ITEM, workType: 'civil' as const, unit: 'م', group: null, scopes: [] },
+      ],
       lockContractorLines: async (_project: string, ids: readonly string[]) =>
         ids.includes(CL)
           ? [
@@ -748,7 +752,9 @@ describe('PushSyncUseCase shared cabinet (ADR-058)', () => {
         hasTiles: false,
       }),
       featureInRevision: async () => true,
-      findItems: async () => [{ id: id(4), workType: 'civil' as const, unit: 'م', group: null }],
+      findItems: async () => [
+        { id: id(4), workType: 'civil' as const, unit: 'م', group: null, scopes: [] },
+      ],
       lockContractorLines: async () => [],
       wouldOverrun: async () => false,
       gpsDistanceM: async () => 0,
@@ -949,5 +955,60 @@ describe('PushSyncUseCase materials (ADR-066)', () => {
       code: 'OP_ID_REUSED',
     });
     expect(store.saves).toHaveLength(1);
+  });
+});
+
+describe('ownCrewParts (ADR-083)', () => {
+  const split = {
+    id: 'split',
+    workType: 'installation' as const,
+    unit: 'عدد',
+    group: null,
+    scopes: [
+      { scope: 'تركيب', scopeKey: 'تركيب' },
+      { scope: 'لحام', scopeKey: 'لحام' },
+    ],
+  };
+  const whole = { ...split, id: 'whole', scopes: [] };
+  const work = (workOrderItemId: string, performer: unknown) =>
+    ({
+      workOrderItemId,
+      quantity: '1',
+      role: 'work',
+      performer,
+    }) as RecordUpdateOp['payload']['lines'][number];
+  const codeOf = (run: () => unknown): string | null => {
+    try {
+      run();
+      return null;
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'thrown';
+    }
+  };
+
+  it('writes the part as the contractors wrote it', () => {
+    expect(ownCrewParts([split], [work('split', { kind: 'self', scope: ' لحام ' })])).toEqual([
+      work('split', { kind: 'self', scope: 'لحام' }),
+    ]);
+  });
+
+  it('leaves contractor lines and the own crew on a line not split as they are', () => {
+    const lines = [
+      work('split', { kind: 'contractor', contractorLineId: 'cl-1' }),
+      work('whole', { kind: 'self' }),
+    ];
+    expect(ownCrewParts([split, whole], lines)).toEqual(lines);
+  });
+
+  it('refuses the own crew without a part, with a part not on the line, or on a line not split', () => {
+    expect(codeOf(() => ownCrewParts([split], [work('split', { kind: 'self' })]))).toBe(
+      'OWN_CREW_PART_REQUIRED',
+    );
+    expect(
+      codeOf(() => ownCrewParts([split], [work('split', { kind: 'self', scope: 'دهان' })])),
+    ).toBe('OWN_CREW_PART_NOT_FOUND');
+    expect(
+      codeOf(() => ownCrewParts([whole], [work('whole', { kind: 'self', scope: 'تركيب' })])),
+    ).toBe('OWN_CREW_PART_NOT_FOUND');
   });
 });

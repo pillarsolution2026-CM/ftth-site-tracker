@@ -89,6 +89,11 @@ export interface ItemFacts {
   unit: string;
   /** Effective ADR-048 group of the contract line behind it (rule or admin choice); null = none. */
   group: ItemGroup | null;
+  /**
+   * ADR-083: the scopes its contractor lines split it into (one per scope key, as first written);
+   * empty when the line is not split.
+   */
+  scopes: readonly { scope: string; scopeKey: string }[];
 }
 
 /** A published drawing of the project as a «التخطيط» update sees it (ADR-056). */
@@ -188,10 +193,18 @@ export interface ExecutionTx {
    * Unknown ids and ids of another project are simply absent.
    */
   lockContractorLines(projectId: string, ids: readonly string[]): Promise<ContractorLineFacts[]>;
-  /** True when, adding `lines`, some item's non-rejected recorded quantity exceeds its quantity. */
+  /**
+   * True when, adding `lines`, some item's non-rejected recorded quantity exceeds its quantity.
+   * ADR-083: on a line split by scope each part is compared on its own (contractor lines of that
+   * scope and the own crew on that part), as one part never holds more than the work order.
+   */
   wouldOverrun(
     projectId: string,
-    lines: readonly { workOrderItemId: string; quantity: string }[],
+    lines: readonly {
+      workOrderItemId: string;
+      quantity: string;
+      performer?: LinePerformer | null;
+    }[],
   ): Promise<boolean>;
   /** Metres from the WGS 84 fix (converted to the revision CRS) to the feature geometry. */
   gpsDistanceM(

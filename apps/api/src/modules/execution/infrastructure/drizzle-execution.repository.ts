@@ -1,4 +1,10 @@
-import type { AsBuiltEdit, AsBuiltGeometry, OpResult } from '@ftth/shared';
+import {
+  scopeKeyOf,
+  type AsBuiltEdit,
+  type AsBuiltGeometry,
+  type LinePerformer,
+  type OpResult,
+} from '@ftth/shared';
 import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
@@ -206,10 +212,21 @@ export class DrizzleExecutionTx implements ExecutionTx {
       work_type: ItemFacts['workType'];
       unit: string;
       contract_item_id: string | null;
+      scopes: { scope: string; scopeKey: string }[];
     }>(
       this.db,
-      sql`SELECT id, work_type, unit, contract_item_id FROM work_order_items
-          WHERE project_id = ${projectId} AND id = ANY(${uuidArray(itemIds)}) AND ${inScope}`,
+      // ADR-083: the scopes its contractor lines split it into, one per key (first written).
+      sql`SELECT i.id, i.work_type, i.unit, i.contract_item_id,
+                 COALESCE((
+                   SELECT json_agg(json_build_object('scope', s.scope, 'scopeKey', s.scope_key)
+                                   ORDER BY s.scope_key)
+                   FROM (SELECT DISTINCT ON (cl.scope_key) cl.scope, cl.scope_key
+                         FROM contractor_lines cl
+                         WHERE cl.project_id = i.project_id AND cl.work_order_item_id = i.id
+                           AND cl.scope_key IS NOT NULL
+                         ORDER BY cl.scope_key, cl.created_at, cl.id) s), '[]') AS scopes
+          FROM work_order_items i
+          WHERE i.project_id = ${projectId} AND i.id = ANY(${uuidArray(itemIds)}) AND ${inScope}`,
     );
     // ADR-056: the effective ADR-048 group of the contract line decides who takes dimensions.
     const groups = await this.groups.groupsOf(
@@ -220,6 +237,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
       workType: row.work_type,
       unit: row.unit,
       group: row.contract_item_id === null ? null : (groups.get(row.contract_item_id) ?? null),
+      scopes: row.scopes,
     }));
   }
 
@@ -263,24 +281,52 @@ export class DrizzleExecutionTx implements ExecutionTx {
 
   async wouldOverrun(
     projectId: string,
-    lines: readonly { workOrderItemId: string; quantity: string }[],
+    lines: readonly {
+      workOrderItemId: string;
+      quantity: string;
+      performer?: LinePerformer | null;
+    }[],
   ): Promise<boolean> {
     // Exact numeric arithmetic in PostgreSQL; quantities never pass through a float.
     const incoming = sql.join(
-      lines.map((line) => sql`(${line.workOrderItemId}::uuid, ${line.quantity}::numeric)`),
+      lines.map((line) => {
+        const performer = line.performer ?? null;
+        const contractorLineId =
+          performer?.kind === 'contractor' ? performer.contractorLineId : null;
+        const ownScopeKey = performer?.kind === 'self' ? scopeKeyOf(performer.scope) : null;
+        return sql`(${line.workOrderItemId}::uuid, ${line.quantity}::numeric,
+                    ${contractorLineId}::uuid, ${ownScopeKey}::text)`;
+      }),
       sql`, `,
     );
+    // ADR-083: on a line split by scope (its contractor lines carry scopes) each part is compared
+    // with the work-order quantity on its own; any other line as a whole.
     const [row] = await rowsOf<{ overrun: boolean }>(
       this.db,
-      sql`WITH incoming(item_id, qty) AS (VALUES ${incoming}),
-               adding AS (SELECT item_id, sum(qty) AS qty FROM incoming GROUP BY item_id)
+      sql`WITH incoming(item_id, qty, contractor_line_id, own_scope_key) AS (VALUES ${incoming}),
+               split AS (SELECT DISTINCT cl.work_order_item_id FROM contractor_lines cl
+                         WHERE cl.project_id = ${projectId} AND cl.scope_key IS NOT NULL
+                           AND cl.work_order_item_id IN (SELECT item_id FROM incoming)),
+               adding AS (
+                 SELECT n.item_id,
+                        CASE WHEN n.item_id IN (SELECT work_order_item_id FROM split)
+                             THEN COALESCE(cl.scope_key, n.own_scope_key) END AS part,
+                        sum(n.qty) AS qty
+                 FROM incoming n
+                 LEFT JOIN contractor_lines cl
+                   ON cl.project_id = ${projectId} AND cl.id = n.contractor_line_id
+                 GROUP BY 1, 2)
           SELECT EXISTS (
             SELECT 1 FROM adding a
             JOIN work_order_items i ON i.project_id = ${projectId} AND i.id = a.item_id
             WHERE a.qty + COALESCE((
               SELECT sum(l.quantity) FROM execution_line_state l
+              LEFT JOIN contractor_lines lc
+                ON lc.project_id = l.project_id AND lc.id = l.contractor_line_id
               WHERE l.project_id = ${projectId} AND l.work_order_item_id = a.item_id
-                AND l.status <> 'rejected'), 0) > i.quantity
+                AND l.status <> 'rejected'
+                AND (a.part IS NULL OR COALESCE(lc.scope_key, l.own_scope_key) = a.part)), 0)
+              > i.quantity
           ) AS overrun`,
     );
     return row?.overrun === true;
@@ -387,11 +433,13 @@ export class DrizzleExecutionTx implements ExecutionTx {
       await this.db.execute(sql`
         INSERT INTO execution_update_lines
           (update_id, project_id, line_no, role, work_order_item_id, quantity,
-           performer, contractor_line_id, length_m, width_m, depth_m)
+           performer, contractor_line_id, own_scope, own_scope_key, length_m, width_m, depth_m)
         VALUES (${update.id}, ${update.projectId}, ${index + 1}, ${line.role},
                 ${line.workOrderItemId}, ${line.quantity}::numeric,
                 ${line.performer?.kind ?? null},
                 ${line.performer?.kind === 'contractor' ? line.performer.contractorLineId : null},
+                ${line.performer?.kind === 'self' ? (line.performer.scope ?? null) : null},
+                ${line.performer?.kind === 'self' ? scopeKeyOf(line.performer.scope) : null},
                 ${line.dimensions?.lengthM ?? null}::numeric,
                 ${line.dimensions?.widthM ?? null}::numeric,
                 ${line.dimensions?.depthM ?? null}::numeric)`);

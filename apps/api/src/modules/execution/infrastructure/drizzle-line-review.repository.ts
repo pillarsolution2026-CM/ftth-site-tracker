@@ -74,6 +74,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       correction_count: number;
       work_order_item_id: string;
       contractor_line_id: string | null;
+      part: string | null;
       recorded_by: string;
       update_status: LineFacts['update']['status'];
       feature_type: string | null;
@@ -86,7 +87,8 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       this.db,
       sql`SELECT ls.update_id, ls.line_no, ls.status, ls.quantity::text AS quantity,
                  ls.decision_count, ls.correction_count, ls.work_order_item_id,
-                 ls.contractor_line_id, u.user_id AS recorded_by, u.status AS update_status,
+                 ls.contractor_line_id, COALESCE(cl.scope_key, ls.own_scope_key) AS part,
+                 u.user_id AS recorded_by, u.status AS update_status,
                  u.feature_type, u.feature_id, u.design_revision_id,
                  l.length_m::text AS length_m, l.width_m::text AS width_m, l.depth_m::text AS depth_m
           FROM execution_updates u
@@ -95,6 +97,8 @@ export class DrizzleLineReviewTx implements LineReviewTx {
             ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
           JOIN execution_line_state ls ON ls.project_id = u.project_id AND ls.update_id = u.id
           JOIN execution_update_lines l ON l.update_id = ls.update_id AND l.line_no = ls.line_no
+          LEFT JOIN contractor_lines cl
+            ON cl.project_id = ls.project_id AND cl.id = ls.contractor_line_id
           WHERE u.project_id = ${projectId} AND ${LINE_KEY_SQL} = ANY(${keyArray(refs)})
             AND ${inScope}
           ORDER BY u.id, ls.line_no
@@ -109,6 +113,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       correctionCount: row.correction_count,
       workOrderItemId: row.work_order_item_id,
       contractorLineId: row.contractor_line_id,
+      part: row.part,
       recordedBy: row.recorded_by,
       update: {
         status: row.update_status,
@@ -143,20 +148,38 @@ export class DrizzleLineReviewTx implements LineReviewTx {
   }
 
   async acceptanceOf(projectId: string, itemIds: readonly string[]): Promise<ItemAcceptance[]> {
-    const rows = await rowsOf<{ id: string; code: string; quantity: string; accepted: string }>(
+    // ADR-083: a line split by scope gives one row per part, its lines of that part only.
+    const rows = await rowsOf<{
+      id: string;
+      code: string;
+      quantity: string;
+      part: string | null;
+      accepted: string;
+    }>(
       this.db,
-      sql`SELECT i.id, i.code, i.quantity::text AS quantity,
+      sql`WITH parts AS (
+            SELECT DISTINCT cl.work_order_item_id, cl.scope_key AS part FROM contractor_lines cl
+            WHERE cl.project_id = ${projectId} AND cl.work_order_item_id = ANY(${uuidArray(itemIds)})
+              AND cl.scope_key IS NOT NULL)
+          SELECT i.id, i.code, i.quantity::text AS quantity, p.part,
                  COALESCE((SELECT sum(s.quantity) FROM execution_line_state s
+                           LEFT JOIN contractor_lines lc
+                             ON lc.project_id = s.project_id AND lc.id = s.contractor_line_id
                            WHERE s.project_id = i.project_id AND s.work_order_item_id = i.id
-                             AND s.status = 'approved'), 0)::text AS accepted
+                             AND s.status = 'approved'
+                             AND (p.part IS NULL
+                                  OR COALESCE(lc.scope_key, s.own_scope_key) = p.part)), 0)::text
+                   AS accepted
           FROM work_order_items i
+          LEFT JOIN parts p ON p.work_order_item_id = i.id
           WHERE i.project_id = ${projectId} AND i.id = ANY(${uuidArray(itemIds)})
-          ORDER BY i.id`,
+          ORDER BY i.id, p.part`,
     );
     return rows.map((row) => ({
       workOrderItemId: row.id,
       code: row.code,
       workOrderQuantity: toDecimalText(row.quantity),
+      part: row.part,
       acceptedNow: toDecimalText(row.accepted),
     }));
   }

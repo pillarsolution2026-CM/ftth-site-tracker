@@ -4,6 +4,8 @@ import {
   RecordUpdateOpSchema,
   SyncChangesQuerySchema,
   SyncPushRequestSchema,
+  ownCrewPerformers,
+  performerKeyOf,
 } from '../index.js';
 
 const SELF = { kind: 'self' } as const;
@@ -195,5 +197,44 @@ describe('OfflineBundleSchema', () => {
       },
     });
     expect(bundle.features[0]?.geometry.type).toBe('LineString');
+  });
+});
+
+describe('the own crew on a line split by scope (ADR-083)', () => {
+  it('is offered once per part, as the contractors first write it', () => {
+    expect(
+      ownCrewPerformers([{ scope: ' تركيب ' }, { scope: 'لحام' }, { scope: 'تركيب' }]),
+    ).toEqual([
+      { kind: 'self', scope: 'تركيب' },
+      { kind: 'self', scope: 'لحام' },
+    ]);
+  });
+
+  it('is offered once, without a part, on a line not split', () => {
+    expect(ownCrewPerformers([])).toEqual([SELF]);
+    expect(ownCrewPerformers([{ scope: null }, { scope: null }])).toEqual([SELF]);
+  });
+
+  it('keys each part apart, and the whole line as before', () => {
+    expect(performerKeyOf(SELF)).toBe('self');
+    expect(performerKeyOf({ kind: 'self', scope: 'لحام' })).not.toBe('self');
+    expect(performerKeyOf({ kind: 'self', scope: ' لحام ' })).toBe(
+      performerKeyOf({ kind: 'self', scope: 'لحام' }),
+    );
+    expect(performerKeyOf(null)).toBe('-');
+  });
+
+  it('takes a part on an own-crew line and refuses an empty one', () => {
+    const line = (performer: unknown) =>
+      op(
+        {},
+        {
+          lines: [{ workOrderItemId: uuid(9), quantity: '1', role: 'work', performer }],
+        },
+      );
+    expect(RecordUpdateOpSchema.safeParse(line({ kind: 'self', scope: 'لحام' })).success).toBe(
+      true,
+    );
+    expect(RecordUpdateOpSchema.safeParse(line({ kind: 'self', scope: ' ' })).success).toBe(false);
   });
 });

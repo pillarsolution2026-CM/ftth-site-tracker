@@ -1,5 +1,6 @@
 import {
   LineDimensionsSchema,
+  ownCrewPerformers,
   performerKeyOf,
   volumeOf,
   type CatalogContractor,
@@ -47,7 +48,6 @@ export interface RecordingDraft {
   acknowledged: ClientWarning[];
 }
 
-export const SELF_PERFORMER: LinePerformer = { kind: 'self' };
 const NO_DIMENSIONS: DimensionTexts = { lengthM: '', widthM: '', depthM: '' };
 
 export function emptyDraft(workDate: string | null = null): RecordingDraft {
@@ -92,10 +92,13 @@ export const registeredBy = (contractor: Pick<CatalogContractor, 'registeredOn'>
 export const lineKeyOf = (itemId: string, performer: LinePerformer): string =>
   `${itemId}:${performerKeyOf(performer)}`;
 
-/** Company itself first, then the contractors of the line registered by `day`. */
+/**
+ * Company itself first (ADR-083: once per part on a line its contractors split by scope), then the
+ * contractors of the line registered by `day`.
+ */
 export function performersOf(item: CatalogItem, day: string): LinePerformer[] {
   return [
-    SELF_PERFORMER,
+    ...ownCrewPerformers(item.contractors),
     ...item.contractors
       .filter((contractor) => registeredBy(contractor, day))
       .map((contractor): LinePerformer => ({
