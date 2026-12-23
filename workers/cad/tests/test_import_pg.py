@@ -8,6 +8,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from ezdxf.filemanagement import new as new_dxf
 
 from cad_worker.adapters.ezdxf_reader import EzdxfReader
 from cad_worker.adapters.postgres_repo import PostgresCadRepository
@@ -304,3 +305,29 @@ def test_local_drawing_detection(
         (f.cad_file_id,),
     ).fetchone()
     assert row == ("local", "SMALL_LOCAL_COORDINATES", False)
+
+
+def test_a_block_s_drawn_rectangle_is_stored_in_drawing_units(
+    database_url: str,
+    db: psycopg.Connection[Any],
+    make_cad_file: Any,
+    storage_root: Path,
+    tmp_path: Path,
+) -> None:
+    """ADR-082: `cad_inserts.drawn_area` keeps what the block draws (attributes left out)."""
+    doc = new_dxf()
+    sap = doc.blocks.new("Sap")
+    sap.add_lwpolyline([(0, 0), (17, 0), (17, 22), (0, 22)], close=True)
+    doc.modelspace().add_blockref("Sap", (100, 200)).add_attrib("N", "1-4", insert=(400, 400))
+    path = tmp_path / "drawn-area.dxf"
+    doc.saveas(path)
+    f = make_cad_file(path.read_bytes(), "dxf", storage_root)
+    assert run_import(job_of(f), deps_for(database_url, storage_root), "w1") == "processed"
+    row = db.execute(
+        "SELECT ST_SRID(drawn_area), GeometryType(drawn_area), ST_XMin(drawn_area), "
+        "ST_YMin(drawn_area), ST_XMax(drawn_area), ST_YMax(drawn_area) FROM cad_inserts "
+        "WHERE cad_file_id = %s",
+        (f.cad_file_id,),
+    ).fetchone()
+    assert row is not None and row[:2] == (0, "POLYGON")
+    assert row[2:] == pytest.approx((100, 200, 117, 222))

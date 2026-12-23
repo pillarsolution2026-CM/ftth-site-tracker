@@ -161,6 +161,7 @@ export const events = pgTable('events', {
 /** Drawing-coordinate geometries (SRID 0) of the raw CAD extraction; read through ST_* in repositories. */
 const pointZ = customType<{ data: string }>({ dataType: () => 'geometry(PointZ, 0)' });
 const lineStringZ = customType<{ data: string }>({ dataType: () => 'geometry(LineStringZ, 0)' });
+const polygon0 = customType<{ data: string }>({ dataType: () => 'geometry(Polygon, 0)' });
 
 export const workOrders = pgTable(
   'work_orders',
@@ -473,6 +474,8 @@ export const cadInserts = pgTable(
     aciColor: smallint('aci_color').notNull().default(256),
     /** Migration 0023 (ADR-043): drawn-shape signature; NULL before reprocessing. */
     shapeSignature: text('shape_signature'),
+    /** Migration 0044 (ADR-082): the rectangle the block draws; NULL before reprocessing. */
+    drawnArea: polygon0('drawn_area'),
     attributes: jsonb('attributes')
       .$type<{ tag: string; rawValue: string; value: string; readable: boolean }[]>()
       .notNull()
@@ -810,6 +813,8 @@ export const designFeatures = pgTable(
       sql`CASE WHEN feature_type = 'route' THEN round(ST_Length(geom)::numeric, 3) END`,
     ),
     attrs: jsonb('attrs').$type<Record<string, unknown>>().notNull().default({}),
+    /** ADR-082: a point item's drawn rectangle (project CRS); NULL without one. */
+    drawnArea: geometry('drawn_area'),
   },
   (table) => [
     primaryKey({ columns: [table.revisionId, table.featureId] }),

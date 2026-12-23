@@ -1276,7 +1276,9 @@ def _transform(
     """Moves the points of the insert, text or curve with this handle (ADR-047); `height`
     multiplies a text's height (a scale, ADR-050)."""
     if (insert := rows.inserts.get(handle)) is not None:
-        rows.inserts[handle] = dataclasses.replace(insert, position=move(insert.position))
+        rows.inserts[handle] = dataclasses.replace(
+            insert, position=move(insert.position), area=_moved(insert.area, move)
+        )
     elif (text := rows.texts.get(handle)) is not None:
         rows.put_text(
             dataclasses.replace(text, position=move(text.position), height=text.height * height)
@@ -1287,6 +1289,11 @@ def _transform(
         )
     else:
         raise CorrectionInvalidError(f"{where}: no item with handle {handle} in the drawing")
+
+
+def _moved(area: tuple[Xy, ...] | None, move: Callable[[Xy], Xy]) -> tuple[Xy, ...] | None:
+    """A symbol's drawn rectangle follows the symbol (ADR-082)."""
+    return None if area is None else tuple(move(p) for p in area)
 
 
 def _mirror(c: MirrorItem) -> Callable[[Xy], Xy]:
@@ -1325,6 +1332,7 @@ def _copy(rows: _Rows, c: CopyItem, fix: str, where: str) -> None:
             handle=fix,
             position=shift(insert.position),
             layer=c.to_layer or insert.layer,
+            area=_moved(insert.area, shift),
         )
     elif (text := rows.texts.get(c.handle)) is not None:
         rows.put_text(

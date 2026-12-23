@@ -315,30 +315,40 @@ def insert_geometry(e: Any, meter: _Meter) -> ShapeGeometry:
     return out.geometry()
 
 
-def drawn_centre(e: Any, budget: ExplosionBudget) -> tuple[Xyz | None, bool, float]:
-    """Centre of what the INSERT draws (ADR-032), within the budget: (centre, too_complex, size),
-    size being the larger side of the drawn box. Attributes are left out: a long label must not
-    pull the centre away."""
+# (min x, min y, max x, max y) of what a symbol draws, drawing units (WCS).
+DrawnBox = tuple[float, float, float, float]
+
+
+def drawn_centre(
+    e: Any, budget: ExplosionBudget
+) -> tuple[Xyz | None, bool, float, DrawnBox | None]:
+    """Centre of what the INSERT draws (ADR-032), within the budget: (centre, too_complex, size,
+    box), size being the larger side of the drawn box and box the drawn box itself (ADR-082: a
+    route end counts at the symbol within 1 m of it). Attributes are left out: a long label must
+    not pull the centre away."""
     if budget.is_heavy(e):
-        return None, True, 0.0
+        return None, True, 0.0, None
     try:
         leaves = [c for c in walk(e, budget.meter()) if c.dxftype() not in _NESTED]
     except SymbolTooComplexError:
         budget.mark_heavy(e)
-        return None, True, 0.0
+        return None, True, 0.0, None
     except Exception:
-        return None, False, 0.0
+        return None, False, 0.0, None
     try:
         box = bbox.extents(leaves, fast=True)
     except Exception:
-        return None, False, 0.0
+        return None, False, 0.0, None
     if not box.has_data:
-        return None, False, 0.0
+        return None, False, 0.0, None
     c = box.center
     point = (float(c.x), float(c.y), float(c.z))
     if not all(math.isfinite(v) for v in point):
-        return None, False, 0.0
-    return point, False, float(max(box.size.x, box.size.y))
+        return None, False, 0.0, None
+    lo, hi = box.extmin, box.extmax
+    drawn = (float(lo.x), float(lo.y), float(hi.x), float(hi.y))
+    flat = not all(math.isfinite(v) for v in drawn) or drawn[2] <= drawn[0] or drawn[3] <= drawn[1]
+    return point, False, float(max(box.size.x, box.size.y)), None if flat else drawn
 
 
 @dataclass(frozen=True, slots=True)

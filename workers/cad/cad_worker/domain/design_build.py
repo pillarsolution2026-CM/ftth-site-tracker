@@ -342,6 +342,9 @@ class SourceInsert:
     # ADR-043: the symbol's shape signature read at import; None for files processed before
     # migration 0023 (the box's shape is then unknown).
     shape: str | None = None
+    # ADR-082: the corners of what the block draws (drawing units); a correction moves them with
+    # the insert. None before migration 0044, for added items and for flat or too complex symbols.
+    area: tuple[Xy, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +481,7 @@ def _insert_features(
                 insert.handle,
                 (place.to_project(insert.position),),
                 attrs,
+                area=_placed_area(insert.area, place),
             )
         )
     return out, frozenset(background)
@@ -513,6 +517,12 @@ def _shape_features(
             drawn = (centre[0] / place.unit_m, centre[1] / place.unit_m)
             extra: dict[str, object] = {"shapes": handles} if len(handles) > 1 else {}
             extra[DRAWING_AT_ATTR] = drawing_at(drawn)
+            x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+            x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+            corners = tuple(
+                (x / place.unit_m, y / place.unit_m)
+                for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+            )
             out.append(
                 DesignFeatureDraft(
                     point_layers[layer],
@@ -522,9 +532,15 @@ def _shape_features(
                     handles[0],
                     (place.to_project(drawn),),
                     {**attrs, **extra},
+                    area=_placed_area(corners if x1 > x0 and y1 > y0 else None, place),
                 )
             )
     return out
+
+
+def _placed_area(corners: tuple[Xy, ...] | None, place: Placer) -> tuple[Xy, ...] | None:
+    """A symbol's drawn rectangle (drawing units) placed like its point (ADR-082)."""
+    return None if corners is None else tuple(place.to_project(p) for p in corners)
 
 
 def _touching_groups(

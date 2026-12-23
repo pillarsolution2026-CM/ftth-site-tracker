@@ -203,7 +203,8 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
 
   /**
    * The routes of the latest published General of each site that end at a cabinet: the nearest
-   * end element within 1 m, as the takeoff sheets read the network. By `site|cabinet key`.
+   * end element within 1 m of what it draws (ADR-082), as the takeoff sheets read the network.
+   * By `site|cabinet key`.
    */
   private async feederRoutes(
     projectId: string,

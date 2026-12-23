@@ -9,7 +9,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from cad_worker.adapters.job_message import CadImportJob
-from cad_worker.adapters.wkt import linestring_z, point_z
+from cad_worker.adapters.wkt import box_polygon, linestring_z, point_z
 from cad_worker.application.ports import ExtractionResult
 from cad_worker.domain.box_shapes import (
     MAX_BLOCK_NAME,
@@ -21,7 +21,8 @@ from cad_worker.domain.model import CurveRow, InsertRow, LayerRow, TextRow
 
 COPY_INSERTS = (
     "COPY cad_inserts (project_id, cad_file_id, handle, layer, block_name, position, centre, "
-    "rotation, scale_x, scale_y, scale_z, aci_color, attributes, shape_signature) FROM STDIN"
+    "rotation, scale_x, scale_y, scale_z, aci_color, attributes, shape_signature, drawn_area) "
+    "FROM STDIN"
 )
 # ADR-043: one preview per distinct insert shape of the file (migration 0023).
 COPY_FILE_SHAPES = (
@@ -213,6 +214,7 @@ class PostgresSink:
             r.aci_color,
             json.dumps(attrs, ensure_ascii=False),
             r.shape_signature,
+            box_polygon(r.drawn_box) if r.drawn_box is not None else None,
         )
 
     def _text_tuple(self, r: TextRow) -> tuple[Any, ...]:

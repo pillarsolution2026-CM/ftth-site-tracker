@@ -648,6 +648,40 @@ def test_rotate_item_turns_points_counter_clockwise_about_the_base_point() -> No
     assert out.inserts[0].position == pytest.approx((2, 1))  # about its own point: stays
 
 
+def _flat(area: tuple[tuple[float, float], ...] | None) -> list[float]:
+    assert area is not None
+    return [v for p in area for v in p]
+
+
+def test_a_symbol_s_drawn_area_follows_move_rotate_mirror_scale_and_copy() -> None:
+    """ADR-082: the rectangle a block draws moves with it, so route ends still meet it."""
+    area = ((0.0, 0.0), (2.0, 0.0), (2.0, 4.0), (0.0, 4.0))
+    drawing = empty(
+        inserts=(
+            SourceInsert("i1", "Sap", "Sap", (1, 2), area=area),
+            SourceInsert("i2", "Sap", "Sap", (1, 2), area=area),
+            SourceInsert("i3", "Sap", "Sap", (1, 2), area=area),
+            SourceInsert("i4", "Sap", "Sap", (1, 2), area=area),
+        )
+    )
+    out = apply(
+        drawing,
+        MoveItem("i1", 10, -1),
+        RotateItem("i2", 1, 2, 90),
+        MirrorItem("i3", 0, 0, 0, 1),
+        ScaleItem("i4", 1, 2, 2),
+        CopyItem("i1", 0, 100),
+    )
+    by = {i.handle: i for i in out.inserts}
+    assert by["i1"].area == ((10, -1), (12, -1), (12, 3), (10, 3))
+    assert _flat(by["i2"].area) == pytest.approx([3, 1, 3, 3, -1, 3, -1, 1])
+    assert by["i3"].area == ((0, 0), (-2, 0), (-2, 4), (0, 4))
+    assert _flat(by["i4"].area) == pytest.approx([-1, -2, 3, -2, 3, 6, -1, 6])
+    copy = next(h for h in by if h.startswith("FIX-"))
+    assert by[copy].area == ((10, 99), (12, 99), (12, 103), (10, 103))
+    assert by[copy].position == (11, 101)
+
+
 def test_a_moved_label_reaches_its_item_again() -> None:
     # A text far from every item is not a label of anything; moved next to the box it is.
     far = empty(

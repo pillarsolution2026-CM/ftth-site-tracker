@@ -51,6 +51,9 @@ class DesignFeatureDraft:
     coords: tuple[Xy, ...]
     attrs: Mapping[str, object] = field(default_factory=dict)
     code: str | None = None
+    # ADR-082: a point item's drawn rectangle (corners, metres in the revision CRS): a route end
+    # within ROUTE_NODE_ITEM_M of it ends at the item. None for routes and items without one.
+    area: tuple[Xy, ...] | None = None
 
     @property
     def key(self) -> FeatureKey:
@@ -59,3 +62,31 @@ class DesignFeatureDraft:
     @property
     def is_route(self) -> bool:
         return self.feature_type == "route"
+
+
+def item_distance(p: Xy, item: DesignFeatureDraft) -> float:
+    """How far a point is from a point item (ADR-082): from its drawn rectangle when it keeps
+    one, else from its position."""
+    if item.area is not None:
+        return distance_to_area(p, item.area)
+    return math.dist(p, item.coords[0])
+
+
+def distance_to_area(p: Xy, ring: tuple[Xy, ...]) -> float:
+    """Distance from a point to a closed polygon given by its corners: 0 inside or on it."""
+    inside = False
+    for (ax, ay), (bx, by) in zip(ring, (*ring[1:], ring[0]), strict=True):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax:
+            inside = not inside
+    if inside:
+        return 0.0
+    return min(_segment_distance(p, a, b) for a, b in zip(ring, (*ring[1:], ring[0]), strict=True))
+
+
+def _segment_distance(p: Xy, a: Xy, b: Xy) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length_sq = dx * dx + dy * dy
+    if length_sq == 0:
+        return math.dist(p, a)
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq))
+    return math.dist(p, (a[0] + t * dx, a[1] + t * dy))

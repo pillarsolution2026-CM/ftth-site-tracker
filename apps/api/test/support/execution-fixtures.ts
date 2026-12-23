@@ -60,7 +60,15 @@ export interface ExecutionFixture {
 export async function publishRevision(
   pool: pg.Pool,
   projectId: string,
-  features: { id: string; type: string; wkt: string; code?: string; isNew: boolean }[],
+  features: {
+    id: string;
+    type: string;
+    wkt: string;
+    code?: string;
+    isNew: boolean;
+    /** ADR-082: the symbol's drawn rectangle (project CRS); none when omitted. */
+    areaWkt?: string;
+  }[],
   revNo: number,
   /** ADR-040: the General is what the mobile bundle and As-Built read; default as before. */
   drawingKind: 'general' | 'secondary' = 'general',
@@ -126,8 +134,9 @@ export async function publishRevision(
     }
     await pool.query(
       `INSERT INTO design_features (revision_id, feature_id, project_id, feature_type, code, layer,
-                                    source_kind, source_handle, geom)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ST_GeomFromText($9, 32636))`,
+                                    source_kind, source_handle, geom, drawn_area)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ST_GeomFromText($9, 32636),
+               ST_GeomFromText($10::text, 32636))`,
       [
         revisionId,
         feature.id,
@@ -138,6 +147,7 @@ export async function publishRevision(
         feature.type === 'route' ? 'curve' : 'insert',
         feature.id.slice(0, 8),
         feature.wkt,
+        feature.areaWkt ?? null,
       ],
     );
   }

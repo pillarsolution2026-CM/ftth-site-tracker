@@ -259,3 +259,50 @@ def test_route_ends_on_either_side_of_a_grid_line_still_meet() -> None:
         texts=(),
     )
     assert "ROUTE_SPLIT" not in _problems(drawing)
+
+
+def _sap(xy: tuple[float, float], area: tuple[tuple[float, float], ...] | None) -> SourceInsert:
+    return SourceInsert("c1", "Sap", "Sap", xy, area=area)
+
+
+# «أ-1 رئيسي» (user test 2026-12-23): a cabinet symbol about 17 x 22 m; the routes stop on its
+# outline, 9-11 m from its centre.
+SAP_AREA = ((-8.5, -11.0), (8.5, -11.0), (8.5, 11.0), (-8.5, 11.0))
+
+
+def test_a_route_cut_on_a_large_symbol_outline_is_not_a_split() -> None:
+    """ADR-082: the meeting point is measured to what the symbol draws, not to its centre."""
+    drawing = DrawingData(
+        curves=(
+            SourceCurve("d1", "DUCT 4", ((-60, 11.3), (0, 11.3))),
+            SourceCurve("d2", "DUCT 4", ((0, 11.3), (60, 11.3))),
+        ),
+        inserts=(_sap((0, 0), SAP_AREA),),
+        texts=(),
+    )
+    assert "ROUTE_SPLIT" not in _problems(drawing)
+
+
+def test_without_a_drawn_area_the_centre_alone_counts() -> None:
+    """Files read before migration 0044 keep the point rule."""
+    drawing = DrawingData(
+        curves=(
+            SourceCurve("d1", "DUCT 4", ((-60, 11.3), (0, 11.3))),
+            SourceCurve("d2", "DUCT 4", ((0, 11.3), (60, 11.3))),
+        ),
+        inserts=(_sap((0, 0), None),),
+        texts=(),
+    )
+    assert _problems(drawing)["ROUTE_SPLIT"] == [("d1/d2", None, None)]
+
+
+def test_a_meeting_point_more_than_1_m_off_the_outline_is_still_a_split() -> None:
+    drawing = DrawingData(
+        curves=(
+            SourceCurve("d1", "DUCT 4", ((-60, 12.2), (0, 12.2))),
+            SourceCurve("d2", "DUCT 4", ((0, 12.2), (60, 12.2))),
+        ),
+        inserts=(_sap((0, 0), SAP_AREA),),
+        texts=(),
+    )
+    assert _problems(drawing)["ROUTE_SPLIT"] == [("d1/d2", None, None)]

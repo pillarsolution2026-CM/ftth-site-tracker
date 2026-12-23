@@ -235,6 +235,8 @@ class FeatureRow:
     # Routes: the polyline; points: one position (the adapter writes WKT with the revision SRID).
     coords: tuple[tuple[float, float], ...]
     attrs: dict[str, object]
+    # ADR-082: a point item's drawn rectangle (corners); None without one.
+    area: tuple[tuple[float, float], ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

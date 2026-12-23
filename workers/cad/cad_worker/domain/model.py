@@ -61,6 +61,9 @@ class InsertRow:
     attributes: tuple[Attribute, ...] = ()
     # Centre of the drawn block, the symbol's position (ADR-032); None when nothing is drawn.
     centre: Xyz | None = None
+    # (min x, min y, max x, max y) of what the block draws, attributes left out (ADR-082); None
+    # when nothing is drawn, the symbol is too complex, or the box has no width or no height.
+    drawn_box: tuple[float, float, float, float] | None = None
     # Shape of the drawn symbol (ADR-043, `domain/box_shapes.py`) and its normalized preview
     # (`BoxShapePreview` JSON, shared between inserts of one shape); None when not read.
     shape_signature: str | None = None
