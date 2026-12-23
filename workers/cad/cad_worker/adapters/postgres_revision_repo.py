@@ -19,7 +19,7 @@ from shapely import wkb
 from cad_worker.adapters.job_message import CadBuildRevisionJob
 from cad_worker.adapters.pmtiles_writer import TileSource, write_revision_pmtiles
 from cad_worker.adapters.postgres_repo import ERROR_MESSAGE_LIMIT, pg_text
-from cad_worker.adapters.wkt import linestring_2d, point_2d
+from cad_worker.adapters.wkt import linestring_2d, point_2d, polygon_2d
 from cad_worker.application.ports import (
     BuildFailure,
     BuildSummary,
@@ -67,10 +67,12 @@ WHERE cad_file_id = %s AND project_id = %s AND (layer = ANY(%s) OR handle = ANY(
 ORDER BY handle
 """
 # A symbol's position is the centre of what it draws (ADR-032); files processed before migration
-# 0010 have no centre and keep the insertion point. Its shape (ADR-043) is NULL before 0023.
+# 0010 have no centre and keep the insertion point. Its shape (ADR-043) is NULL before 0023, its
+# drawn rectangle (ADR-082) before 0044.
 INSERTS_SQL = """
 SELECT handle, layer, block_name, ST_X(COALESCE(centre, position)),
-  ST_Y(COALESCE(centre, position)), attributes, shape_signature
+  ST_Y(COALESCE(centre, position)), attributes, shape_signature,
+  ST_XMin(drawn_area), ST_YMin(drawn_area), ST_XMax(drawn_area), ST_YMax(drawn_area)
 FROM cad_inserts WHERE cad_file_id = %s AND project_id = %s ORDER BY handle
 """
 SHAPE_PREVIEWS_SQL = """
@@ -90,8 +92,9 @@ INSERT INTO features (id, project_id, feature_type, first_revision_id) VALUES (%
 """
 INSERT_DESIGN_FEATURE = """
 INSERT INTO design_features (revision_id, feature_id, project_id, feature_type, code, layer,
-  block_name, source_kind, source_handle, geom, attrs)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, ST_SetSRID(ST_GeomFromText(%s), %s), %s)
+  block_name, source_kind, source_handle, geom, attrs, drawn_area)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, ST_SetSRID(ST_GeomFromText(%s), %s), %s,
+  ST_SetSRID(ST_GeomFromText(%s::text), %s))
 """
 INSERT_TEXT_LINK = """
 INSERT INTO text_links (project_id, revision_id, text_handle, layer, text, raw_text, readable,
@@ -141,6 +144,14 @@ def insert_revision_event(
         "VALUES (%s, 'design_revision', %s, %s, %s)",
         (job.project_id, str(job.revision_id), event_type, Jsonb(payload)),
     )
+
+
+def _box_corners(box: list[Any]) -> tuple[Xy, ...] | None:
+    """The four corners of a stored drawn rectangle (ADR-082); None without one."""
+    if any(v is None for v in box):
+        return None
+    x0, y0, x1, y1 = (float(v) for v in box)
+    return ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
 
 
 def _coords(geometry_wkb: bytes) -> tuple[Xy, ...]:
@@ -273,8 +284,11 @@ class PostgresRevisionBuild:
                     for a in attrs
                 ),
                 str(shape) if shape is not None else None,
+                _box_corners(box),
             )
-            for h, layer, block, x, y, attrs, shape in self._conn.execute(INSERTS_SQL, self._ids)
+            for h, layer, block, x, y, attrs, shape, *box in self._conn.execute(
+                INSERTS_SQL, self._ids
+            )
         )
         texts = tuple(
             SourceText(
@@ -340,6 +354,8 @@ class PostgresRevisionBuild:
                         else point_2d(f.coords[0]),
                         srid,
                         Jsonb(f.attrs),
+                        polygon_2d(f.area) if f.area is not None else None,
+                        srid,
                     )
                     for f in rows.features
                 ],

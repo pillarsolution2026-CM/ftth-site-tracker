@@ -93,8 +93,8 @@ class EzdxfSource:
         # explosion budget; a symbol too complex for it has no shape and keeps its insertion
         # point (security review M1).
         shape = self._shapes.read(e)
-        centre, heavy, size = (
-            (None, True, 0.0) if shape.too_complex else drawn_centre(e, self._shapes.budget)
+        centre, heavy, size, drawn = (
+            (None, True, 0.0, None) if shape.too_complex else drawn_centre(e, self._shapes.budget)
         )
         position = _point(e, e.dxf.insert)
         return InsertRow(
@@ -111,6 +111,7 @@ class EzdxfSource:
             aci_color=_aci(e),
             attributes=attributes,
             centre=centre,
+            drawn_box=drawn,
             shape_signature=shape.signature,
             shape_preview=shape.preview,
             too_complex=shape.too_complex or heavy,

@@ -187,6 +187,36 @@ def test_inch_unit_scales_every_length(db: psycopg.Connection[Any], deps: BuildD
     assert "units: 1 in = 0.025400 m" in row["log"]
 
 
+def test_a_symbol_s_drawn_area_is_written_and_explains_the_meeting_point(
+    db: psycopg.Connection[Any], deps: BuildDeps
+) -> None:
+    """ADR-082: the import's drawn rectangle reaches `design_features.drawn_area` (revision CRS);
+    the routes meeting 2 m from box I2 meet on its drawn area, so they are not a ROUTE_SPLIT."""
+    seeded = seed_processed_file(db)
+    corners = [(97, 0.5), (103, 0.5), (103, 3.5), (97, 3.5), (97, 0.5)]
+    ring = ", ".join(f"{X0 + x!r} {Y0 + y!r}" for x, y in corners)
+    db.execute(
+        "UPDATE cad_inserts SET drawn_area = ST_GeomFromText(%s, 0) "
+        "WHERE cad_file_id = %s AND handle = 'I2'",
+        (f"POLYGON(({ring}))", seeded.cad_file_id),
+    )
+    revision = queue_revision(db, seeded)
+    assert run_build(revision.job(), deps, "w1") == "built"
+    codes = [w["code"] for w in revision_row(db, revision)["warnings"]]
+    assert codes == ["ROUTE_ZERO_LENGTH_SKIPPED"]
+    rows = db.execute(
+        "SELECT source_handle, ST_AsText(drawn_area), ST_SRID(drawn_area) = ST_SRID(geom) "
+        "FROM design_features WHERE revision_id = %s",
+        (revision.revision_id,),
+    ).fetchall()
+    areas = {handle: (wkt, same_srid) for handle, wkt, same_srid in rows}
+    assert areas["I1"] == (None, None) and areas["C1"] == (None, None)
+    wkt, same_srid = areas["I2"]
+    assert same_srid is True and wkt.startswith("POLYGON((")
+    xy = [float(v) for p in wkt[9:-2].split(",") for v in p.split()]
+    assert xy == pytest.approx([v for x, y in corners for v in (X0 + x, Y0 + y)])  # as its point
+
+
 def test_second_revision_keeps_ids_and_reports_the_moved_box(
     db: psycopg.Connection[Any], deps: BuildDeps, revision: QueuedRevision
 ) -> None:

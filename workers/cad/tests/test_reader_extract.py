@@ -297,3 +297,24 @@ def test_far_base_point_is_reported_per_block_so_the_owner_can_fix_or_ignore_it(
     assert [(w.count, w.params) for w in far_warnings] == [(2, {"block": "New CH or HH"})]
     centres = sorted(r.centre for r in sink.rows if isinstance(r, InsertRow) and r.centre)
     assert centres[0][:2] == pytest.approx((3_000_018.5 - 3_000_000, 4_000_058.5 - 4_000_000))
+
+
+def test_a_block_keeps_the_rectangle_it_draws_without_its_attributes(tmp_path: Path) -> None:
+    """ADR-082: the drawn box a symbol's centre comes from is kept, so a route stopping on a large
+    cabinet's outline still ends at the cabinet. A label attribute far away does not widen it; a
+    symbol with no width or no height keeps none."""
+    doc = new_dxf()
+    sap = doc.blocks.new("Sap")
+    sap.add_lwpolyline([(0, 0), (17, 0), (17, 22), (0, 22)], close=True)
+    flat = doc.blocks.new("flat")
+    flat.add_line((0, 0), (5, 0))
+    msp = doc.modelspace()
+    msp.add_blockref("Sap", (100, 200)).add_attrib("N", "1-4", insert=(400, 400))
+    msp.add_blockref("flat", (0, 0))
+    path = tmp_path / "drawn-box.dxf"
+    doc.saveas(path)
+    sink, _ = run(path)
+    by = {r.block_name: r for r in sink.rows if isinstance(r, InsertRow)}
+    assert by["Sap"].drawn_box == pytest.approx((100, 200, 117, 222))
+    assert by["Sap"].centre is not None and by["Sap"].centre[:2] == pytest.approx((108.5, 211))
+    assert by["flat"].drawn_box is None

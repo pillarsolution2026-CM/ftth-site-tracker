@@ -1249,3 +1249,24 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - No native change: Android gets it with an EAS update.
 - More downloads of the open drawing's data, bounded by the 30-second limit and only while the map is open.
 - Next ADR: 082. Next migration: 0044.
+
+## ADR-082: a route end counts at a symbol within 1 m of what the symbol draws — Accepted (owner «الحل الأول», 2026-12-23); changes the end rule of ADR-068 and of the takeoff sheets
+**Context:** Claude's user test of the trial work order «تجربه أ» (2026-12-23) found every cabinet of its General with «no_route» for the feeder. The rule found the element at a route end within 1 m of the element's point. The point is the centre of what the symbol draws (ADR-032). In this drawing a cabinet's symbol is about 17 × 22 m, and each feeder route stops on the symbol's outline (0.0–0.4 m from it), 9–11 m from its centre. The owner chose to count the whole drawn symbol, not to widen the distance.
+
+**Decision:**
+- **Drawn area.** Every point item keeps the rectangle of what its symbol draws, in the drawing, without the block's attributes (the same box its centre comes from):
+  - a block: its drawn extents, read at import;
+  - closed shapes on a point layer: the joint extents of the group.
+  
+  An item added by a drawing correction, an item from a text rule, a symbol too complex to read and a symbol with no width or no height have no area. A correction that moves, rotates, scales, mirrors or copies an item does the same to its area. The area is placed like the point (ADR-035).
+- **Route ends.** An element counts at a route end when the end lies within 1 m of its drawn area, or of its point when it has none. The nearest wins: by distance to the area, then to the point.
+  - Same rule for the cross-connection feeder (ADR-068), the nodes of the takeoff sheets and the drawing check `ROUTE_SPLIT` (two lines meeting at a symbol are not a broken route).
+  - A ring on a route keeps its 1 m from the route (unchanged).
+- **Old drawings.** A file read before this change has no areas and keeps the old rule until it is processed again and rebuilt.
+
+**Consequences:**
+- Migration `0044`: `cad_inserts.drawn_area` (polygon, drawing units) and `design_features.drawn_area` (polygon, project CRS, points only), with a GiST index on the area-or-point expression.
+- Worker: the reader keeps the drawn box, the build places it, corrections move it, the check reads it. API: `nearestEndElement` (`apps/api/src/db/route-ends.ts`).
+- Joints of the trial drawing are small symbols (1.3 m); their routes stop 3.5–4.8 m away. They stay bare nodes: the drawn area does not reach them.
+- No change on the phone or the web screens: the server computes the sheets; web, Android and iPhone show the same result.
+- Next ADR: 083. Next migration: 0045.

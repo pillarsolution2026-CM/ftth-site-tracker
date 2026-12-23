@@ -404,6 +404,7 @@ def _feature_row(feature: DesignFeatureDraft, feature_id: UUID) -> FeatureRow:
         source_handle=feature.source_handle,
         coords=feature.coords,
         attrs=dict(feature.attrs),
+        area=feature.area,
     )
 
 

@@ -22,7 +22,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from cad_worker.domain.design import POINT_FEATURE_TYPES, DesignFeatureDraft, FeatureKey
+from cad_worker.domain.design import (
+    POINT_FEATURE_TYPES,
+    DesignFeatureDraft,
+    FeatureKey,
+    item_distance,
+)
 from cad_worker.domain.design_build import MappingRules, SourceText
 from cad_worker.domain.placement import Placer
 from cad_worker.domain.text_links import link_radius_m
@@ -98,7 +103,9 @@ BLOCKS: Mapping[ProblemCode, bool] = {code: code != "CABLE_SLACK_TOO_LONG" for c
 MAX_PROBLEM_ITEMS = 500
 
 # Technical tuning, not business rules: route ends closer than this meet; an item this close to
-# a meeting point explains it (the route is cut at a symbol on purpose).
+# a meeting point explains it (the route is cut at a symbol on purpose). ADR-082: "close to" an
+# item is measured to what its symbol draws when the item keeps its drawn rectangle; the API reads
+# route ends the same way (`apps/api/src/db/route-ends.ts`).
 ROUTE_END_TOUCH_M = 0.05
 ROUTE_NODE_ITEM_M = 1.0
 
@@ -311,7 +318,7 @@ def _route_splits(features: Sequence[DesignFeatureDraft]) -> list[ProblemItem]:
         if len(hits) != 2 or hits[0][0].key == hits[1][0].key:
             continue
         p = hits[0][1]
-        if any(math.dist(p, s.coords[0]) <= ROUTE_NODE_ITEM_M for s in points):
+        if any(item_distance(p, s) <= ROUTE_NODE_ITEM_M for s in points):
             continue
         # The place is named by the two lines that meet there: one line broken at both ends has
         # two places, and each must be ignorable on its own.

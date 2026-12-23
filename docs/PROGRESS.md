@@ -979,3 +979,16 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Limits:** MTE cannot change the text style (styles are not in the drawing view) and changes height / rotation of TEXT and MTEXT only; EXPLODEM pieces keep the parent's layer; ADD middle justification is approximate; LABELMACHINE Mode 2 uses a plain leader (no MLEADER scale 2.5).
 - **Tests:** `model/lisp-tools.spec.ts` (30, LISP geometry cases), `components/lisp-commands.spec.tsx` (11, one per command flow); autocomplete and command-line specs updated for the new `LABELMACHINE` name.
 - **Not checked:** on staging by eye (no sign-in from here); not compared side by side with AutoCAD on a real drawing.
+
+### User test of «تجربه أ», item 1: the feeder reaches a large cabinet symbol (owner «الحل الأول», 2026-12-23) — ADR-082
+- **Found in Claude's user test:** every cabinet of the trial General showed «no_route» for its feeder in the cross-connection sheet. A route end counted at a symbol within 1 m of its point (the drawn centre). The trial drawing's cabinets draw about 17 × 22 m; each feeder stops on the outline, 0.0–0.4 m from it but 9–11 m from the centre.
+- **Done:**
+  - Import: each block keeps the rectangle it draws, attributes left out (`cad_inserts.drawn_area`, migration `0044`). Closed-shape symbols take the joint extents of their group at build.
+  - Build: the rectangle is placed like the point and written to `design_features.drawn_area`; corrections (move, rotate, mirror, scale, copy) move it with the symbol.
+  - The end rule measures to the drawn area, or to the point when there is none: cross-connection feeder, takeoff-sheet nodes (`apps/api/src/db/route-ends.ts`) and the `ROUTE_SPLIT` drawing check. The nearest area wins, then the nearest point.
+  - Files read before `0044` keep the point rule until they are processed again and rebuilt.
+- **Tests:**
+  - Worker: reader (drawn box, label left out, flat symbol none), build (placed area, none on texts and routes), corrections (area follows each transform), `ROUTE_SPLIT` (outline 0.3 m off: no split; no area or 1.2 m off: split), pg import and pg build (stored polygon, revision SRID).
+  - API: `route-ends.int-spec.ts` on PostGIS (end on the outline, 1.5 m off, no area, inside two areas, column check).
+- **Not covered:** the joints of the trial drawing are 1.3 m symbols with their routes 3.5–4.8 m away; they stay bare nodes.
+- **Not checked yet:** staging. The General «أ-1 رئيسي» must be processed again and rebuilt after merge. No phone or web screen changes: web, Android and iPhone read the same server sheets.

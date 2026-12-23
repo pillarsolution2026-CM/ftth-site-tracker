@@ -207,3 +207,36 @@ def test_point_features_keep_their_drawn_centre_before_placement() -> None:
     assert by["B"].coords[0] == pytest.approx((1000.12345 * 0.0254, 2000.98765 * 0.0254))
     assert by["S1"].attrs["drawingAt"] == pytest.approx({"x": 11.0, "y": 12.0})
     assert by["T"].attrs["drawingAt"] == {"x": 5.0, "y": 6.001}
+
+
+def test_point_features_keep_their_drawn_area_placed_like_their_point() -> None:
+    """ADR-082: a block's drawn rectangle and a shape group's joint extents travel with the item,
+    scaled and placed as its point; routes and text features have none."""
+    rules = parse_rules(
+        [
+            {"source": "layer", "layer": "N_DUC_CBL", "target": "route"},
+            {"source": "layer", "layer": "sub", "target": "cabinet", "role": "sub"},
+            {"source": "layer", "layer": "jont", "target": "joint"},
+            {"source": "layer", "layer": "RRR", "target": "label"},
+            {"source": "text", "layer": "RRR", "text": "NEW-HHI", "target": "hhi"},
+        ]
+    )
+    corners = ((100.0, 200.0), (117.0, 200.0), (117.0, 222.0), (100.0, 222.0))
+    drawing = DrawingData(
+        curves=(
+            SourceCurve("C1", "N_DUC_CBL", ((0, 0), (300, 400))),
+            SourceCurve("S1", "jont", ((10, 10), (12, 10), (12, 14), (10, 14)), True),
+            SourceCurve("S2", "jont", ((12, 12), (15, 12), (15, 13), (12, 13)), True),
+        ),
+        inserts=(
+            SourceInsert("B", "sub", "Sap", (108.5, 211.0), area=corners),
+            SourceInsert("OLD", "sub", "Sap", (500.0, 500.0)),
+        ),
+        texts=(text("T", "RRR", "NEW-HHI", (5.0, 6.0)),),
+    )
+    built = build_features(drawing, rules, unit_placer(float(INCH)))
+    by = {f.source_handle: f for f in built.features}
+    flat = {h: [v for p in by[h].area or () for v in p] for h in ("B", "S1")}
+    assert flat["B"] == pytest.approx([v * 0.0254 for p in corners for v in p])
+    assert flat["S1"] == pytest.approx([v * 0.0254 for v in (10, 10, 15, 10, 15, 14, 10, 14)])
+    assert by["OLD"].area is None and by["T"].area is None and by["C1"].area is None

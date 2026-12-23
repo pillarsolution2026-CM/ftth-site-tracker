@@ -115,8 +115,8 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
           WHERE p.project_id = ${projectId} AND p.revision_id = ANY(${uuidArray(ids)})
             AND p.feature_type <> 'route'`,
     );
-    // Each end: the nearest end element within 1 m, else a bare node at the end (0.05 m grid,
-    // the CAD «route ends touch» distance).
+    // Each end: the nearest end element within 1 m of what it draws (ADR-082), else a bare node
+    // at the end (0.05 m grid, the CAD «route ends touch» distance).
     const bare = (point: ReturnType<typeof sql>) =>
       sql`'xy:' || round(ST_X(${point})::numeric / 0.05) || ':' || round(ST_Y(${point})::numeric / 0.05)`;
     const start = sql`ST_StartPoint(rt.geom)`;
