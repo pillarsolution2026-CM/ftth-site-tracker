@@ -39,30 +39,41 @@ type Performer =
 
 /** One contractor on the installation item (I-01) with one scope, for 2 pieces. */
 async function registerScope(name: string, scope: string): Promise<{ id: string; line: string }> {
-  const contractor = await ctx.pool.query<{ id: string }>(
-    `INSERT INTO contractors (name, contact_name, contact_phone)
-     VALUES ($1, 'Contact', '0100000000') RETURNING id`,
-    [`${name} ${randomUUID().slice(0, 8)}`],
-  );
-  const contractorId = contractor.rows[0]?.id ?? '';
-  const registration = await ctx.pool.query<{ id: string }>(
-    `INSERT INTO contractor_registrations (project_id, work_order_id, contractor_id, registered_on)
-     VALUES ($1, $2, $3, '2026-11-01') RETURNING id`,
-    [fx.projectId, fx.workOrderId, contractorId],
-  );
-  const line = await ctx.pool.query<{ id: string }>(
-    `INSERT INTO contractor_lines (project_id, registration_id, work_order_item_id, scope,
-                                   scope_key, quantity)
-     VALUES ($1, $2, $3, $4, $5, 2) RETURNING id`,
-    [fx.projectId, registration.rows[0]?.id, fx.items.installation, scope, scopeKeyOf(scope)],
-  );
-  const lineId = line.rows[0]?.id ?? '';
-  await ctx.pool.query(
-    `INSERT INTO contractor_line_prices (contractor_line_id, effective_from, unit_price)
-     VALUES ($1, '2026-11-01', 0)`,
-    [lineId],
-  );
-  return { id: contractorId, line: lineId };
+  // A contractor line needs its price in the same transaction (migration 0013).
+  const client = await ctx.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const contractor = await client.query<{ id: string }>(
+      `INSERT INTO contractors (name, contact_name, contact_phone)
+       VALUES ($1, 'Contact', '0100000000') RETURNING id`,
+      [`${name} ${randomUUID().slice(0, 8)}`],
+    );
+    const contractorId = contractor.rows[0]?.id ?? '';
+    const registration = await client.query<{ id: string }>(
+      `INSERT INTO contractor_registrations (project_id, work_order_id, contractor_id, registered_on)
+       VALUES ($1, $2, $3, '2026-11-01') RETURNING id`,
+      [fx.projectId, fx.workOrderId, contractorId],
+    );
+    const line = await client.query<{ id: string }>(
+      `INSERT INTO contractor_lines (project_id, registration_id, work_order_item_id, scope,
+                                     scope_key, quantity)
+       VALUES ($1, $2, $3, $4, $5, 2) RETURNING id`,
+      [fx.projectId, registration.rows[0]?.id, fx.items.installation, scope, scopeKeyOf(scope)],
+    );
+    const lineId = line.rows[0]?.id ?? '';
+    await client.query(
+      `INSERT INTO contractor_line_prices (contractor_line_id, effective_from, unit_price)
+       VALUES ($1, '2026-11-01', 0)`,
+      [lineId],
+    );
+    await client.query('COMMIT');
+    return { id: contractorId, line: lineId };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function op(
