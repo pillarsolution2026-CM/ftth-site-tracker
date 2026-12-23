@@ -21,6 +21,7 @@ export * from './materials/base-materials.js';
 export * from './materials/materials.schemas.js';
 export * from './materials/installed-materials.js';
 export * from './materials/material-drafts.js';
+export * from './materials/box-install.js';
 export * from './materials/cross-connection.js';
 export * from './finance/certificate-materials.js';
 export * from './contractors/contractor.schemas.js';

@@ -1006,4 +1006,19 @@ Added because staging had no way to create a project, a user or an assignment. I
   - API unit: `ownCrewParts`, `itemsAboveWorkOrder` per part.
   - API int: `split-line-client-count.int-spec.ts` on PostGIS. It covers the refusals, the per-element count with a contractor filter, the own-crew part stored and read back, no false overrun and approval warning, one count per element on the certificate, and the per-part overrun.
   - Web: line picker per part. Phone: field flow with the part.
-- **Not checked yet:** staging. On «تجربه أ», line 2-12-4-2 should show 2 boxes instead of 5: the third box waits for its «لحام». Android waits for the teammate's EAS update.
+- **Checked on staging (2026-12-24):** after a trial «تركيب الخوصة» was recorded on boxes 1-4/1 and 1-4/2, line 2-12-4-2 of «تجربه أ» (3 parts: تركيب البوكس, تركيب الخوصة, لحام البوكس) shows 2 executed / 2 accepted / 2 current instead of 5. Box 1-4/3 waits for its «تركيب الخوصة» and «لحام البوكس». Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», item 3: a box is not saved as installed without its box material (owner «امنع الحفظ», «تركيب البوكس بس», «من اسمه», 2026-12-24) — ADR-084
+- **Found in Claude's user test:** a box installation was saved with no box material, and no message showed on the web, Android or iPhone.
+- **Done:**
+  - Shared: one check for phone, web and server. On a box element, a BOX line given whole or its part «تركيب البوكس» (read by name) needs a material of kind `box`; «طالعة بوكس» alone is not enough. Asked only when the contract list offers a box under the line.
+  - Server: `record` and `correct` refuse with `BOX_MATERIAL_REQUIRED`; a correction cannot remove the box.
+  - Web: the message under the line's materials in the line picker and in the returned-line correction; «حفظ» stays blocked.
+  - Phone (Android and iPhone `/field/`): the message under the line's materials in the work step and in the correction; «التالي» / «حفظ» blocked. A refusal from the server shows in «في الانتظار».
+  - Other parts («تركيب الخوصة», «لحام البوكس») and other elements save freely. No migration.
+- **Tests:**
+  - Shared: `box-install.spec.ts` (part by name, whole line, riser only refused, box details first, drafts).
+  - API unit: push (whole line, riser only, contractor and own-crew part, install + splice in one update, a cabinet asks nothing), correction keeps the box, domain `keptWithoutBox`.
+  - Web: recording rules, materials editor, update-list correction.
+  - Phone: work step and correction model tests; field flow (the whole-line contractor shows the message until the box is added).
+- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

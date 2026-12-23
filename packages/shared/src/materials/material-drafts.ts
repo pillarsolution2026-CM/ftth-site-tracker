@@ -132,6 +132,8 @@ export interface MaterialsLine {
   main: string | null;
   /** The line's quantity as it should be; null while it is not a valid number. */
   quantity: string | null;
+  /** ADR-084: the line installs a box, so a box material is required (`needsBoxMaterial`). */
+  needsBox?: boolean;
 }
 
 const POSITIVE4 = (value: string): boolean =>
@@ -310,7 +312,8 @@ function recordedOf(drafts: readonly MaterialDraft[]) {
 
 /**
  * What the server would refuse for these materials against the line: the drum, the cable against
- * the blowing quantity, a detail. Null while a number is still not valid (the draft shows it).
+ * the blowing quantity, a detail, a box installed without its box material (ADR-084). Null while a
+ * number is still not valid (the draft shows it).
  */
 export function lineProblemOf(
   line: MaterialsLine,
@@ -320,7 +323,7 @@ export function lineProblemOf(
   const recorded = recordedOf(drafts);
   if (recorded === null || line.quantity === null) return null;
   const refusal = lineMaterialsProblem(
-    { main: line.main, quantity: line.quantity, hasCabinet },
+    { main: line.main, quantity: line.quantity, hasCabinet, needsBox: line.needsBox === true },
     recorded,
     (material) => material.kind,
   );
@@ -438,6 +441,8 @@ export function failureOfProblem(
         ...base,
         message: { key, params: { minimum: dash(d.minimum), recorded: dash(d.recorded) } },
       };
+    case 'BOX_MATERIAL_REQUIRED':
+      return { ...base, message: { key } };
   }
 }
 

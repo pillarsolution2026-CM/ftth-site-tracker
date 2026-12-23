@@ -279,6 +279,8 @@ export type CorrectedMaterials = z.infer<typeof CorrectedMaterialsSchema>;
  * - PATCH_CORDS_BELOW_MIN: minimum, recorded (no index): an update that records, or a correction
  *   that adds, changes or removes, a patch cord, and leaves the cabinet below its minimum with at
  *   least one patch cord recorded. Anything else is accepted and the cabinet shows the warning.
+ * - BOX_MATERIAL_REQUIRED (ADR-084, no index): a line that installs a box has no material of kind
+ *   `box` (`needsBoxMaterial`); on recording and on a correction, never on approval.
  */
 export const LINE_MATERIAL_PROBLEMS = [
   'MATERIAL_NOT_OFFERED',
@@ -286,6 +288,7 @@ export const LINE_MATERIAL_PROBLEMS = [
   'DRUM_MISMATCH',
   'CABLE_MISMATCH',
   'PATCH_CORDS_BELOW_MIN',
+  'BOX_MATERIAL_REQUIRED',
 ] as const;
 export type LineMaterialProblem = (typeof LINE_MATERIAL_PROBLEMS)[number];
 export interface LineMaterialRefusal {
@@ -296,10 +299,11 @@ export interface LineMaterialRefusal {
 /**
  * The first problem of the materials of one works line, or null. `kindOf` gives the kind of a
  * material (its recorded kind, else of the offered list); null = not offered. The patch cord
- * minimum is the server's (it reads the whole cabinet).
+ * minimum is the server's (it reads the whole cabinet). `needsBox` (ADR-084, `needsBoxMaterial`):
+ * the line installs a box, so one of its materials must be of kind `box`.
  */
 export function lineMaterialsProblem<T extends RecordedMaterial>(
-  line: { main: string | null; quantity: string; hasCabinet: boolean },
+  line: { main: string | null; quantity: string; hasCabinet: boolean; needsBox?: boolean },
   materials: readonly T[],
   kindOf: (material: T) => MaterialKind | null,
 ): LineMaterialRefusal | null {
@@ -325,7 +329,11 @@ export function lineMaterialsProblem<T extends RecordedMaterial>(
     checked.push(entry);
   }
   const cable = cableMismatch(line, checked);
-  return cable === null ? null : { problem: 'CABLE_MISMATCH', details: { ...cable } };
+  if (cable !== null) return { problem: 'CABLE_MISMATCH', details: { ...cable } };
+  if (line.needsBox === true && !checked.some((material) => material.kind === 'box')) {
+    return { problem: 'BOX_MATERIAL_REQUIRED', details: {} };
+  }
+  return null;
 }
 
 /** GET /projects/:projectId/cabinet-materials (`execution:read`, his sites): cabinets short of patch cords. */

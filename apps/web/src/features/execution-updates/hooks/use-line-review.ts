@@ -183,7 +183,12 @@ export function useLineReview(
       return failure ? reviewMessage(failure) : null;
     },
     correct: async (update, line, form) => {
-      const built = buildCorrection(line, form, update.hasCabinet, line.review?.decisionCount ?? 0);
+      const built = buildCorrection(
+        line,
+        form,
+        { hasCabinet: update.hasCabinet, featureType: update.featureType },
+        line.review?.decisionCount ?? 0,
+      );
       if (!built.ok) return { message: built.error, material: built.material };
       try {
         await correction.mutateAsync({

@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { RecordUpdateOpSchema } from '@ftth/shared';
 import {
+  BOX,
+  BOX_MATERIAL,
+  BOX_RISER,
+  CL_BOX_INSTALL,
+  CL_BOX_SPLICE,
   CONTRACTOR_LINE,
   FIX,
+  ITEM_BOX,
+  makeBoxBundle,
   ITEM_BLOW,
   ITEM_DIG,
   ITEM_PIPE,
@@ -16,6 +23,7 @@ import { parseQuantity, leftOf } from './quantity';
 import {
   addLine,
   chooseFeature,
+  lineKeyOf,
   choosePlanning,
   emptyDraft,
   nextPerformer,
@@ -31,6 +39,7 @@ import {
   computeWarnings,
   contractorOverruns,
   recordingProblems,
+  rowNeedsBox,
   unsyncedTotals,
 } from './recording-rules';
 import type { OutboxEntry } from './outbox';
@@ -304,6 +313,83 @@ describe('what blocks saving', () => {
     expect(codes(d)).toEqual(['MATERIALS']);
     d = patchLine(d, key, { materials: [{ ...material, quantity: '100' }] });
     expect(codes(d)).toEqual([]);
+  });
+});
+
+describe('a box is not saved without its box material (ADR-084)', () => {
+  const boxBundle = makeBoxBundle();
+  const box = must(mapFeatures(boxBundle.features, []).find((f) => f.id === BOX));
+  const boxItem = must(boxBundle.catalog.find((c) => c.id === ITEM_BOX));
+  const material = (name: string, kind: 'box' | 'box_riser') => ({
+    key: `new-${kind}`,
+    id: null,
+    name,
+    unit: 'عدد',
+    kind,
+    main: boxItem.group?.main ?? '',
+    quantity: '1',
+    drumStart: '',
+    drumEnd: '',
+    bundleNo: kind === 'box' ? '1' : '',
+    tubeColour: kind === 'box' ? 'أزرق' : '',
+    address: '',
+  });
+  const install = { kind: 'contractor' as const, contractorLineId: CL_BOX_INSTALL };
+  const splice = { kind: 'contractor' as const, contractorLineId: CL_BOX_SPLICE };
+  const onBox = (performer: typeof install) => {
+    const d = chooseWorkType(
+      chooseFeature(emptyDraft(), { id: BOX, code: '1-4/1' }),
+      'installation',
+    );
+    return { draft: addLine(d, boxItem, performer), key: lineKeyOf(ITEM_BOX, performer) };
+  };
+  const codes = (draft: ReturnType<typeof emptyDraft>) =>
+    recordingProblems(draft, {
+      bundle: boxBundle,
+      feature: box,
+      today: '2026-12-01',
+      unsyncedByContractorLine: {},
+      photoCount: 1,
+      photosMissing: 0,
+    }).map((p) => p.code);
+
+  it('blocks the part «تركيب البوكس» until a box material is under it', () => {
+    const start = onBox(install);
+    const { key } = start;
+    let draft = patchLine(start.draft, key, { quantity: '1' });
+    expect(codes(draft)).toEqual(['MATERIALS']);
+    draft = patchLine(draft, key, { materials: [material(BOX_RISER, 'box_riser')] });
+    expect(codes(draft)).toEqual(['MATERIALS']);
+    draft = patchLine(draft, key, {
+      materials: [material(BOX_RISER, 'box_riser'), material(BOX_MATERIAL, 'box')],
+    });
+    expect(codes(draft)).toEqual([]);
+  });
+
+  it('asks nothing of the other parts', () => {
+    const { draft, key } = onBox(splice);
+    expect(codes(patchLine(draft, key, { quantity: '1' }))).toEqual([]);
+  });
+
+  it('reads the part of the row: contractor line or own crew', () => {
+    expect(rowNeedsBox({ performer: install }, boxItem, 'box', boxBundle.materials ?? [])).toBe(
+      true,
+    );
+    expect(rowNeedsBox({ performer: splice }, boxItem, 'box', boxBundle.materials ?? [])).toBe(
+      false,
+    );
+    const self = (scope: string) => ({ performer: { kind: 'self' as const, scope } });
+    expect(rowNeedsBox(self('تركيب البوكس'), boxItem, 'box', boxBundle.materials ?? [])).toBe(true);
+    expect(rowNeedsBox(self('لحام البوكس'), boxItem, 'box', boxBundle.materials ?? [])).toBe(false);
+    // On a «التخطيط» update, another element, or with no box in the list: nothing.
+    expect(rowNeedsBox({ performer: install }, boxItem, null, boxBundle.materials ?? [])).toBe(
+      false,
+    );
+    expect(rowNeedsBox({ performer: install }, boxItem, 'cabinet', boxBundle.materials ?? [])).toBe(
+      false,
+    );
+    const noBox = (boxBundle.materials ?? []).filter((m) => m.state.kind !== 'box');
+    expect(rowNeedsBox({ performer: install }, boxItem, 'box', noBox)).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UpdateListItem, UpdateListLine } from '@ftth/shared';
+import { BOX_MAIN_GROUP, type UpdateListItem, type UpdateListLine } from '@ftth/shared';
 import { LocaleProvider } from '@/shared/i18n/locale-provider';
 import { ProjectAccessProvider } from '@/features/projects/hooks/project-access-context';
 import {
@@ -294,6 +294,72 @@ describe('the correction of a returned line edits the quantity and the materials
       ).length,
     ).toBeGreaterThan(0);
     expect(corrections()).toHaveLength(0);
+  });
+
+  it('keeps the box of a returned box installation, and sends it once added (ADR-084)', async () => {
+    // A box line of the part «تركيب البوكس» (the owner's trial contractor sheets), no box recorded.
+    items = [
+      updateItem({
+        featureType: 'box',
+        hasCabinet: true,
+        lines: [
+          returnedLine({
+            quantity: '1',
+            mainGroup: BOX_MAIN_GROUP,
+            performer: {
+              kind: 'contractor',
+              contractorName: 'Contractor one',
+              scope: 'تركيب البوكس',
+            },
+            materials: [],
+            offeredMaterials: [offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc')],
+          }),
+        ],
+      }),
+    ];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    const needed = /A box installation is not saved without the box itself/;
+    expect(line.getAllByText(needed).length).toBeGreaterThan(0);
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(corrections()).toHaveLength(0);
+    await user.selectOptions(line.getByLabelText('Add a material'), 'Box 8 cores');
+    await user.click(line.getByRole('button', { name: 'Add' }));
+    await user.type(line.getByLabelText('Quantity (pc) (required)'), '1');
+    await user.type(line.getByLabelText('Bundle number (required)'), '1');
+    await user.type(line.getByLabelText('Tube colour (required)'), 'blue');
+    expect(line.queryByText(needed)).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({ materials: [{ name: 'Box 8 cores', quantity: '1' }] });
+  });
+
+  it('asks no box of the splice part of a box line', async () => {
+    items = [
+      updateItem({
+        featureType: 'box',
+        lines: [
+          returnedLine({
+            quantity: '1',
+            mainGroup: BOX_MAIN_GROUP,
+            performer: {
+              kind: 'contractor',
+              contractorName: 'Contractor two',
+              scope: 'لحام البوكس',
+            },
+            materials: [],
+            offeredMaterials: [offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc')],
+          }),
+        ],
+      }),
+    ];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    expect(line.queryByText(/A box installation is not saved/)).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
   });
 
   it('marks the empty fields only after a save was tried, and sends nothing', async () => {

@@ -657,7 +657,9 @@ describe('GPS', () => {
     near(main.getCell('Z14').value, first[1]);
     near(main.getCell('AA14').value, first[0]);
 
-    const newer = await record('box1', [line('BOX', '1')], [E0 + 2.5, N0]);
+    // ADR-084: each box installation carries its box material.
+    const boxLine = () => line('BOX', '1', [m(BOX8, '1', { bundleNo: 1, tubeColour: 'blue' })]);
+    const newer = await record('box1', [boxLine()], [E0 + 2.5, N0]);
     // Not yet approved: the approved one still counts.
     near((await sheetOf()).main.getCell('Z14').value, first[1]);
     await approveAll(newer);
@@ -665,14 +667,14 @@ describe('GPS', () => {
     near(after.getCell('Z14').value, second[1]);
     near(after.getCell('AA14').value, second[0]);
 
-    const noFix = await record('box1', [line('BOX', '1')], null);
+    const noFix = await record('box1', [boxLine()], null);
     await approveAll(noFix);
     const last = (await sheetOf()).main;
     expect(last.getCell('Z14').value).toBeNull();
     expect((await missingOf('Box 1')).find((e) => e.field === 'box_gps')).toMatchObject({
       reason: 'no_gps',
     });
-    // The box type still comes from its earlier approved box material.
+    // The box type still comes from its approved box material.
     expect(last.getCell('W14').value).toBe('8 core + splitter 1:4');
   });
 });

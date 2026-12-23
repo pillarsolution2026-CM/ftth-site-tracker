@@ -17,6 +17,7 @@ import {
   resolveLine,
   type RecordingDraft,
 } from '../model/recording-draft';
+import { rowNeedsBox } from '../model/recording-rules';
 import { LineBrowser } from './line-browser';
 import { LineRow } from './line-row';
 
@@ -87,6 +88,10 @@ export function LinesSection(props: Props) {
                   )}
                   unsyncedByContractorLine={props.unsyncedByContractorLine}
                   offered={offered}
+                  needsBox={
+                    !props.planning &&
+                    rowNeedsBox(line, item, props.featureType, bundle.materials ?? [])
+                  }
                   hasCabinet={props.hasCabinet}
                   materialFailure={
                     props.materialFailure?.lineKey === line.key

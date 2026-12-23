@@ -1,5 +1,6 @@
 import {
   BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
   OfflineBundleSchema,
   type DrawingView,
   type GpsFix,
@@ -186,6 +187,80 @@ export function makeBundle(patch: Record<string, unknown> = {}): OfflineBundle {
         fallback: [{ key: 'general', minCount: 1 }],
       },
     },
+    ...patch,
+  });
+}
+
+// ---------- a box (ADR-084) ----------
+
+export const BOX = '5f8fad5b-d9cb-469f-a165-70867728950c';
+export const ITEM_BOX = '6f8fad5b-d9cb-469f-a165-70867728950e';
+export const CL_BOX_INSTALL = '7f8fad5b-d9cb-469f-a165-70867728950b';
+export const CL_BOX_SPLICE = '7f8fad5b-d9cb-469f-a165-70867728950c';
+/** Names of the system's base list (the owner's material.xlsx). */
+export const BOX_MATERIAL = 'بوكس فيبر 8 فرعه بسبليتر 1:4';
+export const BOX_RISER = 'طالعة بوكس';
+
+const boxContractor = (contractorLineId: string, scope: string, n: string) => ({
+  contractorLineId,
+  contractorId: `9f8fad5b-d9cb-469f-a165-7086772895${n}`,
+  contractorName: `Contractor ${n}`,
+  scope,
+  quantity: '10',
+  recordedQuantity: '0',
+  registeredOn: '2026-11-10',
+});
+
+/**
+ * TEST DATA: the bundle with a box of a cabinet and a BOX line split by part, as the owner's trial
+ * contractor sheets split line 2-12-4-2 («تركيب البوكس» / «لحام البوكس»).
+ */
+export function makeBoxBundle(patch: Record<string, unknown> = {}): OfflineBundle {
+  const base = makeBundle();
+  return makeBundle({
+    features: [
+      ...base.features,
+      {
+        id: BOX,
+        type: 'box',
+        code: '1-4/1',
+        layer: 'boxes',
+        geometry: { type: 'Point', coordinates: [500060, 3300060] },
+        lengthM: null,
+        hasCabinet: true,
+      },
+    ],
+    catalog: [
+      ...base.catalog,
+      item(
+        ITEM_BOX,
+        5,
+        '2-12-4-2',
+        'installation',
+        { main: BOX_MAIN_GROUP, sub: null },
+        {
+          unit: 'عدد',
+          contractors: [
+            boxContractor(CL_BOX_INSTALL, 'تركيب البوكس', '0b'),
+            boxContractor(CL_BOX_SPLICE, 'لحام البوكس', '0c'),
+          ],
+        },
+      ),
+    ],
+    elementGroups: [...base.elementGroups, { element: 'box', mains: [BOX_MAIN_GROUP] }],
+    materials: [
+      ...(base.materials ?? []),
+      {
+        name: BOX_MATERIAL,
+        unit: 'عدد',
+        state: { kind: 'box', specs: {}, main: BOX_MAIN_GROUP, place: null, source: 'rule' },
+      },
+      {
+        name: BOX_RISER,
+        unit: 'عدد',
+        state: { kind: 'box_riser', specs: {}, main: BOX_MAIN_GROUP, place: null, source: 'rule' },
+      },
+    ],
     ...patch,
   });
 }

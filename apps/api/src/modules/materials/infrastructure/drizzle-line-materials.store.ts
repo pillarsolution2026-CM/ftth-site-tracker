@@ -58,15 +58,20 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
       planning: boolean;
       site_id: string | null;
       cabinet_key: string | null;
+      scope: string | null;
     }>(
       this.db,
+      // ADR-084: the performer's part — the contractor line's scope, else the own crew's part.
       sql`SELECT l.role, i.contract_item_id, u.feature_type, d.site_id,
                  (u.feature_id IS NULL OR u.work_type = 'planning') AS planning,
-                 ${ELEMENT_CABINET} AS cabinet_key
+                 ${ELEMENT_CABINET} AS cabinet_key,
+                 COALESCE(cl.scope, l.own_scope) AS scope
           ${FROM_UPDATES}
           ${JOIN_ELEMENT}
           JOIN execution_update_lines l ON l.project_id = u.project_id AND l.update_id = u.id
           JOIN work_order_items i ON i.project_id = l.project_id AND i.id = l.work_order_item_id
+          LEFT JOIN contractor_lines cl
+            ON cl.project_id = l.project_id AND cl.id = l.contractor_line_id
           WHERE u.project_id = ${projectId} AND u.id = ${ref.updateId} AND l.line_no = ${ref.lineNo}`,
     );
     if (!row) throw new Error('line disappeared inside the transaction');
@@ -78,6 +83,7 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
       planning: row.planning,
       siteId: row.site_id,
       cabinetKey: row.cabinet_key,
+      scope: row.role === 'work' ? row.scope : null,
     };
   }
 

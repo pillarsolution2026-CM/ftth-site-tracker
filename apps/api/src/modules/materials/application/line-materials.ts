@@ -1,6 +1,7 @@
 import {
   EVENT_ENTITIES,
   EVENT_TYPES,
+  installsBox,
   type CorrectedMaterials,
   type LineMaterialRefusal,
   type RecordedMaterial,
@@ -11,6 +12,7 @@ import type { DomainEventInput } from '../../../common/event-log.port.js';
 import {
   inForceProblem,
   isEmptyPlan,
+  keptWithoutBox,
   patchCordRefusal,
   planCorrection,
   planRecording,
@@ -44,6 +46,8 @@ export interface RecordedLine {
   main: string | null;
   quantity: string;
   materials: readonly RecordedMaterial[];
+  /** ADR-084: a works line that installs a box (`installsBox`, from its performer's part). */
+  boxInstall: boolean;
 }
 
 export interface RecordedTarget {
@@ -74,8 +78,8 @@ export async function prepareRecording(
   const hasCabinet = place.cabinetKey !== null;
   const list = await store.listOf(projectId);
   const saved: SavedMaterial[] = [];
-  for (const { index, main, quantity, materials } of lines) {
-    const line = { main, featureType, planning, hasCabinet, quantity };
+  for (const { index, main, quantity, materials, boxInstall } of lines) {
+    const line = { main, featureType, planning, hasCabinet, quantity, boxInstall };
     const planned = planRecording(line, materials, list);
     if ('refusal' in planned) return { refusal: atLine(planned.refusal, index) };
     for (const material of planned.added) {
@@ -132,7 +136,8 @@ export interface PreparedCorrection {
 
 /**
  * Checks a correction's materials against the new quantity; `sent: null` keeps the recorded ones.
- * `unknownId`: not a material of this line in force.
+ * `unknownId`: not a material of this line in force. ADR-084: a line that installs a box keeps a
+ * box material, also when nothing is recorded or sent.
  */
 export async function prepareCorrection(
   store: LineMaterialsStore,
@@ -145,13 +150,16 @@ export async function prepareCorrection(
 > {
   const nothing = { prepared: { plan: { added: [], changed: [], removed: [] }, place: null } };
   const current = await store.inForce(projectId, [ref]);
-  if (current.length === 0 && (sent === null || sent.length === 0)) return nothing;
   const context = await store.lineContext(projectId, ref);
+  const boxInstall = installsBox(context);
+  if (!boxInstall && current.length === 0 && (sent === null || sent.length === 0)) return nothing;
+  const line = { ...context, quantity, hasCabinet: context.cabinetKey !== null, boxInstall };
   if (sent === null) {
-    const refusal = inForceProblem({ main: context.main, quantity }, current);
+    const refusal =
+      inForceProblem({ main: context.main, quantity }, current) ??
+      (boxInstall ? keptWithoutBox(line, current, await store.listOf(projectId)) : null);
     return refusal ? { refusal } : nothing;
   }
-  const line = { ...context, quantity, hasCabinet: context.cabinetKey !== null };
   const planned = planCorrection(line, current, sent, await store.listOf(projectId));
   if (!('plan' in planned)) return planned;
   const { plan } = planned;

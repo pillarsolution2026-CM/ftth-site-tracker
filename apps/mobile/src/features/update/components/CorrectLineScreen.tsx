@@ -16,6 +16,7 @@ import { unitText } from '../../../shared/model/unit-text';
 import { useField } from '../../sync/hooks/FieldProvider';
 import {
   buildCorrectionOp,
+  correctionNeedsBox,
   correctionProblems,
   NOTE_MAX_LENGTH,
   offeredForCorrection,
@@ -67,8 +68,12 @@ export function CorrectLineScreen({
   useLeaveGuard(entered);
   const item = bundle?.catalog.find((candidate) => candidate.id === reviewed.line.workOrderItemId);
   const feature = bundle?.features.find((candidate) => candidate.id === update.featureId);
-  const ctx = { item, hasCabinet: feature?.hasCabinet ?? false };
   const offered = bundle ? offeredForCorrection(bundle, item, update) : [];
+  const ctx = {
+    item,
+    hasCabinet: feature?.hasCabinet ?? false,
+    needsBox: correctionNeedsBox(update, reviewed.line, item, offered),
+  };
   const problems = correctionProblems(draft, ctx);
   const quantity = quantityOf(draft);
   const unit = unitText(item?.unit);
@@ -201,7 +206,7 @@ export function CorrectLineScreen({
           onChange={(materials) => setDraft((d) => ({ ...d, materials }))}
           offered={offered}
           hasCabinet={ctx.hasCabinet}
-          line={{ main: item?.group?.main ?? null, quantity }}
+          line={{ main: item?.group?.main ?? null, quantity, needsBox: ctx.needsBox }}
         />
 
         {/* Right under the materials; their own fields say what is wrong. */}

@@ -81,6 +81,8 @@ export interface ContractorLineFacts {
   recordedQuantity: string;
   /** ADR-057: the contractor's registration date on the work order (YYYY-MM-DD). */
   registeredOn: string;
+  /** ADR-084: its scope of work as written; null = the whole line. */
+  scope: string | null;
 }
 
 export interface ItemFacts {

@@ -37,6 +37,8 @@ export interface LineRowProps {
   unsyncedByContractorLine: Readonly<Record<string, string>>;
   /** ADR-066: what is offered under this line; empty on a planning update. */
   offered: readonly OfferedMaterial[];
+  /** ADR-084: the row installs a box; it is not saved without a box material. */
+  needsBox: boolean;
   hasCabinet: boolean;
   /** The server refused this row's materials. */
   materialFailure: MaterialFailure | null;
@@ -186,7 +188,7 @@ export function LineRow(props: LineRowProps) {
           onChange={props.onMaterials}
           offered={props.offered}
           hasCabinet={props.hasCabinet}
-          line={{ main: mainGroupOf(item), quantity }}
+          line={{ main: mainGroupOf(item), quantity, needsBox: props.needsBox }}
           attempted={attempted}
           failure={props.materialFailure}
         />

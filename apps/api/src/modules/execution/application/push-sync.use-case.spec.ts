@@ -1,4 +1,10 @@
-import { BLOWING_MAIN_GROUP, MATERIAL_KIND_INFO, type RecordUpdateOp } from '@ftth/shared';
+import {
+  BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  MATERIAL_KIND_INFO,
+  scopeKeyOf,
+  type RecordUpdateOp,
+} from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import type {
   ContractorLineFacts,
@@ -259,6 +265,7 @@ describe('PushSyncUseCase contractor lines (ADR-052)', () => {
       quantity: '50',
       recordedQuantity: '10',
       registeredOn: '2026-10-01',
+      scope: null,
     },
     {
       id: CL_B,
@@ -266,6 +273,7 @@ describe('PushSyncUseCase contractor lines (ADR-052)', () => {
       quantity: '100',
       recordedQuantity: '0',
       registeredOn: '2026-10-01',
+      scope: null,
     },
     {
       id: CL_OTHER_ITEM,
@@ -273,6 +281,7 @@ describe('PushSyncUseCase contractor lines (ADR-052)', () => {
       quantity: '100',
       recordedQuantity: '0',
       registeredOn: '2026-10-01',
+      scope: null,
     },
   ];
 
@@ -389,6 +398,7 @@ describe('PushSyncUseCase contractor lines (ADR-052)', () => {
         quantity: '50',
         recordedQuantity: '0',
         registeredOn: '2026-10-01',
+        scope: null,
       },
     ]);
     const [result] = await push([work('50', { kind: 'contractor', contractorLineId: CL_A })]);
@@ -606,6 +616,7 @@ describe('PushSyncUseCase work date (ADR-057)', () => {
                 quantity: '100',
                 recordedQuantity: '0',
                 registeredOn,
+                scope: null,
               },
             ]
           : [],
@@ -955,6 +966,148 @@ describe('PushSyncUseCase materials (ADR-066)', () => {
       code: 'OP_ID_REUSED',
     });
     expect(store.saves).toHaveLength(1);
+  });
+});
+
+describe('PushSyncUseCase box material (ADR-084)', () => {
+  // Part names of the owner's trial contractor sheets (line 2-12-4-2, work order «تجربه أ»).
+  const SPLIT_BOX = id(70);
+  const WHOLE_BOX = id(71);
+  const CL_INSTALL = id(72);
+  const CL_SPLICE = id(73);
+  const parts = ['تركيب البوكس', 'تركيب الخوصة', 'لحام البوكس'];
+
+  function setup(featureType: 'box' | 'cabinet' = 'box') {
+    const inserted: NewUpdate[] = [];
+    const store = fakeStore({ context: { featureType } });
+    const contractor = (lineId: string, scope: string): ContractorLineFacts => ({
+      id: lineId,
+      workOrderItemId: SPLIT_BOX,
+      quantity: '10',
+      recordedQuantity: '0',
+      registeredOn: '2026-10-01',
+      scope,
+    });
+    const contractors = [
+      contractor(CL_INSTALL, 'تركيب البوكس'),
+      contractor(CL_SPLICE, 'لحام البوكس'),
+    ];
+    const tx = {
+      ...asBuiltStubs,
+      materials: store,
+      lockProject: async () => undefined,
+      findOperation: async () => null,
+      insertOperation: async () => undefined,
+      featureInPublishedRevision: async () => ({ featureType, revisionPublishedAt: new Date(0) }),
+      featureInScope: async () => true,
+      latestPublishedRevision: async () => null,
+      findItems: async (_p: string, ids: readonly string[]) =>
+        ids.map((itemId) => ({
+          id: itemId,
+          workType: 'civil' as const,
+          unit: 'عدد',
+          group: { main: BOX_MAIN_GROUP, sub: null },
+          scopes:
+            itemId === SPLIT_BOX
+              ? parts.map((scope) => ({ scope, scopeKey: scopeKeyOf(scope) ?? '' }))
+              : [],
+        })),
+      lockContractorLines: async (_p: string, ids: readonly string[]) =>
+        contractors.filter((entry) => ids.includes(entry.id)),
+      wouldOverrun: async () => false,
+      anyPhotoExists: async () => false,
+      cabinetTakenByOtherDrawing: async () => false,
+      insertUpdate: async (update: NewUpdate) => void inserted.push(update),
+      appendEvent: async () => undefined,
+    } as unknown as ExecutionTx;
+    let next = 200;
+    const useCase = new PushSyncUseCase(
+      { run: (work) => work(tx) },
+      new Phase2UnavailableCapabilities(),
+      { now: () => new Date() },
+      {
+        next: () => {
+          next += 1;
+          return id(next);
+        },
+      },
+    );
+    const push = async (lines: RecordUpdateOp['payload']['lines']) =>
+      (
+        await useCase.execute({
+          projectId: id(10),
+          userId: id(11),
+          deviceId: id(12),
+          scope: { kind: 'project' },
+          ops: [{ ...op, payload: { ...op.payload, lines } }],
+        })
+      )[0];
+    return { push, inserted, store };
+  }
+
+  const boxDetails = { ...NO_DETAILS, bundleNo: 1, tubeColour: 'أزرق' };
+  const boxMaterial = { name: NAMES.box, quantity: '1', details: boxDetails };
+  const riser = { name: NAMES.riser, quantity: '1', details: NO_DETAILS };
+  const line = (
+    workOrderItemId: string,
+    performer: RecordUpdateOp['payload']['lines'][number]['performer'],
+    materials?: { name: string; quantity: string; details: typeof NO_DETAILS }[],
+  ) => ({
+    workOrderItemId,
+    quantity: '1',
+    role: 'work' as const,
+    performer,
+    dimensions: null,
+    ...(materials ? { materials } : {}),
+  });
+  const refused = { outcome: 'rejected', code: 'BOX_MATERIAL_REQUIRED' };
+
+  it('refuses a box line given whole without its box material, with no material at all', async () => {
+    const { push, inserted, store } = setup();
+    expect(await push([line(WHOLE_BOX, { kind: 'self' })])).toMatchObject({
+      ...refused,
+      details: { line: '0' },
+    });
+    expect(await push([line(WHOLE_BOX, { kind: 'self' }, [riser])])).toMatchObject(refused);
+    expect([inserted, store.saves]).toEqual([[], []]);
+  });
+
+  it('records it with its box material', async () => {
+    const { push, store } = setup();
+    expect(await push([line(WHOLE_BOX, { kind: 'self' }, [riser, boxMaterial])])).toMatchObject({
+      outcome: 'applied',
+    });
+    expect(store.saves[0]?.added.map((material) => material.kind)).toEqual(['box_riser', 'box']);
+  });
+
+  it('asks it of the part «تركيب البوكس» only, whoever did it', async () => {
+    const { push } = setup();
+    const install = { kind: 'contractor' as const, contractorLineId: CL_INSTALL };
+    const splice = { kind: 'contractor' as const, contractorLineId: CL_SPLICE };
+    expect(await push([line(SPLIT_BOX, install)])).toMatchObject(refused);
+    expect(await push([line(SPLIT_BOX, { kind: 'self', scope: 'تركيب  البوكس' })])).toMatchObject(
+      refused,
+    );
+    expect(await push([line(SPLIT_BOX, splice)])).toMatchObject({ outcome: 'applied' });
+    expect(await push([line(SPLIT_BOX, { kind: 'self', scope: 'تركيب الخوصة' })])).toMatchObject({
+      outcome: 'applied',
+    });
+  });
+
+  it('takes the install and its splice in one update when the install carries the box', async () => {
+    const { push } = setup();
+    expect(
+      await push([
+        line(SPLIT_BOX, { kind: 'contractor', contractorLineId: CL_INSTALL }, [boxMaterial]),
+        line(SPLIT_BOX, { kind: 'contractor', contractorLineId: CL_SPLICE }),
+      ]),
+    ).toMatchObject({ outcome: 'applied' });
+  });
+
+  it('asks nothing of a BOX line on another element', async () => {
+    const { push, store } = setup('cabinet');
+    expect(await push([line(WHOLE_BOX, { kind: 'self' })])).toMatchObject({ outcome: 'applied' });
+    expect(store.calls).toEqual([]);
   });
 });
 

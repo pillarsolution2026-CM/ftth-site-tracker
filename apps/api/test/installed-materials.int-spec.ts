@@ -627,6 +627,18 @@ describe('recording', () => {
     expect((await itemOf(outside)).hasCabinet).toBe(false);
   });
 
+  it('refuses a box installation without its box material, at record and correction (ADR-084)', async () => {
+    await refusedOp('box1', [line('BOX', '1')], 'BOX_MATERIAL_REQUIRED', { line: '0' });
+    const id = await record('box1', [
+      line('BOX', '1', [m(BOX24, '1', { bundleNo: 3, tubeColour: 'green' })]),
+    ]);
+    await decided(id, 1, 'return');
+    // The box cannot be taken out of the line; kept as it is (nothing sent) it stays.
+    refused(await correct(id, 1, '1', []), { reason: 'BOX_MATERIAL_REQUIRED' });
+    await corrected(id, 1, '1');
+    expect((await materialsOf(id)).map((x) => x.name)).toEqual([BOX24]);
+  });
+
   it('a refused op does not stop the next one of the batch', async () => {
     const ops = [
       opOf('route', [line('BLOW', '1', [m(ABF36, '2')])]),
@@ -995,10 +1007,13 @@ describe('patch cords of a cabinet', () => {
       ...(cords === null ? [] : [m(CORD, cords)]),
     ]);
 
+  // ADR-084: a box installation carries its box material.
+  const boxLine = () => line('BOX', '1', [m(BOX24, '1', { bundleNo: 1, tubeColour: 'red' })]);
+
   it('holds a cumulative minimum, and warns when a box comes later', async () => {
     await alone(async () => {
       // A box is recorded first: the cabinet is short at once, with nothing of its own recorded.
-      const box1 = await record('box1', [line('BOX', '1')]);
+      const box1 = await record('box1', [boxLine()]);
       expect(await warnings()).toEqual([
         {
           siteId: fx.siteA,
@@ -1031,9 +1046,8 @@ describe('patch cords of a cabinet', () => {
       const second = await record('cab', [cab('1', '1')]);
 
       // A second box comes later (recorded twice: one box): a warning, nothing refused.
-      const details = { bundleNo: 1, tubeColour: 'red' };
-      await record('box2', [line('BOX', '1', [m(BOX24, '1', details)])]);
-      await record('box2', [line('BOX', '1')]);
+      await record('box2', [boxLine()]);
+      await record('box2', [boxLine()]);
       expect(await warnings()).toMatchObject([{ minimum: '5', recorded: '4', missing: '1' }]);
 
       // A correction that touches the cords is asked for the minimum; another one is not.
@@ -1075,7 +1089,7 @@ describe('patch cords of a cabinet', () => {
 
   it('keeps the cabinet of the same name in another site apart', async () => {
     await alone(async () => {
-      await record('box1', [line('BOX', '1')]);
+      await record('box1', [boxLine()]);
       await record('cabB', [cab('1', null)]);
       expect((await warnings(fx.tokens.pm)).map((c) => [c.siteId, c.missing])).toEqual([
         [fx.siteA, '1'],

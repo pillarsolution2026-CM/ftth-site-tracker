@@ -19,6 +19,7 @@ import {
 import {
   availableDecisions,
   DECISION_LABEL,
+  correctionNeedsBox,
   formQuantity,
   formVolume,
   isDimensioned,
@@ -288,7 +289,11 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
               onChange={(materials) => actions.setForm({ ...actions.form, materials })}
               offered={line.offeredMaterials}
               hasCabinet={update.hasCabinet}
-              line={{ main: line.mainGroup, quantity: formQuantity(line, actions.form) }}
+              line={{
+                main: line.mainGroup,
+                quantity: formQuantity(line, actions.form),
+                needsBox: correctionNeedsBox(line, update.featureType),
+              }}
               attempted={actions.attempted}
               failure={actions.materialFailure}
             />

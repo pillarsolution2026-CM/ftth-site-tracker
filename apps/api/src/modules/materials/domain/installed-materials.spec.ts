@@ -1,9 +1,15 @@
-import { BLOWING_MAIN_GROUP, MATERIAL_KIND_INFO, type CorrectedMaterials } from '@ftth/shared';
+import {
+  BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  MATERIAL_KIND_INFO,
+  type CorrectedMaterials,
+} from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import { BASE_ROWS, lineMaterial, NAMES, NO_DETAILS } from '../testing/fake-line-materials.js';
 import {
   inForceProblem,
   isEmptyPlan,
+  keptWithoutBox,
   offeredUnder,
   patchCordRefusal,
   planCorrection,
@@ -19,6 +25,7 @@ const line = (over: Partial<CheckedLine> = {}): CheckedLine => ({
   planning: false,
   hasCabinet: false,
   quantity: '10',
+  boxInstall: false,
   ...over,
 });
 const sent = (name: string, quantity: string, details = {}) => ({
@@ -112,6 +119,40 @@ describe('sameContent', () => {
       expect(sameContent(a, { ...b, details })).toBe(false);
     }
     expect(sameContent(a, { ...b, quantity: '3.0001' })).toBe(false);
+  });
+});
+
+describe('a line that installs a box (ADR-084)', () => {
+  const boxLine = (over: Partial<CheckedLine> = {}) =>
+    line({ main: BOX_MAIN_GROUP, featureType: 'box', quantity: '1', boxInstall: true, ...over });
+  const box = sent(NAMES.box, '1', { bundleNo: 1, tubeColour: 'أزرق' });
+  const refusal = { refusal: { problem: 'BOX_MATERIAL_REQUIRED', details: {} } };
+
+  it('is refused on recording without a box material', () => {
+    expect(planRecording(boxLine(), [], BASE_ROWS)).toEqual(refusal);
+    expect(planRecording(boxLine(), [sent(NAMES.riser, '1')], BASE_ROWS)).toEqual(refusal);
+    expect(planRecording(boxLine(), [sent(NAMES.riser, '1'), box], BASE_ROWS)).toMatchObject({
+      added: [{ kind: 'box_riser' }, { kind: 'box' }],
+    });
+  });
+
+  it('asks nothing when no box is offered under it, or the line installs no box', () => {
+    const noBox = BASE_ROWS.filter((row) => row.state.kind !== 'box');
+    expect(planRecording(boxLine(), [], noBox)).toEqual({ added: [] });
+    expect(planRecording(boxLine({ boxInstall: false }), [], BASE_ROWS)).toEqual({ added: [] });
+  });
+
+  it('is refused on a correction that takes the box out', () => {
+    const current = [
+      lineMaterial('a', { name: NAMES.box, kind: 'box', quantity: '1' }),
+      lineMaterial('b', { name: NAMES.riser, kind: 'box_riser', quantity: '1' }),
+    ];
+    expect(
+      planCorrection(boxLine(), current, [corrected('b', '1', NAMES.riser)], BASE_ROWS),
+    ).toEqual(refusal);
+    expect(keptWithoutBox(boxLine(), current, BASE_ROWS)).toBeNull();
+    expect(keptWithoutBox(boxLine(), current.slice(1), BASE_ROWS)).toEqual(refusal.refusal);
+    expect(keptWithoutBox(boxLine({ boxInstall: false }), [], BASE_ROWS)).toBeNull();
   });
 });
 

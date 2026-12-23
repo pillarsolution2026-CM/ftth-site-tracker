@@ -3489,6 +3489,7 @@
         "DRUM_MISMATCH": "The drum difference is not the material quantity — record the update again and correct it",
         "CABLE_MISMATCH": "The blown cable is not the blowing quantity — record the update again and correct it",
         "PATCH_CORDS_BELOW_MIN": "Patch cords below the cabinet minimum — record the update again with the right number",
+        "BOX_MATERIAL_REQUIRED": "Box installed without the box material — record the update again and add the box",
         "LINE_NOT_FOUND": "The line does not exist or is outside your sites",
         "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it",
         "LINE_NOT_RETURNED": "The line is no longer returned — decided again or already corrected",
@@ -4748,7 +4749,8 @@
       "MATERIAL_DETAIL_INVALID": "A material detail is not right: {detail}.",
       "DRUM_MISMATCH": "The drum difference ({drumLength}) is not the quantity ({quantity}). Correct the quantity or the drum numbers.",
       "CABLE_MISMATCH": "Blown cable in the materials ({materials}) is not the blowing quantity of the line ({works}). Correct the quantity.",
-      "PATCH_CORDS_BELOW_MIN": "Below the minimum of patch cords: recorded {recorded}, needed {minimum}. Correct the count."
+      "PATCH_CORDS_BELOW_MIN": "Below the minimum of patch cords: recorded {recorded}, needed {minimum}. Correct the count.",
+      "BOX_MATERIAL_REQUIRED": "A box installation is not saved without the box itself. Add the box from the materials list."
     },
     "detail": {
       "required": "{field} is required",

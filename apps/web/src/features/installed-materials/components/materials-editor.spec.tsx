@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BLOWING_MAIN_GROUP } from '@ftth/shared';
+import { BLOWING_MAIN_GROUP, BOX_MAIN_GROUP } from '@ftth/shared';
 import { LocaleProvider } from '@/shared/i18n/locale-provider';
 import {
   draftOfMaterial,
@@ -192,6 +192,44 @@ describe('MaterialsEditor, the reusable materials of a works line (ADR-066)', ()
     expect(
       screen.getByText(/Below the minimum of patch cords: recorded 10, needed 12/),
     ).toBeInTheDocument();
+  });
+
+  it('says at the line that a box installation needs its box, until one is added (ADR-084)', async () => {
+    const user = userEvent.setup();
+    const boxList = [
+      offeredMaterial('Box riser', 'box_riser', BOX_MAIN_GROUP, 'pc'),
+      offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc'),
+    ];
+    view({ offered: boxList, line: { main: BOX_MAIN_GROUP, quantity: '1', needsBox: true } });
+    const needed = /A box installation is not saved without the box itself/;
+    expect(screen.getByText(needed)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Add a material'), 'Box riser');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    // Another material of the box group is not the box (once its quantity is a number).
+    await user.type(screen.getByRole('textbox', { name: /Quantity/ }), '1');
+    expect(screen.getByText(needed)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Add a material'), 'Box 8 cores');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.queryByText(needed)).toBeNull();
+  });
+
+  it('says nothing of the box on a line that does not install one', () => {
+    view({
+      offered: [offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc')],
+      line: { main: BOX_MAIN_GROUP, quantity: '1', needsBox: false },
+    });
+    expect(screen.queryByText(/A box installation is not saved/)).toBeNull();
+  });
+
+  it('says it in Arabic', () => {
+    view(
+      {
+        offered: [offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc')],
+        line: { main: BOX_MAIN_GROUP, quantity: '1', needsBox: true },
+      },
+      'ar',
+    );
+    expect(screen.getByText(/لا يُحفظ تركيب البوكس بدون مهمة البوكس نفسه/)).toBeInTheDocument();
   });
 
   it('is accessible and in Arabic (RTL) with the numbers kept left to right', () => {

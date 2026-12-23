@@ -2,6 +2,7 @@ import {
   EVENT_ENTITIES,
   EVENT_TYPES,
   GPS_PROPOSAL_MAX_ACCURACY_M,
+  installsBox,
   isGpsProposalFeatureType,
   lineNeedsDimensions,
   OP_REJECTION_CODES,
@@ -36,6 +37,7 @@ import { computeAsBuiltFlags, OUTSIDE_DRAWING_TOLERANCE_M } from '../domain/asbu
 import { computeUpdateFlags } from '../domain/update-flags.js';
 import { correctReturnedLine } from './line-review.use-cases.js';
 import type {
+  ContractorLineFacts,
   ExecutionCapabilities,
   ExecutionScope,
   ExecutionTx,
@@ -327,7 +329,7 @@ export class PushSyncUseCase {
       throw new Rejection('ITEM_WORK_TYPE_MISMATCH');
     }
     this.checkDimensions(items, payload.lines);
-    await this.checkContractorLines(tx, projectId, payload.lines, workDate);
+    const contractorLines = await this.checkContractorLines(tx, projectId, payload.lines, workDate);
     const lines = ownCrewParts(items, payload.lines);
     if (await tx.anyPhotoExists(payload.photos.map((photo) => photo.photoId))) {
       throw new Rejection('PHOTO_ID_REUSED');
@@ -351,7 +353,14 @@ export class PushSyncUseCase {
         throw new Rejection('FEATURE_OUT_OF_SCOPE');
       }
     }
-    const materials = await this.prepareMaterials(tx, projectId, payload, target, items);
+    const materials = await this.prepareMaterials(
+      tx,
+      projectId,
+      { ...payload, lines },
+      target,
+      items,
+      contractorLines,
+    );
     const gpsDistanceM =
       payload.gps && featureId !== null
         ? await tx.gpsDistanceM(projectId, payload.designRevisionId, featureId, payload.gps)
@@ -443,20 +452,37 @@ export class PushSyncUseCase {
     return result;
   }
 
-  /** ADR-066: the materials of the lines, checked and frozen; null when the op carries none. */
+  /**
+   * ADR-066: the materials of the lines, checked and frozen; null when the op carries none and no
+   * line installs a box. ADR-084: a works line that installs a box (`installsBox`, by its
+   * performer's part) is checked even without materials, so it is refused without its box.
+   */
   private async prepareMaterials(
     tx: ExecutionTx,
     projectId: string,
     payload: RecordUpdateOp['payload'],
     target: FeatureInRevision,
     items: readonly ItemFacts[],
+    contractorLines: ReadonlyMap<string, ContractorLineFacts>,
   ): Promise<PreparedMaterials | null> {
     const mains = new Map(items.map((item) => [item.id, item.group?.main ?? null]));
-    const lines = payload.lines.flatMap(({ workOrderItemId, quantity, materials = [] }, index) =>
-      materials.length === 0
+    const lines = payload.lines.flatMap((line, index) => {
+      const { workOrderItemId, quantity, materials = [] } = line;
+      const main = mains.get(workOrderItemId) ?? null;
+      const boxInstall =
+        line.role === 'work' &&
+        installsBox({
+          featureType: target.featureType,
+          main,
+          scope:
+            line.performer?.kind === 'contractor'
+              ? (contractorLines.get(line.performer.contractorLineId)?.scope ?? null)
+              : (line.performer?.scope ?? null),
+        });
+      return materials.length === 0 && !boxInstall
         ? []
-        : [{ index, main: mains.get(workOrderItemId) ?? null, quantity, materials }],
-    );
+        : [{ index, main, quantity, materials, boxInstall }];
+    });
     if (lines.length === 0) return null;
     const planned = await prepareRecording(
       tx.materials,
@@ -557,13 +583,13 @@ export class PushSyncUseCase {
     projectId: string,
     lines: RecordUpdateOp['payload']['lines'],
     workDate: string,
-  ): Promise<void> {
+  ): Promise<Map<string, ContractorLineFacts>> {
     const wanted = lines.flatMap((line) =>
       line.role === 'work' && line.performer?.kind === 'contractor'
         ? [{ contractorLineId: line.performer.contractorLineId, line }]
         : [],
     );
-    if (wanted.length === 0) return;
+    if (wanted.length === 0) return new Map();
     const ids = [...new Set(wanted.map((entry) => entry.contractorLineId))];
     const facts = new Map(
       (await tx.lockContractorLines(projectId, ids)).map((row) => [row.id, row]),
@@ -589,6 +615,7 @@ export class PushSyncUseCase {
         throw new Rejection('CONTRACTOR_QUANTITY_EXCEEDED');
       }
     }
+    return facts;
   }
 
   /**
