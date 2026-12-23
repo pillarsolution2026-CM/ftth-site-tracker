@@ -2,6 +2,7 @@ import type { WorkType } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
+import { clientCounts, countedLines } from '../../../db/split-lines.js';
 import { rowsOf } from '../../../db/sql.js';
 import type { TakeoffQueries } from '../application/ports.js';
 import type { TakeoffFilters, TakeoffItemFacts, TakeoffWorkOrder } from '../domain/takeoff.js';
@@ -66,22 +67,19 @@ export class DrizzleTakeoffQueries implements TakeoffQueries {
     filters: TakeoffFilters,
   ): Promise<TakeoffItemFacts[]> {
     const where = sql.join([sql`s.project_id = ${projectId}`, ...lineFilters(filters)], sql` AND `);
+    // ADR-083: a line split by scope counts per element the least of its parts; a contractor's
+    // own takeoff counts his lines as they are.
+    const counts = clientCounts(projectId, countedLines(where), !filters.contractorId);
     const rows = await rowsOf<FactsRow>(
       this.db,
       sql`SELECT i.id, i.line_no, i.code, i.description, i.unit, ci.work_type,
                  ci.quantity::text AS contract_quantity, i.quantity::text AS work_order_quantity,
-                 COALESCE(SUM(l.quantity) FILTER (WHERE l.status <> 'rejected'), 0)::text AS executed,
-                 COALESCE(SUM(l.quantity) FILTER (WHERE l.status = 'approved'), 0)::text AS accepted
+                 COALESCE(c.executed, 0)::text AS executed,
+                 COALESCE(c.accepted, 0)::text AS accepted
           FROM work_order_items i
           LEFT JOIN contract_items ci ON ci.id = i.contract_item_id
-          LEFT JOIN (
-            SELECT s.work_order_item_id, s.quantity, s.status
-            FROM execution_line_state s
-            JOIN execution_updates u ON u.project_id = s.project_id AND u.id = s.update_id
-            WHERE ${where}
-          ) l ON l.work_order_item_id = i.id
+          LEFT JOIN (${counts}) c ON c.work_order_item_id = i.id
           WHERE i.project_id = ${projectId} AND i.work_order_id = ${workOrderId}
-          GROUP BY i.id, ci.id
           ORDER BY i.line_no`,
     );
     return rows.map((row) => ({

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { ltr } from '@ftth/i18n';
 import {
   WORK_TYPES,
+  ownCrewPerformers,
   performerKeyOf,
   shiftDay,
   workDayOf,
@@ -67,7 +68,6 @@ import {
   setWorkDimensions,
   startDraft,
   startPlanningDraft,
-  SELF_PERFORMER,
   stepProblems,
   stepWork,
   unsyncedTotals,
@@ -635,7 +635,15 @@ function WorkItemCard({
           left: ltr(contractorLeft(contractor, unsyncedByContractorLine)),
         })}`,
       })),
-    { performer: SELF_PERFORMER, title: t('field.update.performerSelf'), detail: null },
+    // ADR-083: on a line its contractors split by scope, the own crew names the part it did.
+    ...ownCrewPerformers(item.contractors).map((performer) => ({
+      performer,
+      title: t('field.update.performerSelf'),
+      detail:
+        performer.kind === 'self' && performer.scope
+          ? t('field.update.performerScope', { scope: performer.scope })
+          : null,
+    })),
   ];
   return (
     <ItemCard item={item} overrun={overrun} draftTotal={draftTotal}>

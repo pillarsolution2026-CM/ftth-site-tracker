@@ -65,7 +65,9 @@ function LineRow({
     line.performer === null
       ? null
       : line.performer.kind === 'self'
-        ? t('updatesList.line.self')
+        ? line.performer.scope
+          ? `${t('updatesList.line.self')} — ${line.performer.scope}`
+          : t('updatesList.line.self')
         : line.performer.scope
           ? `${line.performer.contractorName} — ${line.performer.scope}`
           : line.performer.contractorName;

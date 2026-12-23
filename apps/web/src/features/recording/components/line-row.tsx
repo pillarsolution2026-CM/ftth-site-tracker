@@ -70,7 +70,12 @@ export function LineRow(props: LineRowProps) {
   const left = contractor ? contractorLeft(contractor, props.unsyncedByContractorLine) : null;
   const performerLabel = (performer: LinePerformer): string => {
     const found = contractorOf(item, performer);
-    if (!found) return t('field.update.performerSelf');
+    if (!found) {
+      const part = performer.kind === 'self' ? performer.scope : undefined;
+      return part
+        ? `${t('field.update.performerSelf')} (${part})`
+        : t('field.update.performerSelf');
+    }
     const left = contractorLeft(found, props.unsyncedByContractorLine);
     const scope = found.scope ? ` (${found.scope})` : '';
     return `${found.contractorName}${scope} · ${t('field.update.performerLeft', { left, unit: item.unit })}`;

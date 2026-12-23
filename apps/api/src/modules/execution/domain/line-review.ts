@@ -14,6 +14,11 @@ export interface LineSnapshot {
   correctionCount: number;
   quantity: string;
   workOrderItemId: string;
+  /**
+   * ADR-083: the part of a work-order line split by scope the line did (its contractor line's
+   * scope key, or the own crew's part); null or absent on a line not split.
+   */
+  part?: string | null;
 }
 
 export type DecisionRefusal =
@@ -61,7 +66,12 @@ export interface ItemAcceptance {
   workOrderItemId: string;
   code: string;
   workOrderQuantity: string;
-  /** Approved quantity now, before this request. */
+  /**
+   * ADR-083: on a line split by scope, one acceptance per part (its scope key), each compared with
+   * the work-order quantity on its own; null or absent = the whole line.
+   */
+  part?: string | null;
+  /** Approved quantity now (of that part), before this request. */
   acceptedNow: string;
 }
 
@@ -82,17 +92,26 @@ export function itemsAboveWorkOrder(
   items: readonly ItemAcceptance[],
   lines: readonly { line: LineSnapshot; decision: LineDecisionInput['decision'] }[],
 ): AboveWorkOrderItem[] {
-  const result: AboveWorkOrderItem[] = [];
+  const result = new Map<string, AboveWorkOrderItem>();
   for (const item of items) {
-    const mine = lines.filter((entry) => entry.line.workOrderItemId === item.workOrderItemId);
+    const part = item.part ?? null;
+    const mine = lines.filter(
+      (entry) =>
+        entry.line.workOrderItemId === item.workOrderItemId &&
+        (part === null || (entry.line.part ?? null) === part),
+    );
     if (!mine.some((entry) => entry.decision === 'approve')) continue;
     let accepted = item.acceptedNow;
     for (const entry of mine) {
       if (entry.line.status === 'approved') accepted = subtractExact(accepted, entry.line.quantity);
       if (entry.decision === 'approve') accepted = addExact(accepted, entry.line.quantity);
     }
-    if (compareExact(accepted, item.workOrderQuantity) > 0) {
-      result.push({
+    const shown = result.get(item.workOrderItemId);
+    if (
+      compareExact(accepted, item.workOrderQuantity) > 0 &&
+      (!shown || compareExact(accepted, shown.acceptedQuantity) > 0)
+    ) {
+      result.set(item.workOrderItemId, {
         workOrderItemId: item.workOrderItemId,
         code: item.code,
         workOrderQuantity: item.workOrderQuantity,
@@ -100,5 +119,5 @@ export function itemsAboveWorkOrder(
       });
     }
   }
-  return result;
+  return [...result.values()];
 }

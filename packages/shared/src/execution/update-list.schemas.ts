@@ -40,7 +40,8 @@ export const UpdateListPerformerSchema = z.discriminatedUnion('kind', [
     contractorName: z.string(),
     scope: z.string().nullable(),
   }),
-  z.object({ kind: z.literal('self') }),
+  /** ADR-083: `scope` = the part of a split line the own crew did; null on a line not split. */
+  z.object({ kind: z.literal('self'), scope: z.string().nullable().default(null) }),
 ]);
 export type UpdateListPerformer = z.infer<typeof UpdateListPerformerSchema>;
 

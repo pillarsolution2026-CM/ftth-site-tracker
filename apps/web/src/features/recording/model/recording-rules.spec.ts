@@ -77,20 +77,43 @@ describe('the draft', () => {
   it('splits a line over performers, one row per performer', () => {
     let d = chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R' }), 'civil');
     const pipe = item(ITEM_PIPE);
+    // The fixture's contractor does a part of the line, so the own crew names it (ADR-083).
+    const own = { kind: 'self', scope: 'North part' } as const;
     expect(performersOf(pipe, '2026-12-01')).toHaveLength(2);
-    d = addLine(d, pipe, { kind: 'self' });
+    d = addLine(d, pipe, own);
     const second = nextPerformer(d, pipe, '2026-12-01');
     expect(second).toEqual({ kind: 'contractor', contractorLineId: CONTRACTOR_LINE });
-    d = addLine(d, pipe, second ?? { kind: 'self' });
+    d = addLine(d, pipe, second ?? own);
     expect(d.lines).toHaveLength(2);
     expect(nextPerformer(d, pipe, '2026-12-01')).toBeNull();
     // The same performer twice is refused.
-    expect(setPerformer(d, d.lines[1]?.key ?? '', { kind: 'self' })).toBe(d);
+    expect(setPerformer(d, d.lines[1]?.key ?? '', own)).toBe(d);
+  });
+
+  it('offers the own crew once per part on a line split by scope (ADR-083)', () => {
+    const pipe = item(ITEM_PIPE);
+    const first = pipe.contractors[0];
+    if (!first) throw new Error('fixture');
+    const split = {
+      ...pipe,
+      contractors: [
+        { ...first, scope: 'تركيب' },
+        { ...first, contractorLineId: `${first.contractorLineId}-2`, scope: 'لحام' },
+      ],
+    };
+    const offered = performersOf(split, '2026-12-01');
+    expect(offered.slice(0, 2)).toEqual([
+      { kind: 'self', scope: 'تركيب' },
+      { kind: 'self', scope: 'لحام' },
+    ]);
+    let d = chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R' }), 'civil');
+    d = addLine(d, split, nextPerformer(d, split, '2026-12-01') ?? { kind: 'self' });
+    expect(nextPerformer(d, split, '2026-12-01')).toEqual({ kind: 'self', scope: 'لحام' });
   });
 
   it('does not offer a contractor before his registration day', () => {
     const pipe = item(ITEM_PIPE);
-    expect(performersOf(pipe, '2026-11-09')).toEqual([{ kind: 'self' }]);
+    expect(performersOf(pipe, '2026-11-09')).toEqual([{ kind: 'self', scope: 'North part' }]);
     expect(performersOf(pipe, '2026-11-10')).toHaveLength(2);
   });
 

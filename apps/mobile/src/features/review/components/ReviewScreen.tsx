@@ -277,6 +277,20 @@ function UpdateCard({
   );
 }
 
+/**
+ * Who did the line, after the quantity: the contractor and his part, or the own crew's part on a
+ * line split by scope (ADR-083); nothing for the own crew on a line not split.
+ */
+function performerText(performer: UpdateListLine['performer'], self: string): string {
+  if (performer === null) return '';
+  if (performer.kind === 'contractor') {
+    return performer.scope
+      ? ` · ${performer.contractorName} — ${performer.scope}`
+      : ` · ${performer.contractorName}`;
+  }
+  return performer.scope ? ` · ${self} — ${performer.scope}` : '';
+}
+
 function LineRow({
   line,
   busy,
@@ -301,7 +315,7 @@ function LineRow({
       {/* Quantity and unit each after its own label (owner trial 2026-12-07). */}
       <Text style={{ color: theme.text }}>
         {t('items.quantity')}: {ltr(quantity)} · {t('items.unit')}: {unitText(line.unit)}
-        {line.performer?.kind === 'contractor' ? ` · ${line.performer.contractorName}` : ''}
+        {performerText(line.performer, t('field.update.performerSelf'))}
       </Text>
       {asking ? (
         <View style={styles.reason}>

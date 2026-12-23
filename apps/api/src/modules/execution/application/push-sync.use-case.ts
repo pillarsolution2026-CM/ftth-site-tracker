@@ -5,6 +5,7 @@ import {
   isGpsProposalFeatureType,
   lineNeedsDimensions,
   OP_REJECTION_CODES,
+  scopeKeyOf,
   type CorrectLineOp,
   type OpRejectionCode,
   type OpResult,
@@ -106,6 +107,32 @@ function invalidDataCode(op: SyncOp): OpRejectionCode {
   return op.payload.lines.some((line) => (line.materials ?? []).length > 0)
     ? 'MATERIAL_DETAIL_INVALID'
     : 'ITEM_NOT_FOUND';
+}
+
+/**
+ * ADR-083 (owner «المشرف يختار الجزء», 2026-12-23): on a work-order line its contractors split by
+ * scope, «الشركة نفسها» names one of those scopes (compared by `scopeKeyOf`) and is stored with the
+ * line's own writing of it; on any other line it names none. A phone built before ADR-083 sends no
+ * part, so its own-crew work on a split line is refused (OWN_CREW_PART_REQUIRED) until updated.
+ */
+export function ownCrewParts(
+  items: readonly ItemFacts[],
+  lines: RecordUpdateOp['payload']['lines'],
+): RecordUpdateOp['payload']['lines'] {
+  const scopesOf = new Map(items.map((item) => [item.id, item.scopes]));
+  return lines.map((line) => {
+    if (line.role !== 'work' || line.performer?.kind !== 'self') return line;
+    const scopes = scopesOf.get(line.workOrderItemId) ?? [];
+    const key = scopeKeyOf(line.performer.scope);
+    if (scopes.length === 0) {
+      if (key !== null) throw new Rejection('OWN_CREW_PART_NOT_FOUND');
+      return line;
+    }
+    if (key === null) throw new Rejection('OWN_CREW_PART_REQUIRED');
+    const part = scopes.find((scope) => scope.scopeKey === key);
+    if (!part) throw new Rejection('OWN_CREW_PART_NOT_FOUND');
+    return { ...line, performer: { kind: 'self', scope: part.scope } };
+  });
 }
 
 /** The event's lines: every material with the id it was stored under. */
@@ -301,6 +328,7 @@ export class PushSyncUseCase {
     }
     this.checkDimensions(items, payload.lines);
     await this.checkContractorLines(tx, projectId, payload.lines, workDate);
+    const lines = ownCrewParts(items, payload.lines);
     if (await tx.anyPhotoExists(payload.photos.map((photo) => photo.photoId))) {
       throw new Rejection('PHOTO_ID_REUSED');
     }
@@ -336,7 +364,7 @@ export class PushSyncUseCase {
       revisionPublishedAt: target.revisionPublishedAt,
       gpsDistanceM,
       gpsWarningDistanceM: this.capabilities.gpsWarningDistanceM(),
-      itemOverrun: await tx.wouldOverrun(projectId, payload.lines),
+      itemOverrun: await tx.wouldOverrun(projectId, lines),
       revisionIsLatest,
       featureInLatestRevision,
       onDrawing: featureId === null,
@@ -373,7 +401,7 @@ export class PushSyncUseCase {
       gps: payload.gps ? { ...payload.gps, at: new Date(payload.gps.at) } : null,
       flags,
       acknowledgedWarnings: payload.acknowledgedWarnings,
-      lines: payload.lines,
+      lines,
       photos: payload.photos.map((photo) => ({
         photoId: photo.photoId,
         requirementKey: photo.requirementKey,
@@ -407,7 +435,7 @@ export class PushSyncUseCase {
         workType: payload.workType,
         capturedAt: op.capturedAt,
         workDate,
-        lines: linesWithMaterialIds(payload.lines, materials),
+        lines: linesWithMaterialIds(lines, materials),
         photoIds: payload.photos.map((photo) => photo.photoId),
         flags,
       },
