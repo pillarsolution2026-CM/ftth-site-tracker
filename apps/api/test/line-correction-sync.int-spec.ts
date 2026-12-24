@@ -142,6 +142,7 @@ describe('the pull carries the review of every line (ADR-071)', () => {
         correctionCount: 0,
         reason: null,
         materials: [],
+        odfPorts: [],
       },
       {
         lineNo: 2,
@@ -151,6 +152,7 @@ describe('the pull carries the review of every line (ADR-071)', () => {
         correctionCount: 0,
         reason: 'العدد في الطبيعة أقل',
         materials: [],
+        odfPorts: [],
       },
     ]);
   });
