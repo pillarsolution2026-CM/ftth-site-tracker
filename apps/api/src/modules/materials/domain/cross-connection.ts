@@ -442,11 +442,13 @@ export function buildCrossConnection(facts: CabinetFacts): CrossConnectionSheet 
         ),
       ) ?? 0;
     const others = capacities.filter((value) => value !== feederCores);
-    const unclear = () => {
-      missing.add(null, 'odf1', 'unclear');
-      missing.add(null, 'odf2', 'unclear');
+    const unclear = (why: 'unclear' | 'needs_feeder' = 'unclear') => {
+      missing.add(null, 'odf1', why);
+      missing.add(null, 'odf2', why);
     };
-    if (capacities.length > 2 || readCapacities.includes(null) || feederCores === null) unclear();
+    if (capacities.length > 2 || readCapacities.includes(null)) unclear();
+    // ADR-087: without the feeder's cores the ODFs wait for it; that is not «different values».
+    else if (feederCores === null) unclear('needs_feeder');
     else if (sameAsFeeder > 1) unclear();
     else if (sameAsFeeder === 1) {
       odf1Capacity = feederCores;

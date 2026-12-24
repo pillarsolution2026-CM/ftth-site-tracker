@@ -1052,5 +1052,13 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Web: the refusal and the missing list (page and Excel) read the new name from the server; the page search finds a box by its code.
   - Phone (Android and iPhone `/field/`): the outbox keeps the refusal's details (sealed, local schema version 4), so «في الانتظار» names the box and the port. Older refusals keep the general text.
 - **Tests:** API unit `box-label.spec.ts`; API int `cross-connection.int-spec.ts` (names with the code); sync engine (details kept); phone store (sealed, read back), schema migration v4, refusal text, field flow (pending screen names the box).
-- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.
+- **Checked on staging (2026-12-24), after PR #165:** missing list of cabinet 1-4 reads «Box 1 (1-4/1)» … «Box 7 (1-4/7)», the same in the Excel «النواقص» sheet; the main sheet's box number stays 1, 2, 3. A taken port on 1-4/3 (ODF2 C1 port 2) was refused on the web with «… مسجّل على Box 1 (1-4/1) في نفس الكابينة: غيّر البورتات.»; nothing saved. iPhone `/field/` opened after the local v4 migration and synced.
+- **Not checked yet:** the phone refusal text on a real refusal (covered by the field-flow test). Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», item 5: ODF1 / ODF2 wait for the feeder cable (owner «نفّذ», 2026-12-24) — ADR-087
+- **Done:** with no feeder cores known (no feeder route, its cable not recorded or unclear), ODF1 and ODF2 are listed as «يتحدد بعد تسجيل كابل التغذية», not «غير واضح (قيم مختلفة مُسجَّلة)». «غير واضح» stays for values unclear on their own.
+  - Web: the cross-connection page (reason filter and list) and the Excel «النواقص» sheet.
+  - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
+- **Tests:** API unit `cross-connection.spec.ts` (no route, feeder not recorded, three ODFs still unclear); web page tests; i18n key parity.
+- **Not checked yet:** staging after deploy.
 
