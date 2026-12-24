@@ -249,6 +249,34 @@ describe('the recording screen (ADR-067)', () => {
     expect(second.payload.photos[0]?.photoId).not.toBe(first.payload.photos[0]?.photoId);
   });
 
+  // ADR-085, staging trial: the refusal read «… change the ports and save Correct it and save again».
+  it('names the box that holds the port once, with one instruction to save again', async () => {
+    const ctx = setup();
+    ctx.services.api.push = async (_p, request) => {
+      ctx.calls.push.push(request);
+      return {
+        serverTime: '2026-12-01T09:00:01.000Z',
+        results: [
+          {
+            clientOpId: must(request.ops[0]).clientOpId,
+            outcome: 'rejected',
+            code: 'ODF_PORTS_TAKEN',
+            details: { line: '0', box: 'Box 1', odf: '2', cassette: '1', port: '4' },
+          },
+        ],
+      };
+    };
+    await fillPipe(ctx);
+    await acknowledgeAll(ctx);
+    await save(ctx);
+    expect(
+      await screen.findByText(
+        'The server did not accept the recording: Port 4 of ODF2 cassette 1 is recorded on Box 1 ' +
+          'in the same cabinet: change the ports. Correct it and save again; nothing was recorded.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the work in the panel after a network failure and retries with the same clientOpId', async () => {
     const ctx = setup();
     let failing = true;

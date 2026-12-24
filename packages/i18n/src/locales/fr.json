@@ -4942,8 +4942,8 @@
       "DECISION_CHANGED": "Le réviseur a changé sa décision — synchronisez et corrigez à nouveau",
       "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
       "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau",
-      "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire — changez les ports puis enregistrez",
-      "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports — videz-les puis enregistrez"
+      "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire : changez les ports.",
+      "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports : videz-les."
     },
     "outbox": {
       "title": "Enregistrements inachevés",

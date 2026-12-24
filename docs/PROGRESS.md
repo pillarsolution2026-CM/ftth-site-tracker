@@ -1036,4 +1036,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - API unit: push (stored, part allowed / refused, another element, taken with details), correction (taken, stored, cleared, not allowed), cross-connection domain (recorded over two cassettes, missing, unclear, clash, over capacity).
   - API int: `cross-connection.int-spec.ts` on PostGIS (taken refused with the box, recorded ports in the Excel, correction refused then accepted).
   - Web: recording rules, review list and correction. Phone: wizard and correction models, field flow.
-- **Not checked yet:** staging after deploy; ports for the earlier trial boxes recorded on staging as a user. Android waits for the teammate's EAS update.
+- **Checked on staging (2026-12-24), after PR #162 and #163 (phone labels centred over their boxes):**
+  - The ports block shows only under «لحام البوكس» (web and iPhone /field/ at 390×664), never under «تركيب البوكس». A half row, «from» after «to» and port 13 show their message at once, and «التالي» stays locked.
+  - Trial data, recorded as Administrator with a new «لحام البوكس» line (صباحي ٤) per box. The earlier splice lines belong to another supervisor, and only he can correct them.
+    - 1-4/1 = ODF2/C1 1-4: saved and approved.
+    - 1-4/2 with ports 4–6: refused with «البورت 4 في ODF2 كاسيت 1 مسجّل على Box 1 في نفس الكابينة». Then 5–8: saved and approved.
+  - The review list shows «البورتات في الكابينة: ODF2/C1 1-4» and «… 5-8».
+  - Excel of cabinet 1-4: Box 1 = ODF2/C1, port 1, «1-4»; Box 2 = ODF2/C1, port 5, «5-8»; Box 3 empty and listed as missing «بورتات البوكس في ODF2». Box 1 and Box 2 are no longer missing their ports.
+  - Fixed after the trial: the web refusal read «… غيّر البورتات ثم احفظ صحّح وأعد الحفظ». It now ends «: غيّر البورتات.», then the one «صحّح وأعد الحفظ» (ar/en/fr, test in the recording screen).
+- **Not checked yet:** Android waits for the teammate's EAS update.

@@ -4942,8 +4942,8 @@
       "DECISION_CHANGED": "The reviewer changed the decision — sync and correct again",
       "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
       "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again",
-      "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet — change the ports and save",
-      "ODF_PORTS_NOT_ALLOWED": "This line takes no ports — clear them and save"
+      "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet: change the ports.",
+      "ODF_PORTS_NOT_ALLOWED": "This line takes no ports: clear them."
     },
     "outbox": {
       "title": "Unfinished saves",
