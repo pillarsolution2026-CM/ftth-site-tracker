@@ -40,6 +40,7 @@ import {
   contractorOverruns,
   recordingProblems,
   rowNeedsBox,
+  rowRecordsPorts,
   unsyncedTotals,
 } from './recording-rules';
 import type { OutboxEntry } from './outbox';
@@ -390,6 +391,116 @@ describe('a box is not saved without its box material (ADR-084)', () => {
     );
     const noBox = (boxBundle.materials ?? []).filter((m) => m.state.kind !== 'box');
     expect(rowNeedsBox({ performer: install }, boxItem, 'box', noBox)).toBe(false);
+  });
+});
+
+describe('the box ports in the cabinet (ADR-085)', () => {
+  const boxBundle = makeBoxBundle();
+  const box = must(mapFeatures(boxBundle.features, []).find((f) => f.id === BOX));
+  const boxItem = must(boxBundle.catalog.find((c) => c.id === ITEM_BOX));
+  const install = { kind: 'contractor' as const, contractorLineId: CL_BOX_INSTALL };
+  const splice = { kind: 'contractor' as const, contractorLineId: CL_BOX_SPLICE };
+  const self = (scope: string | null) => ({
+    performer: scope === null ? { kind: 'self' as const } : { kind: 'self' as const, scope },
+  });
+  const spliced = () => {
+    const d = chooseWorkType(
+      chooseFeature(emptyDraft(), { id: BOX, code: '1-4/1' }),
+      'installation',
+    );
+    const key = lineKeyOf(ITEM_BOX, splice);
+    return { draft: patchLine(addLine(d, boxItem, splice), key, { quantity: '1' }), key };
+  };
+  const problems = (draft: ReturnType<typeof emptyDraft>) =>
+    recordingProblems(draft, {
+      bundle: boxBundle,
+      feature: box,
+      today: '2026-12-01',
+      unsyncedByContractorLine: {},
+      photoCount: 1,
+      photosMissing: 0,
+    });
+  const ports = (odf: string, cassette: string, from: string, to: string) => ({
+    odf,
+    cassette,
+    from,
+    to,
+  });
+
+  it('shows only under the box line given whole or its part «لحام البوكس»', () => {
+    expect(rowRecordsPorts({ performer: splice }, boxItem, 'box')).toBe(true);
+    expect(rowRecordsPorts(self('لحام البوكس'), boxItem, 'box')).toBe(true);
+    expect(rowRecordsPorts(self(null), boxItem, 'box')).toBe(true);
+    expect(rowRecordsPorts({ performer: install }, boxItem, 'box')).toBe(false);
+    expect(rowRecordsPorts(self('تركيب البوكس'), boxItem, 'box')).toBe(false);
+    expect(rowRecordsPorts(self('تركيب الخوصة'), boxItem, 'box')).toBe(false);
+    // Never on a «التخطيط» update, another element or another line.
+    expect(rowRecordsPorts({ performer: splice }, boxItem, null)).toBe(false);
+    expect(rowRecordsPorts({ performer: splice }, boxItem, 'cabinet')).toBe(false);
+    expect(rowRecordsPorts({ performer: { kind: 'self' } }, item(ITEM_PIPE), 'box')).toBe(false);
+  });
+
+  it('is optional, and a wrong row blocks the save at its line', () => {
+    const { draft, key } = spliced();
+    expect(problems(draft)).toEqual([]);
+    const wrong = patchLine(draft, key, { odfPorts: [ports('2', '1', '9', '4')] });
+    expect(problems(wrong)).toEqual([{ code: 'ODF_PORTS', lineKey: key }]);
+    const half = patchLine(draft, key, { odfPorts: [ports('2', '1', '1', '')] });
+    expect(problems(half).map((p) => p.code)).toEqual(['ODF_PORTS']);
+    const blank = patchLine(draft, key, { odfPorts: [ports('', '', '', '')] });
+    expect(problems(blank)).toEqual([]);
+  });
+
+  it('sends the ports typed with the line, Arabic digits read', () => {
+    const { draft, key } = spliced();
+    const typed = patchLine(draft, key, {
+      odfPorts: [ports('٢', '٣', '١', '٤'), ports('', '', '', ''), ports('2', '4', '5', '5')],
+    });
+    const op = buildRecordOp({
+      draft: typed,
+      bundle: boxBundle,
+      drawingId: drawingLabelless,
+      feature: box,
+      photos: [
+        {
+          requirementKey: 'general',
+          sha256: 'a'.repeat(64),
+          sizeBytes: 8,
+          takenAt: '2026-12-01T08:59:00.000Z',
+          gps: null,
+        },
+      ],
+      gps: FIX,
+      clientOpId: '0b8fad5b-d9cb-469f-a165-000000000090',
+      capturedAt: new Date('2026-12-01T09:00:00.000Z'),
+      warnings: [],
+      newId: () => '0b8fad5b-d9cb-469f-a165-000000000091',
+    });
+    expect(op.payload.lines[0]?.odfPorts).toEqual([
+      { odf: 2, cassette: 3, from: 1, to: 4 },
+      { odf: 2, cassette: 4, from: 5, to: 5 },
+    ]);
+    const none = buildRecordOp({
+      draft,
+      bundle: boxBundle,
+      drawingId: drawingLabelless,
+      feature: box,
+      photos: [
+        {
+          requirementKey: 'general',
+          sha256: 'a'.repeat(64),
+          sizeBytes: 8,
+          takenAt: '2026-12-01T08:59:00.000Z',
+          gps: null,
+        },
+      ],
+      gps: FIX,
+      clientOpId: '0b8fad5b-d9cb-469f-a165-000000000092',
+      capturedAt: new Date('2026-12-01T09:00:00.000Z'),
+      warnings: [],
+      newId: () => '0b8fad5b-d9cb-469f-a165-000000000093',
+    });
+    expect(none.payload.lines[0]).not.toHaveProperty('odfPorts');
   });
 });
 

@@ -4,7 +4,9 @@ import {
   needsBoxMaterial,
   offeredForLine,
   performerScopeOf,
+  readOdfPortDrafts,
   RecordUpdateOpSchema,
+  recordsOdfPorts,
   workDayOf,
   type CatalogContractor,
   type CatalogItem,
@@ -198,6 +200,23 @@ export function rowNeedsBox(
   );
 }
 
+/**
+ * ADR-085: the row records where the box lands in the cabinet (a BOX line on a box, given whole
+ * or its part «لحام البوكس»). `featureType` is null on a «التخطيط» update.
+ */
+export function rowRecordsPorts(
+  line: Pick<DraftLine, 'performer'>,
+  item: CatalogItem | undefined,
+  featureType: string | null,
+): boolean {
+  if (!item || featureType === null) return false;
+  return recordsOdfPorts({
+    featureType,
+    main: mainGroupOf(item),
+    scope: performerScopeOf(line.performer, item.contractors),
+  });
+}
+
 export function materialsStateOf(
   line: DraftLine,
   item: CatalogItem | undefined,
@@ -225,6 +244,8 @@ export const PROBLEM_CODES = [
   'DIMENSIONS_INVALID',
   'CONTRACTOR_QUANTITY_EXCEEDED',
   'MATERIALS',
+  /** ADR-085: a row of the box's ports is incomplete or wrong. */
+  'ODF_PORTS',
   'WORK_DATE_IN_FUTURE',
   'LABEL_TOO_LONG',
   'NOTE_TOO_LONG',
@@ -269,6 +290,12 @@ export function recordingProblems(draft: RecordingDraft, ctx: ProblemContext): P
     }
     if (materialsStateOf(line, item, quantity, hasCabinet, needsBox).kind !== 'ok') {
       problems.push({ code: 'MATERIALS', lineKey: line.key });
+    }
+    if (
+      rowRecordsPorts(line, item, featureType) &&
+      'problem' in readOdfPortDrafts(line.odfPorts ?? [])
+    ) {
+      problems.push({ code: 'ODF_PORTS', lineKey: line.key });
     }
   }
   for (const overrun of contractorOverruns(
@@ -323,9 +350,14 @@ export function buildRecordOp(input: BuildInput): RecordUpdateOp {
   const { draft, bundle, feature } = input;
   if (!draft.workType || !bundle.revision) throw new Error('Nothing to record');
   const hasCabinet = feature?.hasCabinet ?? false;
+  const featureType = isPlanningUpdate(draft) ? null : (feature?.type ?? null);
   const lines = draft.lines.map((line) => {
     const item = bundle.catalog.find((candidate) => candidate.id === line.itemId);
     const { quantity, dimensions } = resolveLine(line, item);
+    const ports = rowRecordsPorts(line, item, featureType)
+      ? readOdfPortDrafts(line.odfPorts ?? [])
+      : { ranges: [] };
+    if ('problem' in ports) throw new Error('The ODF ports are not valid');
     const built = buildMaterials(line.materials, hasCabinet);
     if (!built.ok) throw new Error('The materials are not valid');
     const materials = built.materials.map(({ name, quantity: amount, details }) => ({
@@ -340,6 +372,7 @@ export function buildRecordOp(input: BuildInput): RecordUpdateOp {
       performer: line.performer,
       dimensions,
       ...(materials.length > 0 ? { materials } : {}),
+      ...(ports.ranges.length > 0 ? { odfPorts: ports.ranges } : {}),
     };
   });
   const label = draft.label.trim();

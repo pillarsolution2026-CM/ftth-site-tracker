@@ -3451,7 +3451,8 @@
       "PHOTOS_MISSING": "Des photos obligatoires manquent",
       "CONTRACTOR_QUANTITY_EXCEEDED": "Une quantité de sous-traitant dépasse son reste : réduisez-la ou demandez à l’administrateur de l’augmenter",
       "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd'hui — choisissez aujourd'hui ou un jour antérieur",
-      "MATERIALS": "Un matériel sous une ligne est incomplet ou erroné — corrigez-le ou retirez-le"
+      "MATERIALS": "Un matériel sous une ligne est incomplet ou erroné — corrigez-le ou retirez-le",
+      "ODF_PORTS": "Les ports de l’armoire d’une ligne sont incomplets ou faux — corrigez-les ou videz-les"
     },
     "pending": {
       "title": "En attente",
@@ -3495,7 +3496,9 @@
         "LINE_NOT_RETURNED": "La ligne n'est plus renvoyée — décidée à nouveau ou déjà corrigée",
         "DECISION_CHANGED": "Le réviseur a changé sa décision — synchronisez et corrigez à nouveau",
         "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
-        "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau"
+        "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau",
+        "ODF_PORTS_TAKEN": "Un port est enregistré sur un autre boîtier de la même armoire — enregistrez à nouveau avec d’autres ports",
+        "ODF_PORTS_NOT_ALLOWED": "Des ports sur une ligne qui n’en prend pas — enregistrez à nouveau sans eux"
       },
       "updateStatus": {
         "pending": "En attente de validation",
@@ -3547,7 +3550,8 @@
         "QUANTITY_INVALID": "Saisissez une quantité supérieure à zéro (4 décimales au plus)",
         "DIMENSIONS_INVALID": "Saisissez une longueur, une largeur et une profondeur supérieures à zéro",
         "NOTE_TOO_LONG": "La note est trop longue",
-        "MATERIALS": "Un matériel est incomplet ou erroné — corrigez-le ou retirez-le"
+        "MATERIALS": "Un matériel est incomplet ou erroné — corrigez-le ou retirez-le",
+        "ODF_PORTS": "Les ports de l’armoire sont incomplets ou faux — corrigez-les ou videz-les"
       }
     }
   },
@@ -4325,7 +4329,9 @@
         "NOT_OWN_LINE": "Seul le superviseur qui a enregistré la ligne peut la corriger.",
         "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur.",
         "CONTRACTOR_QUANTITY_EXCEEDED": "Renvoyer cette ligne laisserait au sous-traitant moins que ce qui est enregistré à son nom. Demandez d'abord au responsable d'augmenter sa quantité.",
-        "CABINET_RECORDED_IN_OTHER_DRAWING": "Cette armoire a du travail enregistré sur son autre plan : cette ligne ne peut pas être rétablie."
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "Cette armoire a du travail enregistré sur son autre plan : cette ligne ne peut pas être rétablie.",
+        "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire. Changez les ports.",
+        "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports."
       }
     }
   },
@@ -4762,6 +4768,23 @@
     },
     "missing": "Cette ligne n’a aucun matériel saisi"
   },
+  "odfPorts": {
+    "title": "Ports dans l’armoire (facultatif)",
+    "odf": "ODF",
+    "cassette": "Cassette",
+    "from": "Du port",
+    "to": "Au port",
+    "add": "+ Autre cassette",
+    "remove": "Supprimer cette ligne",
+    "label": "Ports dans l’armoire :",
+    "problems": {
+      "ODF_PORTS_INCOMPLETE": "Saisissez les quatre : ODF, cassette, du et au — ou videz la ligne",
+      "ODF_PORTS_NOT_NUMBER": "Nombres entiers seulement : ODF de 1 à {odf}, cassette de 1 à {cassette}",
+      "ODF_PORTS_OUT_OF_CASSETTE": "Les ports vont de 1 à 12",
+      "ODF_PORTS_ORDER": "Le port « du » est après le port « au » — inversez-les",
+      "ODF_PORTS_OVERLAP": "Cette ligne reprend un port d’une autre ligne"
+    }
+  },
   "recording": {
     "title": "Enregistrer des travaux",
     "intro": "Enregistrez les travaux faits sur site. C’est le même système que le téléphone : ce que vous enregistrez ici arrive à la revue de la même façon.",
@@ -4858,7 +4881,8 @@
       "NOTE_TOO_LONG": "La note est trop longue",
       "PHOTOS_MISSING": "Les photos requises manquent",
       "PHOTOS_TOO_MANY": "Il y a trop de photos",
-      "WARNINGS_NOT_ACCEPTED": "Acceptez d’abord les avertissements"
+      "WARNINGS_NOT_ACCEPTED": "Acceptez d’abord les avertissements",
+      "ODF_PORTS": "Les ports de l’armoire sont incomplets ou faux — corrigez-les ou videz-les"
     },
     "review": {
       "element": "Élément",
@@ -4917,7 +4941,9 @@
       "LINE_NOT_RETURNED": "La ligne n'est plus renvoyée — décidée à nouveau ou déjà corrigée",
       "DECISION_CHANGED": "Le réviseur a changé sa décision — synchronisez et corrigez à nouveau",
       "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
-      "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau"
+      "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau",
+      "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire — changez les ports puis enregistrez",
+      "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports — videz-les puis enregistrez"
     },
     "outbox": {
       "title": "Enregistrements inachevés",
@@ -4967,7 +4993,8 @@
       "box": "Boîte",
       "box_gps": "GPS de la boîte",
       "box_cable": "Câble de la boîte",
-      "box_bundle": "Faisceau de la boîte"
+      "box_bundle": "Faisceau de la boîte",
+      "box_ports": "Ports du boîtier sur l’ODF2"
     },
     "reason": {
       "not_recorded": "Pas encore enregistré",
@@ -4982,10 +5009,11 @@
       "duplicate_number": "Le numéro de boîte est en double dans le dessin",
       "mixed": "Les boîtes ont des valeurs différentes",
       "short": "Moins de sorties LGX enregistrées que de boîtes",
-      "too_many_cores": "Le câble a plus de fibres qu'une cassette n'a de ports",
       "no_tube_colour": "La couleur du tube n'est pas enregistrée",
       "no_bundle_number": "Le numéro du faisceau n'est pas enregistré",
-      "bundle_not_recorded": "Le faisceau n'est pas encore enregistré"
+      "bundle_not_recorded": "Le faisceau n'est pas encore enregistré",
+      "clash": "Le même port est enregistré sur un autre boîtier de l’armoire",
+      "over_capacity": "Le numéro de cassette dépasse l’ODF2 enregistré"
     },
     "comment": "Commentaire du relecteur",
     "workDate": "Date des travaux",

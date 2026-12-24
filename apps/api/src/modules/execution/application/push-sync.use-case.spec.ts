@@ -1111,6 +1111,174 @@ describe('PushSyncUseCase box material (ADR-084)', () => {
   });
 });
 
+describe('PushSyncUseCase ODF ports (ADR-085)', () => {
+  // Part names of the owner's trial contractor sheets (line 2-12-4-2, work order «تجربه أ»).
+  const SPLIT_BOX = id(80);
+  const WHOLE_BOX = id(81);
+  const BLOW = id(82);
+  const CL_INSTALL = id(83);
+  const CL_SPLICE = id(84);
+  const parts = ['تركيب البوكس', 'تركيب الخوصة', 'لحام البوكس'];
+  const boxMaterial = {
+    name: NAMES.box,
+    quantity: '1',
+    details: { ...NO_DETAILS, bundleNo: 1, tubeColour: 'أزرق' },
+  };
+
+  function setup(
+    ports: {
+      boxName: string;
+      ranges: { odf: number; cassette: number; from: number; to: number }[];
+    }[] = [],
+    featureType: 'box' | 'cabinet' = 'box',
+  ) {
+    const inserted: NewUpdate[] = [];
+    const events: { payload: Record<string, unknown> }[] = [];
+    const store = fakeStore({ context: { featureType }, ports });
+    const contractor = (lineId: string, scope: string): ContractorLineFacts => ({
+      id: lineId,
+      workOrderItemId: SPLIT_BOX,
+      quantity: '10',
+      recordedQuantity: '0',
+      registeredOn: '2026-10-01',
+      scope,
+    });
+    const contractors = [
+      contractor(CL_INSTALL, 'تركيب البوكس'),
+      contractor(CL_SPLICE, 'لحام البوكس'),
+    ];
+    const tx = {
+      ...asBuiltStubs,
+      materials: store,
+      lockProject: async () => undefined,
+      findOperation: async () => null,
+      insertOperation: async () => undefined,
+      featureInPublishedRevision: async () => ({ featureType, revisionPublishedAt: new Date(0) }),
+      featureInScope: async () => true,
+      latestPublishedRevision: async () => null,
+      findItems: async (_p: string, ids: readonly string[]) =>
+        ids.map((itemId) => ({
+          id: itemId,
+          workType: 'civil' as const,
+          unit: 'عدد',
+          group: { main: itemId === BLOW ? BLOWING_MAIN_GROUP : BOX_MAIN_GROUP, sub: null },
+          scopes:
+            itemId === SPLIT_BOX
+              ? parts.map((scope) => ({ scope, scopeKey: scopeKeyOf(scope) ?? '' }))
+              : [],
+        })),
+      lockContractorLines: async (_p: string, ids: readonly string[]) =>
+        contractors.filter((entry) => ids.includes(entry.id)),
+      wouldOverrun: async () => false,
+      anyPhotoExists: async () => false,
+      cabinetTakenByOtherDrawing: async () => false,
+      insertUpdate: async (update: NewUpdate) => void inserted.push(update),
+      appendEvent: async (event: { payload: Record<string, unknown> }) => void events.push(event),
+    } as unknown as ExecutionTx;
+    let next = 300;
+    const useCase = new PushSyncUseCase(
+      { run: (work) => work(tx) },
+      new Phase2UnavailableCapabilities(),
+      { now: () => new Date() },
+      {
+        next: () => {
+          next += 1;
+          return id(next);
+        },
+      },
+    );
+    const push = async (lines: RecordUpdateOp['payload']['lines']) =>
+      (
+        await useCase.execute({
+          projectId: id(10),
+          userId: id(11),
+          deviceId: id(12),
+          scope: { kind: 'project' },
+          ops: [{ ...op, payload: { ...op.payload, lines } }],
+        })
+      )[0];
+    return { push, inserted, events, store };
+  }
+
+  const C1 = [{ odf: 2, cassette: 1, from: 1, to: 8 }];
+  const line = (
+    workOrderItemId: string,
+    performer: RecordUpdateOp['payload']['lines'][number]['performer'],
+    odfPorts?: typeof C1,
+  ) => ({
+    workOrderItemId,
+    quantity: '1',
+    role: 'work' as const,
+    performer,
+    dimensions: null,
+    materials: workOrderItemId === BLOW ? [] : [boxMaterial],
+    ...(odfPorts ? { odfPorts } : {}),
+  });
+  const splice = { kind: 'contractor' as const, contractorLineId: CL_SPLICE };
+  const install = { kind: 'contractor' as const, contractorLineId: CL_INSTALL };
+
+  it('stores the ports of a box line given whole, and puts them in the event', async () => {
+    const { push, inserted, events, store } = setup();
+    expect(await push([line(WHOLE_BOX, { kind: 'self' }, C1)])).toMatchObject({
+      outcome: 'applied',
+    });
+    expect(inserted[0]?.lines[0]?.odfPorts).toEqual(C1);
+    expect(events[0]?.payload.lines).toMatchObject([{ odfPorts: C1 }]);
+    expect(store.calls).toContain('portsInCabinet');
+  });
+
+  it('takes them on the part «لحام البوكس», refuses them on another part or line', async () => {
+    const { push } = setup();
+    expect(await push([line(SPLIT_BOX, splice, C1)])).toMatchObject({ outcome: 'applied' });
+    expect(await push([line(SPLIT_BOX, { kind: 'self', scope: 'لحام البوكس' }, C1)])).toMatchObject(
+      {
+        outcome: 'applied',
+      },
+    );
+    const refused = { outcome: 'rejected', code: 'ODF_PORTS_NOT_ALLOWED' };
+    expect(await push([line(SPLIT_BOX, install, C1)])).toMatchObject({
+      ...refused,
+      details: { line: '0' },
+    });
+    expect(
+      await push([line(SPLIT_BOX, { kind: 'self', scope: 'تركيب الخوصة' }, C1)]),
+    ).toMatchObject(refused);
+    expect(
+      await push([line(WHOLE_BOX, { kind: 'self' }), line(BLOW, { kind: 'self' }, C1)]),
+    ).toMatchObject({ ...refused, details: { line: '1' } });
+  });
+
+  it('refuses them on another element', async () => {
+    const { push } = setup([], 'cabinet');
+    expect(await push([line(WHOLE_BOX, { kind: 'self' }, C1)])).toMatchObject({
+      outcome: 'rejected',
+      code: 'ODF_PORTS_NOT_ALLOWED',
+    });
+  });
+
+  it('refuses a port another box of the cabinet holds, naming the box', async () => {
+    const { push, inserted } = setup([
+      { boxName: 'Box 2', ranges: [{ odf: 2, cassette: 1, from: 5, to: 12 }] },
+    ]);
+    expect(await push([line(WHOLE_BOX, { kind: 'self' }, C1)])).toEqual({
+      clientOpId: op.clientOpId,
+      outcome: 'rejected',
+      code: 'ODF_PORTS_TAKEN',
+      details: { line: '0', box: 'Box 2', odf: '2', cassette: '1', port: '5' },
+    });
+    expect(inserted).toEqual([]);
+    expect(
+      await push([line(WHOLE_BOX, { kind: 'self' }, [{ odf: 2, cassette: 1, from: 1, to: 4 }])]),
+    ).toMatchObject({ outcome: 'applied' });
+  });
+
+  it('reads nothing when no line carries ports', async () => {
+    const { push, store } = setup();
+    expect(await push([line(WHOLE_BOX, { kind: 'self' })])).toMatchObject({ outcome: 'applied' });
+    expect(store.calls).not.toContain('portsInCabinet');
+  });
+});
+
 describe('ownCrewParts (ADR-083)', () => {
   const split = {
     id: 'split',

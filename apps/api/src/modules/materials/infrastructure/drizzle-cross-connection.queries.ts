@@ -1,4 +1,9 @@
-import { MaterialKindSchema, MaterialSpecsSchema } from '@ftth/shared';
+import {
+  MaterialKindSchema,
+  MaterialSpecsSchema,
+  OdfPortsSchema,
+  recordsOdfPorts,
+} from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import { contractItemMains } from '../../../db/contract-main-groups.js';
@@ -56,6 +61,9 @@ interface LineRow {
   decision_reason: string | null;
   lat: number | null;
   lng: number | null;
+  /** ADR-085: the performer's part and the ODF ports in force. */
+  scope: string | null;
+  odf_ports: unknown;
 }
 
 interface MaterialRow {
@@ -252,11 +260,15 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
       sql`SELECT u.id AS update_id, ls.line_no, u.feature_id::text, df.feature_type, d.site_id,
                  ${ELEMENT_CABINET} AS key, i.contract_item_id::text, ls.status,
                  u.work_date::text, u.received_at, last.decided_at, last.reason AS decision_reason,
-                 ST_Y(u.gps_wgs84) AS lat, ST_X(u.gps_wgs84) AS lng
+                 ST_Y(u.gps_wgs84) AS lat, ST_X(u.gps_wgs84) AS lng,
+                 COALESCE(cl.scope, l.own_scope) AS scope, ls.odf_ports
           ${FROM_UPDATES}
           ${JOIN_ELEMENT}
           JOIN execution_line_state ls
             ON ls.project_id = u.project_id AND ls.update_id = u.id AND ls.role = 'work'
+          JOIN execution_update_lines l ON l.update_id = ls.update_id AND l.line_no = ls.line_no
+          LEFT JOIN contractor_lines cl
+            ON cl.project_id = l.project_id AND cl.id = l.contractor_line_id
           JOIN work_order_items i ON i.project_id = ls.project_id AND i.id = ls.work_order_item_id
           LEFT JOIN LATERAL (
             SELECT x.decided_at, x.reason FROM execution_line_decisions x
@@ -302,6 +314,12 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
     return rows.map((row) => ({
       row,
       fact: {
+        recordsPorts: recordsOdfPorts({
+          featureType: row.feature_type,
+          main: mains.get(row.contract_item_id) ?? null,
+          scope: row.scope,
+        }),
+        odfPorts: OdfPortsSchema.catch([]).parse(row.odf_ports ?? []),
         main: mains.get(row.contract_item_id) ?? null,
         status: row.status,
         workDate: row.work_date,

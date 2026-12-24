@@ -102,6 +102,7 @@ const correction = (payload: Partial<CorrectLineOp['payload']> = {}): CorrectLin
     dimensions: null,
     note: null,
     materials: null,
+    odfPorts: null,
     expectedDecisionCount: 1,
     ...payload,
   },

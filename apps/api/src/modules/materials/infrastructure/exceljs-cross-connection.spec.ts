@@ -31,6 +31,7 @@ const emptyBox = (name: string, number: number | null): BoxRow => ({
   odf2Cassette: null,
   odf2Port: null,
   odf2Connection: null,
+  odfPorts: [],
   type: null,
   capacity: null,
   address: null,

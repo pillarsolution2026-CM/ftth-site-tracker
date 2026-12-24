@@ -54,6 +54,9 @@ import {
   unsyncedTotals,
   workDateOf,
   workLineNeedsBox,
+  workLineRecordsPorts,
+  portsOfLine,
+  setLinePorts,
   workQuantity,
   type CapturedPhoto,
   type UpdateDraft,
@@ -839,6 +842,71 @@ describe('materials under a works line (ADR-066)', () => {
       ).toBe(false);
       const noBox = { ...boxCtx, materials: [ABF, RISER] };
       expect(stepProblems(on(onCabinet, whole, SELF), 'work', requirements, noBox)).toEqual([]);
+    });
+  });
+
+  describe('the box ports in the cabinet (ADR-085)', () => {
+    const part = (n: number, scope: string) => ({ ...contractorLine(n, '10'), scope });
+    const boxLine: CatalogItem = {
+      ...item(5, 'installation', '10'),
+      group: { main: BOX_MAIN_GROUP, sub: null },
+      contractors: [part(1, 'تركيب البوكس'), part(2, 'لحام البوكس')],
+    };
+    const whole: CatalogItem = { ...item(6, 'installation', '10'), group: boxLine.group };
+    const ctx = { catalog: [boxLine, whole], unsyncedByContractorLine: {}, materials: [] };
+    const on = (line: CatalogItem, performer: LinePerformer) =>
+      stepWork(chooseWorkType(startDraft(onCabinet), 'installation'), line.id, performer, 1);
+    const row = (odf: string, cassette: string, from: string, to: string) => ({
+      odf,
+      cassette,
+      from,
+      to,
+    });
+
+    it('is offered under the box line given whole or «لحام البوكس» only', () => {
+      expect(workLineRecordsPorts(on(whole, SELF), SELF, whole)).toBe(true);
+      expect(workLineRecordsPorts(on(boxLine, via(2)), via(2), boxLine)).toBe(true);
+      const ownSplice: LinePerformer = { kind: 'self', scope: 'لحام البوكس' };
+      expect(workLineRecordsPorts(on(boxLine, ownSplice), ownSplice, boxLine)).toBe(true);
+      expect(workLineRecordsPorts(on(boxLine, via(1)), via(1), boxLine)).toBe(false);
+      const planning = chooseWorkType(startDraft(onCabinet), 'planning');
+      expect(workLineRecordsPorts(planning, SELF, whole)).toBe(false);
+    });
+
+    it('is optional; a wrong row blocks «التالي» and counts as typed', () => {
+      const draft = on(boxLine, via(2));
+      expect(stepProblems(draft, 'work', requirements, ctx)).toEqual([]);
+      const wrong = setLinePorts(draft, boxLine.id, via(2), [row('2', '1', '8', '3')]);
+      expect(stepProblems(wrong, 'work', requirements, ctx)).toEqual(['ODF_PORTS']);
+      expect(
+        hasEntries(setLinePorts(startDraft(onCabinet), boxLine.id, via(2), [row('2', '', '', '')])),
+      ).toBe(true);
+      const blank = setLinePorts(draft, boxLine.id, via(2), [row('', '', '', '')]);
+      expect(stepProblems(blank, 'work', requirements, ctx)).toEqual([]);
+    });
+
+    it('sends the ports with their line, Arabic digits read, blank rows skipped', () => {
+      const draft = setLinePorts(on(boxLine, via(2)), boxLine.id, via(2), [
+        row('٢', '١', '١', '٤'),
+        row('', '', '', ''),
+        row('2', '2', '9', '9'),
+      ]);
+      expect(portsOfLine(draft, boxLine.id, via(2))).toHaveLength(3);
+      const op = buildRecordOp(
+        { ...draft, gps: gpsAt(E, N), photos: [photo] },
+        { clientOpId: id(950), capturedAt: '2026-12-24T10:00:00Z', designRevisionId: id(951) },
+        [],
+      );
+      expect(op.payload.lines[0]?.odfPorts).toEqual([
+        { odf: 2, cassette: 1, from: 1, to: 4 },
+        { odf: 2, cassette: 2, from: 9, to: 9 },
+      ]);
+      const bare = buildRecordOp(
+        { ...on(boxLine, via(2)), gps: gpsAt(E, N), photos: [photo] },
+        { clientOpId: id(952), capturedAt: '2026-12-24T10:00:00Z', designRevisionId: id(953) },
+        [],
+      );
+      expect(bare.payload.lines[0]).not.toHaveProperty('odfPorts');
     });
   });
 

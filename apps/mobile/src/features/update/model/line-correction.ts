@@ -4,12 +4,15 @@ import {
   LineDimensionsSchema,
   buildMaterials,
   draftsOfMaterials,
+  draftsOfOdfPorts,
   hasDraftProblems,
   lineProblemOf,
   needsBoxMaterial,
   normalizeDecimalInput,
   offeredForLine,
   performerScopeOf,
+  readOdfPortDrafts,
+  recordsOdfPorts,
   volumeOf,
   type CatalogItem,
   type CorrectLineOp,
@@ -17,6 +20,7 @@ import {
   type LineDimensions,
   type MaterialDraft,
   type MaterialFailure,
+  type OdfPortDraft,
   type OfferedMaterial,
   type OfflineBundle,
   type UpdateLineReview,
@@ -101,6 +105,8 @@ export interface CorrectionDraft {
   materials: MaterialDraft[];
   /** False when the server sent no materials (older server): the correction keeps them. */
   materialsKnown: boolean;
+  /** ADR-085: the box's ports in the cabinet as typed (a line that records them). */
+  odfPorts: OdfPortDraft[];
 }
 
 export function startCorrection(
@@ -122,6 +128,7 @@ export function startCorrection(
     note: '',
     materials: draftsOfMaterials(review.materials),
     materialsKnown: true,
+    odfPorts: draftsOfOdfPorts(review.odfPorts),
   };
 }
 
@@ -181,8 +188,25 @@ export function correctionNeedsBox(
   );
 }
 
+/**
+ * ADR-085: the returned line records where the box lands in the cabinet (a BOX line on a box,
+ * given whole or its part «لحام البوكس»), so the correction edits its ports.
+ */
+export function correctionRecordsPorts(
+  update: Pick<ExecutionUpdate, 'featureType' | 'workType'>,
+  line: Pick<Line, 'role' | 'performer'>,
+  item: Pick<CatalogItem, 'group' | 'contractors'> | undefined,
+): boolean {
+  if (!item || line.role !== 'work' || update.workType === 'planning') return false;
+  return recordsOdfPorts({
+    featureType: update.featureType,
+    main: item.group?.main ?? null,
+    scope: performerScopeOf(line.performer, item.contractors),
+  });
+}
+
 export type CorrectionProblem =
-  'QUANTITY_INVALID' | 'DIMENSIONS_INVALID' | 'NOTE_TOO_LONG' | 'MATERIALS';
+  'QUANTITY_INVALID' | 'DIMENSIONS_INVALID' | 'NOTE_TOO_LONG' | 'MATERIALS' | 'ODF_PORTS';
 
 export const NOTE_MAX_LENGTH = 2000;
 
@@ -191,6 +215,8 @@ export interface CorrectionContext {
   hasCabinet: boolean;
   /** ADR-084: the line installs a box (`correctionNeedsBox`). */
   needsBox: boolean;
+  /** ADR-085: the line records the box's ports (`correctionRecordsPorts`); absent = no. */
+  recordsPorts?: boolean;
 }
 
 /** The shared check the server runs on the materials against the corrected quantity. */
@@ -222,6 +248,9 @@ export function correctionProblems(
   ) {
     problems.push('MATERIALS');
   }
+  if (ctx.recordsPorts === true && 'problem' in readOdfPortDrafts(draft.odfPorts)) {
+    problems.push('ODF_PORTS');
+  }
   return problems;
 }
 
@@ -235,6 +264,9 @@ export function buildCorrectionOp(
   if (quantity === null) throw new Error('The quantity is not valid');
   const built = draft.materialsKnown ? buildMaterials(draft.materials, ctx.hasCabinet) : null;
   if (built && !built.ok) throw new Error('The materials are not valid');
+  // ADR-085: sent as they should be (none = cleared) on a line that records them; else kept.
+  const ports = ctx.recordsPorts === true ? readOdfPortDrafts(draft.odfPorts) : null;
+  if (ports && 'problem' in ports) throw new Error('The ODF ports are not valid');
   const note = draft.note.trim();
   return CorrectLineOpSchema.parse({
     kind: 'execution_line.correct',
@@ -247,6 +279,7 @@ export function buildCorrectionOp(
       dimensions: draft.dimensions ? dimensionsOf(draft.dimensions) : null,
       note: note === '' ? null : note,
       materials: built?.ok ? built.materials : null,
+      odfPorts: ports ? ports.ranges : null,
       expectedDecisionCount: draft.decisionCount,
     },
   });

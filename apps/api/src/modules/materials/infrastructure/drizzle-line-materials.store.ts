@@ -1,6 +1,8 @@
 import {
   MaterialKindSchema,
+  OdfPortsSchema,
   type MaterialRow,
+  type OdfPortRange,
   type PatchCordTotals,
   type UpdateLineRef,
 } from '@ftth/shared';
@@ -10,6 +12,7 @@ import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { FROM_UPDATES, JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
+import { pointName } from '../../finance/domain/takeoff-sheets.js';
 import type { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type {
   CabinetRef,
@@ -54,6 +57,7 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     const [row] = await rowsOf<{
       role: string;
       contract_item_id: string | null;
+      feature_id: string | null;
       feature_type: string | null;
       planning: boolean;
       site_id: string | null;
@@ -62,7 +66,7 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     }>(
       this.db,
       // ADR-084: the performer's part — the contractor line's scope, else the own crew's part.
-      sql`SELECT l.role, i.contract_item_id, u.feature_type, d.site_id,
+      sql`SELECT l.role, i.contract_item_id, u.feature_id::text, u.feature_type, d.site_id,
                  (u.feature_id IS NULL OR u.work_type = 'planning') AS planning,
                  ${ELEMENT_CABINET} AS cabinet_key,
                  COALESCE(cl.scope, l.own_scope) AS scope
@@ -79,12 +83,53 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     const groups = await this.groups.groupsOf(itemId === null ? [] : [itemId]);
     return {
       main: itemId === null ? null : (groups.get(itemId)?.main ?? null),
+      featureId: row.feature_id,
       featureType: row.feature_type,
       planning: row.planning,
       siteId: row.site_id,
       cabinetKey: row.cabinet_key,
       scope: row.role === 'work' ? row.scope : null,
     };
+  }
+
+  async portsInCabinet(
+    projectId: string,
+    cabinet: CabinetRef,
+    exceptFeatureId: string,
+  ): Promise<{ boxName: string; ranges: OdfPortRange[] }[]> {
+    const rows = await rowsOf<{
+      code: string | null;
+      reading_number: string | null;
+      reading_name: string | null;
+      reading_type: string | null;
+      odf_ports: unknown;
+    }>(
+      this.db,
+      sql`SELECT df.code, df.attrs -> 'reading' ->> 'number' AS reading_number,
+                 df.attrs -> 'reading' ->> 'name' AS reading_name,
+                 df.attrs -> 'reading' ->> 'type' AS reading_type, ls.odf_ports
+          ${FROM_UPDATES}
+          ${JOIN_ELEMENT}
+          JOIN execution_line_state ls
+            ON ls.project_id = u.project_id AND ls.update_id = u.id AND ls.role = 'work'
+          WHERE u.project_id = ${projectId} AND u.feature_id IS NOT NULL
+            AND u.feature_id <> ${exceptFeatureId} AND df.feature_type = 'box'
+            AND d.site_id = ${cabinet.siteId} AND ${ELEMENT_CABINET} = ${cabinet.key}
+            AND ls.status <> 'rejected' AND jsonb_array_length(COALESCE(ls.odf_ports, '[]')) > 0
+          ORDER BY u.work_date, u.received_at, u.id, ls.line_no`,
+    );
+    return rows.flatMap((row) => {
+      const ranges = OdfPortsSchema.safeParse(row.odf_ports);
+      if (!ranges.success) return [];
+      const boxName = pointName({
+        featureType: 'box',
+        code: row.code,
+        readingNumber: row.reading_number,
+        readingName: row.reading_name,
+        readingType: row.reading_type,
+      });
+      return [{ boxName, ranges: ranges.data }];
+    });
   }
 
   async mainsOf(

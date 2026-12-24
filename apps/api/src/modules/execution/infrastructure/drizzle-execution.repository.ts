@@ -435,7 +435,8 @@ export class DrizzleExecutionTx implements ExecutionTx {
       await this.db.execute(sql`
         INSERT INTO execution_update_lines
           (update_id, project_id, line_no, role, work_order_item_id, quantity,
-           performer, contractor_line_id, own_scope, own_scope_key, length_m, width_m, depth_m)
+           performer, contractor_line_id, own_scope, own_scope_key, length_m, width_m, depth_m,
+           odf_ports)
         VALUES (${update.id}, ${update.projectId}, ${index + 1}, ${line.role},
                 ${line.workOrderItemId}, ${line.quantity}::numeric,
                 ${line.performer?.kind ?? null},
@@ -444,7 +445,8 @@ export class DrizzleExecutionTx implements ExecutionTx {
                 ${line.performer?.kind === 'self' ? scopeKeyOf(line.performer.scope) : null},
                 ${line.dimensions?.lengthM ?? null}::numeric,
                 ${line.dimensions?.widthM ?? null}::numeric,
-                ${line.dimensions?.depthM ?? null}::numeric)`);
+                ${line.dimensions?.depthM ?? null}::numeric,
+                ${(line.odfPorts ?? []).length > 0 ? JSON.stringify(line.odfPorts) : null}::jsonb)`);
     }
     for (const photo of update.photos) {
       await this.db.execute(sql`

@@ -293,6 +293,7 @@ export const FIELD_LABELS: Readonly<Record<CrossConnectionField, string>> = {
   box_gps: 'موقع البوكس (GPS)',
   box_cable: 'كابل البوكس',
   box_bundle: 'باندل البوكس',
+  box_ports: 'بورتات البوكس في ODF2',
 };
 export const REASON_LABELS: Readonly<Record<CrossConnectionReason, string>> = {
   not_recorded: 'لم يُسجَّل',
@@ -307,7 +308,8 @@ export const REASON_LABELS: Readonly<Record<CrossConnectionReason, string>> = {
   duplicate_number: 'رقم البوكس مكرر في الرسم',
   mixed: 'قيم مختلفة (كابلات أو LGX بسعات مختلفة)',
   short: 'مخارج LGX المُسجَّلة أقل من البوكسات',
-  too_many_cores: 'شعيرات الكابل أكثر من بورتات الكاسيت',
+  clash: 'نفس البورت متسجّل لبوكس تاني في الكابينة',
+  over_capacity: 'رقم الكاسيت أكبر من سعة ODF2 المُسجَّلة',
   no_tube_colour: 'لون الأنبوب غير مُسجَّل على البوكس',
   no_bundle_number: 'رقم الباندل غير مُسجَّل على البوكس',
   bundle_not_recorded: 'لا يوجد باندل معتمد بهذا الرقم في الكابينة',

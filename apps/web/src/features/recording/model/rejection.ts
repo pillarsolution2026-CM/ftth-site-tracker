@@ -45,6 +45,22 @@ export function describeRejection(
       materials: lineKey === undefined ? null : { lineKey, failure },
     };
   }
+  // ADR-085: the box that already holds the port, named in the message.
+  if (code === 'ODF_PORTS_TAKEN') {
+    return {
+      code,
+      message: {
+        key: 'recording.rejection.ODF_PORTS_TAKEN',
+        params: {
+          box: details.box ?? '—',
+          odf: details.odf ?? '—',
+          cassette: details.cassette ?? '—',
+          port: details.port ?? '—',
+        },
+      },
+      materials: null,
+    };
+  }
   return { code, message: { key: `recording.rejection.${code}` }, materials: null };
 }
 

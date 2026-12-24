@@ -2,15 +2,20 @@ import {
   BLOWING_MAIN_GROUP,
   BOX_MAIN_GROUP,
   boxLgxPorts,
-  boxOdf2Ports,
   CROSS_CONNECTION_FIELDS,
+  firstSharedPort,
   MATERIAL_KIND_INFO,
+  ODF_CASSETTE_PORTS,
+  odfCassetteLabel,
+  odfPortsKey,
+  odfPortSpan,
   sumQuantities,
   type CrossConnectionField,
   type CrossConnectionMissing,
   type CrossConnectionReason,
   type MaterialKind,
   type MaterialSpecs,
+  type OdfPortRange,
 } from '@ftth/shared';
 
 /**
@@ -56,6 +61,10 @@ export interface LineFact {
   /** The fix of the update, WGS84. */
   gps: { lat: number; lng: number } | null;
   materials: MaterialFact[];
+  /** ADR-085: the line records the box's ODF ports (`recordsOdfPorts`). */
+  recordsPorts: boolean;
+  /** ADR-085: the ODF ports in force on the line; empty = none. */
+  odfPorts: OdfPortRange[];
 }
 
 export interface BoxFact {
@@ -127,10 +136,14 @@ export interface BoxRow {
   /** «1:8» */
   lgxCapacity: string | null;
   lgxPort: number | null;
+  /** ADR-085: as recorded, «ODF2/C1»; «ODF2/C1 + ODF2/C2» over two cassettes. */
   odf2Cassette: string | null;
+  /** The first recorded port. */
   odf2Port: number | null;
-  /** «1-4» */
+  /** «1-4»; «9-12 + 1-4» over two cassettes. */
   odf2Connection: string | null;
+  /** ADR-085: the recorded ranges the three cells come from; empty = none. */
+  odfPorts: OdfPortRange[];
   /** «8 core + splitter 1:4» */
   type: string | null;
   /** Splitter outputs. */
@@ -465,12 +478,6 @@ export function buildCrossConnection(facts: CabinetFacts): CrossConnectionSheet 
   const boxResults = ordered.map((entry) => boxRow(entry, facts, missing));
   const rows = boxResults.map((result) => result.row);
 
-  // ODF2: one cable core count on the cabinet, else no ports.
-  const knownCores = distinct(
-    rows.flatMap((row) => (row.cable.cores === null ? [] : [row.cable.cores])),
-  );
-  const odf2Usable = knownCores.length === 1;
-  if (knownCores.length > 1) missing.add(null, 'odf2', 'mixed');
   let unserved = false;
   for (const { row, duplicate } of boxResults) {
     if (lgx === null || row.number === null || duplicate) continue;
@@ -489,18 +496,23 @@ export function buildCrossConnection(facts: CabinetFacts): CrossConnectionSheet 
   if (lgx !== null && (unserved || lgx.count * lgx.outputs < rows.length)) {
     missing.add(null, 'lgx', 'short');
   }
-  for (const result of boxResults) {
-    const { row } = result;
-    const cores = row.cable.cores;
-    if (!odf2Usable || cores === null || row.number === null || result.duplicate) continue;
-    const ports = boxOdf2Ports(row.number, cores);
-    if (ports === null) {
-      missing.add(row.name, 'box_cable', 'too_many_cores');
-      continue;
+  // ADR-085: recorded ports two boxes share are cleared on both.
+  for (const [index, { row }] of boxResults.entries()) {
+    for (const { row: other } of boxResults.slice(index + 1)) {
+      if (firstSharedPort(row.odfPorts, other.odfPorts) === null) continue;
+      for (const clashing of [row, other]) {
+        if (clashing.odf2Cassette !== null) missing.add(clashing.name, 'box_ports', 'clash');
+        clearPorts(clashing);
+      }
     }
-    row.odf2Cassette = `ODF2/C${String(ports.cassette)}`;
-    row.odf2Port = ports.port;
-    row.odf2Connection = `${String(ports.port)}-${String(ports.lastPort)}`;
+  }
+  // ADR-085: a recorded ODF2 cassette beyond the recorded ODF2 (12 ports a cassette).
+  const cassettes = odf2Capacity === null ? null : Math.ceil(odf2Capacity / ODF_CASSETTE_PORTS);
+  for (const { row } of boxResults) {
+    if (cassettes === null) break;
+    if (row.odfPorts.some((range) => range.odf === 2 && range.cassette > cassettes)) {
+      missing.add(row.name, 'box_ports', 'over_capacity');
+    }
   }
 
   const lgxInputs = lgx === null ? 0 : Math.ceil(lgx.count / 12);
@@ -531,6 +543,23 @@ export function buildCrossConnection(facts: CabinetFacts): CrossConnectionSheet 
 }
 
 // ---------- one box ----------
+
+/** ADR-085: the three ODF2 cells from the recorded ranges, in ODF / cassette / port order. */
+function setPorts(row: BoxRow, ranges: readonly OdfPortRange[]): void {
+  const sorted = [...ranges].sort(
+    (a, b) => a.odf - b.odf || a.cassette - b.cassette || a.from - b.from,
+  );
+  row.odfPorts = sorted;
+  row.odf2Cassette = distinct(sorted.map(odfCassetteLabel)).join(' + ');
+  row.odf2Port = sorted[0]?.from ?? null;
+  row.odf2Connection = sorted.map(odfPortSpan).join(' + ');
+}
+
+function clearPorts(row: BoxRow): void {
+  row.odf2Cassette = null;
+  row.odf2Port = null;
+  row.odf2Connection = null;
+}
 
 type BoxType = { state: 'ok'; text: string; outputs: number | null } | { state: 'unclear' };
 
@@ -580,6 +609,7 @@ function boxRow(
     odf2Cassette: null,
     odf2Port: null,
     odf2Connection: null,
+    odfPorts: [],
     type: null,
     capacity: null,
     address: null,
@@ -612,6 +642,24 @@ function boxRow(
     row.lat = fix.lat;
     row.lng = fix.lng;
   }
+
+  // ADR-085: the ODF ports recorded on the approved lines that record them
+  const recorded = fact.lines.filter(
+    (line) => line.status === 'approved' && line.recordsPorts && line.odfPorts.length > 0,
+  );
+  const portKeys = distinct(recorded.map((line) => odfPortsKey(line.odfPorts)));
+  const first = recorded[0];
+  if (first === undefined) {
+    missing.add(
+      fact.name,
+      'box_ports',
+      absence(
+        fact.lines.filter((line) => line.recordsPorts),
+        [BOX_MAIN_GROUP],
+      ),
+    );
+  } else if (portKeys.length > 1) missing.add(fact.name, 'box_ports', 'unclear');
+  else setPorts(row, first.odfPorts);
 
   // the cable that was blown to the box
   const cables = approvedMaterials(fact.lines, ['abf']);

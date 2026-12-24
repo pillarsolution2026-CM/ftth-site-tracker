@@ -12,6 +12,8 @@ import {
   offeredForLine,
   performerKeyOf,
   performerScopeOf,
+  readOdfPortDrafts,
+  recordsOdfPorts,
   volumeOf,
   workDayOf,
   type DrawingKind,
@@ -25,6 +27,7 @@ import {
   type LinePerformer,
   type MaterialDraft,
   type MaterialFailure,
+  type OdfPortDraft,
   type OfferedMaterial,
   type OfflineBundle,
   type OfflineFeature,
@@ -94,6 +97,11 @@ export interface UpdateDraft {
    * them; only the materials of lines still in `work` are checked and sent.
    */
   lineMaterials: Readonly<Record<string, readonly MaterialDraft[]>>;
+  /**
+   * ADR-085: the box's ports in the cabinet as typed under a line that records them, by
+   * `lineKeyOf(itemId, performer)`; absent = none typed. Optional.
+   */
+  linePorts?: Readonly<Record<string, readonly OdfPortDraft[]>>;
   label: string;
   note: string;
   gps: GpsFix | null;
@@ -149,6 +157,9 @@ export function hasEntries(draft: UpdateDraft): boolean {
   return (
     draft.work.length > 0 ||
     Object.values(draft.lineMaterials).some((materials) => materials.length > 0) ||
+    Object.values(draft.linePorts ?? {}).some((rows) =>
+      rows.some((row) => Object.values(row).some((text) => text.trim() !== '')),
+    ) ||
     draft.photos.length > 0 ||
     draft.label !== start.label ||
     draft.note.trim() !== '' ||
@@ -325,6 +336,46 @@ export function workLineNeedsBox(
     offered,
   );
 }
+
+/**
+ * ADR-085: the works line records where the box lands in the cabinet (a BOX line on a box, given
+ * whole or its part «لحام البوكس»); never on «التخطيط».
+ */
+export function workLineRecordsPorts(
+  draft: Pick<UpdateDraft, 'target' | 'workType'>,
+  performer: LinePerformer,
+  item: Pick<CatalogItem, 'group' | 'contractors'> | undefined,
+): boolean {
+  const feature = featureOf(draft);
+  if (!item || feature === null || draft.workType === 'planning') return false;
+  return recordsOdfPorts({
+    featureType: feature.type,
+    main: mainGroupOf(item),
+    scope: performerScopeOf(performer, item.contractors),
+  });
+}
+
+export const portsOfLine = (
+  draft: Pick<UpdateDraft, 'linePorts'>,
+  itemId: string,
+  performer: LinePerformer,
+): readonly OdfPortDraft[] => draft.linePorts?.[lineKeyOf(itemId, performer)] ?? [];
+
+export function setLinePorts(
+  draft: UpdateDraft,
+  itemId: string,
+  performer: LinePerformer,
+  ports: readonly OdfPortDraft[],
+): UpdateDraft {
+  const key = lineKeyOf(itemId, performer);
+  return { ...draft, linePorts: { ...(draft.linePorts ?? {}), [key]: ports } };
+}
+
+/** True when a row of the ports typed under the line is incomplete or wrong. */
+export const linePortsBlocked = (
+  draft: Pick<UpdateDraft, 'linePorts'>,
+  line: Pick<WorkLine, 'itemId' | 'performer'>,
+): boolean => 'problem' in readOdfPortDrafts(portsOfLine(draft, line.itemId, line.performer));
 
 export const materialsOfLine = (
   draft: Pick<UpdateDraft, 'lineMaterials'>,
@@ -623,7 +674,8 @@ export type StepProblem =
   | 'PHOTOS_MISSING'
   | 'CONTRACTOR_QUANTITY_EXCEEDED'
   | 'WORK_DATE_IN_FUTURE'
-  | 'MATERIALS';
+  | 'MATERIALS'
+  | 'ODF_PORTS';
 
 /** What the phone knows about contractor quantities (for the block of ADR-052). */
 export interface ContractorContext {
@@ -677,6 +729,7 @@ export function stepProblems(
       ) {
         problems.push('MATERIALS');
       }
+      if (draft.work.some((line) => linePortsBlocked(draft, line))) problems.push('ODF_PORTS');
       return problems;
     }
     case 'location': {
@@ -797,6 +850,9 @@ export function buildRecordOp(
       quantity,
       details,
     }));
+    // ADR-085: typed only under a line that records them (the editor shows nowhere else).
+    const ports = readOdfPortDrafts(portsOfLine(draft, line.itemId, line.performer));
+    if ('problem' in ports) throw new Error('The ODF ports are not valid');
     return {
       workOrderItemId: line.itemId,
       quantity: line.quantity,
@@ -804,6 +860,7 @@ export function buildRecordOp(
       performer: line.performer,
       dimensions: line.dimensions ?? null,
       ...(materials.length > 0 ? { materials } : {}),
+      ...(ports.ranges.length > 0 ? { odfPorts: ports.ranges } : {}),
     };
   });
   const label = draft.label.trim();

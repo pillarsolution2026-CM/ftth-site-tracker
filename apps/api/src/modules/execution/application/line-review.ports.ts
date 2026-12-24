@@ -1,6 +1,7 @@
 import type {
   LineDecisionInput,
   LineDimensions,
+  OdfPortRange,
   LineReviewState,
   UpdateLineRef,
   UpdateStatus,
@@ -72,6 +73,8 @@ export interface LineReviewTx {
     quantityAfter: string;
     dimensions: LineDimensions | null;
     note: string | null;
+    /** ADR-085: the box's ports as they should be; null keeps the ones in force. */
+    odfPorts: readonly OdfPortRange[] | null;
     correctorId: string;
     at: Date;
   }): Promise<void>;

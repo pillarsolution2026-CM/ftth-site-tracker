@@ -9,6 +9,7 @@ import {
   InstalledMaterialSchema,
   RecordedMaterialsSchema,
 } from '../materials/installed-materials.js';
+import { OdfPortsSchema } from '../materials/odf-ports.js';
 import { LineReviewStatusSchema } from './line-review.schemas.js';
 import { LineDimensionsSchema, sameQuantity, volumeOf } from './element-groups.js';
 
@@ -95,6 +96,11 @@ export const UpdateLineInputSchema = z.object({
   dimensions: LineDimensionsSchema.nullable().default(null),
   /** ADR-066: the materials installed with this works line; absent = none (an older phone) and on a `material` line. */
   materials: RecordedMaterialsSchema.optional(),
+  /**
+   * ADR-085: where the box's cable lands in the cabinet, typed by the supervisor (`odf-ports.ts`);
+   * absent or empty = none. Only on a box line that records them (`recordsOdfPorts`).
+   */
+  odfPorts: OdfPortsSchema.optional(),
 });
 export type UpdateLineInput = z.infer<typeof UpdateLineInputSchema>;
 
@@ -200,6 +206,13 @@ export const RecordUpdatePayloadSchema = z
           message: 'Only a work line carries materials',
         });
       }
+      if (line.role === 'material' && (line.odfPorts ?? []).length > 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', index, 'odfPorts'],
+          message: 'Only a work line carries ODF ports',
+        });
+      }
       if (line.role === 'work' && line.performer === null) {
         ctx.addIssue({
           code: 'custom',
@@ -287,6 +300,8 @@ export const UpdateLineReviewSchema = z.object({
   reason: z.string().nullable(),
   /** ADR-066: the materials in force of a works line (none on a material line). */
   materials: z.array(SyncLineMaterialSchema),
+  /** ADR-085: the ODF ports in force of a box line; absent from an older server. */
+  odfPorts: OdfPortsSchema.default([]),
 });
 export type UpdateLineReview = z.infer<typeof UpdateLineReviewSchema>;
 

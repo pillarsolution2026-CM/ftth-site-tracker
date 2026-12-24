@@ -10,6 +10,8 @@ import { z } from 'zod';
  * - GPS = the update of the last accepted BOX (cabinet: كابينه) line.
  * - Feeder cable / bundle = recorded on the one General route that ends at the cabinet.
  * - ODF1 = the cabinet ODF whose cores are the feeder cable's; the other one is ODF2.
+ * - ADR-085: a box's ODF ports are the ones the supervisor recorded (`odf-ports.ts`), never
+ *   computed.
  */
 export const ODF_CASSETTE_PORTS = 12;
 
@@ -32,17 +34,6 @@ export function boxLgxPorts(boxNumber: number, lgxOutputs: number): BoxLgxPorts 
   };
 }
 
-/** ODF2 ports of a box; null when the cable has more cores than a cassette has ports. */
-export function boxOdf2Ports(
-  boxNumber: number,
-  cores: number,
-): { cassette: number; port: number; lastPort: number } | null {
-  const perCassette = Math.floor(ODF_CASSETTE_PORTS / cores);
-  if (perCassette < 1) return null;
-  const port = ((boxNumber - 1) % perCassette) * cores + 1;
-  return { cassette: Math.ceil(boxNumber / perCassette), port, lastPort: port + cores - 1 };
-}
-
 export const CROSS_CONNECTION_FIELDS = [
   'cabinet_gps',
   'feeder_cable',
@@ -55,6 +46,7 @@ export const CROSS_CONNECTION_FIELDS = [
   'box_gps',
   'box_cable',
   'box_bundle',
+  'box_ports',
 ] as const;
 export const CrossConnectionFieldSchema = z.enum(CROSS_CONNECTION_FIELDS);
 export type CrossConnectionField = z.infer<typeof CrossConnectionFieldSchema>;
@@ -65,9 +57,11 @@ export type CrossConnectionField = z.infer<typeof CrossConnectionFieldSchema>;
  * - unclear: several different values are recorded (or ODF1 and ODF2 cannot be told apart).
  * - no_route / several_routes: the General route that ends at the cabinet.
  * - bad_number / duplicate_number: the box number in the drawing.
- * - mixed: boxes of different cable cores (odf2), LGX of different outputs (lgx).
+ * - mixed: LGX of different outputs (lgx).
  * - short: the LGX outputs recorded are fewer than the boxes.
- * - too_many_cores: the cable does not fit a cassette.
+ * - clash (ADR-085): another box of the cabinet holds one of the box's recorded ports.
+ * - over_capacity (ADR-085): a recorded ODF2 cassette is beyond the recorded ODF2's capacity
+ *   (12 ports a cassette); the ports are still written.
  * - no_tube_colour / no_bundle_number / bundle_not_recorded: the bundle of a box.
  */
 export const CROSS_CONNECTION_REASONS = [
@@ -83,7 +77,8 @@ export const CROSS_CONNECTION_REASONS = [
   'duplicate_number',
   'mixed',
   'short',
-  'too_many_cores',
+  'clash',
+  'over_capacity',
   'no_tube_colour',
   'no_bundle_number',
   'bundle_not_recorded',

@@ -3,6 +3,7 @@ import {
   BOX_MAIN_GROUP,
   type MaterialKind,
   type MaterialSpecs,
+  type OdfPortRange,
 } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -47,6 +48,8 @@ const line = (
     comment: null,
     gps: { lat: 30.1, lng: 31.2 },
     materials,
+    recordsPorts: main === BOX_MAIN_GROUP,
+    odfPorts: [],
     ...extra,
   };
 };
@@ -63,8 +66,16 @@ const box = (n: number | string | null, lines: LineFact[]): BoxFact => ({
   number: n === null ? null : String(n),
   lines,
 });
+/** TEST DATA: 4 ports a box, 3 boxes a cassette, in box order (the pattern of the owner's file). */
+const portsOf = (n: number): OdfPortRange[] => {
+  const from = ((n - 1) % 3) * 4 + 1;
+  return [{ odf: 2, cassette: Math.ceil(n / 3), from, to: from + 3 }];
+};
 const fullBox = (n: number): BoxFact =>
-  box(n, [line(BOX_MAIN_GROUP, [BOX_MATERIAL]), line(BLOWING_MAIN_GROUP, [CABLE4])]);
+  box(n, [
+    line(BOX_MAIN_GROUP, [BOX_MATERIAL], { odfPorts: portsOf(n) }),
+    line(BLOWING_MAIN_GROUP, [CABLE4]),
+  ]);
 
 const facts = (boxes: BoxFact[], extra: Partial<CabinetFacts> = {}): CabinetFacts => ({
   siteId: 's1',
@@ -213,25 +224,98 @@ describe('buildCrossConnection', () => {
     expect(sheet.boxes[0]?.lgxNo).toBe(1);
   });
 
-  it('keeps ODF2 ports empty when the cabinet has boxes of different cores', () => {
-    const other = box(2, [
-      line(BOX_MAIN_GROUP, [BOX_MATERIAL]),
-      line(BLOWING_MAIN_GROUP, [material('abf', { cores: '8' }, '100')]),
+  it('writes the ports the supervisor recorded, whatever the cable cores (ADR-085)', () => {
+    const eight = material('abf', { cores: '8' }, '100');
+    const first = box(1, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], {
+        odfPorts: [{ odf: 2, cassette: 1, from: 1, to: 8 }],
+      }),
+      line(BLOWING_MAIN_GROUP, [eight]),
     ]);
-    const sheet = buildCrossConnection(facts([fullBox(1), other]));
-    expect(sheet.boxes.every((b) => b.odf2Port === null)).toBe(true);
-    expect(sheet.boxes[0]?.lgxNo).toBe(1);
-    expect(reasons(sheet)).toContain('-:odf2:mixed');
+    const second = box(2, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], {
+        odfPorts: [
+          { odf: 2, cassette: 2, from: 1, to: 4 },
+          { odf: 2, cassette: 1, from: 9, to: 12 },
+        ],
+      }),
+      line(BLOWING_MAIN_GROUP, [CABLE4]),
+    ]);
+    const sheet = buildCrossConnection(facts([first, second]));
+    expect(sheet.boxes[0]).toMatchObject({
+      odf2Cassette: 'ODF2/C1',
+      odf2Port: 1,
+      odf2Connection: '1-8',
+    });
+    expect(sheet.boxes[1]).toMatchObject({
+      odf2Cassette: 'ODF2/C1 + ODF2/C2',
+      odf2Port: 9,
+      odf2Connection: '9-12 + 1-4',
+    });
+    expect(sheet.missing).toEqual([]);
   });
 
-  it('reports a cable that does not fit a cassette', () => {
-    const wide = box(1, [
-      line(BOX_MAIN_GROUP, [BOX_MATERIAL]),
-      line(BLOWING_MAIN_GROUP, [material('abf', { cores: '36' }, '100')]),
+  it('reports missing ports with the state of the line that records them', () => {
+    const none = box(1, [line(BOX_MAIN_GROUP, [BOX_MATERIAL])]);
+    const split = box(2, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], { recordsPorts: false }),
+      line(BOX_MAIN_GROUP, [], { status: 'pending' }),
     ]);
-    const sheet = buildCrossConnection(facts([wide]));
-    expect(sheet.boxes[0]?.odf2Port).toBeNull();
-    expect(reasons(sheet)).toContain('Box 1:box_cable:too_many_cores');
+    const installOnly = box(3, [line(BOX_MAIN_GROUP, [BOX_MATERIAL], { recordsPorts: false })]);
+    const sheet = buildCrossConnection(facts([none, split, installOnly]));
+    const of = (name: string) =>
+      sheet.missing.find((m) => m.boxName === name && m.field === 'box_ports')?.reason;
+    expect(of('Box 1')).toBe('not_recorded');
+    expect(of('Box 2')).toBe('pending_review');
+    expect(of('Box 3')).toBe('not_recorded');
+    expect(sheet.boxes.every((b) => b.odf2Cassette === null)).toBe(true);
+  });
+
+  it('gives no value when two approved lines of a box record different ports', () => {
+    const twice = box(1, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], { odfPorts: portsOf(1) }),
+      line(BOX_MAIN_GROUP, [], { odfPorts: portsOf(2) }),
+      line(BOX_MAIN_GROUP, [], { odfPorts: portsOf(3), status: 'pending' }),
+    ]);
+    const same = box(2, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], { odfPorts: portsOf(2) }),
+      line(BOX_MAIN_GROUP, [], { odfPorts: portsOf(2) }),
+    ]);
+    const sheet = buildCrossConnection(facts([twice, same]));
+    expect(sheet.boxes[0]?.odf2Cassette).toBeNull();
+    expect(reasons(sheet)).toContain('Box 1:box_ports:unclear');
+    expect(sheet.boxes[1]?.odf2Connection).toBe('5-8');
+  });
+
+  it('clears the ports two boxes share, on both boxes', () => {
+    const clash = (n: number, from: number, to: number) =>
+      box(n, [
+        line(BOX_MAIN_GROUP, [BOX_MATERIAL], { odfPorts: [{ odf: 2, cassette: 1, from, to }] }),
+        line(BLOWING_MAIN_GROUP, [CABLE4]),
+      ]);
+    const sheet = buildCrossConnection(facts([clash(1, 1, 8), clash(2, 5, 12), fullBox(4)]));
+    expect(sheet.boxes.slice(0, 2).every((b) => b.odf2Cassette === null)).toBe(true);
+    expect(reasons(sheet)).toEqual(['Box 1:box_ports:clash', 'Box 2:box_ports:clash']);
+    expect(sheet.boxes[2]?.odf2Cassette).toBe('ODF2/C2');
+  });
+
+  it('flags an ODF2 cassette beyond the recorded ODF2 and keeps the ports', () => {
+    const far = box(1, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], {
+        odfPorts: [{ odf: 2, cassette: 13, from: 1, to: 4 }],
+      }),
+      line(BLOWING_MAIN_GROUP, [CABLE4]),
+    ]);
+    const last = box(2, [
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], {
+        odfPorts: [{ odf: 2, cassette: 12, from: 9, to: 12 }],
+      }),
+      line(BLOWING_MAIN_GROUP, [CABLE4]),
+    ]);
+    const sheet = buildCrossConnection(facts([far, last]));
+    expect(sheet.cabinet.odf2Capacity).toBe(144);
+    expect(reasons(sheet)).toEqual(['Box 1:box_ports:over_capacity']);
+    expect(sheet.boxes[0]?.odf2Cassette).toBe('ODF2/C13');
   });
 
   it('reports different LGX outputs, and too few outputs with the ports it can serve', () => {

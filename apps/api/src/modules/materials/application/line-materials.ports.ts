@@ -1,4 +1,4 @@
-import type { MaterialRow, PatchCordTotals, UpdateLineRef } from '@ftth/shared';
+import type { MaterialRow, OdfPortRange, PatchCordTotals, UpdateLineRef } from '@ftth/shared';
 import type {
   ChangedMaterial,
   LineMaterial,
@@ -20,6 +20,8 @@ export interface ElementPlace {
 
 /** A recorded line as its materials are checked. */
 export interface LineContext extends ElementPlace {
+  /** The element of the update; null on a «التخطيط» update. */
+  featureId: string | null;
   /** Works main group (ADR-048) of a work line; null when ungrouped and on a `material` line. */
   main: string | null;
   featureType: string | null;
@@ -45,6 +47,15 @@ export interface LineMaterialsStore {
   mainsOf(projectId: string, workOrderItemIds: readonly string[]): Promise<Map<string, string>>;
   /** Materials in force (removed ones out) of the lines, by line then in recording order. */
   inForce(projectId: string, refs: readonly UpdateLineRef[]): Promise<LineMaterial[]>;
+  /**
+   * ADR-085: the ODF ports in force on the other boxes of a cabinet — work lines not rejected
+   * that hold ports — with each box as drawn («Box 2»).
+   */
+  portsInCabinet(
+    projectId: string,
+    cabinet: CabinetRef,
+    exceptFeatureId: string,
+  ): Promise<{ boxName: string; ranges: OdfPortRange[] }[]>;
   /** Patch-cord totals of one cabinet, as the rows are now. */
   cabinetTotals(projectId: string, cabinet: CabinetRef): Promise<PatchCordTotals>;
   nextSaveNo(updateId: string): Promise<number>;

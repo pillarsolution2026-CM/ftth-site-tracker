@@ -8,6 +8,7 @@ import {
   UpdateListResponseSchema,
   XLSX_CONTENT_TYPE,
   type CrossConnectionListResponse,
+  type OdfPortRange,
   type OpResult,
 } from '@ftth/shared';
 import request from 'supertest';
@@ -269,11 +270,18 @@ interface Line {
   item: string;
   quantity: string;
   materials?: Material[];
+  odfPorts?: OdfPortRange[];
 }
-const line = (item: string, quantity: string, materials?: Material[]): Line => ({
+const line = (
+  item: string,
+  quantity: string,
+  materials?: Material[],
+  odfPorts?: OdfPortRange[],
+): Line => ({
   item,
   quantity,
   ...(materials ? { materials } : {}),
+  ...(odfPorts ? { odfPorts } : {}),
 });
 const m = (name: string, quantity: string, details?: Record<string, unknown>): Material => ({
   name,
@@ -283,11 +291,11 @@ const m = (name: string, quantity: string, details?: Record<string, unknown>): M
 
 const device = randomUUID();
 /** An update as a phone sends it; `fix` = report the element's own position as the GPS fix. */
-async function record(
+async function push(
   element: Element,
   lines: Line[],
   fix: [number, number] | null | 'own' = 'own',
-) {
+): Promise<OpResult | undefined> {
   const now = new Date().toISOString();
   const at = fix === 'own' ? fx.coords[element] : fix;
   const gps =
@@ -338,6 +346,14 @@ async function record(
   });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   const [result] = SyncPushResponseSchema.parse(res.body).results as OpResult[];
+  return result;
+}
+async function record(
+  element: Element,
+  lines: Line[],
+  fix: [number, number] | null | 'own' = 'own',
+): Promise<string> {
+  const result = await push(element, lines, fix);
   expect(result, JSON.stringify(result)).toMatchObject({ outcome: 'applied' });
   return result?.outcome === 'rejected' ? '' : (result?.updateId ?? '');
 }
@@ -511,7 +527,13 @@ describe('what is recorded and approved', () => {
         line('ODF', '2', [m(ODF36, '1'), m(ODF144, '1')]),
       ]),
       await record('box1', [
-        line('BOX', '1', [m(BOX8, '1', { bundleNo: 1, tubeColour: 'blue', address: 'Street 1' })]),
+        // ADR-085: the supervisor records where the box lands in the cabinet.
+        line(
+          'BOX',
+          '1',
+          [m(BOX8, '1', { bundleNo: 1, tubeColour: 'blue', address: 'Street 1' })],
+          [{ odf: 2, cassette: 1, from: 1, to: 4 }],
+        ),
         line('BLOW', '300', [m(ABF4, '300')]),
         line('BUND', '275', [m(BUNDLE, '275', { bundleNo: 1 })]),
       ]),
@@ -589,9 +611,12 @@ describe('what is recorded and approved', () => {
       275,
     ]);
     expect(main.getCell('A18').value).toBeNull();
-    // Box 2 has nothing recorded: its ports still follow its number but there is no cable.
+    // Box 2 has nothing recorded: its LGX port follows its number; no ODF2 ports, no cable.
     expect(main.getCell('R15').value).toBe(2);
     expect(main.getCell('S15').value).toBeNull();
+    expect((await missingOf('Box 2')).find((e) => e.field === 'box_ports')).toMatchObject({
+      reason: 'not_recorded',
+    });
     expect(missing.getCell('A2').value).not.toBe('لا توجد نواقص');
   });
 });
@@ -646,6 +671,58 @@ describe('review states and corrections', () => {
     const { main } = await sheetOf();
     expect(main.getCell('AB16').value).toBeNull();
     expect(main.getCell('AC16').value).toBeNull();
+  });
+});
+
+describe('ODF ports recorded by hand (ADR-085)', () => {
+  const boxLine = (odfPorts: OdfPortRange[]) =>
+    line('BOX', '1', [m(BOX8, '1', { bundleNo: 1, tubeColour: 'red' })], odfPorts);
+
+  it('refuses a port another box of the cabinet holds, and writes the recorded ones', async () => {
+    expect(await push('box2', [boxLine([{ odf: 2, cassette: 1, from: 3, to: 6 }])])).toMatchObject({
+      outcome: 'rejected',
+      code: 'ODF_PORTS_TAKEN',
+      details: { line: '0', box: 'Box 1', odf: '2', cassette: '1', port: '3' },
+    });
+    // The same ports on another ODF, or ports of a rejected record, are free.
+    const id = await record('box2', [
+      boxLine([
+        { odf: 2, cassette: 2, from: 1, to: 4 },
+        { odf: 2, cassette: 1, from: 9, to: 12 },
+      ]),
+    ]);
+    await approveAll(id);
+    const { main } = await sheetOf();
+    expect(['S15', 'T15', 'U15'].map((c) => main.getCell(c).value)).toEqual([
+      'ODF2/C1 + ODF2/C2',
+      9,
+      '9-12 + 1-4',
+    ]);
+    expect((await missingOf('Box 2')).some((e) => e.field === 'box_ports')).toBe(false);
+    expect((await lineOf(id, 1)).recordsOdfPorts).toBe(true);
+  });
+
+  it('changes them on the correction of a returned line, refusing a port another box holds', async () => {
+    const id = await record('box3', [boxLine([{ odf: 2, cassette: 3, from: 1, to: 4 }])]);
+    await decide(id, 1, 'return', 'wrong cassette');
+    const { review } = await lineOf(id, 1);
+    const send = (odfPorts: OdfPortRange[]) =>
+      as(fx.tokens.sup)(
+        http().put(`/projects/${fx.projectId}/execution-updates/${id}/lines/1/correction`),
+      ).send({ quantity: '1', expectedDecisionCount: review?.decisionCount, odfPorts });
+    const taken = await send([{ odf: 2, cassette: 1, from: 4, to: 4 }]);
+    expect(taken.status).toBe(409);
+    expect(taken.body.details).toMatchObject({
+      reason: 'ODF_PORTS_TAKEN',
+      box: 'Box 1',
+      port: '4',
+    });
+    const moved = await send([{ odf: 2, cassette: 3, from: 5, to: 8 }]);
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    expect((await lineOf(id, 1)).odfPorts).toEqual([{ odf: 2, cassette: 3, from: 5, to: 8 }]);
+    await decide(id, 1, 'approve');
+    const { main } = await sheetOf();
+    expect(['S16', 'T16', 'U16'].map((c) => main.getCell(c).value)).toEqual(['ODF2/C3', 5, '5-8']);
   });
 });
 

@@ -1318,4 +1318,28 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - API: the line context reads the contractor line's scope or the own crew's part; the push reads the scope of each locked contractor line; a correction with no materials sent still checks the box kept.
 - No migration. Existing records are not checked again.
 - An Android app older than this update does not block at the line; the server refuses the op and «في الانتظار» shows `field.pending.rejections.BOX_MATERIAL_REQUIRED` until the teammate's EAS update reaches the phone.
-- Next ADR: 085. Next migration: 0046.
+- Next ADR: 085. Next migration: 0046 (both taken by ADR-085).
+
+## ADR-085: the supervisor records the box's ODF ports by hand — Accepted (owner «المشرف يسجلهم بايده», «يتحفظ والبوكس يطلع في شيت الناقص», then «نفّذ», 2026-12-24); changes ADR-068
+**Context:** Claude's user test of the trial work order «تجربه أ» (2026-12-23), item 4: the cross-connection Excel (ADR-068) computed the ODF2 ports of each box in box-number order, a new 12-port cassette for each box. A cabinet ODF that is already crowded, or boxes spliced out of order, cannot be computed: the sheet would show ports that are not the real ones.
+
+**Decision:**
+- **By hand.** The supervisor records where the box's cable lands in the cabinet: ODF number, cassette number, ports from–to. One row per cassette; a box over two cassettes takes two rows («+ كاسيت آخر»). The Excel stops computing ODF2 ports.
+- **Which line** (owner): only a BOX line on a box, given whole («تركيب ولحام البوكس كامل») or its part «لحام البوكس» (read by name like ADR-084, from the contractor line or the own crew's part). Never on «تركيب البوكس», «تركيب الخوصة», another element or «التخطيط».
+- **Simple screen** (owner): nothing shows until that line is picked. Then one small block «البورتات في الكابينة (اختياري)» with four boxes ODF / كاسيت / من / إلى, plus «+ كاسيت آخر».
+- **Optional** (owner «يتحفظ»): a line without ports saves. The box shows in the Excel missing sheet as «بورتات البوكس في ODF2 — لم تُسجَّل» until its ports are recorded.
+- **Checks at save** (web, phone and server, one shared reader):
+  - Whole numbers; ODF 1–99, cassette 1–999, port 1–12 (a 12-port cassette), from ≤ to; a row half typed or two rows sharing a port are refused. Arabic digits are read.
+  - **No two boxes on one port** of the same ODF and cassette in one cabinet (lines not rejected, of another box element of the same site and cabinet). Refused with `ODF_PORTS_TAKEN`, naming the box, ODF, cassette and port. Project ops are serialised (`lockProject`), so two saves cannot both pass.
+  - Ports on a line that takes none: `ODF_PORTS_NOT_ALLOWED`.
+  - Not compared with the cores of the box's cable (owner).
+- **The Excel writes only what was recorded** (approved lines): cassettes «ODF2/C1 + ODF2/C2», the first port, and the spans «1-8 + 1-4». Two approved records of one box with different ports: empty, «غير واضح». Two boxes on one port (a rejected line revived, say): empty on both, «نفس البورت مسجّل على بوكس آخر». A cassette beyond the recorded ODF2 capacity: kept, and listed as «رقم الكاسيت أكبر من سعة ODF2 المسجّلة» (checked in the sheet, not at save: the capacity is recorded on another line, maybe later).
+- **Review and correction:** the reviewer sees the ports on the web and the phone. The correction of a returned line edits them (web and phone); sending none keeps the ports in force, an empty list clears them.
+
+**Consequences:**
+- Shared: `materials/odf-ports.ts` (`recordsOdfPorts`, `OdfPortsSchema`, `readOdfPortDrafts`, `formatOdfPorts`, `firstSharedPort`); `odfPorts` on a record line, on the correction and on the review; `ODF_PORT_PROBLEMS` as op rejection codes and line-review conflict reasons; cross-connection field `box_ports`, reasons `clash` and `over_capacity` (`too_many_cores` and `boxOdf2Ports` removed).
+- Migration 0046: `odf_ports jsonb` on `execution_update_lines` and `execution_line_corrections`; the view `execution_line_state` takes the latest correction's ports, else the line's own.
+- The phone outbox keeps only the rejection code, so «في الانتظار» says a port is taken without the box name (the web names it). No phone database change.
+- Boxes recorded before this show as missing ports until recorded (staging data is trial data).
+- An Android app older than this update shows no ports block; its lines save without ports, until the teammate's EAS update reaches the phone.
+- Next ADR: 086. Next migration: 0047.

@@ -6,9 +6,11 @@ import {
   type CatalogContractor,
   type CatalogItem,
   type LinePerformer,
+  type OdfPortDraft,
   type OfferedMaterial,
 } from '@ftth/shared';
 import { MaterialsEditor } from '@/features/installed-materials/components/materials-editor';
+import { OdfPortsEditor } from '@/features/installed-materials/components/odf-ports-editor';
 import type {
   MaterialDraft,
   MaterialFailure,
@@ -39,6 +41,8 @@ export interface LineRowProps {
   offered: readonly OfferedMaterial[];
   /** ADR-084: the row installs a box; it is not saved without a box material. */
   needsBox: boolean;
+  /** ADR-085: the row records the box's ports in the cabinet (optional). */
+  recordsPorts: boolean;
   hasCabinet: boolean;
   /** The server refused this row's materials. */
   materialFailure: MaterialFailure | null;
@@ -48,6 +52,7 @@ export interface LineRowProps {
   onQuantity: (text: string) => void;
   onDimension: (field: keyof DimensionTexts, text: string) => void;
   onMaterials: (materials: MaterialDraft[]) => void;
+  onOdfPorts: (drafts: OdfPortDraft[]) => void;
   onRemove: () => void;
 }
 
@@ -192,6 +197,9 @@ export function LineRow(props: LineRowProps) {
           attempted={attempted}
           failure={props.materialFailure}
         />
+      ) : null}
+      {props.recordsPorts ? (
+        <OdfPortsEditor idBase={line.key} drafts={line.odfPorts} onChange={props.onOdfPorts} />
       ) : null}
     </li>
   );

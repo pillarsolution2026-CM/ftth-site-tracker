@@ -42,6 +42,8 @@ function line(overrides: Partial<UpdateListLine> = {}): UpdateListLine {
     materials: [],
     materialsMissing: false,
     offeredMaterials: [],
+    odfPorts: [],
+    recordsOdfPorts: false,
     ...overrides,
   };
 }
