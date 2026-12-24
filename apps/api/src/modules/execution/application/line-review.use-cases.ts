@@ -1,6 +1,7 @@
 import {
   EVENT_ENTITIES,
   EVENT_TYPES,
+  recordsOdfPorts,
   sameQuantity,
   volumeOf,
   type CorrectReturnedLineRequest,
@@ -17,6 +18,7 @@ import {
   prepareCorrection,
   storeCorrection,
 } from '../../materials/application/line-materials.js';
+import { takenPortsRefusal } from '../../materials/application/odf-ports.js';
 import { itemsAboveWorkOrder, refuseDecision } from '../domain/line-review.js';
 import type { LineFacts, LineReviewTx, LineReviewUnitOfWork } from './line-review.ports.js';
 import type { ExecutionScope } from './ports.js';
@@ -38,6 +40,8 @@ const MESSAGES: Record<LineReviewConflictReason, string> = {
   CABLE_MISMATCH: 'The blown cable is not equal to the blowing line',
   PATCH_CORDS_BELOW_MIN: 'The patch cords are below the minimum of the cabinet',
   BOX_MATERIAL_REQUIRED: 'A line that installs the box needs its box material',
+  ODF_PORTS_NOT_ALLOWED: 'This line does not record the ODF ports of a box',
+  ODF_PORTS_TAKEN: 'Another box of the cabinet holds one of these ODF ports',
 };
 
 function conflict(
@@ -262,6 +266,18 @@ export async function correctReturnedLine(
   if ('refusal' in materials) {
     throw conflict(materials.refusal.problem, materials.refusal.details);
   }
+  // ADR-085: ports only on a box line that records them, none held by another box of the cabinet.
+  const { odfPorts } = request;
+  if (odfPorts !== null && odfPorts.length > 0) {
+    const context = await tx.materials.lineContext(projectId, ref);
+    if (!recordsOdfPorts(context)) throw conflict('ODF_PORTS_NOT_ALLOWED');
+    if (context.featureId !== null) {
+      const taken = await takenPortsRefusal(tx.materials, projectId, context, context.featureId, [
+        { index: null, ranges: odfPorts },
+      ]);
+      if (taken) throw conflict(taken.problem, taken.details);
+    }
+  }
 
   const at = deps.clock.now();
   await tx.insertCorrection({
@@ -270,6 +286,7 @@ export async function correctReturnedLine(
     quantityAfter: request.quantity,
     dimensions: request.dimensions,
     note: request.note,
+    odfPorts,
     correctorId: input.userId,
     at,
   });
@@ -287,6 +304,7 @@ export async function correctReturnedLine(
       quantityAfter: request.quantity,
       dimensions: request.dimensions,
       note: request.note,
+      ...(odfPorts === null ? {} : { odfPorts }),
     },
   });
   const refusal = await storeCorrection(

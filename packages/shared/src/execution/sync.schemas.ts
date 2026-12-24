@@ -12,6 +12,7 @@ import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { ItemGroupSchema } from '../contracts/item-groups.js';
 import { LINE_MATERIAL_PROBLEMS, OfferedMaterialSchema } from '../materials/installed-materials.js';
+import { ODF_PORT_PROBLEMS } from '../materials/odf-ports.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
 import { ElementGroupsSchema } from './element-groups.js';
 import { ExecutionUpdateSchema, RecordUpdatePayloadSchema } from './execution.schemas.js';
@@ -151,6 +152,8 @@ export const OP_REJECTION_CODES = [
   'CABINET_RECORDED_IN_OTHER_DRAWING',
   // ---- Materials of a works line (ADR-066) ----
   ...LINE_MATERIAL_PROBLEMS,
+  // ---- ODF ports of a box (ADR-085) ----
+  ...ODF_PORT_PROBLEMS,
   // ---- Correction of a returned line from the phone (ADR-071) ----
   /** The line is unknown, of another project, or outside the caller's sites (ADR-054). */
   'LINE_NOT_FOUND',

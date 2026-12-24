@@ -6,6 +6,7 @@ import {
   isGpsProposalFeatureType,
   lineNeedsDimensions,
   OP_REJECTION_CODES,
+  recordsOdfPorts,
   scopeKeyOf,
   type CorrectLineOp,
   type OpRejectionCode,
@@ -25,6 +26,7 @@ import {
   storeRecording,
   type PreparedMaterials,
 } from '../../materials/application/line-materials.js';
+import { takenPortsRefusal } from '../../materials/application/odf-ports.js';
 import { Decimal } from '../../work-orders/domain/decimal.js';
 import {
   dataException,
@@ -135,6 +137,20 @@ export function ownCrewParts(
     if (!part) throw new Rejection('OWN_CREW_PART_NOT_FOUND');
     return { ...line, performer: { kind: 'self', scope: part.scope } };
   });
+}
+
+/**
+ * The part of a works line its performer did: the contractor line's scope or the own crew's part
+ * (ADR-083); null = the line given whole.
+ */
+function performerScope(
+  line: RecordUpdateOp['payload']['lines'][number],
+  contractorLines: ReadonlyMap<string, ContractorLineFacts>,
+): string | null {
+  if (line.performer?.kind === 'contractor') {
+    return contractorLines.get(line.performer.contractorLineId)?.scope ?? null;
+  }
+  return line.performer?.scope ?? null;
 }
 
 /** The event's lines: every material with the id it was stored under. */
@@ -361,6 +377,7 @@ export class PushSyncUseCase {
       items,
       contractorLines,
     );
+    await this.checkOdfPorts(tx, projectId, { ...payload, lines }, target, items, contractorLines);
     const gpsDistanceM =
       payload.gps && featureId !== null
         ? await tx.gpsDistanceM(projectId, payload.designRevisionId, featureId, payload.gps)
@@ -474,10 +491,7 @@ export class PushSyncUseCase {
         installsBox({
           featureType: target.featureType,
           main,
-          scope:
-            line.performer?.kind === 'contractor'
-              ? (contractorLines.get(line.performer.contractorLineId)?.scope ?? null)
-              : (line.performer?.scope ?? null),
+          scope: performerScope(line, contractorLines),
         });
       return materials.length === 0 && !boxInstall
         ? []
@@ -500,6 +514,39 @@ export class PushSyncUseCase {
       throw new Rejection(planned.refusal.problem, planned.refusal.details);
     }
     return planned.prepared;
+  }
+
+  /**
+   * ADR-085: ports only on a box line that records them (`recordsOdfPorts`, by its performer's
+   * part), and none another box of the same cabinet already holds.
+   */
+  private async checkOdfPorts(
+    tx: ExecutionTx,
+    projectId: string,
+    payload: RecordUpdateOp['payload'],
+    target: FeatureInRevision,
+    items: readonly ItemFacts[],
+    contractorLines: ReadonlyMap<string, ContractorLineFacts>,
+  ): Promise<void> {
+    const mains = new Map(items.map((item) => [item.id, item.group?.main ?? null]));
+    const lines = payload.lines.flatMap((line, index) => {
+      const ranges = line.odfPorts ?? [];
+      if (ranges.length === 0) return [];
+      const allowed =
+        line.role === 'work' &&
+        recordsOdfPorts({
+          featureType: target.featureType,
+          main: mains.get(line.workOrderItemId) ?? null,
+          scope: performerScope(line, contractorLines),
+        });
+      if (!allowed) throw new Rejection('ODF_PORTS_NOT_ALLOWED', { line: String(index) });
+      return [{ index, ranges }];
+    });
+    const { featureId } = payload;
+    if (lines.length === 0 || featureId === null) return;
+    const place = await tx.materials.placeOf(projectId, payload.designRevisionId, featureId);
+    const refusal = await takenPortsRefusal(tx.materials, projectId, place, featureId, lines);
+    if (refusal) throw new Rejection(refusal.problem, refusal.details);
   }
 
   /** The tapped element: drawn in a published revision and in the caller's sites. */

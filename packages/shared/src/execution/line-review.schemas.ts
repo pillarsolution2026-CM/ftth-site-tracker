@@ -5,6 +5,7 @@ import {
   CorrectedMaterialsSchema,
   LINE_MATERIAL_PROBLEMS,
 } from '../materials/installed-materials.js';
+import { ODF_PORT_PROBLEMS, OdfPortsSchema } from '../materials/odf-ports.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import type { UpdateStatus } from './execution.schemas.js';
 
@@ -113,6 +114,11 @@ export const CorrectReturnedLineRequestSchema = z.strictObject({
   note: freeText(REVIEW_REASON_MAX_LENGTH).nullable().default(null),
   /** ADR-066: the line's materials as they should be; null keeps them (they are checked again). */
   materials: CorrectedMaterialsSchema.nullable().default(null),
+  /**
+   * ADR-085: the box's ODF ports as they should be (empty = none); null keeps them (an older
+   * phone). Checked again like at recording.
+   */
+  odfPorts: OdfPortsSchema.nullable().default(null),
   /** The decision count when the line was returned; DECISION_CHANGED if it moved on since. */
   expectedDecisionCount: z.number().int().min(1),
 });
@@ -136,6 +142,7 @@ export type CorrectReturnedLineRequest = z.infer<typeof CorrectReturnedLineReque
  * - CABINET_RECORDED_IN_OTHER_DRAWING (ADR-069): a rejected record of a cabinet counts again while
  *   the cabinet is recorded on its other drawing (ADR-058).
  * - QUANTITY_NOT_VOLUME: the quantity of a dimensioned line is not L × W × D.
+ * - ODF_PORT_PROBLEMS (ADR-085): the box's ports, on a correction (details as strings).
  */
 export const LINE_REVIEW_CONFLICT_REASONS = [
   'DECISION_CHANGED',
@@ -149,6 +156,7 @@ export const LINE_REVIEW_CONFLICT_REASONS = [
   'CONTRACTOR_QUANTITY_EXCEEDED',
   'CABINET_RECORDED_IN_OTHER_DRAWING',
   ...LINE_MATERIAL_PROBLEMS,
+  ...ODF_PORT_PROBLEMS,
 ] as const;
 export type LineReviewConflictReason = (typeof LINE_REVIEW_CONFLICT_REASONS)[number];
 

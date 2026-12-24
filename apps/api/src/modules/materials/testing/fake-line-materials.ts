@@ -1,4 +1,9 @@
-import { BASE_MATERIALS, type MaterialDetails, type PatchCordTotals } from '@ftth/shared';
+import {
+  BASE_MATERIALS,
+  type MaterialDetails,
+  type OdfPortRange,
+  type PatchCordTotals,
+} from '@ftth/shared';
 import type { LineContext, LineMaterialsStore } from '../application/line-materials.ports.js';
 import type { LineMaterial } from '../domain/installed-materials.js';
 import { buildBaseList, buildRows } from '../domain/materials-lists.js';
@@ -49,12 +54,15 @@ export function fakeStore(
     context?: Partial<LineContext>;
     totals?: PatchCordTotals;
     mains?: Record<string, string>;
+    /** ADR-085: ports held by other boxes of the cabinet. */
+    ports?: { boxName: string; ranges: OdfPortRange[] }[];
   } = {},
 ): FakeStore {
   const saves: FakeStore['saves'] = [];
   const calls: string[] = [];
   const context: LineContext = {
     main: null,
+    featureId: 'f',
     featureType: 'cabinet',
     planning: false,
     siteId: 's',
@@ -85,6 +93,10 @@ export function fakeStore(
       (facts.current ?? []).filter((m) =>
         refs.some((ref) => ref.updateId === m.updateId && ref.lineNo === m.lineNo),
       ),
+    portsInCabinet: async () => {
+      calls.push('portsInCabinet');
+      return facts.ports ?? [];
+    },
     cabinetTotals: async () => {
       calls.push('cabinetTotals');
       return facts.totals ?? { splitters: '0', boxes: 0, recorded: '0' };

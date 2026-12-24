@@ -14,6 +14,7 @@ import {
   type LineDimensions,
   type LinePerformer,
   type MaterialDraft,
+  type OdfPortDraft,
   type OfferedMaterial,
 } from '@ftth/shared';
 import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
@@ -52,8 +53,11 @@ import {
   hasCabinetOf,
   itemsForActivity,
   lineMaterialsBlocked,
+  linePortsBlocked,
   mainGroupOf,
+  portsOfLine,
   workLineNeedsBox,
+  workLineRecordsPorts,
   materialCount,
   materialsOfLine,
   missingPhotos,
@@ -66,6 +70,7 @@ import {
   photoRequirementsFor,
   ROOT_PATH,
   setLineMaterials,
+  setLinePorts,
   setWorkDimensions,
   startDraft,
   startPlanningDraft,
@@ -83,6 +88,7 @@ import {
   type UpdateTarget,
 } from '../model/update-wizard';
 import { LineMaterials } from './LineMaterials';
+import { OdfPortsEditor } from './OdfPortsEditor';
 
 export interface UpdateWizardDeps {
   capturePhoto(request: CaptureRequest): Promise<CapturedPhoto | null>;
@@ -178,11 +184,13 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
       .filter((line) => {
         const item = bundle.catalog.find((candidate) => candidate.id === line.itemId);
         const offered = item ? offeredMaterialsFor(bundle, draft, item) : [];
-        return lineMaterialsBlocked(
-          draft,
-          line,
-          item,
-          workLineNeedsBox(draft, line.performer, item, offered),
+        return (
+          lineMaterialsBlocked(
+            draft,
+            line,
+            item,
+            workLineNeedsBox(draft, line.performer, item, offered),
+          ) || linePortsBlocked(draft, line)
         );
       })
       .map((line) => line.itemId),
@@ -266,6 +274,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         onMaterials={(performer, materials) =>
           setDraft((d) => setLineMaterials(d, item.id, performer, materials))
         }
+        onPorts={(performer, ports) => setDraft((d) => setLinePorts(d, item.id, performer, ports))}
         workDate={workDate}
         unsyncedByContractorLine={unsynced.byContractorLine}
         overrun={warnings.overrunItemIds.includes(item.id)}
@@ -600,6 +609,7 @@ function WorkItemCard({
   offered,
   hasCabinet,
   onMaterials,
+  onPorts,
   workDate,
   unsyncedByContractorLine,
   overrun,
@@ -614,6 +624,8 @@ function WorkItemCard({
   offered: readonly OfferedMaterial[];
   hasCabinet: boolean;
   onMaterials: (performer: LinePerformer, materials: MaterialDraft[]) => void;
+  /** ADR-085: the box's ports in the cabinet typed under the line. */
+  onPorts: (performer: LinePerformer, ports: OdfPortDraft[]) => void;
   workDate: string;
   unsyncedByContractorLine: Readonly<Record<string, string>>;
   overrun: boolean;
@@ -711,6 +723,15 @@ function WorkItemCard({
                 }}
               />
             )}
+            {/* ADR-085: only under the box line given whole or its part «لحام البوكس». */}
+            {!isZeroQuantity(workQuantity(draft, item.id, performer)) &&
+            workLineRecordsPorts(draft, performer, item) ? (
+              <OdfPortsEditor
+                idPrefix={`work-${item.code}-${key}`}
+                drafts={portsOfLine(draft, item.id, performer)}
+                onChange={(ports) => onPorts(performer, ports)}
+              />
+            ) : null}
           </View>
         );
       })}

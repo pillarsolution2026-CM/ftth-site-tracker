@@ -1,10 +1,12 @@
-import type {
-  LineDimensions,
-  OfferedMaterial,
-  UpdateFlag,
-  UpdateListItem,
-  UpdateListLine,
-  UpdateListQuery,
+import {
+  OdfPortsSchema,
+  recordsOdfPorts,
+  type LineDimensions,
+  type OfferedMaterial,
+  type UpdateFlag,
+  type UpdateListItem,
+  type UpdateListLine,
+  type UpdateListQuery,
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
@@ -53,6 +55,7 @@ interface LineRow {
   performer: UpdateListLine['performer'];
   contractItemId: string | null;
   materials: MaterialJson[];
+  odfPorts: unknown;
 }
 
 /** Read side of the web list of recorded updates (ADR-059). Never writes. */
@@ -118,6 +121,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'unit', i.unit,
                      'contractItemId', i.contract_item_id,
                      'materials', ${LINE_MATERIALS_JSON},
+                     'odfPorts', ls.odf_ports,
                      'quantity', l.quantity::text,
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,
@@ -177,7 +181,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       label: row.label,
       note: row.note,
       reviewReason: row.review_reason,
-      lines: row.lines.map(({ review, contractItemId, materials: recorded, ...line }) => {
+      lines: row.lines.map(({ review, contractItemId, materials: recorded, odfPorts, ...line }) => {
         const state = mapReviewState(review);
         const canCorrect =
           state.status === 'returned' &&
@@ -198,6 +202,14 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
             materials.length === 0 &&
             list.length > 0,
           offeredMaterials: canCorrect ? list : [],
+          odfPorts: OdfPortsSchema.catch([]).parse(odfPorts ?? []),
+          recordsOdfPorts:
+            line.role === 'work' &&
+            recordsOdfPorts({
+              featureType: row.feature_type,
+              main,
+              scope: line.performer?.scope ?? null,
+            }),
           quantity: toDecimalText(line.quantity),
           dimensions: line.dimensions
             ? {

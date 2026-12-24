@@ -1,4 +1,9 @@
-import { BLOWING_MAIN_GROUP, type LineReviewState, type ReviewLinesRequest } from '@ftth/shared';
+import {
+  BLOWING_MAIN_GROUP,
+  BOX_MAIN_GROUP,
+  type LineReviewState,
+  type ReviewLinesRequest,
+} from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../../common/app-error.js';
 import {
@@ -70,7 +75,10 @@ function fake(
       return opts.cabinetTaken === true;
     },
     insertDecision: async (input) => void written.push(`decision:${input.input.decision}`),
-    insertCorrection: async (input) => void written.push(`correction:${input.quantityAfter}`),
+    insertCorrection: async (input) =>
+      void written.push(
+        `correction:${input.quantityAfter}${input.odfPorts === null ? '' : `:${JSON.stringify(input.odfPorts)}`}`,
+      ),
     refreshUpdateStatus: async () => void written.push('refresh'),
     readStates: async (_p, refs) => refs.map((ref) => ({ ...ref }) as unknown as LineReviewState),
     appendEvent: async (event) => void written.push(`event:${event.type}`),
@@ -247,6 +255,7 @@ describe('CorrectReturnedLineUseCase', () => {
         dimensions: null,
         note: null,
         materials: null,
+        odfPorts: null,
         expectedDecisionCount: 1,
         ...over.body,
       },
@@ -298,6 +307,40 @@ describe('CorrectReturnedLineUseCase', () => {
       minimum: '9',
       recorded: '8',
     });
+  });
+
+  it('stores the box ports of a correction and refuses a port another box holds (ADR-085)', async () => {
+    const materials = {
+      context: { featureType: 'box', main: BOX_MAIN_GROUP, scope: 'لحام البوكس' },
+      ports: [{ boxName: 'Box 2', ranges: [{ odf: 2, cassette: 1, from: 5, to: 12 }] }],
+    };
+    const taken = fake([returned()], { materials });
+    const error = await run(taken, {
+      body: { odfPorts: [{ odf: 2, cassette: 1, from: 1, to: 8 }] },
+    }).catch((e: unknown) => e);
+    expect((error as AppError).details).toEqual({
+      reason: 'ODF_PORTS_TAKEN',
+      box: 'Box 2',
+      odf: '2',
+      cassette: '1',
+      port: '5',
+    });
+    expect(taken.written).toEqual([]);
+    const free = fake([returned()], { materials });
+    await run(free, { body: { odfPorts: [{ odf: 2, cassette: 1, from: 1, to: 4 }] } });
+    expect(free.written[0]).toBe('correction:3:[{"odf":2,"cassette":1,"from":1,"to":4}]');
+    const removed = fake([returned()], { materials });
+    await run(removed, { body: { odfPorts: [] } });
+    expect(removed.written[0]).toBe('correction:3:[]');
+  });
+
+  it('refuses box ports on a line that does not record them (ADR-085)', async () => {
+    const route = fake([returned()], {
+      materials: { context: { featureType: 'route', main: BLOWING_MAIN_GROUP } },
+    });
+    expect(
+      await reasonOf(run(route, { body: { odfPorts: [{ odf: 2, cassette: 1, from: 1, to: 4 }] } })),
+    ).toBe('ODF_PORTS_NOT_ALLOWED');
   });
 
   it('refuses the other supervisor, a line not returned and a stale return', async () => {

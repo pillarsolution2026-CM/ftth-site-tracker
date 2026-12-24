@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import type {
-  LineDecisionInput,
-  LineReviewDecision,
-  UpdateListItem,
-  UpdateListLine,
+import {
+  formatOdfPorts,
+  type LineDecisionInput,
+  type LineReviewDecision,
+  type UpdateListItem,
+  type UpdateListLine,
 } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -317,6 +318,12 @@ function LineRow({
         {t('items.quantity')}: {ltr(quantity)} · {t('items.unit')}: {unitText(line.unit)}
         {performerText(line.performer, t('field.update.performerSelf'))}
       </Text>
+      {/* ADR-085: where the box lands in the cabinet, when recorded. */}
+      {line.odfPorts.length > 0 ? (
+        <Text style={{ color: theme.text }} testID={`${testID}-odf-ports`}>
+          {t('odfPorts.label')} {ltr(formatOdfPorts(line.odfPorts))}
+        </Text>
+      ) : null}
       {asking ? (
         <View style={styles.reason}>
           <TextField

@@ -48,6 +48,8 @@ const digging: UpdateListLine = {
   materials: [],
   materialsMissing: false,
   offeredMaterials: [],
+  odfPorts: [],
+  recordsOdfPorts: false,
 };
 
 const pipe: UpdateListLine = {
@@ -67,6 +69,8 @@ const pipe: UpdateListLine = {
   materials: [],
   materialsMissing: false,
   offeredMaterials: [],
+  odfPorts: [],
+  recordsOdfPorts: false,
 };
 
 const update: UpdateListItem = {
@@ -578,6 +582,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
         dimensions: null,
         note: 'Re-measured',
         materials: null,
+        odfPorts: null,
         expectedDecisionCount: 1,
       },
     });
@@ -610,6 +615,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
       dimensions: { lengthM: '10', widthM: '0.35', depthM: '1' },
       note: null,
       materials: null,
+      odfPorts: null,
       expectedDecisionCount: 2,
     });
   });

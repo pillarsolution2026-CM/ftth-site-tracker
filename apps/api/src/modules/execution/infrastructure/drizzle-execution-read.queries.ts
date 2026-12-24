@@ -1,6 +1,7 @@
 import {
   ELEMENT_KEYS,
   lineNeedsDimensions,
+  OdfPortsSchema,
   PlacementSchema,
   type CatalogItem,
   type ElementGroups,
@@ -376,6 +377,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
           correctionCount: number;
           reason: string | null;
           materials: MaterialJson[];
+          odfPorts: unknown;
         };
       }[];
       photos: { photoId: string; requirementKey: string; sizeBytes: number; stored: boolean }[];
@@ -411,7 +413,9 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                                   WHERE x.update_id = ls.update_id AND x.line_no = ls.line_no
                                     AND ls.status IN ('rejected', 'returned')
                                   ORDER BY x.decision_no DESC LIMIT 1),
-                       'materials', ${LINE_MATERIALS_JSON})) ORDER BY l.line_no), '[]')
+                       'materials', ${LINE_MATERIALS_JSON},
+                       -- ADR-085: the box's ODF ports in force.
+                       'odfPorts', ls.odf_ports)) ORDER BY l.line_no), '[]')
                   FROM execution_update_lines l
                   JOIN execution_line_state ls
                     ON ls.update_id = l.update_id AND ls.line_no = l.line_no
@@ -446,6 +450,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
           review: {
             ...review,
             quantity: toDecimalText(review.quantity),
+            odfPorts: OdfPortsSchema.catch([]).parse(review.odfPorts ?? []),
             materials: installedMaterials(review.materials).map(
               ({ id, name, unit, kind, main, quantity, details }) => ({
                 id,

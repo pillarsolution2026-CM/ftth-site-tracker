@@ -680,6 +680,19 @@ describe('supervisor field flow', () => {
       await fireEvent.changeText(screen.getByTestId(`${B}-material-0-tubeColour`), 'أحمر');
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       expect(screen.queryByTestId(`${B}-materials-problem`)).toBeNull();
+      // ADR-085: the box line given whole takes its ports in the cabinet; the «حفر» part does not.
+      expect(screen.queryByTestId(`work-C-01-${CONTRACTOR_A}-odf-ports`)).toBeNull();
+      expect(screen.queryByTestId('work-C-01-self:حفر-odf-ports')).toBeNull();
+      expect(screen.getByTestId(`${B}-odf-ports`)).toBeTruthy();
+      await fireEvent.changeText(screen.getByTestId(`${B}-odf-0-odf`), '2');
+      await fireEvent.changeText(screen.getByTestId(`${B}-odf-0-cassette`), '1');
+      await fireEvent.changeText(screen.getByTestId(`${B}-odf-0-from`), '٥');
+      await waitFor(() => expect(disabled('wizard-next')).toBe(true));
+      expect(screen.getByTestId(`${B}-odf-0-problem`)).toHaveTextContent(
+        t('odfPorts.problems.ODF_PORTS_INCOMPLETE'),
+      );
+      await fireEvent.changeText(screen.getByTestId(`${B}-odf-0-to`), '8');
+      await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       await finish();
       await waitFor(() => expect(screen.getAllByText(/لم يُرسل/).length).toBeGreaterThan(0));
       api.online = true;
@@ -702,6 +715,7 @@ describe('supervisor field flow', () => {
               role: 'work',
               performer: { kind: 'contractor', contractorLineId: CONTRACTOR_B },
               materials: [{ name: 'بوكس 8', quantity: '10' }],
+              odfPorts: [{ odf: 2, cassette: 1, from: 5, to: 8 }],
             },
             {
               workOrderItemId: ITEM,
@@ -936,6 +950,7 @@ describe('supervisor field flow', () => {
                 correctionCount: 0,
                 reason: 'المنفذ صندوق واحد',
                 materials: [],
+                odfPorts: [],
               },
             },
           ],
@@ -999,6 +1014,8 @@ describe('supervisor field flow', () => {
             dimensions: null,
             note: null,
             materials: [],
+            // ADR-085: the «حفر» part records no ports, so the ones in force are kept.
+            odfPorts: null,
             expectedDecisionCount: 1,
           },
         },

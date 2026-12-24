@@ -8,6 +8,7 @@ import {
   type ClientWarning,
   type LineDimensions,
   type LinePerformer,
+  type OdfPortDraft,
   type WorkType,
 } from '@ftth/shared';
 import type { MaterialDraft } from '@/features/installed-materials/model/installed-materials-model';
@@ -31,6 +32,8 @@ export interface DraftLine {
   dimensions: DimensionTexts;
   /** ADR-066: the materials installed with this line. */
   materials: MaterialDraft[];
+  /** ADR-085: the box's ports in the cabinet as typed; absent = none typed. */
+  odfPorts?: OdfPortDraft[];
 }
 
 /** What is recorded on: a tapped element, or the «التخطيط» button of the drawing (ADR-056). */

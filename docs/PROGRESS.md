@@ -1021,4 +1021,19 @@ Added because staging had no way to create a project, a user or an assignment. I
   - API unit: push (whole line, riser only, contractor and own-crew part, install + splice in one update, a cabinet asks nothing), correction keeps the box, domain `keptWithoutBox`.
   - Web: recording rules, materials editor, update-list correction.
   - Phone: work step and correction model tests; field flow (the whole-line contractor shows the message until the box is added).
-- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.
+- **Checked on staging (2026-12-24):** web and iPhone `/field/` block a «تركيب البوكس» line without a box material, the message at the line; the «لحام البوكس» part saves freely. Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», item 4: the supervisor records the box's ODF ports by hand (owner «المشرف يسجلهم بايده», «يتحفظ والبوكس يطلع في شيت الناقص», 2026-12-24) — ADR-085
+- **Found in Claude's user test:** the cross-connection Excel computed the ODF2 ports of each box (a new cassette per box, in box-number order). A crowded ODF or boxes spliced out of order give ports that are not the real ones.
+- **Done:**
+  - Shared: one reader for phone, web and server (whole numbers, port 1–12, from ≤ to, no row sharing a port), shown only under a BOX line given whole or its part «لحام البوكس».
+  - Server (migration 0046): ports stored with the line and with a correction; refused when another box of the same cabinet holds the port (`ODF_PORTS_TAKEN`, naming the box) or on a line that takes none.
+  - Excel: writes only what was recorded; a box with no ports is in the missing sheet; unclear records, two boxes on one port and a cassette beyond the ODF2 capacity are listed.
+  - Web: the small «البورتات في الكابينة (اختياري)» block under the line, «+ كاسيت آخر»; shown in the review list; edited in the returned-line correction. A refusal names the box.
+  - Phone (Android and iPhone `/field/`): the same block in the work step and in the correction; shown in the review. «في الانتظار» says a port is taken (no box name).
+- **Tests:**
+  - Shared: `odf-ports.spec.ts` (schema, overlaps, drafts, Arabic digits).
+  - API unit: push (stored, part allowed / refused, another element, taken with details), correction (taken, stored, cleared, not allowed), cross-connection domain (recorded over two cassettes, missing, unclear, clash, over capacity).
+  - API int: `cross-connection.int-spec.ts` on PostGIS (taken refused with the box, recorded ports in the Excel, correction refused then accepted).
+  - Web: recording rules, review list and correction. Phone: wizard and correction models, field flow.
+- **Not checked yet:** staging after deploy; ports for the earlier trial boxes recorded on staging as a user. Android waits for the teammate's EAS update.

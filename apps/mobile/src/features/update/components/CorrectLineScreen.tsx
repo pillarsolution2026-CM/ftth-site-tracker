@@ -18,6 +18,7 @@ import {
   buildCorrectionOp,
   correctionNeedsBox,
   correctionProblems,
+  correctionRecordsPorts,
   NOTE_MAX_LENGTH,
   offeredForCorrection,
   quantityOf,
@@ -27,6 +28,7 @@ import {
   type ReviewedLine,
 } from '../model/line-correction';
 import { LineMaterials } from './LineMaterials';
+import { OdfPortsEditor } from './OdfPortsEditor';
 
 export interface CorrectLineDeps {
   newId(): string;
@@ -73,6 +75,7 @@ export function CorrectLineScreen({
     item,
     hasCabinet: feature?.hasCabinet ?? false,
     needsBox: correctionNeedsBox(update, reviewed.line, item, offered),
+    recordsPorts: correctionRecordsPorts(update, reviewed.line, item),
   };
   const problems = correctionProblems(draft, ctx);
   const quantity = quantityOf(draft);
@@ -211,6 +214,13 @@ export function CorrectLineScreen({
 
         {/* Right under the materials; their own fields say what is wrong. */}
         {problemText('MATERIALS')}
+        {ctx.recordsPorts ? (
+          <OdfPortsEditor
+            idPrefix={idPrefix}
+            drafts={draft.odfPorts}
+            onChange={(odfPorts) => setDraft((d) => ({ ...d, odfPorts }))}
+          />
+        ) : null}
         <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
           {t('field.correct.offlineHint')}
         </Text>

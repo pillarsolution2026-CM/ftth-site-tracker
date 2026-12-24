@@ -244,12 +244,14 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     await this.db.execute(
       sql`INSERT INTO execution_line_corrections
             (project_id, update_id, line_no, correction_no, decision_no, quantity_before,
-             quantity_after, length_m, width_m, depth_m, note, corrected_by, corrected_at)
+             quantity_after, length_m, width_m, depth_m, note, corrected_by, corrected_at,
+             odf_ports)
           VALUES (${input.projectId}, ${line.updateId}, ${line.lineNo}, ${line.correctionCount + 1},
                   ${line.decisionCount}, ${line.quantity}::numeric, ${input.quantityAfter}::numeric,
                   ${dimensions?.lengthM ?? null}::numeric, ${dimensions?.widthM ?? null}::numeric,
                   ${dimensions?.depthM ?? null}::numeric, ${input.note}, ${input.correctorId},
-                  ${input.at})`,
+                  ${input.at},
+                  ${input.odfPorts === null ? null : JSON.stringify(input.odfPorts)}::jsonb)`,
     );
   }
 

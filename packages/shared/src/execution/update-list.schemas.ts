@@ -6,6 +6,7 @@ import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import { UpdateFlagSchema, UpdateLineRoleSchema, UpdateStatusSchema } from './execution.schemas.js';
 import { LineReviewStateSchema, LineReviewStatusSchema } from './line-review.schemas.js';
+import { OdfPortsSchema } from '../materials/odf-ports.js';
 import {
   InstalledMaterialSchema,
   OfferedMaterialSchema,
@@ -75,6 +76,10 @@ export const UpdateListLineSchema = z.object({
   materialsMissing: z.boolean().default(false),
   /** What a correction may add; empty unless `canCorrect`. */
   offeredMaterials: z.array(OfferedMaterialSchema).default([]),
+  /** ADR-085: the ODF ports in force of a box line. */
+  odfPorts: OdfPortsSchema.default([]),
+  /** ADR-085: the line records the box's ODF ports (a correction shows the editor). */
+  recordsOdfPorts: z.boolean().default(false),
 });
 export type UpdateListLine = z.infer<typeof UpdateListLineSchema>;
 

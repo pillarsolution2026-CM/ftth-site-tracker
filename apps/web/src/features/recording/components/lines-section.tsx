@@ -17,7 +17,7 @@ import {
   resolveLine,
   type RecordingDraft,
 } from '../model/recording-draft';
-import { rowNeedsBox } from '../model/recording-rules';
+import { rowNeedsBox, rowRecordsPorts } from '../model/recording-rules';
 import { LineBrowser } from './line-browser';
 import { LineRow } from './line-row';
 
@@ -92,6 +92,7 @@ export function LinesSection(props: Props) {
                     !props.planning &&
                     rowNeedsBox(line, item, props.featureType, bundle.materials ?? [])
                   }
+                  recordsPorts={!props.planning && rowRecordsPorts(line, item, props.featureType)}
                   hasCabinet={props.hasCabinet}
                   materialFailure={
                     props.materialFailure?.lineKey === line.key
@@ -105,6 +106,7 @@ export function LinesSection(props: Props) {
                     form.patchLine(line.key, { dimensions: { ...line.dimensions, [field]: text } })
                   }
                   onMaterials={(materials) => form.patchLine(line.key, { materials })}
+                  onOdfPorts={(odfPorts) => form.patchLine(line.key, { odfPorts })}
                   onRemove={() => form.removeLine(line.key)}
                 />
               );

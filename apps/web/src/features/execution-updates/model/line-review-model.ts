@@ -2,9 +2,12 @@ import { z } from 'zod';
 import type { MessageKey } from '@ftth/i18n';
 import {
   CorrectReturnedLineRequestSchema,
+  draftsOfOdfPorts,
   LineDimensionsSchema,
   needsBoxMaterial,
+  readOdfPortDrafts,
   volumeOf,
+  type OdfPortDraft,
   type CorrectReturnedLineRequest,
   type LineDecisionInput,
   type LineReviewConflictReason,
@@ -153,7 +156,17 @@ export const CONFLICT_MESSAGE: Record<LineReviewConflictReason, MessageKey> = {
   PATCH_CORDS_BELOW_MIN: 'installedMaterials.conflict.PATCH_CORDS_BELOW_MIN',
   // ADR-084: a line that installs the box keeps its box material.
   BOX_MATERIAL_REQUIRED: 'installedMaterials.conflict.BOX_MATERIAL_REQUIRED',
+  ODF_PORTS_TAKEN: 'updatesList.review.conflict.ODF_PORTS_TAKEN',
+  ODF_PORTS_NOT_ALLOWED: 'updatesList.review.conflict.ODF_PORTS_NOT_ALLOWED',
 };
+
+/** ADR-085: the box already holding the port, as the server names it. */
+const PortTakenDetailsSchema = z.object({
+  box: z.string(),
+  odf: z.string(),
+  cassette: z.string(),
+  port: z.string(),
+});
 
 const CONFLICT_REASONS = new Set<string>(Object.keys(CONFLICT_MESSAGE));
 
@@ -165,9 +178,14 @@ export function isConflictReason(value: string | null): value is LineReviewConfl
 export function reviewMessage(error: ReviewError): Message {
   if (error.kind === 'reasonMissing') return { key: 'updatesList.review.reasonRequired' };
   if (error.kind === 'reason') {
-    return isLineMaterialProblem(error.reason)
-      ? failureOfProblem(error.reason, error.details).message
-      : { key: CONFLICT_MESSAGE[error.reason] };
+    if (isLineMaterialProblem(error.reason)) {
+      return failureOfProblem(error.reason, error.details).message;
+    }
+    const taken = PortTakenDetailsSchema.safeParse(error.details);
+    if (error.reason === 'ODF_PORTS_TAKEN' && taken.success) {
+      return { key: CONFLICT_MESSAGE.ODF_PORTS_TAKEN, params: taken.data };
+    }
+    return { key: CONFLICT_MESSAGE[error.reason] };
   }
   return { key: `errors.${error.code}` };
 }
@@ -207,6 +225,8 @@ export interface CorrectionForm {
   note: string;
   /** ADR-066: the line's materials as typed, edited with the quantity in one save. */
   materials: MaterialDraft[];
+  /** ADR-085: the box's ports in the cabinet as typed (a line that records them). */
+  odfPorts: OdfPortDraft[];
 }
 
 export function correctionFormOf(line: UpdateListLine): CorrectionForm {
@@ -218,6 +238,7 @@ export function correctionFormOf(line: UpdateListLine): CorrectionForm {
     depthM: dims?.depthM ?? '',
     note: '',
     materials: draftsOfMaterials(line.materials),
+    odfPorts: draftsOfOdfPorts(line.odfPorts),
   };
 }
 
@@ -292,11 +313,19 @@ export function buildCorrection(
     if (!built.ok) return fail('updatesList.review.correct.invalidMaterials');
     materials = built.materials;
   }
+  // ADR-085: a line that records the box's ports sends them as they should be (none = cleared).
+  let odfPorts: unknown = null;
+  if (line.recordsOdfPorts) {
+    const read = readOdfPortDrafts(form.odfPorts);
+    if ('problem' in read) return fail('field.correct.problems.ODF_PORTS');
+    odfPorts = read.ranges;
+  }
   const parsed = CorrectReturnedLineRequestSchema.safeParse({
     quantity,
     dimensions,
     note: form.note.trim() === '' ? null : form.note.trim(),
     materials,
+    odfPorts,
     expectedDecisionCount,
   });
   if (!parsed.success) return fail('updatesList.review.correct.invalidQuantity');

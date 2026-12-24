@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { UpdateListItem, UpdateListLine } from '@ftth/shared';
+import { formatOdfPorts, type UpdateListItem, type UpdateListLine } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { DrawingKindBadge } from '@/shared/ui/drawing-kind-badge';
@@ -111,6 +111,11 @@ function LineRow({
       ) : null}
       {actions.mode !== 'correct' ? (
         <LineMaterials materials={line.materials} missing={line.materialsMissing} />
+      ) : null}
+      {actions.mode !== 'correct' && line.odfPorts.length > 0 ? (
+        <span className="text-sm" data-odf-ports-text>
+          {t('odfPorts.label')} <Ltr>{formatOdfPorts(line.odfPorts)}</Ltr>
+        </span>
       ) : null}
       {line.review ? <LineHistory review={line.review} /> : null}
       <LineActions review={review} update={update} line={line} actions={actions} />

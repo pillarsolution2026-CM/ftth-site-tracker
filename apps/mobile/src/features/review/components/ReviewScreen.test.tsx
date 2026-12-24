@@ -39,6 +39,8 @@ function line(lineNo: number): UpdateListLine {
     materials: [],
     materialsMissing: false,
     offeredMaterials: [],
+    odfPorts: [],
+    recordsOdfPorts: false,
   };
 }
 

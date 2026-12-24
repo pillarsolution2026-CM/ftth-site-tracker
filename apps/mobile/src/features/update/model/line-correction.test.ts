@@ -13,6 +13,7 @@ import {
   correctionNeedsBox,
   correctionOf,
   correctionProblems,
+  correctionRecordsPorts,
   offeredForCorrection,
   quantityOf,
   reviewedLines,
@@ -33,6 +34,7 @@ const review = (over: Partial<UpdateLineReview> = {}): UpdateLineReview => ({
   correctionCount: 0,
   reason: 'الكمية أكبر من الطبيعة',
   materials: [],
+  odfPorts: [],
   ...over,
 });
 
@@ -208,6 +210,8 @@ describe('the correction draft (ADR-071)', () => {
             details: ABF_MATERIAL.details,
           },
         ],
+        // ADR-085: a line that records no ports keeps the ones in force.
+        odfPorts: null,
         expectedDecisionCount: 1,
       },
     });
@@ -298,5 +302,67 @@ describe('the correction of a box installation keeps its box (ADR-084)', () => {
     expect(correctionNeedsBox({ ...u, featureType: 'cabinet' }, install, boxLine, [BOX])).toBe(
       false,
     );
+  });
+});
+
+describe('the correction edits the box ports in the cabinet (ADR-085)', () => {
+  const part = (n: number, scope: string) => ({
+    contractorLineId: id(500 + n),
+    contractorId: id(600 + n),
+    contractorName: `contractor ${n}`,
+    scope,
+    quantity: '10',
+    recordedQuantity: '0',
+    registeredOn: null,
+  });
+  const boxLine = {
+    group: { main: BOX_MAIN_GROUP, sub: null },
+    contractors: [part(1, 'تركيب البوكس'), part(2, 'لحام البوكس')],
+  } as Pick<CatalogItem, 'group' | 'contractors'>;
+  const splice = line({
+    quantity: '1',
+    performer: { kind: 'contractor', contractorLineId: id(502) },
+    review: review({ quantity: '1', odfPorts: [{ odf: 2, cassette: 3, from: 1, to: 4 }] }),
+  });
+  const install = {
+    ...splice,
+    performer: { kind: 'contractor' as const, contractorLineId: id(501) },
+  };
+  const start = (l: typeof splice) => {
+    const u = update([l]);
+    const [reviewed] = reviewedLines(u);
+    if (!reviewed) throw new Error('no line');
+    return { u, draft: startCorrection(u, reviewed) };
+  };
+  const input = { clientOpId: id(30), capturedAt: '2026-12-24T09:00:00Z' };
+
+  it('is on the part «لحام البوكس» only, never on «تركيب البوكس» or «التخطيط»', () => {
+    const { u } = start(splice);
+    expect(correctionRecordsPorts(u, splice, boxLine)).toBe(true);
+    expect(correctionRecordsPorts(u, install, boxLine)).toBe(false);
+    expect(correctionRecordsPorts({ ...u, workType: 'planning' }, splice, boxLine)).toBe(false);
+    expect(correctionRecordsPorts({ ...u, featureType: 'cabinet' }, splice, boxLine)).toBe(false);
+  });
+
+  it('starts from the ports in force and sends them as they should be', () => {
+    const { draft } = start(splice);
+    expect(draft.odfPorts).toEqual([{ odf: '2', cassette: '3', from: '1', to: '4' }]);
+    const ctx = { item: boxLine, hasCabinet: true, needsBox: false, recordsPorts: true };
+    const wrong = { ...draft, odfPorts: [{ odf: '2', cassette: '3', from: '6', to: '٥' }] };
+    expect(correctionProblems(wrong, ctx)).toEqual(['ODF_PORTS']);
+    const moved = { ...draft, odfPorts: [{ odf: '٢', cassette: '٣', from: '5', to: '8' }] };
+    expect(correctionProblems(moved, ctx)).toEqual([]);
+    expect(buildCorrectionOp(moved, ctx, input).payload.odfPorts).toEqual([
+      { odf: 2, cassette: 3, from: 5, to: 8 },
+    ]);
+    // Every row cleared: the ports are removed.
+    const cleared = { ...draft, odfPorts: [{ odf: '', cassette: '', from: '', to: '' }] };
+    expect(buildCorrectionOp(cleared, ctx, input).payload.odfPorts).toEqual([]);
+  });
+
+  it('keeps the ports in force on a line that does not record them', () => {
+    const { draft } = start(splice);
+    const ctx = { item: boxLine, hasCabinet: true, needsBox: false };
+    expect(buildCorrectionOp(draft, ctx, input).payload.odfPorts).toBeNull();
   });
 });

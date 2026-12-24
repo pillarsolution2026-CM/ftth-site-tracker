@@ -238,6 +238,8 @@ describe('the correction of a returned line edits the quantity and the materials
       dimensions: null,
       note: null,
       materials: [{ id: MATERIAL_A, name: 'Blown cable 48', quantity: '120', details: NO_DETAILS }],
+      // ADR-085: a line that records no ports keeps the ones in force (none).
+      odfPorts: null,
       expectedDecisionCount: 1,
     });
   });
@@ -461,6 +463,84 @@ describe('the correction of a returned line edits the quantity and the materials
     await user.click(line.getByRole('button', { name: 'Send the correction' }));
     await waitFor(() => expect(cabinetCalls().length).toBeGreaterThan(cabinetsBefore));
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(listBefore));
+  });
+});
+
+describe('the box ports in the cabinet (ADR-085)', () => {
+  const spliceLine = (patch: Partial<UpdateListLine> = {}) =>
+    returnedLine({
+      quantity: '1',
+      mainGroup: BOX_MAIN_GROUP,
+      performer: { kind: 'contractor', contractorName: 'Contractor two', scope: 'لحام البوكس' },
+      materials: [],
+      offeredMaterials: [],
+      recordsOdfPorts: true,
+      odfPorts: [{ odf: 2, cassette: 1, from: 1, to: 4 }],
+      ...patch,
+    });
+
+  it('shows the ports recorded on the line, read-only', async () => {
+    items = [updateItem({ featureType: 'box', lines: [spliceLine()] })];
+    page();
+    const line = within(await lineEl());
+    expect(line.getByText('ODF2/C1 1-4')).not.toBeNull();
+    expect(line.queryByLabelText('ODF')).toBeNull();
+  });
+
+  it('edits the ports in the correction, refused at once while wrong', async () => {
+    items = [updateItem({ featureType: 'box', lines: [spliceLine()] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    expect((line.getByLabelText('To port') as HTMLInputElement).value).toBe('4');
+    await user.clear(line.getByLabelText('From port'));
+    await user.type(line.getByLabelText('From port'), '9');
+    expect(line.getByText(/The «from» port is after the «to» port/)).not.toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(corrections()).toHaveLength(0);
+    await user.clear(line.getByLabelText('From port'));
+    await user.type(line.getByLabelText('From port'), '3');
+    await user.click(line.getByRole('button', { name: '+ Another cassette' }));
+    const rows = document.querySelectorAll<HTMLElement>('[data-odf-port-row]');
+    const second = within(must(rows[1]));
+    await user.type(second.getByLabelText('ODF'), '2');
+    await user.type(second.getByLabelText('Cassette'), '2');
+    await user.type(second.getByLabelText('From port'), '1');
+    await user.type(second.getByLabelText('To port'), '2');
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({
+      odfPorts: [
+        { odf: 2, cassette: 1, from: 3, to: 4 },
+        { odf: 2, cassette: 2, from: 1, to: 2 },
+      ],
+    });
+  });
+
+  it('names the box already on the port when the server refuses it', async () => {
+    items = [updateItem({ featureType: 'box', lines: [spliceLine()] })];
+    correctionResponse = () =>
+      refused('ODF_PORTS_TAKEN', { box: 'Box 7', odf: '2', cassette: '1', port: '3' });
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    expect(
+      await line.findByText(
+        'Port 3 of ODF2 cassette 1 is recorded on Box 7 in the same cabinet. Change the ports.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('sends no ports for a line that does not record them', async () => {
+    items = [updateItem({ lines: [returnedLine()] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    expect(line.queryByLabelText('ODF')).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(sentBody()).toMatchObject({ odfPorts: null });
   });
 });
 

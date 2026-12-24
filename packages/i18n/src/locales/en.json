@@ -3451,7 +3451,8 @@
       "PHOTOS_MISSING": "Mandatory photos are missing",
       "CONTRACTOR_QUANTITY_EXCEEDED": "A contractor quantity is above what is left for them: lower it or ask the admin to raise the contractor quantity",
       "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day",
-      "MATERIALS": "A material under a line is missing a field or is wrong — correct or remove it"
+      "MATERIALS": "A material under a line is missing a field or is wrong — correct or remove it",
+      "ODF_PORTS": "The cabinet ports under a line are incomplete or wrong — correct or clear them"
     },
     "pending": {
       "title": "Pending",
@@ -3495,7 +3496,9 @@
         "LINE_NOT_RETURNED": "The line is no longer returned — decided again or already corrected",
         "DECISION_CHANGED": "The reviewer changed the decision — sync and correct again",
         "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
-        "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again"
+        "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again",
+        "ODF_PORTS_TAKEN": "A port is recorded on another box of the same cabinet — record the update again with other ports",
+        "ODF_PORTS_NOT_ALLOWED": "Ports on a line that takes none — record the update again without them"
       },
       "updateStatus": {
         "pending": "Awaiting review",
@@ -3547,7 +3550,8 @@
         "QUANTITY_INVALID": "Enter a quantity above zero (up to 4 decimals)",
         "DIMENSIONS_INVALID": "Enter a length, width and depth above zero",
         "NOTE_TOO_LONG": "The note is too long",
-        "MATERIALS": "A material is missing a field or is wrong — correct or remove it"
+        "MATERIALS": "A material is missing a field or is wrong — correct or remove it",
+        "ODF_PORTS": "The cabinet ports are incomplete or wrong — correct or clear them"
       }
     }
   },
@@ -4325,7 +4329,9 @@
         "NOT_OWN_LINE": "Only the supervisor who recorded the line can correct it.",
         "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth.",
         "CONTRACTOR_QUANTITY_EXCEEDED": "Returning this line would leave the contractor with less than what is recorded on them. Ask the manager to raise the contractor quantity first.",
-        "CABINET_RECORDED_IN_OTHER_DRAWING": "This cabinet has work recorded on its other drawing, so this line cannot be brought back."
+        "CABINET_RECORDED_IN_OTHER_DRAWING": "This cabinet has work recorded on its other drawing, so this line cannot be brought back.",
+        "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet. Change the ports.",
+        "ODF_PORTS_NOT_ALLOWED": "This line takes no ports."
       }
     }
   },
@@ -4762,6 +4768,23 @@
     },
     "missing": "This line has no materials recorded"
   },
+  "odfPorts": {
+    "title": "Ports in the cabinet (optional)",
+    "odf": "ODF",
+    "cassette": "Cassette",
+    "from": "From port",
+    "to": "To port",
+    "add": "+ Another cassette",
+    "remove": "Remove this row",
+    "label": "Ports in the cabinet:",
+    "problems": {
+      "ODF_PORTS_INCOMPLETE": "Type all four: ODF, cassette, from and to — or clear the row",
+      "ODF_PORTS_NOT_NUMBER": "Whole numbers only: ODF 1 to {odf}, cassette 1 to {cassette}",
+      "ODF_PORTS_OUT_OF_CASSETTE": "Ports go from 1 to 12",
+      "ODF_PORTS_ORDER": "The «from» port is after the «to» port — swap them",
+      "ODF_PORTS_OVERLAP": "This row repeats a port of another row"
+    }
+  },
   "recording": {
     "title": "Record work",
     "intro": "Record the work done on site. It is the same system as the phone: what you save here reaches review in the same way.",
@@ -4858,7 +4881,8 @@
       "NOTE_TOO_LONG": "The note is too long",
       "PHOTOS_MISSING": "The required photos are missing",
       "PHOTOS_TOO_MANY": "There are too many photos",
-      "WARNINGS_NOT_ACCEPTED": "Accept the warnings first"
+      "WARNINGS_NOT_ACCEPTED": "Accept the warnings first",
+      "ODF_PORTS": "The cabinet ports are incomplete or wrong — correct or clear them"
     },
     "review": {
       "element": "Element",
@@ -4917,7 +4941,9 @@
       "LINE_NOT_RETURNED": "The line is no longer returned — decided again or already corrected",
       "DECISION_CHANGED": "The reviewer changed the decision — sync and correct again",
       "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
-      "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again"
+      "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again",
+      "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet — change the ports and save",
+      "ODF_PORTS_NOT_ALLOWED": "This line takes no ports — clear them and save"
     },
     "outbox": {
       "title": "Unfinished saves",
@@ -4967,7 +4993,8 @@
       "box": "Box",
       "box_gps": "Box GPS",
       "box_cable": "Box cable",
-      "box_bundle": "Box bundle"
+      "box_bundle": "Box bundle",
+      "box_ports": "Box ports on ODF2"
     },
     "reason": {
       "not_recorded": "Not recorded yet",
@@ -4982,10 +5009,11 @@
       "duplicate_number": "The box number is duplicated in the drawing",
       "mixed": "The boxes have different values",
       "short": "Fewer LGX outputs recorded than boxes",
-      "too_many_cores": "The cable has more cores than a cassette has ports",
       "no_tube_colour": "The tube colour is not recorded",
       "no_bundle_number": "The bundle number is not recorded",
-      "bundle_not_recorded": "The bundle is not recorded yet"
+      "bundle_not_recorded": "The bundle is not recorded yet",
+      "clash": "The same port is recorded on another box of the cabinet",
+      "over_capacity": "The cassette number is beyond the recorded ODF2"
     },
     "comment": "Reviewer comment",
     "workDate": "Work date",

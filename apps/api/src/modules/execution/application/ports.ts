@@ -10,6 +10,7 @@ import type {
   ItemGroup,
   LineDimensions,
   LinePerformer,
+  OdfPortRange,
   OfferedMaterial,
   OfflineFeature,
   OpResult,
@@ -132,6 +133,8 @@ export interface NewUpdate {
     role: UpdateLineRole;
     performer: LinePerformer | null;
     dimensions: LineDimensions | null;
+    /** ADR-085: the box's ODF ports; absent or empty = none. */
+    odfPorts?: readonly OdfPortRange[];
   }[];
   photos: readonly {
     photoId: string;

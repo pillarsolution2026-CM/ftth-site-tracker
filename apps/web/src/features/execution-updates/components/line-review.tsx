@@ -12,6 +12,7 @@ import { formatDateTime } from '@/shared/lib/format';
 import type { LineReviewController } from '../hooks/use-line-review';
 import type { LineActionsState } from '../hooks/use-line-actions';
 import { MaterialsEditor } from '@/features/installed-materials/components/materials-editor';
+import { OdfPortsEditor } from '@/features/installed-materials/components/odf-ports-editor';
 import {
   lineQuantityOf,
   renderMessage,
@@ -296,6 +297,13 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
               }}
               attempted={actions.attempted}
               failure={actions.materialFailure}
+            />
+          ) : null}
+          {line.recordsOdfPorts ? (
+            <OdfPortsEditor
+              idBase={key}
+              drafts={actions.form.odfPorts}
+              onChange={(odfPorts) => actions.setForm({ ...actions.form, odfPorts })}
             />
           ) : null}
           <Textarea
