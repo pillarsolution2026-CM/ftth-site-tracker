@@ -1358,4 +1358,18 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - API: `materials/domain/box-label.ts` (`boxLabel`), used by the cross-connection query and the cabinet ports query. No migration.
 - Sync package: `OutboxEntry.rejectionDetails`, `SyncStore.markRejected(…, details)`; the engine passes the push answer's `details`.
 - Phone: local schema version 4 adds `rejection_details` to the outbox (JS migration, EAS update only, no new APK); i18n `field.pending.portsTaken`.
-- Next ADR: 087. Next migration: 0047.
+- Next ADR: 087 (taken by ADR-087). Next migration: 0047.
+
+## ADR-087: the ODFs wait for the feeder cable instead of «different values» — Accepted (owner «نفّذ», 2026-12-24); changes ADR-068
+
+**Context:** user test item 5. The cross-connection sheet tells ODF1 from ODF2 by the feeder cable's cores (the ODF with the feeder's capacity is ODF1). With no feeder cores known, it listed both as «غير واضح (قيم مختلفة مُسجَّلة)», even with one ODF recorded. The real cause is the missing feeder, as in cabinet 1-4 of the trial before ADR-082.
+
+**Decision:**
+- New reason `needs_feeder`, «يتحدد بعد تسجيل كابل التغذية», on ODF1 and ODF2 when the feeder's cores are not known: no feeder route, its cable not recorded or not approved yet, or its cable unclear. Both ODF capacities stay empty until then.
+- «غير واضح» stays for values unclear on their own: more than two ODF capacities, an ODF without capacity, or two ODFs with the feeder's capacity.
+- Web page (reason filter and list) and the Excel «النواقص» sheet. The phone has no cross-connection screen (user test item 8).
+
+**Consequences:**
+- Shared: `needs_feeder` in `CROSS_CONNECTION_REASONS`. API: the ODF block of `buildCrossConnection`; the Excel label. i18n `crossConnection.reason.needs_feeder` (ar/en/fr). No migration.
+- Next ADR: 088. Next migration: 0047.
+

@@ -5004,6 +5004,7 @@
       "rejected": "Rejected",
       "no_gps": "Recorded without a GPS fix",
       "unclear": "Several different values are recorded",
+      "needs_feeder": "Set once the feeder cable is recorded",
       "no_route": "No General route ends at the cabinet",
       "several_routes": "Several General routes end at the cabinet",
       "bad_number": "The box number in the drawing is not valid",

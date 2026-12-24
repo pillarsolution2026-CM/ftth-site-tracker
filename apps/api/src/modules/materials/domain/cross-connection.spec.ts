@@ -365,15 +365,39 @@ describe('buildCrossConnection', () => {
       material('odf', { cores: '144' }),
     ]);
     expect(odfOnly(three)).toEqual(['-:odf1:unclear', '-:odf2:unclear']);
+    // ADR-087 (user test item 5): without the feeder's cores the ODFs wait for the feeder; one
+    // ODF recorded is not «different values».
     const noFeeder = only([material('odf', { cores: '12' })], []);
     expect(reasons(noFeeder)).toEqual(
       expect.arrayContaining([
         '-:feeder_cable:no_route',
         '-:feeder_bundle:no_route',
-        '-:odf1:unclear',
-        '-:odf2:unclear',
+        '-:odf1:needs_feeder',
+        '-:odf2:needs_feeder',
       ]),
     );
+    expect(noFeeder.cabinet).toMatchObject({ odf1Capacity: null, odf2Capacity: null });
+    const feederNotBlown = only(
+      [material('odf', { cores: '12' }), material('odf', { cores: '144' })],
+      [{ featureId: 'feeder', lines: [] }],
+    );
+    expect(reasons(feederNotBlown)).toEqual(
+      expect.arrayContaining([
+        '-:feeder_cable:not_recorded',
+        '-:odf1:needs_feeder',
+        '-:odf2:needs_feeder',
+      ]),
+    );
+    // Values that are unclear on their own stay «unclear», feeder or not.
+    const threeNoFeeder = only(
+      [
+        material('odf', { cores: '12' }),
+        material('odf', { cores: '24' }),
+        material('odf', { cores: '144' }),
+      ],
+      [],
+    );
+    expect(odfOnly(threeNoFeeder)).toEqual(['-:odf1:unclear', '-:odf2:unclear']);
     const nothing = buildCrossConnection(facts([], { cabinetLines: [] }));
     expect(reasons(nothing)).toEqual([
       '-:cabinet_gps:not_recorded',

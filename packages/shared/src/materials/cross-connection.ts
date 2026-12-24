@@ -55,6 +55,8 @@ export type CrossConnectionField = z.infer<typeof CrossConnectionFieldSchema>;
  * - not_recorded / pending_review / returned / rejected: of the latest line that would give it.
  * - no_gps: accepted, recorded without a GPS fix.
  * - unclear: several different values are recorded (or ODF1 and ODF2 cannot be told apart).
+ * - needs_feeder (ADR-087): ODF1 and ODF2 are told apart by the feeder cable's cores, which are
+ *   not known yet (no feeder route, or its cable not recorded or unclear).
  * - no_route / several_routes: the General route that ends at the cabinet.
  * - bad_number / duplicate_number: the box number in the drawing.
  * - mixed: LGX of different outputs (lgx).
@@ -71,6 +73,7 @@ export const CROSS_CONNECTION_REASONS = [
   'rejected',
   'no_gps',
   'unclear',
+  'needs_feeder',
   'no_route',
   'several_routes',
   'bad_number',
