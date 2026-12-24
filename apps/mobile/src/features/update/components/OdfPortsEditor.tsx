@@ -50,7 +50,8 @@ export function OdfPortsEditor({ idPrefix, drafts, onChange }: Props) {
           <View style={styles.row}>
             {FIELDS.map(({ field, label }) => (
               <View key={field} style={styles.cell}>
-                <Text style={{ color: theme.text }}>{t(label)}</Text>
+                {/* Centred over its box: «ODF» is Latin and would sit off it in Arabic. */}
+                <Text style={[styles.label, { color: theme.text }]}>{t(label)}</Text>
                 <TextInput
                   value={row[field]}
                   onChangeText={(value) => set(index, field, value)}
@@ -108,6 +109,7 @@ const styles = StyleSheet.create({
   rowBox: { gap: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.xs },
   cell: { flex: 1, gap: spacing.xs },
+  label: { textAlign: 'center' },
   input: {
     borderWidth: 2,
     borderRadius: radius.md,
