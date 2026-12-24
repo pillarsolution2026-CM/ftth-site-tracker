@@ -3500,6 +3500,7 @@
         "ODF_PORTS_TAKEN": "A port is recorded on another box of the same cabinet — record the update again with other ports",
         "ODF_PORTS_NOT_ALLOWED": "Ports on a line that takes none — record the update again without them"
       },
+      "portsTaken": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet — record the update again with other ports",
       "updateStatus": {
         "pending": "Awaiting review",
         "approved": "Approved",

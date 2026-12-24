@@ -3500,6 +3500,7 @@
         "ODF_PORTS_TAKEN": "Un port est enregistré sur un autre boîtier de la même armoire — enregistrez à nouveau avec d’autres ports",
         "ODF_PORTS_NOT_ALLOWED": "Des ports sur une ligne qui n’en prend pas — enregistrez à nouveau sans eux"
       },
+      "portsTaken": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire — enregistrez à nouveau avec d’autres ports",
       "updateStatus": {
         "pending": "En attente de validation",
         "approved": "Approuvée",

@@ -10,7 +10,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { useField } from '../hooks/FieldProvider';
 import { OwnEditsList } from '../../asbuilt/components/OwnEditsList';
-import { rejectionKey } from '../../asbuilt/model/own-edits';
+import { rejectionText } from '../../asbuilt/model/own-edits';
 import { pendingRows, reviewFor } from '../model/pending-rows';
 import { SyncStatusBar } from './SyncStatusBar';
 import { CorrectLineScreen, type CorrectLineDeps } from '../../update/components/CorrectLineScreen';
@@ -126,6 +126,9 @@ export function PendingScreen({
                 ? t('field.pending.kinds.correction', { lineNo: ltr(row.op.payload.lineNo) })
                 : t('field.pending.kinds.placementPoint');
           const featureId = row.type === 'correction' ? null : row.op.payload.featureId;
+          const refusal = entry.rejection
+            ? rejectionText(entry.rejection, entry.rejectionDetails)
+            : null;
           return (
             <View
               style={[
@@ -155,8 +158,8 @@ export function PendingScreen({
                   ? ` · ${t('field.pending.attempts', { count: ltr(entry.attempts) })}`
                   : ''}
               </Text>
-              {entry.rejection ? (
-                <Text style={{ color: theme.danger }}>{t(rejectionKey(entry.rejection))}</Text>
+              {refusal ? (
+                <Text style={{ color: theme.danger }}>{t(refusal.key, refusal.params)}</Text>
               ) : null}
               {review ? (
                 <Text style={{ color: theme.text, fontWeight: '600' }}>

@@ -14,6 +14,7 @@ import { nearestEndElement } from '../../../db/route-ends.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { ExecutionScope } from '../../execution/application/ports.js';
 import { pointName } from '../../finance/domain/takeoff-sheets.js';
+import { boxLabel } from '../domain/box-label.js';
 import type { CrossConnectionQueries } from '../application/cross-connection.ports.js';
 import type {
   BoxFact,
@@ -191,13 +192,17 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
       } else if (row.read_key !== null) {
         draftOf(row.site_id, row.site_name, row.read_key).boxes.push({
           featureId: row.feature_id,
-          name: pointName({
-            featureType: 'box',
-            code: row.code,
-            readingNumber: row.reading_number,
-            readingName: row.reading_name,
-            readingType: row.reading_type,
-          }),
+          // ADR-086: «Box 1 (1-4/1)» in the missing list.
+          name: boxLabel(
+            pointName({
+              featureType: 'box',
+              code: row.code,
+              readingNumber: row.reading_number,
+              readingName: row.reading_name,
+              readingType: row.reading_type,
+            }),
+            row.code,
+          ),
           number: row.reading_number,
           lines: [],
         });

@@ -539,7 +539,7 @@ describe('what is recorded and approved', () => {
       ]),
     );
     // Recorded, not yet reviewed.
-    const pending = await missingOf('Box 1');
+    const pending = await missingOf('Box 1 (k1/1)');
     expect(pending.map((e) => [e.field, e.reason])).toEqual(
       expect.arrayContaining([
         ['box', 'pending_review'],
@@ -555,8 +555,8 @@ describe('what is recorded and approved', () => {
 
     for (const id of updateIds) await approveAll(id);
     expect(await missingOf(null)).toEqual([]);
-    expect(await missingOf('Box 1')).toEqual([]);
-    expect((await missingOf('Box 2')).map((e) => e.reason)).toContain('not_recorded');
+    expect(await missingOf('Box 1 (k1/1)')).toEqual([]);
+    expect((await missingOf('Box 2 (k1/2)')).map((e) => e.reason)).toContain('not_recorded');
   });
 
   it('writes the values of the approved lines into the sheet', async () => {
@@ -614,7 +614,7 @@ describe('what is recorded and approved', () => {
     // Box 2 has nothing recorded: its LGX port follows its number; no ODF2 ports, no cable.
     expect(main.getCell('R15').value).toBe(2);
     expect(main.getCell('S15').value).toBeNull();
-    expect((await missingOf('Box 2')).find((e) => e.field === 'box_ports')).toMatchObject({
+    expect((await missingOf('Box 2 (k1/2)')).find((e) => e.field === 'box_ports')).toMatchObject({
       reason: 'not_recorded',
     });
     expect(missing.getCell('A2').value).not.toBe('لا توجد نواقص');
@@ -629,7 +629,7 @@ describe('review states and corrections', () => {
     const cableUpdate = await record('box2', [line('BLOW', '80', [m(ABF4, '80')])]);
     await decide(boxUpdate, 1, 'return', 'wrong box type');
     await decide(cableUpdate, 1, 'reject', 'cable not blown');
-    const entries = await missingOf('Box 2');
+    const entries = await missingOf('Box 2 (k1/2)');
     expect(entries.find((e) => e.field === 'box')).toMatchObject({
       reason: 'returned',
       comment: 'wrong box type',
@@ -662,7 +662,7 @@ describe('review states and corrections', () => {
     await decide(id, 1, 'return', 'wrong');
     await correct(id, 1, '100', []);
     await decide(id, 1, 'approve');
-    const entries = await missingOf('Box 3');
+    const entries = await missingOf('Box 3 (k1/3)');
     expect(entries.find((e) => e.field === 'box_cable')).toMatchObject({
       reason: 'not_recorded',
       comment: null,
@@ -682,7 +682,7 @@ describe('ODF ports recorded by hand (ADR-085)', () => {
     expect(await push('box2', [boxLine([{ odf: 2, cassette: 1, from: 3, to: 6 }])])).toMatchObject({
       outcome: 'rejected',
       code: 'ODF_PORTS_TAKEN',
-      details: { line: '0', box: 'Box 1', odf: '2', cassette: '1', port: '3' },
+      details: { line: '0', box: 'Box 1 (k1/1)', odf: '2', cassette: '1', port: '3' },
     });
     // The same ports on another ODF, or ports of a rejected record, are free.
     const id = await record('box2', [
@@ -698,7 +698,7 @@ describe('ODF ports recorded by hand (ADR-085)', () => {
       9,
       '9-12 + 1-4',
     ]);
-    expect((await missingOf('Box 2')).some((e) => e.field === 'box_ports')).toBe(false);
+    expect((await missingOf('Box 2 (k1/2)')).some((e) => e.field === 'box_ports')).toBe(false);
     expect((await lineOf(id, 1)).recordsOdfPorts).toBe(true);
   });
 
@@ -714,7 +714,7 @@ describe('ODF ports recorded by hand (ADR-085)', () => {
     expect(taken.status).toBe(409);
     expect(taken.body.details).toMatchObject({
       reason: 'ODF_PORTS_TAKEN',
-      box: 'Box 1',
+      box: 'Box 1 (k1/1)',
       port: '4',
     });
     const moved = await send([{ odf: 2, cassette: 3, from: 5, to: 8 }]);
@@ -748,7 +748,7 @@ describe('GPS', () => {
     await approveAll(noFix);
     const last = (await sheetOf()).main;
     expect(last.getCell('Z14').value).toBeNull();
-    expect((await missingOf('Box 1')).find((e) => e.field === 'box_gps')).toMatchObject({
+    expect((await missingOf('Box 1 (k1/1)')).find((e) => e.field === 'box_gps')).toMatchObject({
       reason: 'no_gps',
     });
     // The box type still comes from its approved box material.
@@ -785,7 +785,7 @@ describe('a newer published revision', () => {
     expect(main.getCell('W14').value).toBe('8 core + splitter 1:4');
     expect(main.getCell('AC16').value).toBe(250);
     expect(main.getCell('R16').value).toBe(7);
-    expect(a.missing.some((e) => e.boxName === 'Box 2')).toBe(false);
+    expect(a.missing.some((e) => e.boxName?.startsWith('Box 2 ') === true)).toBe(false);
   });
 });
 

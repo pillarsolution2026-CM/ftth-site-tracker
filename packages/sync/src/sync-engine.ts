@@ -194,7 +194,7 @@ export class SyncEngine {
         continue;
       }
       if (result.outcome === 'rejected') {
-        await this.options.store.markRejected(entry.clientOpId, result.code);
+        await this.options.store.markRejected(entry.clientOpId, result.code, result.details);
         report.rejected += 1;
       } else {
         await this.options.store.markApplied(entry.clientOpId, result.updateId, serverTime);

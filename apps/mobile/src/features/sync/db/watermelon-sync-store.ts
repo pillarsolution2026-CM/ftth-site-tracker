@@ -70,6 +70,25 @@ export function upgradeStoredOp(raw: unknown): unknown {
   };
 }
 
+/** The sealed details of a refusal (ADR-086); null when absent or not a map of texts. */
+async function rejectionDetailsOf(
+  vault: Vault,
+  sealed: string | null,
+): Promise<Readonly<Record<string, string>> | null> {
+  if (sealed === null) return null;
+  try {
+    const value: unknown = JSON.parse(await vault.openText(sealed));
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+    const entries = Object.entries(value);
+    return entries.every(([, text]) => typeof text === 'string')
+      ? (Object.fromEntries(entries) as Record<string, string>)
+      : null;
+  } catch {
+    // Unreadable details only cost the box name: the refusal itself still shows.
+    return null;
+  }
+}
+
 async function toEntry(vault: Vault, record: Model): Promise<OutboxEntry> {
   return {
     clientOpId: str(record, 'client_op_id'),
@@ -80,6 +99,7 @@ async function toEntry(vault: Vault, record: Model): Promise<OutboxEntry> {
     attempts: num(record, 'attempts'),
     updateId: optionalStr(record, 'update_id'),
     rejection: optionalStr(record, 'rejection') as EntryRejection | null,
+    rejectionDetails: await rejectionDetailsOf(vault, optionalStr(record, 'rejection_details')),
     appliedAt: optionalStr(record, 'applied_at'),
   };
 }
@@ -239,12 +259,19 @@ export class WatermelonSyncStore implements SyncStore, PhotoSource {
     );
   }
 
-  async markRejected(clientOpId: string, rejection: EntryRejection): Promise<void> {
+  async markRejected(
+    clientOpId: string,
+    rejection: EntryRejection,
+    details?: Readonly<Record<string, string>> | null,
+  ): Promise<void> {
     const record = await this.findOp(clientOpId);
+    // ADR-086: sealed like the operation itself (ADR-025).
+    const sealed = details ? await this.vault.sealText(JSON.stringify(details)) : null;
     await this.db.write(() =>
       record.update((r) => {
         r._setRaw('state', 'rejected');
         r._setRaw('rejection', rejection);
+        r._setRaw('rejection_details', sealed);
       }),
     );
   }

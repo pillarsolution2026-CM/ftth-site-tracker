@@ -13,6 +13,7 @@ import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { FROM_UPDATES, JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import { pointName } from '../../finance/domain/takeoff-sheets.js';
+import { boxLabel } from '../domain/box-label.js';
 import type { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type {
   CabinetRef,
@@ -121,13 +122,17 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     return rows.flatMap((row) => {
       const ranges = OdfPortsSchema.safeParse(row.odf_ports);
       if (!ranges.success) return [];
-      const boxName = pointName({
-        featureType: 'box',
-        code: row.code,
-        readingNumber: row.reading_number,
-        readingName: row.reading_name,
-        readingType: row.reading_type,
-      });
+      // ADR-086: the refusal names the box as the sheet does, «Box 1 (1-4/1)».
+      const boxName = boxLabel(
+        pointName({
+          featureType: 'box',
+          code: row.code,
+          readingNumber: row.reading_number,
+          readingName: row.reading_name,
+          readingType: row.reading_type,
+        }),
+        row.code,
+      );
       return [{ boxName, ranges: ranges.data }];
     });
   }

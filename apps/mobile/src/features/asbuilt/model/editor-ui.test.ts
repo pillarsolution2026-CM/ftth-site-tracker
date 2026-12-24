@@ -1,3 +1,4 @@
+import { ltr } from '@ftth/i18n';
 import type { OutboxEntry } from '@ftth/sync';
 import type { RecordAsBuiltEditOp } from '@ftth/shared';
 import { buildOps, startEditor } from './editor';
@@ -16,7 +17,7 @@ import {
   undoUi,
   type EditorUi,
 } from './editor-ui';
-import { ownEditRows, rejectionKey } from './own-edits';
+import { ownEditRows, rejectionKey, rejectionText } from './own-edits';
 import { buildRenderModel } from './render-model';
 import {
   BOX,
@@ -262,6 +263,17 @@ describe('own edits and the pending overlay', () => {
     });
     expect(rejectionKey('GEOMETRY_INVALID')).toBe('asbuilt.rejections.GEOMETRY_INVALID');
     expect(rejectionKey('FEATURE_NOT_FOUND')).toBe('field.pending.rejections.FEATURE_NOT_FOUND');
+    // ADR-086: a taken port names its box; a refusal kept without details keeps the general text.
+    expect(rejectionText('ODF_PORTS_TAKEN', { box: 'Box 1 (1-4/1)', port: '4' })).toMatchObject({
+      key: 'field.pending.portsTaken',
+      params: { box: ltr('Box 1 (1-4/1)'), port: ltr('4'), odf: ltr('—') },
+    });
+    expect(rejectionText('ODF_PORTS_TAKEN', null)).toEqual({
+      key: 'field.pending.rejections.ODF_PORTS_TAKEN',
+    });
+    expect(rejectionText('GEOMETRY_INVALID', { box: 'x' })).toEqual({
+      key: 'asbuilt.rejections.GEOMETRY_INVALID',
+    });
     // The approved label is part of the approved state; my pending proposal is not.
     expect(state.byId.get(BOX)?.label).toBe('X');
   });
