@@ -62,10 +62,10 @@ function moveOp(x = E + 1): RecordAsBuiltEditOp {
 
 describe('local schema migration', () => {
   it('bumps the version and the migration creates exactly the table of the new schema', () => {
-    expect(LOCAL_SCHEMA_VERSION).toBe(3);
-    expect(localSchema.version).toBe(3);
+    expect(LOCAL_SCHEMA_VERSION).toBe(4);
+    expect(localSchema.version).toBe(4);
     expect(localMigrations.minVersion).toBe(1);
-    expect(localMigrations.maxVersion).toBe(3);
+    expect(localMigrations.maxVersion).toBe(4);
     const step = localMigrations.sortedMigrations[0]?.steps[0];
     expect(step).toMatchObject({ type: 'create_table' });
     const created = (step as unknown as { schema: { name: string; columns: unknown } }).schema;
@@ -85,6 +85,23 @@ describe('local schema migration', () => {
     ]);
     expect(localSchema.tables[TABLES.outbox]?.columns.applied_at).toEqual({
       name: 'applied_at',
+      type: 'string',
+      isOptional: true,
+    });
+  });
+
+  it('adds the details of a refusal to the outbox in version 4, as the schema has it (ADR-086)', () => {
+    const migration = localMigrations.sortedMigrations[2];
+    expect(migration?.toVersion).toBe(4);
+    expect(migration?.steps).toEqual([
+      {
+        type: 'add_columns',
+        table: TABLES.outbox,
+        columns: [{ name: 'rejection_details', type: 'string', isOptional: true }],
+      },
+    ]);
+    expect(localSchema.tables[TABLES.outbox]?.columns.rejection_details).toEqual({
+      name: 'rejection_details',
       type: 'string',
       isOptional: true,
     });

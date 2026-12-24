@@ -24,6 +24,11 @@ export interface OutboxEntry {
   updateId: string | null;
   rejection: EntryRejection | null;
   /**
+   * ADR-086: what the server said with the refusal (e.g. the box that holds an ODF port), so the
+   * phone can name it. Absent or null on a refusal without details or kept by an older version.
+   */
+  rejectionDetails?: Readonly<Record<string, string>> | null;
+  /**
    * Server clock (`serverTime` of the push answer) when the server confirmed an applied entry; a
    * bundle built at or after it counts the entry already. Absent or null on entries applied by an
    * older app version.
@@ -53,7 +58,12 @@ export interface SyncStore {
   pendingOps(limit: number): Promise<OutboxEntry[]>;
   /** `appliedAt`: `serverTime` of the push answer (server clock), kept on the entry. */
   markApplied(clientOpId: string, updateId: string, appliedAt?: string): Promise<void>;
-  markRejected(clientOpId: string, rejection: EntryRejection): Promise<void>;
+  /** `details`: what the server said with the refusal (ADR-086), kept on the entry. */
+  markRejected(
+    clientOpId: string,
+    rejection: EntryRejection,
+    details?: Readonly<Record<string, string>> | null,
+  ): Promise<void>;
   markAttemptFailed(clientOpIds: readonly string[]): Promise<void>;
   /** Photos of applied entries that are neither stored nor failed. */
   photosToUpload(): Promise<PendingPhoto[]>;

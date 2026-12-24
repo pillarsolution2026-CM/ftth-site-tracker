@@ -35,16 +35,31 @@ const remoteAsBuiltEditsTable: Parameters<typeof tableSchema>[0] = {
  */
 const outboxAppliedAt = { name: 'applied_at', type: 'string', isOptional: true } as const;
 
-export const LOCAL_SCHEMA_VERSION = 3;
+/**
+ * What the server said with a refusal, sealed JSON (added in schema version 4, ADR-086): «في
+ * الانتظار» names the box that holds an ODF port.
+ */
+const outboxRejectionDetails = {
+  name: 'rejection_details',
+  type: 'string',
+  isOptional: true,
+} as const;
+
+export const LOCAL_SCHEMA_VERSION = 4;
 
 /**
  * Phones keep their data across updates: version 1 → 2 adds the As-Built edits table, 2 → 3 the
- * server time an outbox row was applied at (rows applied before stay without it).
+ * server time an outbox row was applied at (rows applied before stay without it), 3 → 4 the
+ * details of a refusal (rows refused before stay without them).
  */
 export const localMigrations = schemaMigrations({
   migrations: [
     { toVersion: 2, steps: [createTable(remoteAsBuiltEditsTable)] },
     { toVersion: 3, steps: [addColumns({ table: TABLES.outbox, columns: [outboxAppliedAt] })] },
+    {
+      toVersion: 4,
+      steps: [addColumns({ table: TABLES.outbox, columns: [outboxRejectionDetails] })],
+    },
   ],
 });
 
@@ -67,6 +82,7 @@ export const localSchema = appSchema({
         { name: 'update_id', type: 'string', isOptional: true },
         { name: 'rejection', type: 'string', isOptional: true },
         outboxAppliedAt,
+        outboxRejectionDetails,
       ],
     }),
     tableSchema({

@@ -1342,4 +1342,20 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - The phone outbox keeps only the rejection code, so «في الانتظار» says a port is taken without the box name (the web names it). No phone database change.
 - Boxes recorded before this show as missing ports until recorded (staging data is trial data).
 - An Android app older than this update shows no ports block; its lines save without ports, until the teammate's EAS update reaches the phone.
-- Next ADR: 086. Next migration: 0047.
+- Next ADR: 086 (taken by ADR-086). Next migration: 0047.
+
+## ADR-086: a box is named «Box 1 (1-4/1)» in the ports refusal and the missing sheet — Accepted (owner «Box 1 (1-4/1)», then «نفّذ», 2026-12-24); changes ADR-085
+
+**Context:** on the staging trial of ADR-085 the refusal of a taken port said «… مسجّل على Box 1»: the drawing's reading, which the cross-connection sheet goes by. The supervisor picks the box by its code «1-4/1» and had to work out that both are the same box. The phone said no box at all (ADR-085: its outbox kept only the rejection code).
+
+**Decision:**
+- **The box label** is the reading, then the code in brackets: «Box 1 (1-4/1)». A box with no code keeps «Box 1»; a box with no reading is already named by its code alone, so it is not repeated.
+- **Where:** the ODF ports refusal (recording and the correction of a returned line, web and phone) and the missing list (cross-connection page and the Excel «النواقص» sheet). The page search finds a box by its code too.
+- **Unchanged:** the main sheet's «رقم البوكس» column stays the number alone, as the template has it; the takeoff and certificate sheets keep their own names.
+- **The phone names the box:** the outbox keeps the refusal's details next to its code, sealed like the operation (ADR-025), so «في الانتظار» reads «البورت 4 في ODF2 كاسيت 1 مسجّل على Box 1 (1-4/1) …», after a restart too. A refusal kept before this, without details, keeps the general text.
+
+**Consequences:**
+- API: `materials/domain/box-label.ts` (`boxLabel`), used by the cross-connection query and the cabinet ports query. No migration.
+- Sync package: `OutboxEntry.rejectionDetails`, `SyncStore.markRejected(…, details)`; the engine passes the push answer's `details`.
+- Phone: local schema version 4 adds `rejection_details` to the outbox (JS migration, EAS update only, no new APK); i18n `field.pending.portsTaken`.
+- Next ADR: 087. Next migration: 0047.

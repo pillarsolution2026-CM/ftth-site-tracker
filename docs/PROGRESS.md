@@ -1045,3 +1045,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Excel of cabinet 1-4: Box 1 = ODF2/C1, port 1, «1-4»; Box 2 = ODF2/C1, port 5, «5-8»; Box 3 empty and listed as missing «بورتات البوكس في ODF2». Box 1 and Box 2 are no longer missing their ports.
   - Fixed after the trial: the web refusal read «… غيّر البورتات ثم احفظ صحّح وأعد الحفظ». It now ends «: غيّر البورتات.», then the one «صحّح وأعد الحفظ» (ar/en/fr, test in the recording screen).
 - **Not checked yet:** Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», item 4 follow-up: a box is named «Box 1 (1-4/1)» (owner «Box 1 (1-4/1)», «نفّذ», 2026-12-24) — ADR-086
+- **Done:**
+  - Server: the ODF ports refusal and the cross-connection missing list name a box «Box 1 (1-4/1)» (reading, then code). The main sheet's box number column is unchanged.
+  - Web: the refusal and the missing list (page and Excel) read the new name from the server; the page search finds a box by its code.
+  - Phone (Android and iPhone `/field/`): the outbox keeps the refusal's details (sealed, local schema version 4), so «في الانتظار» names the box and the port. Older refusals keep the general text.
+- **Tests:** API unit `box-label.spec.ts`; API int `cross-connection.int-spec.ts` (names with the code); sync engine (details kept); phone store (sealed, read back), schema migration v4, refusal text, field flow (pending screen names the box).
+- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.
+

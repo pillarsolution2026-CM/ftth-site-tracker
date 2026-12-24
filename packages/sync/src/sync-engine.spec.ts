@@ -135,6 +135,7 @@ class FakeServer implements SyncTransport {
   dropResponseAfterPush = false;
   dropResponseAfterChunk = false;
   rejectFeature: string | null = null;
+  takenPortsFeature: string | null = null;
   invalidOp: string | null = null;
   /** Server clock of the push answers (null: now). */
   pushTime: string | null = null;
@@ -155,6 +156,14 @@ class FakeServer implements SyncTransport {
       }
       if ('featureId' in op.payload && op.payload.featureId === this.rejectFeature) {
         return { clientOpId: op.clientOpId, outcome: 'rejected', code: 'FEATURE_OUT_OF_SCOPE' };
+      }
+      if ('featureId' in op.payload && op.payload.featureId === this.takenPortsFeature) {
+        return {
+          clientOpId: op.clientOpId,
+          outcome: 'rejected',
+          code: 'ODF_PORTS_TAKEN',
+          details: { line: '0', box: 'Box 1 (1-4/1)', odf: '2', cassette: '1', port: '4' },
+        };
       }
       const updateId = randomUUID();
       this.applied.set(op.clientOpId, { updateId, json });
@@ -389,6 +398,21 @@ describe('SyncEngine', () => {
     expect(report).toMatchObject({ outcome: 'ok', rejected: 1, photosStored: 0 });
     expect(store.all()[0]).toMatchObject({ state: 'rejected', rejection: 'FEATURE_OUT_OF_SCOPE' });
     expect(store.photo(photoId)?.state).toBe('waiting');
+    // A refusal without details keeps none.
+    expect(store.all()[0]?.rejectionDetails ?? null).toBeNull();
+  });
+
+  // ADR-086: the phone names the box that holds the port, so it keeps the refusal's details.
+  it('keeps the details of a refusal on the entry', async () => {
+    const { server, store, engine, record } = setup();
+    const { op } = record();
+    server.takenPortsFeature = op.payload.featureId;
+    await engine.syncOnce();
+    expect(store.all()[0]).toMatchObject({
+      state: 'rejected',
+      rejection: 'ODF_PORTS_TAKEN',
+      rejectionDetails: { line: '0', box: 'Box 1 (1-4/1)', odf: '2', cassette: '1', port: '4' },
+    });
   });
 
   it('isolates an entry the server refuses as invalid so the rest still syncs', async () => {

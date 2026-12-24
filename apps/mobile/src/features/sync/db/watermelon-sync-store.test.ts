@@ -94,6 +94,8 @@ describe('WatermelonSyncStore', () => {
     expect(entries.map((e) => e.state)).toEqual(['pending', 'rejected', 'applied']);
     expect(entries[2]?.attempts).toBe(1);
     expect(entries[1]?.rejection).toBe('FEATURE_OUT_OF_SCOPE');
+    // A refusal without details keeps none.
+    expect(entries.map((e) => e.rejectionDetails ?? null)).toEqual([null, null, null]);
     // The server clock of the answer that applied it; nothing on the others.
     expect(entries.map((e) => e.appliedAt)).toEqual([null, null, '2026-12-21T09:00:00.000Z']);
 
@@ -126,6 +128,22 @@ describe('WatermelonSyncStore', () => {
     expect(sealed).not.toContain('execution_update');
     // Readable again through the store.
     expect((await store.pendingOps(1))[0]?.op).toEqual(o);
+  });
+
+  // ADR-086: «في الانتظار» names the box that holds the port, after the app restarts too.
+  it('keeps the details of a refusal sealed and gives them back', async () => {
+    const { db, store } = makeStore();
+    const photoId = uuid();
+    const o = op(photoId);
+    await store.enqueue(o, [{ photoId, fileUri: 'file://x', sizeBytes: 4 }]);
+    const details = { line: '0', box: 'Box 1 (1-4/1)', odf: '2', cassette: '1', port: '4' };
+    await store.markRejected(o.clientOpId, 'ODF_PORTS_TAKEN', details);
+    const [raw] = await db.get(TABLES.outbox).query().fetch();
+    const sealed = String(raw?._getRaw('rejection_details'));
+    expect(sealed.startsWith('v1:')).toBe(true);
+    expect(sealed).not.toContain('1-4/1');
+    const [entry] = await store.entries();
+    expect(entry).toMatchObject({ rejection: 'ODF_PORTS_TAKEN', rejectionDetails: details });
   });
 
   it("keeps each user's work apart on a shared phone", async () => {

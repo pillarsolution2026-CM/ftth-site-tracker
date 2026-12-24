@@ -143,6 +143,7 @@ class FakeApi {
   failDrawings = new Set<string>();
   /** Refuse every pushed op with this code (null: apply them). */
   rejectWith: OpRejectionCode | null = null;
+  rejectDetails: Record<string, string> | null = null;
   /** Drawings the server lists; empty keeps the single-drawing bundle of the older tests. */
   drawings: OfflineBundle['drawings'] = [];
   /** Scope the server reports (ADR-054); null keeps the bundle's own. */
@@ -178,7 +179,12 @@ class FakeApi {
         serverTime: '2026-10-30T09:00:00.000Z',
         results: request.ops.map((op, i) =>
           this.rejectWith
-            ? { clientOpId: op.clientOpId, outcome: 'rejected', code: this.rejectWith }
+            ? {
+                clientOpId: op.clientOpId,
+                outcome: 'rejected',
+                code: this.rejectWith,
+                ...(this.rejectDetails ? { details: this.rejectDetails } : {}),
+              }
             : {
                 clientOpId: op.clientOpId,
                 outcome: 'applied',
@@ -912,6 +918,29 @@ describe('supervisor field flow', () => {
         goOnline();
       });
       expect(await screen.findByText(t('field.pending.rejections.CABLE_MISMATCH'))).toBeTruthy();
+    });
+
+    // ADR-086: «في الانتظار» names the box that holds the port, as the web does.
+    it('names the box that holds a taken ODF port in the pending screen', async () => {
+      const { api, goOnline } = await openWork();
+      api.rejectWith = 'ODF_PORTS_TAKEN';
+      api.rejectDetails = { line: '0', box: 'Box 1 (1-4/1)', odf: '2', cassette: '1', port: '4' };
+      await press('work-C-01-self:حفر-+1');
+      await finish();
+      api.online = true;
+      await act(async () => {
+        goOnline();
+      });
+      expect(
+        await screen.findByText(
+          t('field.pending.portsTaken', {
+            box: ltr('Box 1 (1-4/1)'),
+            odf: ltr('2'),
+            cassette: ltr('1'),
+            port: ltr('4'),
+          }),
+        ),
+      ).toBeTruthy();
     });
 
     it('shows a returned line and corrects it offline; the correction goes out with the next sync (ADR-071)', async () => {
