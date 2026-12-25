@@ -750,7 +750,7 @@ describe('createApiProxy', () => {
     ]);
   });
 
-  it('exposes exactly the two cross-connection GETs (ADR-068)', async () => {
+  it('exposes exactly the three cross-connection GETs (ADR-068, ADR-089)', async () => {
     const SITE = '7a000000-0000-4000-8000-0000000000a1';
     expect(upstreamPath([PROJECT, 'cross-connection'])).toBe(
       `/projects/${PROJECT}/cross-connection`,
@@ -758,6 +758,11 @@ describe('createApiProxy', () => {
     expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet.xlsx'])).toBe(
       `/projects/${PROJECT}/cross-connection/${SITE}/sheet.xlsx`,
     );
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet'])).toBe(
+      `/projects/${PROJECT}/cross-connection/${SITE}/sheet`,
+    );
+    expect(upstreamPath([PROJECT, 'cross-connection', 'not-a-uuid', 'sheet'])).toBeNull();
+    expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheets'])).toBeNull();
     expect(upstreamPath([PROJECT, 'cross-connection', 'not-a-uuid', 'sheet.xlsx'])).toBeNull();
     expect(upstreamPath([PROJECT, 'cross-connection', SITE])).toBeNull();
     expect(upstreamPath([PROJECT, 'cross-connection', SITE, 'sheet.csv'])).toBeNull();
@@ -776,17 +781,22 @@ describe('createApiProxy', () => {
         )
       ).status;
     const file = [PROJECT, 'cross-connection', SITE, 'sheet.xlsx'];
+    const values = [PROJECT, 'cross-connection', SITE, 'sheet'];
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       expect(await attempt(method, [PROJECT, 'cross-connection'])).toBe(405);
       expect(await attempt(method, file)).toBe(405);
+      expect(await attempt(method, values)).toBe(405);
     }
     expect(seen).toHaveLength(0);
     expect(await attempt('GET', [PROJECT, 'cross-connection'])).toBe(200);
     const response = await proxy(request('GET', `${file.join('/')}?cabinet=CAB%201%2Fx`), file);
     expect(response.status).toBe(200);
+    const read = await proxy(request('GET', `${values.join('/')}?cabinet=CAB%201%2Fx`), values);
+    expect(read.status).toBe(200);
     expect(seen.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
       `GET /projects/${PROJECT}/cross-connection`,
       `GET /projects/${PROJECT}/cross-connection/${SITE}/sheet.xlsx?cabinet=CAB%201%2Fx`,
+      `GET /projects/${PROJECT}/cross-connection/${SITE}/sheet?cabinet=CAB%201%2Fx`,
     ]);
   });
 

@@ -56,7 +56,7 @@ const CABINET_MATERIALS = 'cabinet-materials';
 const CONTRACTOR_CERTIFICATES = 'contractor-certificates';
 // ADR-067: the recording screen of the web uses the same sync contract as the phone.
 const SYNC_RESOURCE = 'sync';
-// ADR-068: the cross-connection sheets are two exact GET routes.
+// ADR-068 / ADR-089: the cross-connection sheets are three exact GET routes.
 const CROSS_CONNECTION = 'cross-connection';
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -202,12 +202,20 @@ function syncMethodOk(segments: readonly string[], method: string): boolean {
   return segments[1] !== SYNC_RESOURCE || syncMethod(segments) === method;
 }
 
-/** ADR-068: `[p, 'cross-connection']` (the list) and `[p, 'cross-connection', <site uuid>, 'sheet.xlsx']`, GET only. */
+/**
+ * ADR-068: `[p, 'cross-connection']` (the list) and `[p, 'cross-connection', <site uuid>,
+ * 'sheet.xlsx']`; ADR-089: `[p, 'cross-connection', <site uuid>, 'sheet']` (its values). GET only.
+ */
 function crossConnectionPath(segments: readonly string[]): string | null {
   const [projectId, , siteId, file] = segments;
   if (segments.length === 2) return `/projects/${projectId}/cross-connection`;
-  if (segments.length === 4 && siteId !== undefined && UUID.test(siteId) && file === 'sheet.xlsx') {
-    return `/projects/${projectId}/cross-connection/${siteId}/sheet.xlsx`;
+  if (
+    segments.length === 4 &&
+    siteId !== undefined &&
+    UUID.test(siteId) &&
+    (file === 'sheet.xlsx' || file === 'sheet')
+  ) {
+    return `/projects/${projectId}/cross-connection/${siteId}/${file}`;
   }
   return null;
 }

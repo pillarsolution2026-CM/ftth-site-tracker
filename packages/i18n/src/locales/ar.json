@@ -5022,7 +5022,60 @@
     "workDate": "تاريخ العمل",
     "openUpdates": "فتح العمل المسجّل",
     "fieldColumn": "البيان",
-    "reasonColumn": "السبب"
+    "reasonColumn": "السبب",
+    "openSheet": "عرض الشيت",
+    "sheet": {
+      "title": "شيت الكابينة",
+      "lead": "القيم المقبولة في شيت الكابينة، وهي نفس قيم ملف الإكسيل. الخانة الفارغة (—) سببها في قائمة الناقص.",
+      "back": "الرجوع للكروس كونكشن",
+      "empty": "فارغ",
+      "cabinetSection": "بيانات الكابينة",
+      "boxesSection": "البوكسات",
+      "views": "الأعمدة المعروضة",
+      "view": {
+        "ports": "البورتات",
+        "box": "البوكس",
+        "cable": "الكابل والباندل"
+      },
+      "noBoxes": "لا توجد بوكسات في الرسمة لهذه الكابينة.",
+      "noCabinet": "اختر الكابينة من صفحة الكروس كونكشن.",
+      "group": {
+        "cabinet": "الكابينة",
+        "feeder": "كابل التغذية",
+        "feederBundle": "الباندل الرئيسي للكابينة",
+        "inside": "جوه الكابينة",
+        "passiveOdf": "السنترال – Passive ODF",
+        "odf1In": "الكابينة – دخول ODF1",
+        "lgx": "مقسم الكابينة LGX",
+        "odf2Out": "الكابينة – خروج ODF2",
+        "box": "البوكس",
+        "boxCable": "كابل البوكس",
+        "boxBundle": "باندل البوكس"
+      },
+      "col": {
+        "port": "بورت",
+        "odf1Cassette": "ODF1 / كاسيت",
+        "odf2Cassette": "ODF2 / كاسيت",
+        "fibers": "الشعيرات",
+        "no": "رقم",
+        "capacity": "السعة",
+        "boxNumber": "رقم البوكس",
+        "type": "النوع",
+        "address": "العنوان",
+        "lat": "Lat",
+        "lng": "Long",
+        "cores": "الشعيرات",
+        "length": "الطول م",
+        "start": "أول",
+        "end": "آخر",
+        "colour": "اللون / الرقم",
+        "boxCount": "عدد البوكسات",
+        "odf1Capacity": "سعة ODF1",
+        "connection": "توصيل",
+        "lgx": "LGX العدد × السعة",
+        "odf2Capacity": "سعة ODF2"
+      }
+    }
   },
   "mobileReview": {
     "open": "مراجعة العمل",

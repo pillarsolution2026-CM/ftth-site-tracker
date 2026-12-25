@@ -24,6 +24,7 @@ import type {
 } from './application/cross-connection.ports.js';
 import {
   GetCrossConnectionFileUseCase,
+  GetCrossConnectionSheetUseCase,
   ListCrossConnectionUseCase,
 } from './application/cross-connection.use-cases.js';
 import type { MaterialsQueries, MaterialsUnitOfWork } from './application/ports.js';
@@ -137,6 +138,11 @@ const providers: Provider[] = [
     provide: ListCrossConnectionUseCase,
     inject: [CROSS_CONNECTION_QUERIES],
     useFactory: (queries: CrossConnectionQueries) => new ListCrossConnectionUseCase(queries),
+  },
+  {
+    provide: GetCrossConnectionSheetUseCase,
+    inject: [CROSS_CONNECTION_QUERIES],
+    useFactory: (queries: CrossConnectionQueries) => new GetCrossConnectionSheetUseCase(queries),
   },
   {
     provide: GetCrossConnectionFileUseCase,

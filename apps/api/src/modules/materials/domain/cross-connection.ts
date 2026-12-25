@@ -13,6 +13,7 @@ import {
   type CrossConnectionField,
   type CrossConnectionMissing,
   type CrossConnectionReason,
+  type CrossConnectionSheetResponse,
   type MaterialKind,
   type MaterialSpecs,
   type OdfPortRange,
@@ -710,4 +711,54 @@ function boxRow(
     }
   }
   return { row, duplicate };
+}
+
+/**
+ * ADR-089: the values of the sheet for the web page: the cells the system fills, as the Excel
+ * file writes them (the box number as drawn when it is not a positive integer).
+ */
+export function sheetValues(sheet: CrossConnectionSheet): CrossConnectionSheetResponse {
+  const { cabinet } = sheet;
+  return {
+    siteId: sheet.siteId,
+    siteName: sheet.siteName,
+    cabinetKey: sheet.cabinetKey,
+    cabinetName: sheet.cabinetName,
+    cabinet: {
+      lat: cabinet.lat,
+      lng: cabinet.lng,
+      address: cabinet.address,
+      boxCount: cabinet.boxCount,
+      feeder: { ...cabinet.feeder },
+      feederBundle: { ...cabinet.feederBundle },
+      odf1Cassette: cabinet.odf1Cassette,
+      odf1Capacity: cabinet.odf1Capacity,
+      connection: cabinet.connection,
+      lgx: cabinet.lgx,
+      odf2Capacity: cabinet.odf2Capacity,
+    },
+    boxes: sheet.boxes.map((box) => ({
+      featureId: box.featureId,
+      name: box.name,
+      numberText: box.number === null ? box.numberText : String(box.number),
+      passiveOdfPort: box.passiveOdfPort,
+      odf1Cassette: box.odf1Cassette,
+      odf1Port: box.odf1Port,
+      lgxNo: box.lgxNo,
+      lgxCapacity: box.lgxCapacity,
+      lgxPort: box.lgxPort,
+      odf2Cassette: box.odf2Cassette,
+      odf2Port: box.odf2Port,
+      odf2Connection: box.odf2Connection,
+      type: box.type,
+      capacity: box.capacity,
+      address: box.address,
+      lat: box.lat,
+      lng: box.lng,
+      cable: { ...box.cable },
+      bundle: { ...box.bundle },
+      tubeColour: box.tubeColour,
+    })),
+    missingCount: sheet.missing.length,
+  };
 }

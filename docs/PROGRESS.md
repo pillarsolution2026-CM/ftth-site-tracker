@@ -1067,5 +1067,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Web: the cross-connection page (reason filter and list) and the Excel «النواقص» sheet.
   - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
 - **Tests:** API unit `cross-connection.spec.ts` (bare install, splice only, newer pending line, rejected, nothing); API int `cross-connection.int-spec.ts` (a record from before ADR-084: page and Excel); web page tests; i18n key parity.
-- **Not checked yet:** staging after deploy.
+- **Checked on staging (2026-12-25), after PR #167:** Box 3 (1-4/3), installed and approved with no box material, shows «التركيب معتمد بدون مهمة البوكس (النوع والسعة)» in the API, on the page (reason filter and list) and in the Excel «النواقص» sheet; Box 4 … Box 13 of cabinet 1-4 stay «لم يُسجَّل».
 
+### User test of «تجربه أ», item 7: the cabinet sheet values on the web (owner «اشتغل فيه», 2026-12-25) — ADR-089
+- **Done:** each cabinet card on the cross-connection page has «عرض الشيت», which opens the cabinet's sheet values on their own page: the cabinet values in four groups, and one box table in three views («البورتات», «البوكس», «الكابل والباندل») with the box column fixed. «—» marks an empty value; «تنزيل Excel» gives the same cabinet.
+  - Web: the new page and the link; the API endpoint `…/cross-connection/:siteId/sheet` with the same access as the Excel.
+  - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
+- **Tests:** API unit `cross-connection.spec.ts` (`sheetValues`); API int `cross-connection.int-spec.ts` (values match the sheet, access and scope); web `cross-connection-sheet-page.spec.tsx` (groups, three views, «—», download, not found, no cabinet, no access, Arabic RTL), the card link, the BFF allow-list; e2e `cross-connection.spec.ts` (open from the list at phone width, three views, the page never scrolls sideways); i18n key parity.
+- **Checked locally (mock API, test data):** at 1280 and 390 wide. The first phone check found the page 797 wide (the hidden «فارغ» label of empty cells escaped the table's scroll box); fixed, and the e2e test now guards it.
+- **Not checked yet:** staging after deploy.

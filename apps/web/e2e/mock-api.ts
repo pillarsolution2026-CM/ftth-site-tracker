@@ -62,6 +62,7 @@ import {
   seedDraftContractId,
 } from './mock-contracts.ts';
 import { createAsBuiltMock } from './mock-asbuilt.ts';
+import { handleCrossConnection } from './mock-cross-connection.ts';
 import {
   configureContractors,
   handleProjectContractors,
@@ -996,6 +997,8 @@ async function handleProject(
     return send(res, 200, { sites: [], supervisors: [] });
   if (projectId !== PROJECT_ID) return sendError(res, 404, 'NOT_FOUND');
   if (resource === 'asbuilt') return asBuiltMock.handle(req, res, url, method, [id, sub, subId]);
+  if (resource === 'cross-connection')
+    return handleCrossConnection(res, method, url, [id, sub], helpers);
   if (resource === 'sites' && id === undefined && method === 'PUT') {
     const body = (await readJson(req)) as { names?: string[] };
     seededSites = (body.names ?? []).map((name) => ({ id: randomUUID(), name }));

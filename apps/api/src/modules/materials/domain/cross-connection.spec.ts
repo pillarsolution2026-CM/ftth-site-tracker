@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   buildCrossConnection,
+  sheetValues,
   type BoxFact,
   type CabinetFacts,
   type LineFact,
@@ -559,5 +560,57 @@ describe('buildCrossConnection', () => {
     const names = sheet.missing.map((m) => m.boxName);
     expect(names.indexOf('Box 1')).toBeGreaterThan(names.lastIndexOf(null));
     expect(names.indexOf('Box 2')).toBeGreaterThan(names.lastIndexOf('Box 1') - 1);
+  });
+});
+
+describe('sheetValues (ADR-089)', () => {
+  it('gives the web page the cells the system fills, as the Excel file writes them', () => {
+    const sheet = buildCrossConnection(facts([fullBox(2), fullBox(1), box('7a', [])]));
+    const values = sheetValues(sheet);
+    expect(values).toMatchObject({
+      siteId: 's1',
+      siteName: 'Site 1',
+      cabinetKey: 'CAB1',
+      cabinetName: 'Cab 1',
+      missingCount: sheet.missing.length,
+    });
+    expect(values.cabinet).toEqual({
+      lat: 30.1,
+      lng: 31.2,
+      address: null,
+      boxCount: 3,
+      feeder: { cores: 12, length: '950', start: '4000', end: '3050' },
+      feederBundle: { no: 7, type: '1×24way 7/3.5', length: '900', start: null, end: null },
+      odf1Cassette: 'ODF1/C1',
+      odf1Capacity: 12,
+      connection: '1:12',
+      lgx: '3 × 1:8',
+      odf2Capacity: 144,
+    });
+    expect(values.boxes.map((b) => b.name)).toEqual(sheet.boxes.map((b) => b.name));
+    expect(values.boxes[0]).toEqual({
+      featureId: 'box-1',
+      name: 'Box 1',
+      numberText: '1',
+      passiveOdfPort: 1,
+      odf1Cassette: 'ODF1/C1',
+      odf1Port: 1,
+      lgxNo: 1,
+      lgxCapacity: '1:8',
+      lgxPort: 1,
+      odf2Cassette: 'ODF2/C1',
+      odf2Port: 1,
+      odf2Connection: '1-4',
+      type: '8 core + splitter 1:4',
+      capacity: 4,
+      address: null,
+      lat: 30.1,
+      lng: 31.2,
+      cable: { cores: 4, length: '300', start: null, end: null },
+      bundle: { no: 1, type: '1×12way 7/3.5', length: '275', start: null, end: null },
+      tubeColour: 'blue',
+    });
+    // A number the drawing does not read as a positive integer is shown as written.
+    expect(values.boxes.find((b) => b.featureId === 'box-7a')?.numberText).toBe('7a');
   });
 });

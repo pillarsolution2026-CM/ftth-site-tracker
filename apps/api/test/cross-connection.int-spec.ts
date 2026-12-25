@@ -4,6 +4,7 @@ import {
   BLOWING_MAIN_GROUP,
   BOX_MAIN_GROUP,
   CrossConnectionListResponseSchema,
+  CrossConnectionSheetResponseSchema,
   SyncPushResponseSchema,
   UpdateListResponseSchema,
   XLSX_CONTENT_TYPE,
@@ -440,6 +441,16 @@ const fileRequest = (siteId: string, cabinet: string, token = fx.tokens.qc) =>
         res.on('end', () => done(null, Buffer.concat(chunks)));
       }),
   );
+/** ADR-089: the values of a cabinet's sheet for the web page. */
+const valuesRequest = (siteId: string, cabinet: string, token = fx.tokens.qc) =>
+  as(token)(
+    http().get(`/projects/${fx.projectId}/cross-connection/${siteId}/sheet`).query({ cabinet }),
+  );
+const valuesOf = async (siteId = fx.siteA, cabinet = 'K1') => {
+  const res = await valuesRequest(siteId, cabinet);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return CrossConnectionSheetResponseSchema.parse(res.body);
+};
 const sheetOf = async (siteId = fx.siteA, cabinet = 'K1') => {
   const res = await fileRequest(siteId, cabinet);
   expect(res.status).toBe(200);
@@ -488,6 +499,11 @@ describe('scope', () => {
     expect((await fileRequest(fx.siteB, 'K1', fx.tokens.sup)).status).toBe(404);
     expect((await fileRequest(fx.siteA, 'NOPE')).status).toBe(404);
     expect((await fileRequest(randomUUID(), 'K1')).status).toBe(404);
+    // ADR-089: the values of the sheet are reached the same way.
+    expect((await valuesRequest(fx.siteA, 'K1', fx.tokens.contractor)).status).toBe(403);
+    expect((await valuesRequest(fx.siteB, 'K1', fx.tokens.sup)).status).toBe(404);
+    expect((await valuesRequest(fx.siteA, 'NOPE')).status).toBe(404);
+    expect((await valuesRequest(fx.siteA, ' k 1 ', fx.tokens.sup)).status).toBe(200);
   });
 
   it('downloads an xlsx with a plain ASCII name; the cabinet key is read folded', async () => {
@@ -618,6 +634,50 @@ describe('what is recorded and approved', () => {
       reason: 'not_recorded',
     });
     expect(missing.getCell('A2').value).not.toBe('لا توجد نواقص');
+  });
+
+  it('gives the web page the same values as the sheet (ADR-089)', async () => {
+    const { main, missing } = await sheetOf();
+    const values = await valuesOf();
+    expect(values).toMatchObject({ siteId: fx.siteA, cabinetKey: 'K1', cabinetName: 'k 1' });
+    near(main.getCell('J8').value, values.cabinet.lat ?? Number.NaN);
+    expect(values.cabinet).toMatchObject({
+      address: 'Cabinet Street',
+      boxCount: 4,
+      feeder: { cores: 36, length: '950', start: '4000', end: '3050' },
+      feederBundle: { no: 7, type: '1×4way 7/3.5', length: '900' },
+      odf1Cassette: 'ODF1/C1',
+      odf1Capacity: 36,
+      connection: '1:36',
+      lgx: '3 × 1:8',
+      odf2Capacity: 144,
+    });
+    expect(values.boxes.map((b) => b.name)).toEqual([
+      'Box 1 (k1/1)',
+      'Box 2 (k1/2)',
+      'Box 3 (k1/3)',
+      'Box 4 (k1/4)',
+    ]);
+    expect(values.boxes[0]).toMatchObject({
+      numberText: '1',
+      odf1Cassette: 'ODF1/C1',
+      lgxCapacity: '1:8',
+      odf2Cassette: 'ODF2/C1',
+      odf2Port: 1,
+      odf2Connection: '1-4',
+      type: '8 core + splitter 1:4',
+      capacity: 4,
+      address: 'Street 1',
+      cable: { cores: 4, length: '300' },
+      bundle: { no: 1, type: '1×4way 7/3.5', length: '275' },
+      tubeColour: 'blue',
+    });
+    expect(values.boxes[1]).toMatchObject({
+      lgxPort: 2,
+      odf2Cassette: null,
+      cable: { cores: null },
+    });
+    expect(values.missingCount).toBe(missing.rowCount - 1);
   });
 });
 
