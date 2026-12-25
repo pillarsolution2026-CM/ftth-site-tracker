@@ -63,6 +63,8 @@ export interface LineFact {
   materials: MaterialFact[];
   /** ADR-085: the line records the box's ODF ports (`recordsOdfPorts`). */
   recordsPorts: boolean;
+  /** ADR-088: the line installs the box (`installsBox`, ADR-084). */
+  installsBox: boolean;
   /** ADR-085: the ODF ports in force on the line; empty = none. */
   odfPorts: OdfPortRange[];
 }
@@ -629,7 +631,12 @@ function boxRow(
   const splitters = approvedMaterials(fact.lines, ['box_splitter']);
   row.address = lastOf(boxMaterials.map((material) => material.address));
   if (boxMaterials.length === 0) {
-    missing.add(fact.name, 'box', absence(fact.lines, [BOX_MAIN_GROUP]));
+    const why = absence(fact.lines, [BOX_MAIN_GROUP]);
+    // ADR-088: an approved installation without its box material is not «not recorded».
+    const installedBare = fact.lines.some(
+      (line) => line.status === 'approved' && line.installsBox && inMains(line, [BOX_MAIN_GROUP]),
+    );
+    missing.add(fact.name, 'box', why === NOT_RECORDED && installedBare ? 'no_box_material' : why);
   } else {
     const type = boxTypeOf(boxMaterials, splitters);
     if (type.state === 'unclear') missing.add(fact.name, 'box', 'unclear');

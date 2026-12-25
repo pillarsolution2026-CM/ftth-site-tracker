@@ -5005,6 +5005,7 @@
       "no_gps": "Enregistré sans position GPS",
       "unclear": "Plusieurs valeurs différentes enregistrées",
       "needs_feeder": "Défini une fois le câble d’alimentation enregistré",
+      "no_box_material": "Installation approuvée sans le matériel du boîtier (type et capacité)",
       "no_route": "Aucun tracé général ne se termine à l'armoire",
       "several_routes": "Plusieurs tracés généraux se terminent à l'armoire",
       "bad_number": "Le numéro de boîte du dessin est invalide",

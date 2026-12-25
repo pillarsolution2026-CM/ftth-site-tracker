@@ -49,6 +49,7 @@ const line = (
     gps: { lat: 30.1, lng: 31.2 },
     materials,
     recordsPorts: main === BOX_MAIN_GROUP,
+    installsBox: main === BOX_MAIN_GROUP,
     odfPorts: [],
     ...extra,
   };
@@ -182,7 +183,8 @@ describe('buildCrossConnection', () => {
     const sheet = buildCrossConnection(facts([later, earlier]));
     const of = (name: string) => sheet.missing.find((m) => m.boxName === name && m.field === 'box');
     expect(of('Box 1')).toMatchObject({ reason: 'returned', comment: 'add the box' });
-    expect(of('Box 2')).toMatchObject({ reason: 'not_recorded', comment: null });
+    // The latest line installs the box, approved, with no box material (ADR-088).
+    expect(of('Box 2')).toMatchObject({ reason: 'no_box_material', comment: null });
   });
 
   it('uses the last approved line for GPS and reports a missing fix', () => {
@@ -269,6 +271,27 @@ describe('buildCrossConnection', () => {
     expect(of('Box 2')).toBe('pending_review');
     expect(of('Box 3')).toBe('not_recorded');
     expect(sheet.boxes.every((b) => b.odf2Cassette === null)).toBe(true);
+  });
+
+  // ADR-088 (user test item 6): «لم يُسجَّل» is kept for a box whose installation is not recorded.
+  it('says when the installation of a box is approved without its box material', () => {
+    const bare = box(1, [line(BOX_MAIN_GROUP, [])]);
+    const spliceOnly = box(2, [line(BOX_MAIN_GROUP, [], { installsBox: false })]);
+    const fixing = box(3, [
+      line(BOX_MAIN_GROUP, []),
+      line(BOX_MAIN_GROUP, [BOX_MATERIAL], { status: 'pending' }),
+    ]);
+    const refused = box(4, [line(BOX_MAIN_GROUP, [], { status: 'rejected' })]);
+    const nothing = box(5, []);
+    const sheet = buildCrossConnection(facts([bare, spliceOnly, fixing, refused, nothing]));
+    const of = (name: string) =>
+      sheet.missing.find((m) => m.boxName === name && m.field === 'box')?.reason;
+    expect(of('Box 1')).toBe('no_box_material');
+    expect(of('Box 2')).toBe('not_recorded');
+    expect(of('Box 3')).toBe('pending_review');
+    expect(of('Box 4')).toBe('rejected');
+    expect(of('Box 5')).toBe('not_recorded');
+    expect(sheet.boxes[0]).toMatchObject({ type: null, capacity: null });
   });
 
   it('gives no value when two approved lines of a box record different ports', () => {

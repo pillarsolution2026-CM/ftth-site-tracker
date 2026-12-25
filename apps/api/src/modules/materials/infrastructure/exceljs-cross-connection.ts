@@ -303,6 +303,7 @@ export const REASON_LABELS: Readonly<Record<CrossConnectionReason, string>> = {
   no_gps: 'معتمد بدون موقع GPS',
   unclear: 'غير واضح (قيم مختلفة مُسجَّلة)',
   needs_feeder: 'يتحدد بعد تسجيل كابل التغذية',
+  no_box_material: 'التركيب معتمد بدون مهمة البوكس (النوع والسعة)',
   no_route: 'لا يوجد في الرسم العام مسار ينتهي عند الكابينة',
   several_routes: 'أكثر من مسار في الرسم العام ينتهي عند الكابينة',
   bad_number: 'رقم البوكس في الرسم ليس رقمًا صحيحًا موجبًا',

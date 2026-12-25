@@ -816,3 +816,43 @@ describe('feeder route', () => {
     expect(a.missing.some((e) => e.field === 'feeder_cable')).toBe(false);
   });
 });
+
+describe('a box installed without its box material (ADR-088)', () => {
+  /** TEST DATA: a record from before ADR-084, approved with no material under its line. */
+  async function dropMaterials(updateId: string): Promise<void> {
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL session_replication_role = replica');
+      await client.query(
+        `DELETE FROM update_material_versions
+         WHERE material_id IN (SELECT id FROM update_materials WHERE update_id = $1)`,
+        [updateId],
+      );
+      await client.query('DELETE FROM update_materials WHERE update_id = $1', [updateId]);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+  }
+
+  it('says the installation is approved without it, on the page and in the Excel', async () => {
+    // Box 4 has only its cable so far; the newer revision above reads it as number 7.
+    const boxOf = async () => (await missingOf('Box 7 (k1/4)')).find((e) => e.field === 'box');
+    expect(await boxOf()).toMatchObject({ reason: 'not_recorded' });
+    const id = await record('box4', [
+      line('BOX', '1', [m(BOX8, '1', { bundleNo: 1, tubeColour: 'red' })]),
+    ]);
+    await approveAll(id);
+    await dropMaterials(id);
+    expect(await boxOf()).toMatchObject({ reason: 'no_box_material', comment: null });
+    const { missing } = await sheetOf();
+    const rows: string[] = [];
+    missing.eachRow((row) =>
+      rows.push([1, 2, 3].map((c) => String(row.getCell(c).value ?? '')).join(' | ')),
+    );
+    expect(rows).toContain(
+      'Box 7 (k1/4) | البوكس (النوع والسعة) | التركيب معتمد بدون مهمة البوكس (النوع والسعة)',
+    );
+  });
+});
