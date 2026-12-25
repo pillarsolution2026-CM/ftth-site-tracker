@@ -2,6 +2,7 @@ import { ApiError } from '../../auth/api/api-client';
 import {
   BOX_GROUPS,
   CABINET_GROUPS,
+  codeText,
   crossConnectionErrorKey,
   findCabinet,
   groupBySite,
@@ -36,6 +37,10 @@ describe('cross-connection on the phone (user test item 8)', () => {
     ]);
     expect(findCabinet(LIST, SITE_B, 'CAB-2')?.cabinetName).toBe('CAB-2');
     expect(findCabinet(LIST, SITE_B, 'CAB 1/x')).toBeNull();
+  });
+
+  it('isolates a code left-to-right for an Arabic sentence', () => {
+    expect(codeText('1-4')).toBe('\u20661-4\u2069');
   });
 
   it('says why a read failed', () => {

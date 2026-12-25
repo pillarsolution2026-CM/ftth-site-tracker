@@ -100,7 +100,7 @@ describe('CabinetSheetScreen (user test item 8, ADR-089)', () => {
   it('opens on what is missing, with the reason and the reviewer comment', async () => {
     const api = fakeCrossConnectionApi();
     await openCabinet(api);
-    expect(await screen.findByText('شيت الكابينة CAB-1')).toBeTruthy();
+    expect(await screen.findByText('شيت الكابينة \u2066CAB-1\u2069')).toBeTruthy();
     expect(api.sheet).toHaveBeenCalledWith(P1, SITE_A, 'CAB 1/x');
     expect(screen.getByTestId('cc-tab-missing').props.accessibilityState).toMatchObject({
       selected: true,
@@ -113,6 +113,15 @@ describe('CabinetSheetScreen (user test item 8, ADR-089)', () => {
     expect(within(boxCard).getByText('Box 2 (CAB-1/2)')).toBeTruthy();
     expect(within(boxCard).getByText('wrong capacity')).toBeTruthy();
     expect(within(boxCard).getByText('2026-12-20')).toBeTruthy();
+  });
+
+  it('keeps a code made of digits in its own order inside the Arabic title', async () => {
+    const api = fakeCrossConnectionApi({
+      sheet: jest.fn(async () => sheetValues({ cabinetKey: '1-4', cabinetName: '1-4' })),
+    });
+    await openCabinet(api, '1-4');
+    // Left-to-right isolate: «1-4» would read «4-1» after Arabic text (staging, 2026-12-25).
+    expect(await screen.findByText('شيت الكابينة \u20661-4\u2069')).toBeTruthy();
   });
 
   it('shows the cabinet values and the boxes in three views', async () => {
@@ -175,6 +184,6 @@ describe('CabinetSheetScreen (user test item 8, ADR-089)', () => {
     await openCabinet(fakeCrossConnectionApi({ sheet }));
     expect(await screen.findByText('العنصر غير موجود')).toBeTruthy();
     await fireEvent.press(screen.getByText('إعادة المحاولة'));
-    await waitFor(() => expect(screen.getByText('شيت الكابينة CAB-1')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('شيت الكابينة \u2066CAB-1\u2069')).toBeTruthy());
   });
 });
