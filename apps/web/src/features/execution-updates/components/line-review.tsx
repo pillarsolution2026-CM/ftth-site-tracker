@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { DiscardConfirm, useDiscardGuard, useEditedSince } from '@/shared/ui/discard-confirm';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/form-controls';
+import { ltr } from '@ftth/i18n';
 import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -180,7 +181,7 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
               key={decision}
               variant={decision === 'approve' ? 'primary' : 'outline'}
               disabled={review.busy}
-              onClick={() => void actions.startDecision(decision)}
+              onClick={() => actions.startDecision(decision)}
             >
               {t(DECISION_LABEL[decision])}
             </Button>
@@ -203,20 +204,31 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
             void actions.submitDecision();
           }}
         >
-          <Textarea
-            id={`reason-${key}`}
-            label={t(
-              reasonNeeded(mode, state)
-                ? 'updatesList.review.reason'
-                : 'updatesList.review.reasonOptional',
-            )}
-            value={actions.reason}
-            required
-            onChange={(event) => actions.setReason(event.target.value)}
-          />
+          {mode === 'approve' ? (
+            <p className="m-0 font-semibold" data-confirm-approve>
+              {t('updatesList.review.confirmApprove', {
+                code: ltr(line.itemCode),
+                quantity: ltr(line.review?.quantity ?? line.quantity),
+                unit: line.unit,
+              })}
+            </p>
+          ) : null}
+          {mode !== 'approve' || reasonNeeded(mode, state) ? (
+            <Textarea
+              id={`reason-${key}`}
+              label={t(
+                reasonNeeded(mode, state)
+                  ? 'updatesList.review.reason'
+                  : 'updatesList.review.reasonOptional',
+              )}
+              value={actions.reason}
+              required
+              onChange={(event) => actions.setReason(event.target.value)}
+            />
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={review.busy}>
-              {t(DECISION_LABEL[mode])}
+              {mode === 'approve' ? t('updatesList.review.confirmYes') : t(DECISION_LABEL[mode])}
             </Button>
             <Button variant="outline" onClick={() => discard.guard(entered, actions.close)}>
               {t('common.cancel')}

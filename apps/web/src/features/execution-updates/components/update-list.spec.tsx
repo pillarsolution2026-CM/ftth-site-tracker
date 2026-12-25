@@ -255,11 +255,22 @@ describe('line review actions (ADR-063)', () => {
     ).toBeInTheDocument();
   });
 
-  it('approves one line straight away, sending the counts it saw', async () => {
+  // ADR-092 (user test item 11): one click approved, with no question and no word after it.
+  it('asks before approving one line, then sends the counts it saw and says it is done', async () => {
     const user = userEvent.setup();
     view([qcUpdate()]);
-    await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Approve' }));
+    const line = within(lineOf(UPDATE, 2));
+    await user.click(line.getByRole('button', { name: 'Approve' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      line.getByText('Approve line \u2066M-2\u2069, quantity \u206610\u2069 m?'),
+    ).toBeInTheDocument();
+    await user.click(line.getByRole('button', { name: 'Cancel' }));
+    expect(line.queryByText('Approve line \u2066M-2\u2069, quantity \u206610\u2069 m?')).toBeNull();
+    await user.click(line.getByRole('button', { name: 'Approve' }));
+    await user.click(line.getByRole('button', { name: 'Yes, approve' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Line approved · Cabinet \u20661-7\u2069')).toBeInTheDocument();
     expect(sent(0)).toEqual({
       path: `/api/projects/${PROJECT}/execution-review/decisions`,
       method: 'POST',
@@ -351,6 +362,9 @@ describe('line review actions (ADR-063)', () => {
     await user.click(line.getByRole('button', { name: 'Approve' }));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(line.getByLabelText('Reason (required)')).toBeInTheDocument();
+    await user.click(line.getByRole('button', { name: 'Yes, approve' }));
+    expect(line.getByText('Write the reason first')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows who decided, when, why, and the correction quantities of a line', () => {
@@ -387,9 +401,54 @@ describe('line review actions (ADR-063)', () => {
     expect(line.getByText('Decisions and corrections (2)')).toBeInTheDocument();
     expect(line.getByText(/QC one/)).toHaveTextContent('Reason: Measure again');
     expect(line.getByText('10 → 12')).toBeInTheDocument();
-    expect(line.getByText(/Re-measured/)).toBeInTheDocument();
-    expect(line.getByText(/Supervisor one/)).toBeInTheDocument();
+    expect(line.getByText(/· Re-measured/)).toBeInTheDocument();
+    // ADR-092 (user test item 12): the line came back looking new; it now says it was corrected.
+    const sign = within(line.getByTestId('line-corrected'));
+    expect(
+      sign.getByText(
+        'Supervisor one corrected the quantity from \u206610\u2069 to \u206612\u2069 m',
+      ),
+    ).toBeInTheDocument();
+    expect(sign.getByText('Reason for the return: Measure again')).toBeInTheDocument();
+    expect(sign.getByText('Correction note: Re-measured')).toBeInTheDocument();
+    // Still waiting for review: no «approved quantity» yet.
+    expect(line.queryByText(/Quantity in force:/)).toBeNull();
+  });
+
+  it('gives the quantity in force of an approved corrected line', () => {
+    const approved = {
+      ...pipe,
+      review: reviewState(2, {
+        status: 'approved',
+        quantity: '12',
+        decisionCount: 2,
+        correctionCount: 1,
+        corrections: [
+          {
+            correctionNo: 1,
+            quantityBefore: '10',
+            quantityAfter: '12',
+            note: null,
+            correctedByName: 'Supervisor one',
+            correctedAt: '2026-11-27T09:00:00.000Z',
+          },
+        ],
+      }),
+    };
+    view([{ ...update, lines: [approved] }]);
+    const line = within(lineOf(UPDATE, 2));
     expect(line.getByText(/Quantity in force:/)).toHaveTextContent('12 m');
+    expect(line.getByTestId('line-corrected')).toBeInTheDocument();
+  });
+
+  it('says a rejection was sent', async () => {
+    const user = userEvent.setup();
+    view([qcUpdate()]);
+    const line = within(lineOf(UPDATE, 2));
+    await user.click(line.getByRole('button', { name: 'Reject' }));
+    await user.type(line.getByLabelText('Reason (required)'), 'Wrong pipe');
+    await user.click(line.getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByText('Line rejected · Cabinet \u20661-7\u2069')).toBeInTheDocument();
   });
 
   it('locks a line that is in a certificate', () => {
@@ -417,7 +476,12 @@ describe('bulk approval', () => {
     await user.click(pipes[1] as HTMLElement);
     expect(screen.getByText('Selected: 2')).toBeInTheDocument();
     await user.click(bulk);
+    // ADR-092 (user test item 11): the selection is approved only once confirmed.
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText('Approve the selected lines (2)?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Lines approved (2)')).toBeInTheDocument();
     expect(sent(0).body).toEqual({
       decisions: [
         {
@@ -468,6 +532,7 @@ describe('above the work order (ADR-063)', () => {
     fetchMock.mockResolvedValueOnce(warning());
     view([qcUpdate()]);
     await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Approve' }));
+    await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Yes, approve' }));
     const box = await screen.findByText(/above the work-order quantity/);
     const item = within(box.closest('[data-above-work-order]') as HTMLElement);
     expect(item.getByText('M-2')).toBeInTheDocument();
@@ -486,8 +551,10 @@ describe('above the work order (ADR-063)', () => {
     fetchMock.mockResolvedValueOnce(warning());
     view([qcUpdate()]);
     await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Approve' }));
-    await screen.findByText(/above the work-order quantity/);
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Yes, approve' }));
+    const box = await screen.findByText(/above the work-order quantity/);
+    const warningBox = box.closest('[data-above-work-order]') as HTMLElement;
+    await user.click(within(warningBox).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText(/above the work-order quantity/)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -507,6 +574,7 @@ describe('conflicts of a review', () => {
     view([qcUpdate()]);
     await user.click(screen.getByRole('checkbox', { name: 'Select line M-2' }));
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 
@@ -517,6 +585,7 @@ describe('conflicts of a review', () => {
     );
     view([qcUpdate()]);
     await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Approve' }));
+    await user.click(within(lineOf(UPDATE, 2)).getByRole('button', { name: 'Yes, approve' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     // A single-line failure is shown on the line.
     expect(await within(lineOf(UPDATE, 2)).findByRole('alert')).toBeInTheDocument();

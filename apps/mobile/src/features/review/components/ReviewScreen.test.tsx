@@ -56,9 +56,21 @@ const UPDATE = {
   lines: [line(1), line(2)],
 } as unknown as UpdateListItem;
 
-async function setup(decide: ReviewApi['decide'], items: UpdateListItem[] = [UPDATE]) {
-  const page: UpdateListResponse = { items, total: 1, sites: [] };
-  const api: ReviewApi = { listPending: jest.fn(async () => page), decide: jest.fn(decide) };
+async function setup(
+  decide: ReviewApi['decide'],
+  items: UpdateListItem[] = [UPDATE],
+  after: UpdateListItem[] = items,
+) {
+  let calls = 0;
+  const api: ReviewApi = {
+    listPending: jest.fn(async () => {
+      calls += 1;
+      const shown = calls === 1 ? items : after;
+      return { items: shown, total: shown.length, sites: [] } satisfies UpdateListResponse;
+    }),
+    decide: jest.fn(decide),
+    photo: jest.fn(async () => 'data:image/jpeg;base64,AAAA'),
+  };
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
       <ReviewScreen projectId={P1} api={api} onBack={jest.fn()} />
@@ -86,6 +98,7 @@ describe('ReviewScreen (ADR-073 step 2)', () => {
   it('approves one line with the counts the reviewer saw', async () => {
     const api = await setup(async () => ({ lines: [] }));
     await fireEvent.press(await screen.findByTestId('review-line-1-approve'));
+    await fireEvent.press(screen.getByTestId('review-line-1-confirm'));
     await waitFor(() => expect(api.decide).toHaveBeenCalledTimes(1));
     expect(api.decide).toHaveBeenCalledWith(
       P1,
@@ -128,10 +141,166 @@ describe('ReviewScreen (ADR-073 step 2)', () => {
       return { lines: [] };
     });
     await fireEvent.press(await screen.findByTestId(`review-approve-all-${U1}`));
+    await fireEvent.press(screen.getByTestId(`review-approve-all-confirm-${U1}`));
     await fireEvent.press(await screen.findByTestId('review-above-confirm'));
     await waitFor(() => expect(api.decide).toHaveBeenCalledTimes(2));
     const [, decisions, confirm] = jest.mocked(api.decide).mock.calls[1] ?? [];
     expect(decisions?.map((d) => d.lineNo)).toEqual([1, 2]);
     expect(confirm).toBe(true);
+  });
+
+  // ADR-092 (user test item 11): one tap approved with no question and no word after it.
+  it('asks before approving a line, then says it is done', async () => {
+    const api = await setup(async () => ({ lines: [] }), [UPDATE], []);
+    await fireEvent.press(await screen.findByTestId('review-line-1-approve'));
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('اعتماد البند \u20661.1\u2069 بكمية \u206610\u2069 \u2068m\u2069؟'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('review-line-1-cancel'));
+    expect(screen.queryByTestId('review-line-1-confirm')).toBeNull();
+    await fireEvent.press(screen.getByTestId('review-line-1-approve'));
+    await fireEvent.press(screen.getByTestId('review-line-1-confirm'));
+    expect(await screen.findByText('تم اعتماد البند · كابينة \u2066C-1\u2069')).toBeTruthy();
+    expect(api.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before approving every line of an element, then says how many', async () => {
+    const api = await setup(async () => ({ lines: [] }), [UPDATE], []);
+    await fireEvent.press(await screen.findByTestId(`review-approve-all-${U1}`));
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(screen.getByText('اعتماد كل بنود هذا العنصر (2)؟')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`review-approve-all-confirm-${U1}`));
+    expect(await screen.findByText('تم اعتماد البنود (2) · كابينة \u2066C-1\u2069')).toBeTruthy();
+    expect(jest.mocked(api.decide).mock.calls[0]?.[1]).toHaveLength(2);
+  });
+
+  it('keeps the done word on the card when some of its lines still wait', async () => {
+    const left = { ...UPDATE, lines: [line(2)] } as unknown as UpdateListItem;
+    await setup(async () => ({ lines: [] }), [UPDATE], [left]);
+    await fireEvent.press(await screen.findByTestId('review-line-1-approve'));
+    await fireEvent.press(screen.getByTestId('review-line-1-confirm'));
+    expect(await screen.findByTestId(`review-done-${U1}`)).toBeTruthy();
+    expect(screen.getByTestId('review-line-2')).toBeTruthy();
+  });
+
+  it('says a rejection was sent', async () => {
+    await setup(async () => ({ lines: [] }), [UPDATE], []);
+    await fireEvent.press(await screen.findByTestId('review-line-2-reject'));
+    await fireEvent.changeText(screen.getByTestId('review-line-2-reason'), 'wrong item');
+    await fireEvent.press(screen.getByTestId('review-line-2-send'));
+    expect(await screen.findByText('تم رفض البند · كابينة \u2066C-1\u2069')).toBeTruthy();
+  });
+
+  // ADR-092 (user test item 9): no materials, no part (install / splice), no photos on the card.
+  it('shows the materials of a line and the part each contractor did', async () => {
+    const withMaterials = {
+      ...UPDATE,
+      lines: [
+        {
+          ...line(1),
+          performer: { kind: 'contractor', contractorName: 'Contractor A', scope: 'Install' },
+          materials: [
+            {
+              id: '66666666-6666-4666-8666-666666666666',
+              name: 'ABF 8',
+              unit: 'm',
+              kind: 'cable',
+              specs: {},
+              main: 'Cables',
+              quantity: '70',
+              details: {
+                drumStart: '2000',
+                drumEnd: '2070',
+                bundleNo: 1,
+                tubeColour: 'Red',
+                address: null,
+              },
+              versions: [],
+            },
+          ],
+        },
+        { ...line(2), materialsMissing: true },
+      ],
+    } as unknown as UpdateListItem;
+    await setup(async () => ({ lines: [] }), [withMaterials]);
+    expect(await screen.findByText(/Contractor A — Install/)).toBeTruthy();
+    expect(screen.getByText('ABF 8')).toBeTruthy();
+    expect(screen.getByText('\u206670\u2069 \u2068m\u2069')).toBeTruthy();
+    expect(screen.getByText('الدرام: من 2000 إلى 2070 (الفرق 70)')).toBeTruthy();
+    expect(screen.getByText('رقم الباندل: 1')).toBeTruthy();
+    expect(screen.getByText('لون الأنبوب: Red')).toBeTruthy();
+    expect(screen.getByTestId('review-line-2-materials-missing')).toBeTruthy();
+  });
+
+  it('shows the photos of an update when asked, one still uploading', async () => {
+    const PH1 = '77777777-7777-4777-8777-777777777777';
+    const PH2 = '88888888-8888-4888-8888-888888888888';
+    const withPhotos = {
+      ...UPDATE,
+      photos: [
+        { photoId: PH1, requirementKey: 'general', stored: true },
+        { photoId: PH2, requirementKey: 'general', stored: false },
+      ],
+    } as unknown as UpdateListItem;
+    const api = await setup(async () => ({ lines: [] }), [withPhotos]);
+    await fireEvent.press(await screen.findByTestId(`review-photos-${U1}`));
+    expect(await screen.findByTestId(`review-photo-${PH1}`)).toBeTruthy();
+    expect(api.photo).toHaveBeenCalledWith(P1, PH1);
+    expect(api.photo).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('جارٍ رفع صورة 2')).toBeTruthy();
+  });
+
+  it('says there are no photos', async () => {
+    await setup(async () => ({ lines: [] }), [{ ...UPDATE, photos: [] } as UpdateListItem]);
+    expect(await screen.findByText('لا توجد صور')).toBeTruthy();
+  });
+
+  // ADR-092 (user test item 12): a corrected line came back looking like a new one.
+  it('marks a corrected line with the quantity before and after, the reason and the note', async () => {
+    const corrected = {
+      ...UPDATE,
+      lines: [
+        {
+          ...line(1),
+          quantity: '70',
+          review: {
+            ...line(1).review,
+            quantity: '68',
+            recordedQuantity: '70',
+            decisionCount: 1,
+            correctionCount: 1,
+            decisions: [
+              {
+                decisionNo: 1,
+                decision: 'return',
+                reason: 'measure again',
+                decidedByName: 'QC',
+                decidedAt: '2026-12-23T10:00:00+02:00',
+              },
+            ],
+            corrections: [
+              {
+                correctionNo: 1,
+                quantityBefore: '70',
+                quantityAfter: '68',
+                note: 'measured on site',
+                correctedByName: 'Sami',
+                correctedAt: '2026-12-23T11:00:00+02:00',
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as UpdateListItem;
+    await setup(async () => ({ lines: [] }), [corrected]);
+    expect(
+      await screen.findByText(
+        'صحّح Sami الكمية من \u206670\u2069 إلى \u206668\u2069 \u2068m\u2069',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('سبب الإرجاع: measure again')).toBeTruthy();
+    expect(screen.getByText('ملاحظة التصحيح: measured on site')).toBeTruthy();
+    expect(screen.getByText(/الكمية: \u206668\u2069/)).toBeTruthy();
   });
 });
