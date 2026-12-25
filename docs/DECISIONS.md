@@ -1434,4 +1434,22 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - i18n: `elementName(locale, element)`, `plainText`, keys `elementName.route`, `routeNoLength`, `noEnd` (ar/en/fr).
 - API: `ROUTE_FROM_CODE` / `ROUTE_TO_CODE` in `db/route-ends.ts` (same end element as `nearestEndElement`) in the offline package, the update list and both certificate option queries. No migration (the 0044 index serves the search).
 - Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
-- Next ADR: 092. Next migration: 0047.
+- Next ADR: 092 (taken by ADR-092). Next migration: 0047.
+
+## ADR-092: the review card shows the whole work, approving asks first and says «تم», a corrected line says so — Accepted (owner, 2026-12-25: «نفذ التقسيم ال ٧» then «ابدا» for PR 3); follows ADR-063, ADR-066 and ADR-073
+
+**Context:** user test items 9, 11 and 12. On the phone review card (Android and iPhone) there were no photos and no materials (box, ABF, drum, bundle, colour), so two box lines differed only by the contractor name. «اعتماد» and «اعتماد كل البنود» approved on one tap, with no question and no word after; the web approved one line, or the selection, on one click too. A line the supervisor corrected (returned for 70, corrected to 68) came back to review looking like a new line; the web showed it only in the folded history, with «الكمية المعتمدة: 68» while it was not approved yet.
+
+**Decision:**
+- The phone review card shows what the web shows: each line's materials as ADR-066 records them (name, quantity, drum start and end with the difference, bundle number, tube colour, address; a warning when materials are offered and none is recorded), the part each contractor did (ADR-083), and the photos of the update. Photos are loaded only when the reviewer asks («عرض الصور (N)»), to spare mobile data; a photo still being sent, or one that cannot be read, says so.
+- Approving asks first, on the phone and on the web: one line («اعتماد البند {code} بكمية {quantity} {unit}؟»), every line of an element on the phone, and the selection on the web («اعتماد البنود المحددة (N)؟»). Rejecting and returning already ask for their reason. Re-approving a decided line still needs its reason (ADR-063).
+- Every decision that goes through is said: «تم اعتماد البند», «تم اعتماد البنود (N)», «تم رفض البند», «تم إرجاع البند لتصحيح الكمية», with the element name when one element. On the phone the word stays where the card was (the card leaves the list once none of its lines waits); on the web it stays on top of the list. It goes at the next decision.
+- A corrected line says so on its face, on both: who corrected, the quantity before and after (the last correction), the reason of the return it answered, and the supervisor's note. The web shows «الكمية المعتمدة» only once the line is approved.
+
+**Consequences:**
+- Shared: `correctionSignOf(review)` (the last correction and the return just before it).
+- Phone: the review API reads a stored photo with the session (`GET /projects/:projectId/execution-updates/photos/:photoId`, the web's route) and gives it to the image as `data:`; `LineMaterials`, `UpdatePhotos`; the review screen asks before approving and keeps the done word.
+- Web: the line form asks before approving; «اعتماد المحدد» asks; the review controller keeps the last decision for the done notice; `CorrectedSign` on the line.
+- i18n `updatesList.review.confirmApprove`, `confirmApproveMany`, `confirmApproveAll`, `confirmYes`, `done.*`, `corrected.*`; `mobileReview.showPhotos`, `hidePhotos`, `photo`, `photoFailed` (ar/en/fr). No server change, no migration.
+- Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
+- Next ADR: 093. Next migration: 0047.

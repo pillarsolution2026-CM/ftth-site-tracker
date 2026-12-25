@@ -4338,6 +4338,20 @@
         "CABINET_RECORDED_IN_OTHER_DRAWING": "هذه الكابينة مسجل عليها عمل في الرسمة الأخرى، فلا يمكن إرجاع هذا البند.",
         "ODF_PORTS_TAKEN": "البورت {port} في ODF{odf} كاسيت {cassette} مسجّل على {box} في نفس الكابينة. غيّر البورتات.",
         "ODF_PORTS_NOT_ALLOWED": "هذا البند لا تُسجَّل عليه بورتات."
+      },
+      "confirmApprove": "اعتماد البند {code} بكمية {quantity} {unit}؟",
+      "confirmApproveMany": "اعتماد البنود المحددة ({count})؟",
+      "confirmApproveAll": "اعتماد كل بنود هذا العنصر ({count})؟",
+      "confirmYes": "نعم، اعتماد",
+      "done": {
+        "approve": "تم اعتماد البند",
+        "approveMany": "تم اعتماد البنود ({count})",
+        "reject": "تم رفض البند",
+        "return": "تم إرجاع البند لتصحيح الكمية"
+      },
+      "corrected": {
+        "title": "صحّح {name} الكمية من {before} إلى {after} {unit}",
+        "note": "ملاحظة التصحيح: {note}"
       }
     }
   },
@@ -5105,7 +5119,11 @@
     "tabAsBuilt": "تعديلات As-Built",
     "emptyAsBuilt": "لا توجد تعديلات As-Built تنتظر المراجعة",
     "showDrawing": "عرض الرسمة",
-    "hideDrawing": "إخفاء الرسمة"
+    "hideDrawing": "إخفاء الرسمة",
+    "showPhotos": "عرض الصور ({count})",
+    "hidePhotos": "إخفاء الصور",
+    "photoFailed": "تعذّر تحميل الصورة {n}",
+    "photo": "الصورة {n}"
   },
   "mobileFinance": {
     "open": "المستخلصات والحصر",

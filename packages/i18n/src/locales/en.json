@@ -4338,6 +4338,20 @@
         "CABINET_RECORDED_IN_OTHER_DRAWING": "This cabinet has work recorded on its other drawing, so this line cannot be brought back.",
         "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet. Change the ports.",
         "ODF_PORTS_NOT_ALLOWED": "This line takes no ports."
+      },
+      "confirmApprove": "Approve line {code}, quantity {quantity} {unit}?",
+      "confirmApproveMany": "Approve the selected lines ({count})?",
+      "confirmApproveAll": "Approve all lines of this element ({count})?",
+      "confirmYes": "Yes, approve",
+      "done": {
+        "approve": "Line approved",
+        "approveMany": "Lines approved ({count})",
+        "reject": "Line rejected",
+        "return": "Line returned for a quantity correction"
+      },
+      "corrected": {
+        "title": "{name} corrected the quantity from {before} to {after} {unit}",
+        "note": "Correction note: {note}"
       }
     }
   },
@@ -5105,7 +5119,11 @@
     "tabAsBuilt": "As-Built edits",
     "emptyAsBuilt": "No As-Built edit is waiting for review",
     "showDrawing": "Show the drawing",
-    "hideDrawing": "Hide the drawing"
+    "hideDrawing": "Hide the drawing",
+    "showPhotos": "Show photos ({count})",
+    "hidePhotos": "Hide photos",
+    "photoFailed": "Photo {n} could not be loaded",
+    "photo": "Photo {n}"
   },
   "mobileFinance": {
     "open": "Certificates & takeoff",

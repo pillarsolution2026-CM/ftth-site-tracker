@@ -4338,6 +4338,20 @@
         "CABINET_RECORDED_IN_OTHER_DRAWING": "Cette armoire a du travail enregistré sur son autre plan : cette ligne ne peut pas être rétablie.",
         "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire. Changez les ports.",
         "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports."
+      },
+      "confirmApprove": "Approuver la ligne {code}, quantité {quantity} {unit} ?",
+      "confirmApproveMany": "Approuver les lignes sélectionnées ({count}) ?",
+      "confirmApproveAll": "Approuver toutes les lignes de cet élément ({count}) ?",
+      "confirmYes": "Oui, approuver",
+      "done": {
+        "approve": "Ligne approuvée",
+        "approveMany": "Lignes approuvées ({count})",
+        "reject": "Ligne rejetée",
+        "return": "Ligne renvoyée pour correction de la quantité"
+      },
+      "corrected": {
+        "title": "{name} a corrigé la quantité de {before} à {after} {unit}",
+        "note": "Note de correction : {note}"
       }
     }
   },
@@ -5105,7 +5119,11 @@
     "tabAsBuilt": "Modifications As-Built",
     "emptyAsBuilt": "Aucune modification As-Built n'attend de validation",
     "showDrawing": "Afficher le dessin",
-    "hideDrawing": "Masquer le dessin"
+    "hideDrawing": "Masquer le dessin",
+    "showPhotos": "Afficher les photos ({count})",
+    "hidePhotos": "Masquer les photos",
+    "photoFailed": "Impossible de charger la photo {n}",
+    "photo": "Photo {n}"
   },
   "mobileFinance": {
     "open": "Décomptes et métré",

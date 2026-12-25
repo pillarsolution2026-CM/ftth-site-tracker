@@ -1,7 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { formatOdfPorts, type UpdateListItem, type UpdateListLine } from '@ftth/shared';
+import { useState } from 'react';
+import {
+  correctionSignOf,
+  formatOdfPorts,
+  type UpdateListItem,
+  type UpdateListLine,
+} from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { DrawingKindBadge } from '@/shared/ui/drawing-kind-badge';
@@ -19,7 +26,11 @@ import { LineMaterials } from '@/features/installed-materials/components/line-ma
 import { renderMessage } from '@/features/installed-materials/model/installed-materials-model';
 import { updatePhotoUrl } from '../api/updates-api';
 import { useLineActions } from '../hooks/use-line-actions';
-import { useLineReview, type LineReviewController } from '../hooks/use-line-review';
+import {
+  useLineReview,
+  type LineReviewController,
+  type ReviewDone,
+} from '../hooks/use-line-review';
 import { useUpdateList } from '../hooks/use-update-list';
 import { isSelectable, lineKey } from '../model/line-review-model';
 import {
@@ -35,7 +46,7 @@ import {
 } from '../model/update-list-model';
 import { LineDimensionsText } from './line-dimensions';
 import { LineActions, LineHistory, LineStatusBadge } from './line-review';
-import { UpdateElement } from './update-element';
+import { UpdateElement, updateElementText } from './update-element';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 import { FilterBar } from '@/shared/ui/filter-bar';
 
@@ -104,11 +115,13 @@ function LineRow({
         {t('updatesList.line.workOrder', { number: line.workOrderNumber })}
         {performer ? ` · ${performer}` : null}
       </span>
-      {inForce !== line.quantity ? (
+      {/* «الكمية المعتمدة» only once the line is approved: before, it waits for review. */}
+      {inForce !== line.quantity && line.review?.status === 'approved' ? (
         <span className="text-sm" data-quantity-in-force>
           {t('updatesList.review.quantityInForce')} <Ltr>{inForce}</Ltr> {line.unit}
         </span>
       ) : null}
+      <CorrectedSign line={line} />
       {actions.mode !== 'correct' ? (
         <LineMaterials materials={line.materials} missing={line.materialsMissing} />
       ) : null}
@@ -120,6 +133,57 @@ function LineRow({
       {line.review ? <LineHistory review={line.review} /> : null}
       <LineActions review={review} update={update} line={line} actions={actions} />
     </li>
+  );
+}
+
+/**
+ * ADR-092 (user test item 12): a line the supervisor corrected says so on its face — who, the
+ * quantity before and after, the reason it was returned for and his note — not only in the
+ * folded history.
+ */
+function CorrectedSign({ line }: { line: UpdateListLine }) {
+  const { t } = useI18n();
+  const sign = correctionSignOf(line.review);
+  if (!sign) return null;
+  return (
+    <div
+      className="flex flex-col gap-0.5 rounded-md border-s-4 border-(--status-inProgress) bg-(--status-inProgress)/10 px-2 py-1 text-sm"
+      data-testid="line-corrected"
+    >
+      <span className="font-semibold">
+        {t('updatesList.review.corrected.title', {
+          name: sign.correctedByName,
+          before: ltr(sign.quantityBefore),
+          after: ltr(sign.quantityAfter),
+          unit: line.unit,
+        })}
+      </span>
+      {sign.returnReason ? (
+        <span>
+          {t('updatesList.review.returnReason')} {sign.returnReason}
+        </span>
+      ) : null}
+      {sign.note ? (
+        <span>{t('updatesList.review.corrected.note', { note: sign.note })}</span>
+      ) : null}
+    </div>
+  );
+}
+
+/** «تم اعتماد البند · كابينة 1-7»: the last decision went through (ADR-092). */
+function DoneNotice({ done, items }: { done: ReviewDone; items: readonly UpdateListItem[] }) {
+  const { t, locale } = useI18n();
+  const update = done.updateId ? items.find((item) => item.id === done.updateId) : undefined;
+  const text =
+    done.count > 1
+      ? t('updatesList.review.done.approveMany', { count: done.count })
+      : t(`updatesList.review.done.${done.decision}`);
+  return (
+    <Notice kind="success">
+      <span data-review-done>
+        {update ? `${text} · ${updateElementText(update, t, locale)}` : text}
+      </span>
+    </Notice>
   );
 }
 
@@ -260,10 +324,12 @@ export function UpdateCard({
 /** Bulk approval, the above-work-order warning and the error of the last review request. */
 function ReviewBar({ review, items }: { review: LineReviewController; items: UpdateListItem[] }) {
   const { t } = useI18n();
+  // ADR-092 (user test item 11): «اعتماد المحدد» asks before it approves.
+  const [asking, setAsking] = useState(false);
   const selectable = items.flatMap((update) =>
     update.lines.filter(isSelectable).map((line) => lineKey(update.id, line.lineNo)),
   );
-  if (selectable.length === 0 && !review.warning && !review.error) return null;
+  if (selectable.length === 0 && !review.warning && !review.error && !review.done) return null;
   const allSelected = selectable.length > 0 && selectable.every((key) => review.selected.has(key));
   return (
     <div className="sticky top-0 z-10 flex flex-col gap-2 bg-(--color-surface) py-1">
@@ -276,8 +342,8 @@ function ReviewBar({ review, items }: { review: LineReviewController; items: Upd
             onChange={() => review.setMany(selectable, !allSelected)}
           />
           <Button
-            disabled={review.busy || review.selected.size === 0}
-            onClick={() => void review.approveSelected()}
+            disabled={review.busy || review.selected.size === 0 || asking}
+            onClick={() => setAsking(true)}
           >
             {t('updatesList.review.approveSelected')}
           </Button>
@@ -286,6 +352,26 @@ function ReviewBar({ review, items }: { review: LineReviewController; items: Upd
           </span>
         </div>
       ) : null}
+      {asking && review.selected.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-2" data-confirm-approve-selected>
+          <p className="m-0 font-semibold">
+            {t('updatesList.review.confirmApproveMany', { count: review.selected.size })}
+          </p>
+          <Button
+            disabled={review.busy}
+            onClick={() => {
+              setAsking(false);
+              void review.approveSelected();
+            }}
+          >
+            {t('updatesList.review.confirmYes')}
+          </Button>
+          <Button variant="outline" onClick={() => setAsking(false)}>
+            {t('common.cancel')}
+          </Button>
+        </div>
+      ) : null}
+      {review.done ? <DoneNotice done={review.done} items={items} /> : null}
       {review.error ? <Notice kind="error">{renderMessage(t, review.error)}</Notice> : null}
       {review.warning ? (
         <Notice kind="warning">

@@ -6,7 +6,7 @@ import type {
   MaterialFailure,
   Message,
 } from '@/features/installed-materials/model/installed-materials-model';
-import { correctionFormOf, reasonNeeded, type CorrectionForm } from '../model/line-review-model';
+import { correctionFormOf, type CorrectionForm } from '../model/line-review-model';
 import type { LineReviewController } from './use-line-review';
 
 type Mode = LineReviewDecision | 'correct' | null;
@@ -40,16 +40,14 @@ export function useLineActions(
     setMaterialFailure(null);
   };
 
-  /** Approve with nothing to explain goes straight out; the rest open the reason field. */
-  const startDecision = async (decision: LineReviewDecision) => {
+  /**
+   * Every decision opens its form first: reject and return for their reason, approve to be
+   * confirmed (ADR-092, user test item 11: one click approved with no question).
+   */
+  const startDecision = (decision: LineReviewDecision) => {
     setError(null);
-    if (reasonNeeded(decision, line.review)) {
-      setMode(decision);
-      setReason('');
-      return;
-    }
-    const failure = await review.decide(update, line, decision, '');
-    if (failure) setError(failure);
+    setMode(decision);
+    setReason('');
   };
 
   const submitDecision = async () => {

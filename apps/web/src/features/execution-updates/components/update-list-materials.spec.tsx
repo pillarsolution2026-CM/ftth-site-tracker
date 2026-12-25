@@ -553,6 +553,7 @@ describe('the reviewer approving a line whose materials are wrong (ADR-066)', ()
     page();
     const line = within(await lineEl());
     await user.click(line.getByRole('button', { name: 'Approve' }));
+    await user.click(line.getByRole('button', { name: 'Yes, approve' }));
     expect(
       await line.findByText(/The drum difference \(90\) is not the quantity \(100\)/),
     ).toBeInTheDocument();
@@ -566,6 +567,7 @@ describe('the reviewer approving a line whose materials are wrong (ADR-066)', ()
     page();
     const line = within(await lineEl());
     await user.click(line.getByRole('button', { name: 'Approve' }));
+    await user.click(line.getByRole('button', { name: 'Yes, approve' }));
     expect(
       await line.findByText(
         /Blown cable in the materials \(99\) is not the blowing quantity of the line \(100\)/,
@@ -586,6 +588,7 @@ describe('the reviewer approving a line whose materials are wrong (ADR-066)', ()
     await lineEl();
     await user.click(screen.getByLabelText('Select all lines awaiting review'));
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
     expect(
       await within(await lineEl(2)).findByText(/Blown cable in the materials \(99\)/),
     ).toBeInTheDocument();
@@ -601,6 +604,7 @@ describe('the reviewer approving a line whose materials are wrong (ADR-066)', ()
     const line = within(await lineEl());
     await user.click(line.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
     expect(await line.findByText(/The drum difference \(90\)/)).toBeInTheDocument();
   });
 
@@ -616,6 +620,7 @@ describe('the reviewer approving a line whose materials are wrong (ADR-066)', ()
     await lineEl();
     await user.click(screen.getByLabelText('Select all lines awaiting review'));
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
     const alert = await screen.findByText(/Blown cable in the materials \(99\)/);
     expect(alert.closest('[data-line]')).toBeNull();
   });

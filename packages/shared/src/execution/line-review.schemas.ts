@@ -204,3 +204,34 @@ export type LineReviewState = z.infer<typeof LineReviewStateSchema>;
 
 export const ReviewLinesResponseSchema = z.object({ lines: z.array(LineReviewStateSchema) });
 export type ReviewLinesResponse = z.infer<typeof ReviewLinesResponseSchema>;
+
+/**
+ * ADR-092 (user test item 12): what a reviewer is told about a line the supervisor corrected —
+ * the last correction (quantity before → after, his note, his name) and the reason of the return
+ * it answered. Null on a line never corrected.
+ */
+export interface CorrectionSign {
+  quantityBefore: string;
+  quantityAfter: string;
+  note: string | null;
+  correctedByName: string;
+  returnReason: string | null;
+}
+
+export function correctionSignOf(review: LineReviewState | null): CorrectionSign | null {
+  if (!review) return null;
+  const last = review.corrections[review.corrections.length - 1];
+  if (!last) return null;
+  const correctedAt = Date.parse(last.correctedAt);
+  const returns = review.decisions.filter(
+    (entry) => entry.decision === 'return' && Date.parse(entry.decidedAt) <= correctedAt,
+  );
+  const answered = returns[returns.length - 1];
+  return {
+    quantityBefore: last.quantityBefore,
+    quantityAfter: last.quantityAfter,
+    note: last.note,
+    correctedByName: last.correctedByName,
+    returnReason: answered?.reason ?? null,
+  };
+}

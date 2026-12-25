@@ -43,6 +43,26 @@ export interface CorrectionFailure {
   material: MaterialFailure | null;
 }
 
+/**
+ * ADR-092 (user test item 11): the decision request that went through, said on top of the list —
+ * the decision, how many lines, and the update when they are all of one.
+ */
+export interface ReviewDone {
+  decision: LineReviewDecision;
+  count: number;
+  updateId: string | null;
+}
+
+function doneOf(request: ReviewLinesRequest): ReviewDone {
+  const first = request.decisions[0];
+  const updates = new Set(request.decisions.map((entry) => entry.updateId));
+  return {
+    decision: first?.decision ?? 'approve',
+    count: request.decisions.length,
+    updateId: updates.size === 1 && first ? first.updateId : null,
+  };
+}
+
 /** What the list screen needs to review and correct lines (ADR-063). */
 export interface LineReviewController {
   selected: ReadonlySet<string>;
@@ -52,6 +72,8 @@ export interface LineReviewController {
   /** A refused bulk approval that names a line's materials (ADR-066): shown on that line. */
   lineErrors: ReadonlyMap<string, Message>;
   warning: AboveWorkOrderWarning | null;
+  /** The last decision request that went through; null once another one starts. */
+  done: ReviewDone | null;
   toggle: (updateId: string, lineNo: number) => void;
   setMany: (keys: readonly string[], on: boolean) => void;
   clearSelection: () => void;
@@ -90,12 +112,15 @@ export function useLineReview(
   const [error, setError] = useState<ReviewError | null>(null);
   const [lineErrors, setLineErrors] = useState<ReadonlyMap<string, Message>>(new Map());
   const [warning, setWarning] = useState<AboveWorkOrderWarning | null>(null);
+  const [done, setDone] = useState<ReviewDone | null>(null);
 
   /** Sends a request; resolves null on success or when the above-WO warning took over. */
   async function send(request: ReviewLinesRequest): Promise<ReviewError | null> {
+    setDone(null);
     try {
       await review.mutateAsync(request);
       setWarning(null);
+      setDone(doneOf(request));
       return null;
     } catch (caught) {
       const failure = toReviewError(caught);
@@ -132,6 +157,7 @@ export function useLineReview(
     error: error ? reviewMessage(error) : null,
     lineErrors,
     warning,
+    done,
     toggle: (updateId, lineNo) => {
       const key = lineKey(updateId, lineNo);
       setSelected((current) => {
