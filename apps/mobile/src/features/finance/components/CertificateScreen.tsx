@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import { compareExact, type Certificate } from '@ftth/shared';
+import { cairoDateTimeOf, compareExact, type Certificate } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -12,6 +12,7 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import {
   buildApproval,
+  certificateTitle,
   clientQuantityOf,
   financeProblemOf,
   elementName,
@@ -67,6 +68,8 @@ export function CertificateScreen({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [problem, setProblem] = useState<FinanceProblem | null>(null);
   const [busy, setBusy] = useState(false);
+  // Said once the certificate is issued (user test item 13).
+  const [issuedNumber, setIssuedNumber] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -103,10 +106,7 @@ export function CertificateScreen({
     [load],
   );
 
-  const title =
-    certificate === null || certificate.number === null
-      ? t('certificates.draftNumber')
-      : `${t('certificates.one')} #${String(certificate.number)}`;
+  const title = certificateTitle(t('certificates.one'), certificate?.number ?? null);
 
   return (
     <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
@@ -117,7 +117,9 @@ export function CertificateScreen({
           label={t('certificates.backToList')}
           onPress={() => leave(onBack)}
         />
-        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.title, { color: theme.text }]} testID="certificate-title">
+          {title}
+        </Text>
         {certificate ? (
           <View style={styles.row}>
             <Pill
@@ -139,6 +141,17 @@ export function CertificateScreen({
         ) : null}
       </View>
 
+      {issuedNumber === null ? null : (
+        <View
+          accessibilityRole="alert"
+          style={[styles.done, { backgroundColor: theme.successSoft }]}
+          testID="certificate-issued"
+        >
+          <Text style={{ color: theme.text, fontWeight: '700' }}>
+            {t('certificates.issuedDone', { number: String(issuedNumber) })}
+          </Text>
+        </View>
+      )}
       {problem ? <ProblemCard problem={problem} onRetry={() => void load()} /> : null}
       {certificate === null && problem === null ? (
         <Text style={{ color: theme.muted, textAlign: 'center' }}>…</Text>
@@ -152,14 +165,17 @@ export function CertificateScreen({
             <DraftActions
               certificate={certificate}
               busy={busy}
+              onAsk={() => setIssuedNumber(null)}
               onIssue={(issueDate, confirmNoPlanning) =>
-                void write(() =>
-                  api.issue(projectId, certificate.id, {
+                write(async () => {
+                  const done = await api.issue(projectId, certificate.id, {
                     issueDate,
                     confirmNoPlanning,
                     expectedVersion: certificate.version,
-                  }),
-                )
+                  });
+                  setIssuedNumber(done.number);
+                  return done;
+                })
               }
               onDelete={() =>
                 void write(async () => {
@@ -333,12 +349,14 @@ function Money({
 function DraftActions({
   certificate,
   busy,
+  onAsk,
   onIssue,
   onDelete,
 }: {
   certificate: Certificate;
   busy: boolean;
-  onIssue: (issueDate: string, confirmNoPlanning: boolean) => void;
+  onAsk: () => void;
+  onIssue: (issueDate: string, confirmNoPlanning: boolean) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const { t } = useI18n();
@@ -347,6 +365,8 @@ function DraftActions({
   const [dateError, setDateError] = useState(false);
   const [confirmNoPlanning, setConfirmNoPlanning] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
+  // «إصدار» freezes the certificate: it asks first (user test item 13).
+  const [askIssue, setAskIssue] = useState(false);
   const planningMissing = certificate.checks.planningMissing.length > 0;
   const blocked = issueBlocked(certificate) || (planningMissing && !confirmNoPlanning);
   return (
@@ -371,20 +391,49 @@ function DraftActions({
           testID="certificate-confirm-no-planning"
         />
       ) : null}
-      <Button
-        icon="send"
-        label={t('certificates.issue')}
-        busy={busy}
-        disabled={blocked}
-        onPress={() => {
-          if (!isIsoDate(issueDate)) {
-            setDateError(true);
-            return;
-          }
-          onIssue(issueDate.trim(), confirmNoPlanning);
-        }}
-        testID="certificate-issue"
-      />
+      {askIssue ? (
+        <View style={styles.block} testID="certificate-issue-ask">
+          <Text style={{ color: theme.text, fontWeight: '700' }}>
+            {t('certificates.issueConfirm', { date: ltr(issueDate.trim()) })}
+          </Text>
+          <View style={styles.row}>
+            <Button
+              grow
+              icon="send"
+              label={t('certificates.issueYes')}
+              busy={busy}
+              disabled={blocked}
+              onPress={() =>
+                void onIssue(issueDate.trim(), confirmNoPlanning).then(() => setAskIssue(false))
+              }
+              testID="certificate-issue-yes"
+            />
+            <Button
+              grow
+              variant="outline"
+              label={t('mobileFinance.cancel')}
+              disabled={busy}
+              onPress={() => setAskIssue(false)}
+              testID="certificate-issue-cancel"
+            />
+          </View>
+        </View>
+      ) : (
+        <Button
+          icon="send"
+          label={t('certificates.issue')}
+          disabled={blocked}
+          onPress={() => {
+            if (!isIsoDate(issueDate)) {
+              setDateError(true);
+              return;
+            }
+            onAsk();
+            setAskIssue(true);
+          }}
+          testID="certificate-issue"
+        />
+      )}
       {askDelete ? (
         <View style={styles.block}>
           <Text style={{ color: theme.danger, fontWeight: '700' }}>
@@ -579,7 +628,7 @@ function History({ certificate }: { certificate: Certificate }) {
       {certificate.history.map((entry) => (
         <Text key={`${String(entry.version)}-${entry.at}`} style={{ color: theme.text }}>
           {t('certificates.version')} {String(entry.version)} · {entry.byName} ·{' '}
-          <Text style={styles.ltr}>{entry.at.slice(0, 16).replace('T', ' ')}</Text>
+          <Text style={styles.ltr}>{cairoDateTimeOf(entry.at)}</Text>
           {entry.reason ? ` · ${t('certificates.history.reason')}: ${entry.reason}` : ''}
         </Text>
       ))}
@@ -591,6 +640,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },
   title: { fontSize: typography.size.xl, fontWeight: '800' },
+  done: { borderRadius: 12, padding: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   block: { gap: spacing.sm },
   figure: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },

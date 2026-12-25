@@ -1453,3 +1453,27 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - i18n `updatesList.review.confirmApprove`, `confirmApproveMany`, `confirmApproveAll`, `confirmYes`, `done.*`, `corrected.*`; `mobileReview.showPhotos`, `hidePhotos`, `photo`, `photoFailed` (ar/en/fr). No server change, no migration.
 - Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
 - Next ADR: 093. Next migration: 0047.
+
+## ADR-093: certificates ask before issue and say «تم», show Cairo time, name the contractor's scope; the takeoff shows the lines with work first — Accepted (owner, 2026-12-25: «نفذ التقسيم ال ٧», then «ابدأ» for PR 4, 2026-12-26); follows ADR-063 and ADR-074
+
+**Context:** user test items 13–19, 21 and 22 (phone certificates and takeoff). «إصدار» froze a client or contractor certificate on one tap, with no question (the web on one click too). The version history showed the UTC time (15:22 when it was 17:22 in Cairo). A contractor's splice row read «تركيب بوكسيات توزيع سعة 4 فرعة» with nothing saying «لحام البوكس»; two scopes of one item at one price were even added into one row. The title read «مستخلص مقاول 1#» (the «#» moved to the wrong side on an Arabic line). A draft was headed «مسودة» twice with no contractor, and the new contractor certificate page had «المقاول» twice and flashed «لا يوجد مقاولون مسجلون…» while the list loaded. The takeoff listed all 143 lines of the work order, most of them zero. On the iPhone the contractor list was out of reach of tools that read the screen.
+
+**Decision:**
+- **Issue asks first**, for client and contractor certificates, on the phone and on the web: «إصدار المستخلص بتاريخ {date}؟ بعد الإصدار يأخذ رقمه ويُثبَّت ولا يمكن حذفه، وأي تعديل بعده يكون نسخة جديدة بسبب.» with «نعم، إصدار» / «إلغاء». Once issued: «تم إصدار المستخلص رقم {n}».
+- **Times in Cairo:** the phone shows a history time as `YYYY-MM-DD HH:mm` in Africa/Cairo, with Egypt's summer-time rule when the phone has no time-zone data (as ADR-057's day). The web already shows the computer's own time.
+- **A contractor certificate row is per item, scope and price** (was item and price): the row names the scope of the contractor line as typed («نطاق العمل: لحام البوكس») on the phone, on the web, in his portal and in the Excel / PDF (description cell «… — نطاق العمل: لحام البوكس»). Two scopes of one item are two rows even at one price. Rows frozen before keep no scope. Money is unchanged: each row is still quantity × his price.
+- **Title and number:** «مستخلص مقاول 1» with the number kept left to right, no «#»; a list says «الرقم 1». A draft has no number yet: its title is the kind, the phone shows the contractor under it and the web heading adds him; «مسودة» is said once, by the status.
+- **New contractor certificate (phone):** «المقاول» once (the list's own label); «جارٍ تحميل المقاولين…» while the list loads; «لا يوجد مقاولون…» only when it is known. The web already waited for the list.
+- **Takeoff, phone and web:** the lines with work come first («البنود التي فيها عمل: N من M»): something executed, accepted, invoiced or cut by the client. «عرض كل البنود (M)» shows every line. A work order with no work yet says so.
+- **iPhone list:** the browser's list over the box keeps only its own text transparent (no opacity 0), so tools that read the screen reach it by its label.
+- **Not changed (item 16):** totals keep 3 decimals and lines 2, the owner's rule of 2026-11-28 (Q6, «زي الإكسيل بالظبط»), as in the client's invoice.
+
+**Consequences:**
+- Shared: `cairoDateTimeOf` / `cairoDateTimeByRule`; `takeoffRowHasWork`; `ContractorCertificateLineSchema.scope` (nullable, default null; detail rows have it too).
+- Migration `0047`: `contractor_certificate_lines.scope` and `scope_key` ('' = the whole line), `contractor_certificate_details.scope_key`; the unique key of a frozen row and the detail's reference take `scope_key`.
+- API: the candidate lines carry the contractor line's scope; rows and detail rows are keyed by scope; frozen and read back with it; the Excel description names it.
+- Web: the issue question and done notice on both certificate pages; contractor heading with the contractor; scope under the description (company and portal); takeoff checkbox «البنود التي فيها عمل فقط».
+- Phone (Android and iPhone `/field/`): the issue question and done word on both certificates; titles and list numbers; Cairo history time; scope on the lines and detail; the scope picker's label and loading line; the takeoff toggle; the iPhone select.
+- i18n: `certificates.issueConfirm`, `issueYes`, `issuedDone`; the same under `contractorCertificates`, plus `scope` and `picker.loadingContractors`; `takeoff.withWork`, `shownWithWork`, `showAll`, `noWork` (ar/en/fr).
+- Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
+- Next ADR: 094. Next migration: 0048.

@@ -404,6 +404,7 @@ function publicDetail(rows: readonly ContractorDetailRow[]): ContractorCertifica
     workOrderItemId: row.workOrderItemId,
     code: row.code,
     description: row.description,
+    scope: row.scope,
     unit: row.unit,
     workType: row.workType,
     quantity: row.quantity,

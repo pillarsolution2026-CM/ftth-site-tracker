@@ -145,6 +145,30 @@ describe('ContractorCertificatePage content', () => {
     expect(within(total).getByText('122.283')).toBeInTheDocument();
   });
 
+  it('names the scope of a row under its description, in the lines and the detail (item 15)', async () => {
+    getContractorCertificate.mockResolvedValue(
+      issued({
+        lines: [ccLine({ description: 'Box install', scope: 'Box splicing' })],
+        detail: [ccDetail({ description: 'Box install', scope: 'Box splicing' })],
+      }),
+    );
+    renderPage();
+    const civil = await screen.findByRole('region', { name: 'Civil' });
+    expect(within(civil).getByText('Scope: Box splicing')).toBeInTheDocument();
+    const detail = screen.getByRole('table', { name: 'Detail per cabinet' });
+    expect(within(detail).getByText('Scope: Box splicing')).toBeInTheDocument();
+  });
+
+  it('heads a draft with the contractor, not «draft» twice; an issued one with its number', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Contractor certificate · Nile Cables',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('lists the elements outside every zone and blocks the issue', async () => {
     getContractorCertificate.mockResolvedValue(
       contractorCertificate({
@@ -183,6 +207,11 @@ describe('ContractorCertificatePage draft actions', () => {
     await user.clear(date);
     await user.type(date, '2026-11-30');
     await user.click(screen.getByRole('button', { name: 'Issue' }));
+    expect(issueContractorCertificate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Issue the certificate dated/)).toHaveTextContent(
+      'Issue the certificate dated \u20662026-11-30\u2069?',
+    );
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     await waitFor(() =>
       expect(issueContractorCertificate).toHaveBeenCalledWith(PROJECT_ID, CC_ID, {
         issueDate: '2026-11-30',
@@ -210,6 +239,7 @@ describe('ContractorCertificatePage draft actions', () => {
     );
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     expect(await screen.findByText(/Someone else changed this certificate/)).toBeInTheDocument();
     const calls = getContractorCertificate.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Reload' }));
@@ -223,7 +253,21 @@ describe('ContractorCertificatePage draft actions', () => {
     );
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     expect(await screen.findByText(/accepted work outside every zone/)).toBeInTheDocument();
+  });
+
+  it('cancels the question without sending, and says «done» with the number after issue', async () => {
+    const user = userEvent.setup();
+    issueContractorCertificate.mockResolvedValue(issued());
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Issue the certificate dated/)).toBeNull();
+    expect(issueContractorCertificate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
+    expect(await screen.findByText(/^Certificate \d+ issued$/)).toBeInTheDocument();
   });
 });
 

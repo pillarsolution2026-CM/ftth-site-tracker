@@ -33,6 +33,24 @@ const joinNames = (names: readonly string[]): string =>
   names.length === 0 ? '—' : names.join('، ');
 
 /**
+ * The description, then the scope he holds of the item (ADR-093, user test item 15: a splice row
+ * read only «تركيب بوكسيات …»).
+ */
+function Described({ line }: { line: Pick<ContractorCertificateLine, 'description' | 'scope'> }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {line.description}
+      {line.scope ? (
+        <span className="block text-sm font-semibold" data-line-scope>
+          {t('contractorCertificates.scope', { scope: line.scope })}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * The header of the printed certificate: contract, contractor, number, work order, central,
  * governorate, sites, cabinets and supervisors. Codes and numbers stay LTR.
  */
@@ -105,11 +123,15 @@ function LinesTable({
       </thead>
       <tbody>
         {lines.map((line, index) => (
-          <tr key={`${line.workOrderItemId}:${line.unitPrice}:${String(index)}`}>
+          <tr
+            key={`${line.workOrderItemId}:${line.scope ?? ''}:${line.unitPrice}:${String(index)}`}
+          >
             <Td>
               <Ltr>{line.code}</Ltr>
             </Td>
-            <Td>{line.description}</Td>
+            <Td>
+              <Described line={line} />
+            </Td>
             <Td className="max-w-48 min-w-16 wrap-break-word">{line.unit}</Td>
             <Td>
               <Ltr>{line.quantity}</Ltr>
@@ -198,7 +220,7 @@ export function ContractorCertificateDetail({
             const place = placeOf(row);
             return (
               <tr
-                key={`${row.place}:${row.siteId}:${row.cabinetName ?? ''}:${row.workOrderItemId}:${row.unitPrice}:${row.supervisorName}:${String(index)}`}
+                key={`${row.place}:${row.siteId}:${row.cabinetName ?? ''}:${row.workOrderItemId}:${row.scope ?? ''}:${row.unitPrice}:${row.supervisorName}:${String(index)}`}
               >
                 <Td>
                   {place.kind === 'cabinet' ? (
@@ -212,7 +234,9 @@ export function ContractorCertificateDetail({
                 <Td>
                   <Ltr>{row.code}</Ltr>
                 </Td>
-                <Td>{row.description}</Td>
+                <Td>
+                  <Described line={row} />
+                </Td>
                 <Td className="max-w-48 min-w-16 wrap-break-word">{row.unit}</Td>
                 <Td>
                   <Ltr>{row.quantity}</Ltr>

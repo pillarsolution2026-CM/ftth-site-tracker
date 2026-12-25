@@ -150,14 +150,19 @@ export type ContractorCertificateConflictReason =
 // ---------- outputs ----------
 
 /**
- * Sheet «مستخلص المقاول»: one row per item and price (two rows when his price changed inside the
- * certificate, or when his scopes of the item have different prices), in the order civil,
- * installation, planning, then work-order line, then price.
+ * Sheet «مستخلص المقاول»: one row per item, scope and price (two rows when his price changed inside
+ * the certificate, or when he holds two scopes of the item), in the order civil, installation,
+ * planning, then work-order line, then scope, then price.
  */
 export const ContractorCertificateLineSchema = z.object({
   workOrderItemId: z.uuid(),
   code: z.string(),
   description: z.string(),
+  /**
+   * ADR-093 (user test 2026-12-23, item 15): the scope of his contractor line as it was typed
+   * («لحام البوكس»); null = the whole line. Rows frozen before ADR-093 have none.
+   */
+  scope: z.string().nullable().default(null),
   unit: z.string(),
   workType: WorkTypeSchema,
   quantity: DecimalStringSchema,

@@ -9,7 +9,9 @@ import { selectedLabel, type SelectFieldProps } from './select-field-types';
  *
  * A `<select>` shows its choice on one line and cuts a long one (owner trial 2026-12-08, the
  * contract of a new project). So the choice is written in the box, wrapping when it is long, and
- * the `<select>` lies over the whole box, see-through, to open the picker.
+ * the `<select>` lies over the whole box to open the picker. Its own text is transparent, not the
+ * whole control: a control at opacity 0 is skipped as hidden by tools that read the screen (user
+ * test 2026-12-23, item 22: the contractor picker was out of their reach).
  */
 export function SelectField({ label, value, options, onChange, error, testID }: SelectFieldProps) {
   const theme = useTheme();
@@ -43,7 +45,12 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
               inset: 0,
               width: '100%',
               height: '100%',
-              opacity: 0,
+              margin: 0,
+              border: 'none',
+              borderRadius: 12,
+              backgroundColor: 'transparent',
+              color: 'transparent',
+              WebkitTextFillColor: 'transparent',
               cursor: 'pointer',
               // 16px or more: Safari does not zoom the page when the field is tapped.
               fontSize: 16,
@@ -52,7 +59,17 @@ export function SelectField({ label, value, options, onChange, error, testID }: 
             }}
           >
             {options.map((option) => (
-              <option key={option.value} value={option.value} disabled={option.disabled}>
+              <option
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                // A desktop browser draws the list with the select's colours: give them back.
+                style={{
+                  color: theme.text,
+                  backgroundColor: theme.surface,
+                  WebkitTextFillColor: theme.text,
+                }}
+              >
                 {option.label}
               </option>
             ))}

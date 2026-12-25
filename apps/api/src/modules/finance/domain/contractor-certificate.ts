@@ -4,6 +4,7 @@ import {
   certificateTotals,
   compareExact,
   multiplyExact,
+  scopeKeyOf,
   WORK_TYPES,
   type CertificateScope,
   type ContractorCertificateChecks,
@@ -34,6 +35,8 @@ import {
 export interface ContractorCandidateLine extends CandidateLine {
   /** His price in force on the work date of the update. */
   unitPrice: string;
+  /** The scope of his contractor line as typed; null = the whole line (ADR-093). */
+  scope: string | null;
   /** Who recorded the update. */
   supervisorId: string;
   supervisorName: string;
@@ -123,6 +126,12 @@ export function contractorStatusRefusal(
 /** Canonical text of a decimal, so equal amounts are one key («10» = «10.000»). */
 const canonical = (value: string): string => addExact(value);
 const typeOrder = (type: WorkType): number => WORK_TYPES.indexOf(type);
+
+/**
+ * The key a frozen row keeps its scope by (ADR-093): the shared comparison key of the typed scope,
+ * '' for the whole line, so rows of one item and price stay apart per scope.
+ */
+export const contractorScopeKey = (scope: string | null): string => scopeKeyOf(scope) ?? '';
 const natural = (a: string, b: string): number =>
   a.localeCompare(b, 'en', { numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
 const PLACE_ORDER: Record<ContractorCertificatePlace, number> = {
@@ -153,8 +162,9 @@ function coveredDrawings(
 
 /**
  * The certificate of a scope: his picked accepted work not yet in a contractor certificate, then
- * all his open planning of every covered drawing of the picked sites. One line per item and price,
- * line total = quantity × price, exact.
+ * all his open planning of every covered drawing of the picked sites. One line per item, scope
+ * (ADR-093: «لحام البوكس» is a line of its own, named) and price; line total = quantity × price,
+ * exact.
  */
 export function computeContractorCertificate(input: {
   scope: ContractorCertificateScope;
@@ -198,16 +208,18 @@ export function computeContractorCertificate(input: {
     const workType = item.workType ?? workTypes.get(item.workOrderItemId) ?? line.workType;
     workTypes.set(item.workOrderItemId, workType);
     const unitPrice = canonical(line.unitPrice);
+    const scopeKey = contractorScopeKey(line.scope);
     const base = {
       workOrderItemId: item.workOrderItemId,
       code: item.code,
       description: item.description,
+      scope: line.scope,
       unit: item.unit,
       workType,
       unitPrice,
     };
 
-    const lineKey = `${item.workOrderItemId}|${unitPrice}`;
+    const lineKey = `${item.workOrderItemId}|${scopeKey}|${unitPrice}`;
     const entry = lines.get(lineKey) ?? {
       row: { ...base, quantity: '0', lineTotal: '0' },
       lineNo: item.lineNo,
@@ -228,6 +240,7 @@ export function computeContractorCertificate(input: {
       line.siteId,
       cabinetKey ?? '',
       item.workOrderItemId,
+      scopeKey,
       unitPrice,
       line.supervisorId,
     ].join('|');
@@ -252,12 +265,13 @@ export function computeContractorCertificate(input: {
   }
 
   type Sortable = {
-    row: Pick<ContractorCertificateLine, 'workType' | 'unitPrice'>;
+    row: Pick<ContractorCertificateLine, 'workType' | 'unitPrice' | 'scope'>;
     lineNo: number;
   };
   const byLine = (a: Sortable, b: Sortable): number =>
     typeOrder(a.row.workType) - typeOrder(b.row.workType) ||
     a.lineNo - b.lineNo ||
+    natural(a.row.scope ?? '', b.row.scope ?? '') ||
     compareExact(a.row.unitPrice, b.row.unitPrice);
   const withTotal = <T extends ContractorCertificateLine>(row: T): T => ({
     ...row,

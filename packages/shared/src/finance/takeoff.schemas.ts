@@ -94,6 +94,19 @@ export const TakeoffRowSchema = z.object({
 });
 export type TakeoffRow = z.infer<typeof TakeoffRowSchema>;
 
+/**
+ * A row with work on it (user test 2026-12-23, item 21: a work order of 143 lines, most of them
+ * zero): something executed, accepted, invoiced or cut by the client. The screens show these rows
+ * first and every row on request.
+ */
+export function takeoffRowHasWork(
+  row: Pick<TakeoffRow, 'executed' | 'accepted' | 'invoiced' | 'clientCutOpen'>,
+): boolean {
+  return [row.executed, row.accepted, row.invoiced, row.clientCutOpen].some(
+    (value) => compareExact(value, '0') > 0,
+  );
+}
+
 export const TakeoffWorkOrderSchema = z.object({
   id: z.uuid(),
   number: z.string(),

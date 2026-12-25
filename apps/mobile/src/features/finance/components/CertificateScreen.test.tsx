@@ -43,6 +43,9 @@ const withPlanningMissing = (): Certificate =>
     },
   });
 
+// The first test renders the whole certificate, asks, cancels and issues: slow on a busy machine.
+jest.setTimeout(30_000);
+
 describe('CertificateScreen (ADR-074 part 2)', () => {
   it('shows the totals and lines, and issues the draft with the version read', async () => {
     const issued = certificate({ status: 'issued', number: 4, issueDate: '2026-12-03' });
@@ -57,6 +60,17 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     expect(line.getByText(`${translate('ar', 'items.unit')}: ${unitText('m')}`)).toBeTruthy();
     await pickDate('certificate-issue-date', '2026-12-03');
     await fireEvent.press(screen.getByTestId('certificate-issue'));
+    // «إصدار» freezes it: it asks first, and «إلغاء» sends nothing (user test item 13).
+    expect(screen.getByTestId('certificate-issue-ask')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'إصدار المستخلص بتاريخ \u20662026-12-03\u2069؟ بعد الإصدار يأخذ رقمه ويُثبَّت ولا يمكن حذفه، وأي تعديل بعده يكون نسخة جديدة بسبب.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('certificate-issue-cancel'));
+    expect(api.issue).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('certificate-issue'));
+    await fireEvent.press(screen.getByTestId('certificate-issue-yes'));
     await waitFor(() =>
       expect(api.issue).toHaveBeenCalledWith(P1, C1, {
         issueDate: '2026-12-03',
@@ -65,6 +79,21 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
       }),
     );
     expect(await screen.findByTestId('certificate-approval-open')).toBeTruthy();
+    expect(screen.getByTestId('certificate-issued')).toHaveTextContent('تم إصدار المستخلص رقم 4');
+    // The number kept left to right, no «#» (item 17).
+    expect(screen.getByTestId('certificate-title')).toHaveTextContent('مستخلص \u20664\u2069');
+  });
+
+  it('shows the history in Cairo time, not UTC (item 14)', async () => {
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () =>
+        certificate({
+          history: [{ version: 1, reason: null, byName: 'Admin', at: '2026-12-23T15:22:41.000Z' }],
+        }),
+      ),
+    });
+    await setup(api);
+    expect(await screen.findByText('2026-12-23 17:22')).toBeTruthy();
   });
 
   it('asks to confirm a drawing with no planning before issuing', async () => {
@@ -77,6 +106,7 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     expect(api.issue).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('certificate-confirm-no-planning'));
     await fireEvent.press(screen.getByTestId('certificate-issue'));
+    await fireEvent.press(screen.getByTestId('certificate-issue-yes'));
     await waitFor(() =>
       expect(api.issue).toHaveBeenCalledWith(
         P1,
@@ -96,6 +126,7 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     });
     await setup(api);
     await fireEvent.press(await screen.findByTestId('certificate-issue'));
+    await fireEvent.press(screen.getByTestId('certificate-issue-yes'));
     expect(await screen.findByTestId('finance-problem')).toBeTruthy();
     await waitFor(() => expect(getCertificate).toHaveBeenCalledTimes(2));
   });

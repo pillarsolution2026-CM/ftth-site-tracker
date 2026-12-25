@@ -30,10 +30,11 @@ import type {
   FrozenContractorVersion,
 } from '../application/contractor-certificate.ports.js';
 import type { DrawingKind } from '../domain/certificate.js';
-import type {
-  ContractorCandidateLine,
-  ContractorItemFacts,
-  DrawnIn,
+import {
+  contractorScopeKey,
+  type ContractorCandidateLine,
+  type ContractorItemFacts,
+  type DrawnIn,
 } from '../domain/contractor-certificate.js';
 
 interface HeaderRow {
@@ -196,6 +197,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       cabinet_key: string | null;
       open: string;
       unit_price: string;
+      scope: string | null;
       supervisor_id: string;
       supervisor_name: string;
     }>(
@@ -205,7 +207,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
                  u.feature_id, df.feature_type, df.code AS feature_code,
                  ${ELEMENT_CABINET} AS cabinet_key,
                  (ls.quantity - COALESCE(t.taken, 0))::text AS open,
-                 price.unit_price::text AS unit_price,
+                 price.unit_price::text AS unit_price, cl.scope,
                  usr.id AS supervisor_id, usr.display_name AS supervisor_name
           FROM contractor_registrations reg
           JOIN contractor_lines cl
@@ -247,6 +249,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       cabinetKey: row.cabinet_key,
       open: toDecimalText(row.open),
       unitPrice: toDecimalText(row.unit_price),
+      scope: row.scope,
       supervisorId: row.supervisor_id,
       supervisorName: row.supervisor_name,
     }));
@@ -474,6 +477,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       work_order_item_id: string;
       code: string;
       description: string;
+      scope: string | null;
       unit: string;
       work_type: WorkType;
       quantity: string;
@@ -482,8 +486,9 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
     }
     const lines = await rowsOf<LineRow>(
       this.db,
-      sql`SELECT work_order_item_id, code, description, unit, work_type, quantity::text AS quantity,
-                 unit_price::text AS unit_price, line_total::text AS line_total
+      sql`SELECT work_order_item_id, code, description, scope, unit, work_type,
+                 quantity::text AS quantity, unit_price::text AS unit_price,
+                 line_total::text AS line_total
           FROM contractor_certificate_lines
           WHERE certificate_id = ${certificateId} AND version = ${version}
           ORDER BY position`,
@@ -499,14 +504,15 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       }
     >(
       this.db,
-      sql`SELECT d.work_order_item_id, l.code, l.description, l.unit, l.work_type,
+      sql`SELECT d.work_order_item_id, l.code, l.description, l.scope, l.unit, l.work_type,
                  d.quantity::text AS quantity, d.unit_price::text AS unit_price,
                  d.line_total::text AS line_total, d.place, d.site_id, d.site_name, d.cabinet_name,
                  d.supervisor_id, d.supervisor_name
           FROM contractor_certificate_details d
           JOIN contractor_certificate_lines l
             ON l.certificate_id = d.certificate_id AND l.version = d.version
-           AND l.work_order_item_id = d.work_order_item_id AND l.unit_price = d.unit_price
+           AND l.work_order_item_id = d.work_order_item_id AND l.scope_key = d.scope_key
+           AND l.unit_price = d.unit_price
           WHERE d.certificate_id = ${certificateId} AND d.version = ${version}
           ORDER BY d.position`,
     );
@@ -514,6 +520,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       workOrderItemId: line.work_order_item_id,
       code: line.code,
       description: line.description,
+      scope: line.scope,
       unit: line.unit,
       workType: line.work_type,
       quantity: toDecimalText(line.quantity),
@@ -644,10 +651,11 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       await this.db.execute(
         sql`INSERT INTO contractor_certificate_lines
               (certificate_id, project_id, version, position, work_order_item_id, code,
-               description, unit, work_type, quantity, unit_price, line_total)
+               description, scope, scope_key, unit, work_type, quantity, unit_price, line_total)
             VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${index + 1},
-                    ${line.workOrderItemId}, ${line.code}, ${line.description}, ${line.unit},
-                    ${line.workType}, ${line.quantity}::numeric, ${line.unitPrice}::numeric,
+                    ${line.workOrderItemId}, ${line.code}, ${line.description}, ${line.scope},
+                    ${contractorScopeKey(line.scope)}, ${line.unit}, ${line.workType},
+                    ${line.quantity}::numeric, ${line.unitPrice}::numeric,
                     ${line.lineTotal}::numeric)`,
       );
     }
@@ -655,12 +663,13 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       await this.db.execute(
         sql`INSERT INTO contractor_certificate_details
               (certificate_id, project_id, version, position, place, site_id, site_name,
-               cabinet_name, work_order_item_id, unit_price, supervisor_id, supervisor_name,
-               quantity, line_total)
+               cabinet_name, work_order_item_id, scope_key, unit_price, supervisor_id,
+               supervisor_name, quantity, line_total)
             VALUES (${certificate.id}, ${certificate.projectId}, ${version.version}, ${index + 1},
                     ${row.place}, ${row.siteId}, ${row.siteName}, ${row.cabinetName},
-                    ${row.workOrderItemId}, ${row.unitPrice}::numeric, ${row.supervisorId},
-                    ${row.supervisorName}, ${row.quantity}::numeric, ${row.lineTotal}::numeric)`,
+                    ${row.workOrderItemId}, ${contractorScopeKey(row.scope)},
+                    ${row.unitPrice}::numeric, ${row.supervisorId}, ${row.supervisorName},
+                    ${row.quantity}::numeric, ${row.lineTotal}::numeric)`,
       );
     }
     for (const source of input.sources) {

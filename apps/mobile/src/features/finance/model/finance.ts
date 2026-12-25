@@ -45,6 +45,14 @@ export const lineMoneyText = (value: string): string => roundForDisplay(value, 2
 /** Totals: 3 decimals, as the web. */
 export const totalMoneyText = (value: string): string => roundForDisplay(value, 3);
 
+/**
+ * A certificate's title: its kind, then its number kept left to right («مستخلص مقاول 1»). No «#»:
+ * on an Arabic line it was read «1#» (user test 2026-12-23, item 17). A draft has no number yet:
+ * its status says «مسودة» once, beside the title (item 18).
+ */
+export const certificateTitle = (kind: string, number: number | null): string =>
+  number === null ? kind : `${kind} ${ltr(String(number))}`;
+
 export function statusTone(status: CertificateStatus): 'neutral' | 'brand' | 'success' {
   if (status === 'client_approved') return 'success';
   return status === 'issued' ? 'brand' : 'neutral';

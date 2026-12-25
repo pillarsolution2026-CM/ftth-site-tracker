@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ContractorCertificate } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Input } from '@/shared/ui/input';
@@ -137,13 +138,17 @@ export function ContractorCertificatePage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader className="mb-0">
+        {/* Number and contractor, the status said once below (user test item 18). */}
         <h1 className="text-xl font-semibold">
-          {t('contractorCertificates.one')}{' '}
-          {certificate.number === null ? (
-            t('contractorCertificates.draftNumber')
-          ) : (
-            <Ltr>{certificate.number}</Ltr>
+          {t('contractorCertificates.one')}
+          {certificate.number === null ? null : (
+            <>
+              {' '}
+              <Ltr>{certificate.number}</Ltr>
+            </>
           )}
+          {' · '}
+          {certificate.header.contractorName}
         </h1>
         <Link href={basePath} className={LINK}>
           {t('contractorCertificates.backToList')}
@@ -187,6 +192,14 @@ export function ContractorCertificatePage({
 
       <ContractorCertificateHeaderBlock header={certificate.header} number={certificate.number} />
 
+      {state.issuedNumber === null ? null : (
+        <Notice kind="success">
+          <p className="m-0" data-issue-done>
+            {t('contractorCertificates.issuedDone', { number: String(state.issuedNumber) })}
+          </p>
+        </Notice>
+      )}
+
       {state.errorKey ? (
         <Notice kind="warning">
           <p className="m-0">{t(state.errorKey)}</p>
@@ -226,8 +239,8 @@ export function ContractorCertificatePage({
               error={state.issueDateError ? t('validation.date') : undefined}
               onChange={(event) => state.setIssueDate(event.target.value)}
             />
-            <Button disabled={blocked || state.issuing} onClick={state.submitIssue}>
-              {state.issuing ? t('common.saving') : t('contractorCertificates.issue')}
+            <Button disabled={blocked || state.confirmingIssue} onClick={state.askIssue}>
+              {t('contractorCertificates.issue')}
             </Button>
             <Link href={`${basePath}/${certificate.id}/edit`} className={LINK}>
               {t('contractorCertificates.editScope')}
@@ -236,6 +249,21 @@ export function ContractorCertificatePage({
               {t('contractorCertificates.delete')}
             </Button>
           </div>
+          {state.confirmingIssue ? (
+            <Notice kind="warning">
+              <p className="m-0" data-issue-confirm>
+                {t('contractorCertificates.issueConfirm', { date: ltr(state.issueDate) })}
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button disabled={blocked || state.issuing} onClick={state.submitIssue}>
+                  {state.issuing ? t('common.saving') : t('contractorCertificates.issueYes')}
+                </Button>
+                <Button variant="outline" disabled={state.issuing} onClick={state.cancelIssue}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </Notice>
+          ) : null}
           {state.confirmingDelete ? (
             <Notice kind="warning">
               <p className="m-0">{t('contractorCertificates.deleteConfirm')}</p>

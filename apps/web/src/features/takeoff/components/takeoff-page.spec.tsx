@@ -120,6 +120,50 @@ describe('TakeoffPage', () => {
     );
   });
 
+  it('shows the lines with work first, and every line on request (user test item 21)', async () => {
+    const user = userEvent.setup();
+    const idle = { executed: '0', accepted: '0', invoiced: '0', clientCutOpen: '0' };
+    getTakeoff.mockResolvedValue(
+      takeoffResponse([
+        takeoffRow(),
+        takeoffRow({
+          ...idle,
+          lineNo: 2,
+          code: 'B-2',
+          workOrderItemId: 'b1000000-0000-4000-8000-000000000002',
+        }),
+        takeoffRow({
+          ...idle,
+          lineNo: 3,
+          code: 'C-3',
+          clientCutOpen: '1',
+          workOrderItemId: 'b1000000-0000-4000-8000-000000000003',
+        }),
+      ]),
+    );
+    renderPage();
+    expect(await screen.findByRole('row', { name: /A-1/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /C-3/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /B-2/ })).toBeNull();
+    expect(screen.getByText('Lines with work: 2 of 3')).toBeInTheDocument();
+    const only = screen.getByLabelText('Only lines with work');
+    expect(only).toBeChecked();
+    await user.click(only);
+    expect(screen.getByRole('row', { name: /B-2/ })).toBeInTheDocument();
+    expect(screen.queryByText('Lines with work: 2 of 3')).toBeNull();
+  });
+
+  it('says so when no line has work yet', async () => {
+    getTakeoff.mockResolvedValue(
+      takeoffResponse([
+        takeoffRow({ executed: '0', accepted: '0', invoiced: '0', clientCutOpen: '0' }),
+      ]),
+    );
+    renderPage();
+    expect(await screen.findByText('No work is recorded on any line yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /A-1/ })).toBeNull();
+  });
+
   it('shows the empty state', async () => {
     getTakeoff.mockResolvedValue(takeoffResponse([]));
     renderPage();

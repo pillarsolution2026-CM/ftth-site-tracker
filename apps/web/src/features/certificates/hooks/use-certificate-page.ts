@@ -51,6 +51,9 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
   const [issueDateError, setIssueDateError] = useState(false);
   const [confirmNoPlanning, setConfirmNoPlanning] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // «إصدار» freezes the certificate: it asks first, then says it is done (user test item 13).
+  const [confirmingIssue, setConfirmingIssue] = useState(false);
+  const [issuedNumber, setIssuedNumber] = useState<number | null>(null);
   const [approving, setApproving] = useState(false);
   const [approval, setApproval] = useState<ApprovalForm>(() => ({
     approvedOn: todayInCairo(),
@@ -125,17 +128,35 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     );
   };
 
-  const submitIssue = () => {
+  /** «إصدار»: a valid date opens the question; nothing is sent yet. */
+  const askIssue = () => {
     if (!certificate) return;
     clearError();
+    setIssuedNumber(null);
     if (!isIsoDate(issueDate)) {
       setIssueDateError(true);
       return;
     }
     setIssueDateError(false);
+    setConfirmingIssue(true);
+  };
+
+  /** «نعم، إصدار». */
+  const submitIssue = () => {
+    if (!certificate) return;
+    clearError();
     issue.mutate(
       { issueDate, confirmNoPlanning, expectedVersion: certificate.version },
-      { onError: fail },
+      {
+        onSuccess: (done) => {
+          setConfirmingIssue(false);
+          setIssuedNumber(done.number);
+        },
+        onError: (error) => {
+          setConfirmingIssue(false);
+          fail(error);
+        },
+      },
     );
   };
 
@@ -191,7 +212,11 @@ export function useCertificatePage(projectId: string, certificateId: string, lis
     confirmNoPlanning,
     setConfirmNoPlanning,
     issuing: issue.isPending,
+    askIssue,
+    confirmingIssue,
+    cancelIssue: () => setConfirmingIssue(false),
     submitIssue,
+    issuedNumber,
     confirmingDelete,
     setConfirmingDelete,
     deleting: remove.isPending,

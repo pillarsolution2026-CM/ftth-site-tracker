@@ -22,6 +22,7 @@ export function ccLine(
     workOrderItemId: CC_ITEM,
     code: 'A-1',
     description: 'Trench',
+    scope: null,
     unit: 'm',
     workType: 'civil',
     quantity: '12.3456',

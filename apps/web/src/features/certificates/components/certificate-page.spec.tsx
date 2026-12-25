@@ -215,6 +215,7 @@ describe('CertificatePage issue', () => {
     await user.click(screen.getByLabelText(/I know there is no accepted planning/));
     expect(issue).toBeEnabled();
     await user.click(issue);
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     await waitFor(() =>
       expect(issueCertificate).toHaveBeenCalledWith(PROJECT_ID, CERT_ID, {
         issueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -228,6 +229,7 @@ describe('CertificatePage issue', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     await waitFor(() =>
       expect(issueCertificate).toHaveBeenCalledWith(
         PROJECT_ID,
@@ -244,8 +246,29 @@ describe('CertificatePage issue', () => {
     );
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
     expect(await screen.findByText(/Someone else changed this certificate/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+
+  it('asks before it issues, sends nothing on cancel, then says it is done (item 13)', async () => {
+    const user = userEvent.setup();
+    issueCertificate.mockResolvedValue(certificate({ status: 'issued', number: 4 }));
+    renderPage();
+    const date = await screen.findByLabelText('Issue date');
+    await user.clear(date);
+    await user.type(date, '2026-12-20');
+    await user.click(screen.getByRole('button', { name: 'Issue' }));
+    expect(screen.getByText(/Issue the certificate dated/)).toHaveTextContent(
+      'Issue the certificate dated \u20662026-12-20\u2069? Once issued it takes its number and is frozen',
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Issue the certificate dated/)).toBeNull();
+    expect(issueCertificate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
+    expect(await screen.findByText('Certificate 4 issued')).toBeInTheDocument();
+    expect(issueCertificate).toHaveBeenCalledTimes(1);
   });
 
   it('deletes a draft only after confirmation', async () => {
