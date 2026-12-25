@@ -80,7 +80,7 @@ describe('ContractorScopePicker (new)', () => {
     );
     await user.click(await screen.findByRole('checkbox', { name: 'Site one' }));
     await user.click(screen.getByRole('checkbox', { name: /^1-4/ }));
-    await user.click(screen.getByRole('checkbox', { name: /^route R-12/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^Route \u2066R-12\u2069/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(createContractorCertificate).toHaveBeenCalledWith(PROJECT_ID, {
@@ -168,7 +168,7 @@ describe('ContractorScopePicker (edit and revise)', () => {
     expect(screen.queryByLabelText('Contractor')).toBeNull();
     expect(screen.getByText('Nile Cables')).toBeInTheDocument();
     expect(getContractorCertificateOptions).toHaveBeenCalledWith(PROJECT_ID, CC_CONTRACTOR);
-    await user.click(screen.getByRole('checkbox', { name: /^route R-12/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^Route \u2066R-12\u2069/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(updateContractorCertificateScope).toHaveBeenCalledWith(PROJECT_ID, CC_ID, {

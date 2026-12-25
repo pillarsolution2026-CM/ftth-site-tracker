@@ -139,12 +139,6 @@ export function UpdateCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-lg font-semibold">
           <UpdateElement update={update} />
-          {update.featureCode ? (
-            <>
-              {' '}
-              <Ltr>{update.featureCode}</Ltr>
-            </>
-          ) : null}
         </h2>
         <span
           data-status={update.status}

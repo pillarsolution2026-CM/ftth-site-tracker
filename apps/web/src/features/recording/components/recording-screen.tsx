@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { elementName } from '@ftth/i18n';
 import { EXECUTION_LIMITS } from '@ftth/shared';
 import { useMeQuery } from '@/features/auth/api/queries';
 import { useProject } from '@/features/projects/hooks/project-access-context';
@@ -50,7 +51,7 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
     projectId,
     services,
     identity,
-    typeName: (type) => t(`featureType.${type}`),
+    nameOf: (feature) => elementName(locale, feature),
   });
   const { bundle, draft, form } = m;
 
@@ -108,8 +109,9 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
       bundle.catalog.find((item) => item.id === line.itemId)?.code ?? line.key,
     ]),
   );
-  const elementName = m.feature
-    ? `${t(`featureType.${m.feature.type}`)} ${m.feature.code ?? ''}`.trim()
+  // ADR-091: «بوكس 1-4/3» with the code kept left-to-right (user test item 34); a route by its ends.
+  const selectedName = m.feature
+    ? elementName(locale, m.feature)
     : planning
       ? t('field.update.groups.planning')
       : '—';
@@ -144,7 +146,7 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
         />
         {draft.target ? (
           <p className="mt-2 mb-0 font-semibold" data-selected-element>
-            {t('recording.element.selected', { name: elementName })}
+            {t('recording.element.selected', { name: selectedName })}
           </p>
         ) : null}
         {m.discard.where === 'element' ? (
@@ -223,7 +225,7 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
       <Section id="review" title={t('recording.section.review')}>
         <ReviewSection
           summary={{
-            element: elementName,
+            element: selectedName,
             activity: draft.workType ? t(`items.workTypes.${draft.workType}`) : null,
             date: m.day,
             lineCount: draft.lines.length,

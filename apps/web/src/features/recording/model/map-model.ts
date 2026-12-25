@@ -1,9 +1,11 @@
 import { distance, distanceToSegment, type Point } from '@ftth/geo';
-import type {
-  AsBuiltFeatureState,
-  FeatureType,
-  OfflineFeature,
-  OfflineFeatureGeometry,
+import {
+  compareElements,
+  type AsBuiltFeatureState,
+  type FeatureType,
+  type OfflineFeature,
+  type OfflineFeatureGeometry,
+  type RouteEnds,
 } from '@ftth/shared';
 
 /**
@@ -40,6 +42,9 @@ export interface MapFeature {
   type: FeatureType;
   code: string | null;
   hasCabinet: boolean;
+  /** ADR-091: a route's design length (m) and the codes at its ends, which name it. */
+  lengthM: string | null;
+  routeEnds?: RouteEnds;
   /** Where it is now: the approved As-Built geometry, else the design. */
   geometry: OfflineFeatureGeometry;
   /** The design geometry, drawn dashed under it; null while As-Built = design. */
@@ -58,6 +63,8 @@ export function mapFeatures(
       type: feature.type,
       code: feature.code,
       hasCabinet: feature.hasCabinet ?? false,
+      lengthM: feature.lengthM,
+      ...(feature.routeEnds ? { routeEnds: feature.routeEnds } : {}),
       geometry: state ? state.geometry : feature.geometry,
       design: state ? feature.geometry : null,
     };
@@ -228,10 +235,13 @@ export function pathData(geometry: OfflineFeatureGeometry, vp: Viewport): string
 
 // ---------- the list beside the map ----------
 
-/** Case-insensitive match of the code or the type name, for the searchable list. */
+/**
+ * Case-insensitive match of the code, the type or the shown name (a route's end codes, ADR-091),
+ * for the searchable list. `name` is the name as shown, without its isolate marks.
+ */
 export function matchesSearch(
   feature: Pick<MapFeature, 'code' | 'type'>,
-  typeLabel: string,
+  name: string,
   query: string,
 ): boolean {
   const needle = query.trim().toLowerCase();
@@ -239,6 +249,10 @@ export function matchesSearch(
   return (
     (feature.code ?? '').toLowerCase().includes(needle) ||
     feature.type.toLowerCase().includes(needle) ||
-    typeLabel.toLowerCase().includes(needle)
+    name.toLowerCase().includes(needle)
   );
 }
+
+/** The list beside the map in reading order: by type, then codes as numbers (user test item 35). */
+export const inListOrder = (features: readonly MapFeature[]): MapFeature[] =>
+  [...features].sort(compareElements);

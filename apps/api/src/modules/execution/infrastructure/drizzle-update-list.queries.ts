@@ -13,6 +13,7 @@ import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { FROM_UPDATES, inScope, JOIN_ELEMENT } from '../../../db/recorded-updates.js';
+import { ROUTE_FROM_CODE, ROUTE_TO_CODE, withRouteEnds } from '../../../db/route-ends.js';
 import type { ExecutionScope, UpdateListCaller, UpdateListQueries } from '../application/ports.js';
 import { rowsOf } from '../../../db/sql.js';
 import { offeredUnder } from '../../materials/domain/installed-materials.js';
@@ -81,6 +82,9 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       feature_id: string | null;
       feature_type: UpdateListItem['featureType'];
       feature_code: string | null;
+      feature_length_m: string | null;
+      route_from: string | null;
+      route_to: string | null;
       site_id: string | null;
       site_name: string | null;
       drawing_kind: UpdateListItem['drawingKind'];
@@ -105,6 +109,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       this.db,
       sql`SELECT u.id, u.user_id, u.status, u.work_type, u.feature_id, u.feature_type,
                  df.code AS feature_code, ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet,
+                 df.length_m::text AS feature_length_m,
+                 ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to,
                  d.site_id, s.name AS site_name, d.drawing_kind, d.ordinal AS drawing_ordinal,
                  r.rev_no, usr.display_name AS supervisor_name,
                  to_char(u.work_date, 'YYYY-MM-DD') AS work_date, u.captured_at, u.received_at,
@@ -163,6 +169,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       featureId: row.feature_id,
       featureType: row.feature_type,
       featureCode: row.feature_code,
+      featureLengthM: toDecimalTextOrNull(row.feature_length_m),
+      ...withRouteEnds(row),
       siteId: row.site_id,
       siteName: row.site_name,
       drawingKind: row.drawing_kind,

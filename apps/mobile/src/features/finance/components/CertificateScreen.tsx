@@ -216,7 +216,7 @@ export function CertificateScreen({
 }
 
 function Checks({ certificate }: { certificate: Certificate }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const { outsideZone, planningMissing } = certificate.checks;
   if (
@@ -236,7 +236,7 @@ function Checks({ certificate }: { certificate: Certificate }) {
           </Text>
           {outsideZone.map((element) => (
             <Text key={element.featureId} style={{ color: theme.text }}>
-              • {elementName(element, t)} — {t('certificates.checks.accepted')}:{' '}
+              • {elementName(element, locale)} — {t('certificates.checks.accepted')}:{' '}
               <Text style={styles.ltr}>{element.accepted}</Text>
             </Text>
           ))}

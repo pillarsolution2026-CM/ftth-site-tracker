@@ -12,13 +12,43 @@ const wrap = (ui: ReactElement, locale: Locale = 'en') =>
   render(<LocaleProvider locale={locale}>{ui}</LocaleProvider>);
 
 describe('UpdateElement', () => {
-  it('shows the feature type of an element update', () => {
-    wrap(<UpdateElement update={{ featureId: FEATURE, featureType: 'box' }} />);
+  it('shows the feature type of an element update without a code', () => {
+    wrap(<UpdateElement update={{ featureId: FEATURE, featureType: 'box', featureCode: null }} />);
     expect(screen.getByText('Box')).toBeInTheDocument();
   });
 
+  // ADR-091 (user test item 10): the type before the code, the code kept left-to-right.
+  it('names an element by its type and code', () => {
+    wrap(
+      <UpdateElement update={{ featureId: FEATURE, featureType: 'box', featureCode: '1-4/3' }} />,
+      'ar',
+    );
+    expect(screen.getByText('بوكس \u20661-4/3\u2069')).toBeInTheDocument();
+  });
+
+  it('names a route by the codes at its ends and its length', () => {
+    wrap(
+      <UpdateElement
+        update={{
+          featureId: FEATURE,
+          featureType: 'route',
+          featureCode: null,
+          featureLengthM: '68.2',
+          routeEnds: { fromCode: '1-4', toCode: '1-4/2' },
+        }}
+      />,
+      'ar',
+    );
+    expect(
+      screen.getByText('مسار من \u20661-4\u2069 إلى \u20661-4/2\u2069 · 68 م'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the planning label for an update with no feature', () => {
-    wrap(<UpdateElement update={{ featureId: null, featureType: null }} />, 'ar');
+    wrap(
+      <UpdateElement update={{ featureId: null, featureType: null, featureCode: null }} />,
+      'ar',
+    );
     expect(screen.getByText('التخطيط')).toBeInTheDocument();
     expect(isPlanningUpdate({ featureId: null })).toBe(true);
     expect(isPlanningUpdate({ featureId: FEATURE })).toBe(false);

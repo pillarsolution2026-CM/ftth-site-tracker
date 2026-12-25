@@ -484,6 +484,10 @@ describe('GET /projects/:projectId/sync/bootstrap', () => {
   it('names the drawing entity of each feature, and serves the drawing view only in scope', async () => {
     const bundle = OfflineBundleSchema.parse((await bootstrap(fx.tokens.supervisorA)).body);
     for (const feature of bundle.features) expect(feature.sourceHandle).toMatch(/^\S+$/);
+    // ADR-091: the codes at its ends name a route; no other element carries them.
+    for (const feature of bundle.features) {
+      expect('routeEnds' in feature).toBe(feature.type === 'route');
+    }
     const view = (token: string, revisionId: string) =>
       http()
         .get(`/projects/${fx.projectId}/sync/revisions/${revisionId}/view`)

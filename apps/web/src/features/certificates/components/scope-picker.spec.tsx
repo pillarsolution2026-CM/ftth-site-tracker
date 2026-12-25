@@ -67,7 +67,7 @@ describe('ScopePicker', () => {
     expect(within(cabinet).getByRole('option', { name: 'Both' })).toBeDisabled();
     await user.selectOptions(cabinet, 'civil');
     await user.selectOptions(screen.getByLabelText('1-5'), 'both');
-    await user.selectOptions(screen.getByLabelText('route R-9'), 'installation');
+    await user.selectOptions(screen.getByLabelText('Route \u2066R-9\u2069'), 'installation');
     await user.type(screen.getByLabelText('Quantity to add back'), '3.5');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 

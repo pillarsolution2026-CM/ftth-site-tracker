@@ -27,7 +27,7 @@ import {
 } from '../model/review-inbox';
 import { ltrText } from '../../../shared/ui/ltr-text';
 import { unitText } from '../../../shared/model/unit-text';
-import { ltr } from '@ftth/i18n';
+import { elementName, ltr } from '@ftth/i18n';
 import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
 type Problem =
@@ -230,11 +230,18 @@ function UpdateCard({
   busy: boolean;
   onDecide: (decisions: LineDecisionInput[]) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const lines = linesToReview(update);
-  const element =
-    update.featureCode ?? (update.featureType ? t(`featureType.${update.featureType}`) : '—');
+  // ADR-091 (user test item 10): «بوكس 1-4/3», a route by the codes at its ends and its length.
+  const element = update.featureType
+    ? elementName(locale, {
+        type: update.featureType,
+        code: update.featureCode,
+        lengthM: update.featureLengthM,
+        routeEnds: update.routeEnds,
+      })
+    : (update.featureCode ?? '—');
   return (
     <Card testID={`review-update-${update.id}`}>
       <Text style={[styles.element, { color: theme.text }]}>{element}</Text>

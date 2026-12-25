@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ltr } from '@ftth/i18n';
+import { elementName, ltr } from '@ftth/i18n';
 import {
   WORK_TYPES,
   ownCrewPerformers,
@@ -111,7 +111,7 @@ interface UpdateWizardScreenProps {
  * materials of a works line are recorded under it on the work step (ADR-066).
  */
 export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWizardScreenProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const { bundle, entries, record } = useField();
   const [draft, setDraft] = useState<UpdateDraft>(() =>
@@ -293,9 +293,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         <View style={styles.titleRow}>
           <IconBadge name={feature ? 'folder' : 'list'} />
           <Text style={[styles.title, { color: theme.text }]}>
-            {feature
-              ? `${t(`featureType.${feature.type}`)} ${feature.code ? ltr(feature.code) : ''}`
-              : t('field.update.groups.planning')}
+            {feature ? elementName(locale, feature) : t('field.update.groups.planning')}
           </Text>
         </View>
         <Text style={[styles.stepText, { color: theme.muted }]} testID="step-indicator">

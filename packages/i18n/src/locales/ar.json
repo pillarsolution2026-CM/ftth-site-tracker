@@ -813,6 +813,11 @@
     "cabinet": "كابينة",
     "ring": "Ring (ميكرودكت بدون بوكس)"
   },
+  "elementName": {
+    "route": "مسار من {from} إلى {to} · {length} م",
+    "routeNoLength": "مسار من {from} إلى {to}",
+    "noEnd": "…"
+  },
   "mapping": {
     "title": "ربط ملف الكاد",
     "backToFile": "العودة إلى الملف",

@@ -25,6 +25,7 @@ import {
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { ROUTE_FROM_CODE, ROUTE_TO_CODE, withRouteEnds } from '../../../db/route-ends.js';
 import { clientCounts, countedLines } from '../../../db/split-lines.js';
 import type {
   DrawingBackgroundSource,
@@ -173,11 +174,14 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
       length_m: string | null;
       has_cabinet: boolean;
       source_handle: string;
+      route_from: string | null;
+      route_to: string | null;
     }>(
       this.db,
       sql`SELECT df.feature_id, df.feature_type, df.code, df.layer, df.source_handle,
                  ST_AsGeoJSON(df.geom, 3) AS geojson, df.length_m::text AS length_m,
-                 ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet
+                 ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet,
+                 ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
           FROM design_features df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
@@ -200,6 +204,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         lengthM: toDecimalTextOrNull(row.length_m),
         hasCabinet: row.has_cabinet,
         sourceHandle: row.source_handle,
+        ...withRouteEnds(row),
       };
     });
   }

@@ -20,6 +20,7 @@ import {
   type ScopeErrors,
 } from '../model/contractor-certificate-model';
 import { LoadingState } from '@/shared/ui/list-state';
+import { byOptionElementOrder, optionElementName } from '@/shared/lib/element-name';
 
 const LINK =
   'inline-flex min-h-11 items-center text-(--color-link) underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
@@ -57,7 +58,7 @@ interface PickerViewProps {
 }
 
 export function ContractorScopePickerView(props: PickerViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Leaving with something picked or typed asks first (owner trial 2026-12-21).
   const discard = useDiscardGuard();
   const { mode, options, draft, errors } = props;
@@ -163,7 +164,9 @@ export function ContractorScopePickerView(props: PickerViewProps) {
           {options.sites.map((site) => {
             const checked = draft.siteIds.includes(site.id);
             const cabinets = options.cabinets.filter((c) => c.siteId === site.id);
-            const elements = options.mainElements.filter((e) => e.siteId === site.id);
+            const elements = options.mainElements
+              .filter((e) => e.siteId === site.id)
+              .sort(byOptionElementOrder);
             return (
               <section key={site.id} className="rounded-md border border-(--color-border) p-3">
                 <Checkbox
@@ -205,7 +208,7 @@ export function ContractorScopePickerView(props: PickerViewProps) {
                         <Checkbox
                           key={element.featureId}
                           id={`ccert-element-${element.featureId}`}
-                          label={`${`${element.featureType} ${element.featureCode ?? ''}`.trim()} — ${markerOf(element)}`}
+                          label={`${optionElementName(locale, element)} — ${markerOf(element)}`}
                           checked={draft.elements[element.featureId] === true}
                           onChange={() => props.onToggleElement(element.featureId)}
                         />

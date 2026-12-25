@@ -131,11 +131,29 @@ describe('searchFeatures', () => {
 
   it('finds every element of a type named by the text', () => {
     const label = (type: FeatureType) => (type === 'box' ? 'بوكس' : type);
+    // An element without a code comes last, as on the web (ADR-091).
     expect(searchFeatures(features, 'بوكس', ALL, label).found.map((f) => f.id)).toEqual([
-      'e',
       'a',
       'b',
+      'e',
     ]);
+  });
+
+  // User test item 35 on the phone: 1-6/10 came before 1-6/2.
+  it('orders codes with their numbers as numbers', () => {
+    const boxes = [point('x', 'box', '1-6/10', 0, 0), point('y', 'box', '1-6/2', 0, 0)];
+    expect(searchFeatures(boxes, '1-6', ALL).found.map((f) => f.id)).toEqual(['y', 'x']);
+  });
+
+  // ADR-091: a route has no code; the codes at its ends name it and find it.
+  it('finds a route by the codes at its ends', () => {
+    const route = {
+      ...point('r', 'route', null, 0, 0),
+      routeEnds: { fromCode: 'CAB-1', toCode: '1-6/2' },
+    };
+    expect(searchFeatures([route], '1-6/2', ALL).found.map((f) => f.id)).toEqual(['r']);
+    expect(searchFeatures([route], 'cab', ALL).found.map((f) => f.id)).toEqual(['r']);
+    expect(searchFeatures([route], '1-7', ALL).found).toEqual([]);
   });
 });
 

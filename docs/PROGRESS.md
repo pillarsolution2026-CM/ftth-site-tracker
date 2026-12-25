@@ -1086,4 +1086,12 @@ Added because staging had no way to create a project, a user or an assignment. I
 - **Checked locally (phone web build at 390 and 375 px, e2e mock API, test data):** the section tile, the cabinet list, both tabs and the three views; nothing scrolls sideways. The first look showed box and cabinet names on the left edge of Arabic cards; fixed to start on the right.
 - **Checked on staging (2026-12-25), after PR #169, iPhone `/field/` at 375 px as admin:** the tile on the project page; the 8 cabinets of «تجربه أ» with the same missing counts as the web (1-4: 48); cabinet 1-4 lists Box 3 (1-4/3) «التركيب معتمد بدون مهمة البوكس (النوع والسعة)»; nothing scrolls sideways.
 - **Fixed after the staging check (PR #170):** the cabinet screen title read «شيت الكابينة 4-1» for cabinet 1-4: digits after Arabic text take the sentence's direction. The code is now isolated left-to-right (`codeText`); test first.
-- **Not checked yet:** the fixed title on staging. Android waits for the teammate's EAS update.
+- **Checked on staging (2026-12-25), after PR #170:** the title reads «شيت الكابينة 1-4» (1 left of 4). Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», items 10, 20, 34, 35, 36: element names (owner, 2026-12-25) — ADR-091
+- **Done:** one element name on all three platforms: the type before the code («بوكس 1-4/3»), a route by the codes at its ends and its length («مسار من 1-4 إلى 1-4/3 · 85 م», owner «بطرفيه وطوله»); codes kept left-to-right inside sentences; lists in reading order (1-4/2 before 1-4/10).
+  - Web: record page list, «تسجّل على», summary and waiting list, port refusal; review list; client and contractor scope pickers (were showing «route R-9»).
+  - Android and iPhone `/field/`: review cards (item 10), certificate scope pickers and checks (item 20), map selection, search (also by a route's end codes) and the recording header.
+  - Server: the codes at a route's ends in the offline package, the review list and the certificate options.
+- **Tests:** shared code order and route ends; i18n names in three languages («…», no length, older server); API integration (end codes, last point, no element, element without a code, routes only; wiring in sync and certificate options; CI only); web list order and search, review element, scope picker names and order, record page sentences; phone review card, finance names and order, map search by end codes and number order.
+- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

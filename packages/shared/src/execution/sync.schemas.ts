@@ -8,6 +8,7 @@ import { DrawingViewStatusSchema } from '../cad/drawing-view.schemas.js';
 import { ProposePlacementPointOpSchema } from '../cad/gps-proposal.schemas.js';
 import { PlacementSchema } from '../cad/placement.schemas.js';
 import { DecimalStringSchema } from '../common/decimal.js';
+import { RouteEndsSchema } from '../design/element-name.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { ItemGroupSchema } from '../contracts/item-groups.js';
@@ -251,6 +252,8 @@ export const OfflineFeatureSchema = z.object({
   lengthM: DecimalStringSchema.nullable(),
   /** ADR-066: the element belongs to a cabinet (`materialDetailRule`). */
   hasCabinet: z.boolean().optional(),
+  /** ADR-091: on a route, the codes at its two ends (its name); absent from an older server. */
+  routeEnds: RouteEndsSchema.optional(),
   /**
    * The drawing entity the feature was read from (`design_features.source_handle`), so a viewer
    * can lay the drawing view (ADR-039, drawing units) under the features (project CRS) with

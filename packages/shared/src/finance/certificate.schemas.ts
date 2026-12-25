@@ -5,6 +5,7 @@ import {
   DecimalStringSchema,
 } from '../common/decimal.js';
 import { DateInputSchema, freeText, IdInputSchema } from '../common/safe-input.js';
+import { RouteEndsSchema } from '../design/element-name.js';
 import { addExact, percentOfExact } from '../common/exact-decimal.js';
 import { WORK_TYPES, WorkTypeSchema, type WorkType } from '../work-orders/work-order.schemas.js';
 
@@ -378,6 +379,9 @@ export const CertificateOptionElementSchema = z.object({
   featureType: z.string(),
   /** Its code or name in the drawing; null when it has none. */
   featureCode: z.string().nullable(),
+  /** ADR-091: a route's design length (m) and the codes at its ends, which name it. */
+  lengthM: DecimalStringSchema.nullable().optional(),
+  routeEnds: RouteEndsSchema.optional(),
   civilOpen: z.boolean(),
   installationOpen: z.boolean(),
 });

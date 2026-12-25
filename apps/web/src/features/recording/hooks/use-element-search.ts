@@ -1,20 +1,37 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { elementName, plainText } from '@ftth/i18n';
 import { useI18n } from '@/shared/i18n/locale-provider';
-import { matchesSearch, type MapFeature } from '../model/map-model';
+import { inListOrder, matchesSearch, type MapFeature } from '../model/map-model';
 
 /** Elements shown in the list at once; a long drawing is narrowed by the search. */
 export const LIST_LIMIT = 100;
 
-/** The searchable list of elements (code, type), kept in step with the map by the screen. */
+/** An element in the list with its name as shown (ADR-091). */
+export interface ListedElement {
+  feature: MapFeature;
+  name: string;
+}
+
+/**
+ * The searchable list of elements (type and code; a route by its ends and length, ADR-091), in
+ * reading order, kept in step with the map by the screen.
+ */
 export function useElementSearch(features: readonly MapFeature[]) {
-  const { t } = useI18n();
+  const { locale } = useI18n();
   const [query, setQuery] = useState('');
-  const matches = useMemo(
+  const listed = useMemo(
     () =>
-      features.filter((feature) => matchesSearch(feature, t(`featureType.${feature.type}`), query)),
-    [features, query, t],
+      inListOrder(features).map((feature): ListedElement => ({
+        feature,
+        name: elementName(locale, feature),
+      })),
+    [features, locale],
+  );
+  const matches = useMemo(
+    () => listed.filter(({ feature, name }) => matchesSearch(feature, plainText(name), query)),
+    [listed, query],
   );
   return {
     query,

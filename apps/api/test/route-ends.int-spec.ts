@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { nearestEndElement } from '../src/db/route-ends.js';
+import { nearestEndElement, ROUTE_FROM_CODE, ROUTE_TO_CODE } from '../src/db/route-ends.js';
 import { schema } from '../src/db/schema.js';
 import { seed } from '../src/db/seed.js';
 import { rowsOf } from '../src/db/sql.js';
@@ -28,6 +28,9 @@ const ids = {
   tooFar: randomUUID(),
   noArea: randomUUID(),
   inBoth: randomUUID(),
+  joint: randomUUID(),
+  fromJoint: randomUUID(),
+  intoB: randomUUID(),
 };
 
 const rect = (x: number, y: number, halfW: number, halfH: number) =>
@@ -74,6 +77,15 @@ beforeAll(async () => {
       { id: ids.noArea, type: 'route', wkt: from(bx - 4, by + 11.4), isNew: true },
       // Inside A's rectangle and the box's: the nearer point (the box) wins.
       { id: ids.inBoth, type: 'route', wkt: from(ax + 2, ay + 10.2), isNew: true },
+      // ADR-091: a joint without a code, a route leaving it, and one ending on B's point.
+      { id: ids.joint, type: 'joint', wkt: pt(ax + 500, ay), isNew: true },
+      { id: ids.fromJoint, type: 'route', wkt: from(ax + 500, ay), isNew: true },
+      {
+        id: ids.intoB,
+        type: 'route',
+        wkt: `LINESTRING(${String(bx)} ${String(by - 300)}, ${String(bx)} ${String(by)})`,
+        isNew: true,
+      },
     ],
     1,
   );
@@ -141,5 +153,36 @@ describe('route ends and a symbol’s drawn area (ADR-082)', () => {
       await other.query('ROLLBACK');
       other.release();
     }
+  });
+});
+
+async function endCodes(featureId: string): Promise<{ from: string | null; to: string | null }> {
+  const db = drizzle(pool, { schema });
+  const [row] = await rowsOf<{ route_from: string | null; route_to: string | null }>(
+    db,
+    sql`SELECT ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
+        FROM design_features df
+        WHERE df.revision_id = ${revisionId} AND df.feature_id = ${featureId}`,
+  );
+  return { from: row?.route_from ?? null, to: row?.route_to ?? null };
+}
+
+describe('a route named by the codes at its ends (ADR-091)', () => {
+  it('reads the code of the same end element as the takeoff', async () => {
+    expect(await endCodes(ids.onOutline)).toEqual({ from: 'A', to: null });
+    expect(await endCodes(ids.inBoth)).toEqual({ from: 'A/1', to: null });
+  });
+
+  it('reads the last point too', async () => {
+    expect(await endCodes(ids.intoB)).toEqual({ from: null, to: 'B' });
+  });
+
+  it('has no code at an end with no element, or with an element without a code', async () => {
+    expect(await endCodes(ids.tooFar)).toEqual({ from: null, to: null });
+    expect(await endCodes(ids.fromJoint)).toEqual({ from: null, to: null });
+  });
+
+  it('names only routes', async () => {
+    expect(await endCodes(ids.box)).toEqual({ from: null, to: null });
   });
 });

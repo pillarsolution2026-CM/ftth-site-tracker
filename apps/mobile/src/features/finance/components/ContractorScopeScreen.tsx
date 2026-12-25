@@ -21,7 +21,7 @@ import {
   type ContractorScopeDraft,
 } from '../model/contractor';
 import { contractorErrorKey } from '../model/files';
-import { cabinetKey, elementName, isIsoDate } from '../model/finance';
+import { byElementOrder, cabinetKey, elementName, isIsoDate } from '../model/finance';
 import { MessageCard } from './ProblemCard';
 import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
@@ -51,7 +51,7 @@ export function ContractorScopeScreen({
   /** Changes when the screen comes back into view: the contractor list loads again. */
   refreshKey?: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   // Leaving with a form half typed asks first (owner trial 2026-12-21).
   const leave = useGuardedLeave();
@@ -277,7 +277,9 @@ export function ContractorScopeScreen({
             .filter((site) => draft.siteIds.includes(site.id))
             .map((site) => {
               const cabinets = options.cabinets.filter((c) => c.siteId === site.id);
-              const elements = options.mainElements.filter((e) => e.siteId === site.id);
+              const elements = options.mainElements
+                .filter((e) => e.siteId === site.id)
+                .sort(byElementOrder);
               return (
                 <Card key={site.id}>
                   <Text style={[styles.site, { color: theme.text }]}>{site.name}</Text>
@@ -316,7 +318,7 @@ export function ContractorScopeScreen({
                   {elements.map((element) => (
                     <Pick
                       key={element.featureId}
-                      name={elementName(element, t)}
+                      name={elementName(element, locale)}
                       note={openText(element)}
                       picked={draft.elements.includes(element.featureId)}
                       onPress={() => {

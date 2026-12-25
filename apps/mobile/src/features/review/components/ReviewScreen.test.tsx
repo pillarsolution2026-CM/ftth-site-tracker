@@ -56,8 +56,8 @@ const UPDATE = {
   lines: [line(1), line(2)],
 } as unknown as UpdateListItem;
 
-async function setup(decide: ReviewApi['decide']) {
-  const page: UpdateListResponse = { items: [UPDATE], total: 1, sites: [] };
+async function setup(decide: ReviewApi['decide'], items: UpdateListItem[] = [UPDATE]) {
+  const page: UpdateListResponse = { items, total: 1, sites: [] };
   const api: ReviewApi = { listPending: jest.fn(async () => page), decide: jest.fn(decide) };
   await render(
     <I18nProvider storage={new InMemoryLocaleStorage()}>
@@ -68,6 +68,21 @@ async function setup(decide: ReviewApi['decide']) {
 }
 
 describe('ReviewScreen (ADR-073 step 2)', () => {
+  // ADR-091 (user test item 10): the card showed «1-4/3» with no type, and every route as «مسار».
+  it('names the element by type and code, and a route by its ends and length', async () => {
+    const route = {
+      ...UPDATE,
+      id: '44444444-4444-4444-8444-444444444444',
+      featureCode: null,
+      featureType: 'route',
+      featureLengthM: '68.4',
+      routeEnds: { fromCode: '1-4', toCode: null },
+    } as unknown as UpdateListItem;
+    await setup(async () => ({ lines: [] }), [UPDATE, route]);
+    expect(await screen.findByText('كابينة \u2066C-1\u2069')).toBeTruthy();
+    expect(screen.getByText('مسار من \u20661-4\u2069 إلى … · 68 م')).toBeTruthy();
+  });
+
   it('approves one line with the counts the reviewer saw', async () => {
     const api = await setup(async () => ({ lines: [] }));
     await fireEvent.press(await screen.findByTestId('review-line-1-approve'));
