@@ -382,4 +382,16 @@ describe('assertContractorFiguresAddUp', () => {
     spoil(figures);
     expect(() => assertContractorFiguresAddUp(figures)).toThrow(/contractor certificate/);
   });
+
+  it('adds up each scope of an item on its own row (ADR-093)', () => {
+    // Two scopes of one item at one price: each row is its own detail, not the sum of both.
+    const figures = compute([
+      line({ scope: 'تركيب البوكس', open: '2' }),
+      line({ scope: 'لحام البوكس', open: '1' }),
+    ]);
+    expect(figures.lines).toHaveLength(2);
+    expect(() => assertContractorFiguresAddUp(figures)).not.toThrow();
+    Object.assign(figures.detail[0] as object, { scope: 'لحام البوكس' });
+    expect(() => assertContractorFiguresAddUp(figures)).toThrow(/is not its line/);
+  });
 });

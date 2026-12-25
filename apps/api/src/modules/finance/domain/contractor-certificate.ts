@@ -412,7 +412,8 @@ export interface OpenFlags {
 
 /**
  * Refuses figures that do not add up: every line total = quantity × price, the detail rows of an
- * item and price = its line, Σ lines = Σ detail = total. The printed files go through it.
+ * item, scope (ADR-093) and price = its line, Σ lines = Σ detail = total. The printed files go
+ * through it.
  */
 export function assertContractorFiguresAddUp(figures: {
   lines: readonly ContractorCertificateLine[];
@@ -424,14 +425,14 @@ export function assertContractorFiguresAddUp(figures: {
     if (compareExact(row.lineTotal, multiplyExact(row.quantity, row.unitPrice)) !== 0) {
       throw new Error(`contractor certificate: a detail total of ${row.code} is wrong`);
     }
-    const key = `${row.workOrderItemId}|${canonical(row.unitPrice)}`;
+    const key = `${row.workOrderItemId}|${contractorScopeKey(row.scope)}|${canonical(row.unitPrice)}`;
     sums.set(key, addExact(sums.get(key) ?? '0', row.quantity));
   }
   for (const line of figures.lines) {
     if (compareExact(line.lineTotal, multiplyExact(line.quantity, line.unitPrice)) !== 0) {
       throw new Error(`contractor certificate: the line total of ${line.code} is wrong`);
     }
-    const key = `${line.workOrderItemId}|${canonical(line.unitPrice)}`;
+    const key = `${line.workOrderItemId}|${contractorScopeKey(line.scope)}|${canonical(line.unitPrice)}`;
     const sum = sums.get(key);
     if (sum === undefined || compareExact(sum, line.quantity) !== 0) {
       throw new Error(`contractor certificate: the detail of ${line.code} is not its line`);

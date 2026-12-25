@@ -1396,7 +1396,19 @@ describe('permissions', () => {
     const body = ContractorOwnCertificateSchema.parse(res.body);
     expect(res.body).toEqual(body);
     expect(body.header.supervisorNames).toEqual(['المشرف الأول']);
-    for (const hidden of ['scope', 'checks', 'history', 'supervisorId', 'projectId', 'تعديل']) {
+    // The certificate's picked sites and cabinets stay internal; the scope of his own line
+    // («نطاق العمل», ADR-093) is his and is shown on each row.
+    expect(res.body).not.toHaveProperty('scope');
+    for (const hidden of [
+      'siteIds',
+      '"cabinets"',
+      'mainElementFeatureIds',
+      'checks',
+      'history',
+      'supervisorId',
+      'projectId',
+      'تعديل',
+    ]) {
       expect(JSON.stringify(res.body)).not.toContain(hidden);
     }
     const xlsx = await download(get(mine.token, `/${cert.id}/certificate.xlsx?version=1`));
