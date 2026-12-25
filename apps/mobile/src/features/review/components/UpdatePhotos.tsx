@@ -50,7 +50,9 @@ export function UpdatePhotos({
         variant="outline"
         icon="camera"
         label={
-          open ? t('mobileReview.hidePhotos') : t('mobileReview.showPhotos', { count: photos.length })
+          open
+            ? t('mobileReview.hidePhotos')
+            : t('mobileReview.showPhotos', { count: photos.length })
         }
         onPress={open ? () => setOpen(false) : show}
         testID={testID}

@@ -453,11 +453,7 @@ function LineRow({
         </View>
       ) : null}
       {/* ADR-092 (user test item 9): the materials recorded under the line. */}
-      <LineMaterials
-        materials={line.materials}
-        missing={line.materialsMissing}
-        testID={testID}
-      />
+      <LineMaterials materials={line.materials} missing={line.materialsMissing} testID={testID} />
       {/* ADR-085: where the box lands in the cabinet, when recorded. */}
       {line.odfPorts.length > 0 ? (
         <Text style={{ color: theme.text }} testID={`${testID}-odf-ports`}>

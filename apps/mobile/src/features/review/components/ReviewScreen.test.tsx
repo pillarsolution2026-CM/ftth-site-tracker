@@ -295,7 +295,9 @@ describe('ReviewScreen (ADR-073 step 2)', () => {
     } as unknown as UpdateListItem;
     await setup(async () => ({ lines: [] }), [corrected]);
     expect(
-      await screen.findByText('صحّح Sami الكمية من \u206670\u2069 إلى \u206668\u2069 \u2068m\u2069'),
+      await screen.findByText(
+        'صحّح Sami الكمية من \u206670\u2069 إلى \u206668\u2069 \u2068m\u2069',
+      ),
     ).toBeTruthy();
     expect(screen.getByText('سبب الإرجاع: measure again')).toBeTruthy();
     expect(screen.getByText('ملاحظة التصحيح: measured on site')).toBeTruthy();

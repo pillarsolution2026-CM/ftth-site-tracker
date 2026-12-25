@@ -25,7 +25,10 @@ function detailLines(
     });
   }
   if (bundleNo !== null) {
-    lines.push({ key: 'bundleNo', text: t('installedMaterials.view.bundleNo', { value: bundleNo }) });
+    lines.push({
+      key: 'bundleNo',
+      text: t('installedMaterials.view.bundleNo', { value: bundleNo }),
+    });
   }
   if (tubeColour !== null) {
     lines.push({
