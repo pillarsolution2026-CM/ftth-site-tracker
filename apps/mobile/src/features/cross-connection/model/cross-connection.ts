@@ -67,6 +67,12 @@ export const findCabinet = (
 ): CabinetRow | null =>
   list.cabinets.find((c) => c.siteId === siteId && c.cabinetKey === cabinetKey) ?? null;
 
+/**
+ * A code inside an Arabic sentence (a title): left-to-right isolate … pop, so «1-4» never reads
+ * «4-1» (digits after Arabic letters take the sentence's direction).
+ */
+export const codeText = (code: string): string => `\u2066${code}\u2069`;
+
 /** A failed read: offline, refused or not found. */
 export function crossConnectionErrorKey(error: unknown): MessageKey {
   if (!(error instanceof ApiError)) return 'errors.NETWORK';

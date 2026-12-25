@@ -11,7 +11,12 @@ import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import { CodeTitle } from './CodeTitle';
 import type { CrossConnectionApi } from '../api/cross-connection-api';
-import { crossConnectionErrorKey, groupBySite, type CabinetRow } from '../model/cross-connection';
+import {
+  codeText,
+  crossConnectionErrorKey,
+  groupBySite,
+  type CabinetRow,
+} from '../model/cross-connection';
 
 /**
  * «الكروس كونكشن» on the phone (user test item 8): the project's cabinets by site, each with its
@@ -75,7 +80,7 @@ export function CrossConnectionScreen({
                 <Card
                   key={cabinet.cabinetKey}
                   onPress={() => onOpenCabinet(cabinet)}
-                  accessibilityLabel={`${cabinet.cabinetName} – ${
+                  accessibilityLabel={`${codeText(cabinet.cabinetName)} – ${
                     missing === 0
                       ? t('crossConnection.complete')
                       : t('crossConnection.missingCount', { count: missing })

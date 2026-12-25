@@ -16,6 +16,7 @@ import {
   BOX_GROUPS,
   CABINET_GROUPS,
   SHEET_VIEWS,
+  codeText,
   crossConnectionErrorKey,
   fieldLabel,
   findCabinet,
@@ -166,7 +167,7 @@ export function CabinetSheetScreen({
       <ScreenHeader
         title={
           sheet
-            ? `${t('crossConnection.sheet.title')} ${sheet.cabinetName}`
+            ? `${t('crossConnection.sheet.title')} ${codeText(sheet.cabinetName)}`
             : t('crossConnection.sheet.title')
         }
         subtitle={sheet?.siteName}
