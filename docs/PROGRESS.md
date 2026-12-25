@@ -1117,4 +1117,20 @@ Added because staging had no way to create a project, a user or an assignment. I
   - iPhone (item 22): the browser list in the select box is no longer at opacity 0; only its text is transparent.
   - Item 16 not changed: lines 2 decimals, totals 3 is the owner's rule (Q6, 2026-11-28).
 - **Tests:** shared Cairo time (UTC, midnight, summer time, the rule without Intl for every hour of 2025–2027) and lines with work; API rows by scope (test first) and the Excel description; API integration (two scopes of one item at one price, frozen and read back, Excel; CI only); web issue question, cancel and done on both pages, contractor heading, scope in the lines and detail, takeoff filter; phone issue question, cancel and done on both, titles and list numbers, Cairo history, scope on lines and detail, picker loading and single label, takeoff toggle, iPhone select.
+- **Checked on staging (2026-12-26), after PR #173, nothing issued or saved:** phone `/field/` at 375 px: the draft of صباحي ٤ headed «مستخلص مقاول» with «صباحي ٤» under it and «مسودة» once; its splice row 2-12-4-2 says «نطاق العمل: لحام البوكس» and its detail «(لحام البوكس)»; history «2026-12-23 17:23» (was 15:23); «إصدار» asks with the full text and «إلغاء» leaves it a draft; the list reads «الرقم 1 · 1003.750 EGP» and the draft «مسودة» once; the takeoff «البنود التي فيها عمل: 9 من 143», «عرض كل البنود (143)» shows 143; the new contractor certificate list is now reached by screen tools, «المقاول» once. Web: heading «مستخلص مقاول · صباحي ٤», the scope under the description in the lines and the detail, the issue question and «إلغاء», takeoff 9 of 143. Nothing scrolls sideways.
+- **Found by CI before merge:** the execution lines a version took also pointed at the row key, and the issue check and the Excel check added up by item and price; both now by scope (test first).
+- **Not seen on staging:** «تم إصدار» after a real issue and the loading line (the list comes fast): unit tests only. Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», items 23–31: the phone recording — quantity typed, errors after «التالي», a full review, no developer notes, Cairo times, a still screen under the search (owner, 2026-12-26) — ADR-094
+- **Done (Android and iPhone `/field/`):**
+  - Item 23: the site map no longer moves right when «بحث» opens: the drawing (drawn wider than the screen) is clipped in its own area, so the screen cannot scroll sideways.
+  - Item 24: the search opens empty, not with the last code.
+  - Item 25: no developer notes («… المرحلة 2») on the work and photos steps.
+  - Item 26: nothing in red before «التالي»; «التالي» then says what is missing at the step. Errors from what was typed still show at once.
+  - Item 27: the quantity is typed in the box between the buttons (Arabic digits too, up to 4 decimals); a wrong value says so under it.
+  - Item 28: the review lists each line (code, description, who did it, quantity and unit, materials), the label and the note.
+  - Item 29: «الصور المطلوبة: 1 على الأقل» instead of «مطلوب 1 (general)».
+  - Item 30: «As‑Built» stays whole on its tile.
+  - Item 31: the last sync, the waiting list and the As-Built edits show Cairo time in 24-hour digits, no «PM».
+- **Tests:** model (typed quantity, Arabic digits, empty clears, wrong values; which problems wait for «التالي»); Cairo clock text; map (search empty on reopening, drawing area clipped, hyphen kept); recording flow (no red before «التالي», then the reason; typed quantity and its error; review lines and note; photos text; no developer note); older flow tests read the quantity box.
 - **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

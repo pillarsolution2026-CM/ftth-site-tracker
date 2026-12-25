@@ -4,6 +4,7 @@ import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
+import { clockText } from '../../../shared/model/clock-text';
 import { useField } from '../hooks/FieldProvider';
 
 /** What the phone's outbox and last sync say, worded and toned for a bar or a button. */
@@ -32,7 +33,7 @@ export function useSyncStatus() {
             : syncState === 'server_error'
               ? t('field.sync.serverError')
               : lastSyncAt
-                ? t('field.sync.lastSync', { time: ltr(new Date(lastSyncAt).toLocaleTimeString()) })
+                ? t('field.sync.lastSync', { time: ltr(clockText(lastSyncAt, new Date())) })
                 : t('field.sync.never');
   const attention =
     summary.rejected > 0 || syncState === 'forbidden' || syncState === 'unauthorized';

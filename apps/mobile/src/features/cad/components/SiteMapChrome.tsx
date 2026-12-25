@@ -61,7 +61,8 @@ export function ToolTile({
       ]}
     >
       <Icon name={icon} size={20} color={fg} />
-      <Text style={[styles.tileLabel, { color: fg }]}>{label}</Text>
+      {/* A hyphenated word stays whole: «As‑Built», never «As-» / «Built» (item 30). */}
+      <Text style={[styles.tileLabel, { color: fg }]}>{label.replace(/-/g, '\u2011')}</Text>
     </Pressable>
   );
 }

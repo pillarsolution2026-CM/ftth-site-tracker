@@ -3380,9 +3380,7 @@
       "saved": "Saved on the device — it will be sent when online",
       "cancel": "Cancel",
       "noItems": "No work-order items for this activity.",
-      "phase2Items": "All items of the activity are shown: matching items to feature types and separating work from materials comes with Phase 2.",
       "discardText": "Discarding the changes puts every quantity, material and photo you entered in this update back to zero.",
-      "suggestedUnavailable": "No suggested quantity before the Phase 2 rules.",
       "recorded": "Recorded {recorded} of {quantity}",
       "label": "Label",
       "note": "Notes",
@@ -3394,7 +3392,6 @@
       "takePhoto": "Take photo",
       "photoRequired": "{count} required ({key})",
       "photosComplete": "Required photos complete",
-      "phase2Photos": "Required photos per activity come with the Phase 2 rules; for now at least one photo.",
       "processingPhoto": "Preparing the photo…",
       "acknowledge": "Understood, save anyway",
       "summaryLines": "{count} items",
@@ -3441,7 +3438,11 @@
       "summaryMaterials": "{count} materials",
       "materialsUnder": "Materials installed with this line",
       "materialsShow": "Materials ({count})",
-      "materialsHide": "Hide materials"
+      "materialsHide": "Hide materials",
+      "photoGeneral": "Photos required: at least {count}",
+      "quantity": "Quantity",
+      "reviewQuantity": "Quantity: {quantity} — unit: {unit}",
+      "reviewMaterials": "Materials:"
     },
     "warnings": {
       "GPS_FAR": "You are more than {distance} m from the feature",

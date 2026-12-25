@@ -406,7 +406,7 @@ export function CadScreen({
       ) : (
         <View
           ref={area}
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, styles.drawingArea]}
           onLayout={onLayout}
           testID="cad-area"
           {...gestures.panHandlers}
@@ -493,7 +493,11 @@ export function CadScreen({
               icon="search"
               label={t('field.cad.search')}
               active={sheet === 'search'}
-              onPress={() => setSheet('search')}
+              onPress={() => {
+                // A new search, not the last code with what is typed after it (item 24).
+                setQuery('');
+                setSheet('search');
+              }}
               testID="search-toggle"
             />
           ) : null}
@@ -798,6 +802,10 @@ const FEATURE_ICON: Record<FeatureType, IconName> = {
 
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
+  // The drawing is drawn wider than the screen (a margin to pan into). Clipped here, inside its
+  // own area: clipped only by the root, the root could scroll sideways and the whole screen
+  // moved right when the search box took the focus (user test 2026-12-23, item 23).
+  drawingArea: { overflow: 'hidden' },
   empty: { flex: 1 },
   emptyBody: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   emptyCard: { alignItems: 'center', gap: spacing.lg, padding: spacing.xl },

@@ -3380,9 +3380,7 @@
       "saved": "تم الحفظ على الجهاز — سيُرسل عند توفر الإنترنت",
       "cancel": "إلغاء",
       "noItems": "لا توجد بنود لهذا النشاط في أوامر التكليف.",
-      "phase2Items": "تظهر كل بنود النشاط: ربط البنود بنوع العنصر وفصل الأعمال عن المهمات يأتي مع المرحلة 2.",
       "discardText": "عند حذف التعديلات تعود كل الكميات والمهمات والصور التي أدخلتها في هذا التسجيل إلى صفر.",
-      "suggestedUnavailable": "الكمية المقترحة غير متاحة قبل قواعد المرحلة 2.",
       "recorded": "المسجّل {recorded} من {quantity}",
       "label": "الـLabel",
       "note": "ملاحظات",
@@ -3394,7 +3392,6 @@
       "takePhoto": "التقط صورة",
       "photoRequired": "مطلوب {count} ({key})",
       "photosComplete": "الصور المطلوبة مكتملة",
-      "phase2Photos": "الصور المطلوبة لكل نشاط تأتي مع قواعد المرحلة 2؛ حاليًا صورة واحدة على الأقل.",
       "processingPhoto": "جارٍ تجهيز الصورة…",
       "acknowledge": "فهمت، احفظ رغم التحذير",
       "summaryLines": "{count} بند",
@@ -3441,7 +3438,11 @@
       "summaryMaterials": "{count} مهمة",
       "materialsUnder": "المهمات المركّبة مع البند",
       "materialsShow": "المهمات ({count})",
-      "materialsHide": "إخفاء المهمات"
+      "materialsHide": "إخفاء المهمات",
+      "photoGeneral": "الصور المطلوبة: {count} على الأقل",
+      "quantity": "الكمية",
+      "reviewQuantity": "الكمية: {quantity} — الوحدة: {unit}",
+      "reviewMaterials": "المهمات:"
     },
     "warnings": {
       "GPS_FAR": "موقعك يبعد أكثر من {distance} م عن العنصر",

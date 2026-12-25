@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
+import { cairoDateTimeOf } from '@ftth/shared';
 import { radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { useTheme } from '../../../shared/ui/theme';
@@ -45,7 +46,7 @@ export function OwnEditsList() {
             <Text style={[styles.rowTitle, { color: theme.text }]}>
               {t(`asbuilt.own.kinds.${row.kind}`)}
               {codeOf(row.featureId) ? ` · ${ltr(codeOf(row.featureId))}` : ''} {'·'}{' '}
-              {ltr(new Date(row.capturedAt).toLocaleString())}
+              {ltr(cairoDateTimeOf(row.capturedAt))}
             </Text>
             <Text style={{ color: theme.text }}>
               {token.icon === 'circle-x' ? '✕' : row.status === 'approved' ? '✓' : '⏳'}{' '}

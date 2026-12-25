@@ -9,7 +9,9 @@ import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { createLocalDatabase } from '../../sync/db/database';
 import { localSchema } from '../../sync/db/schema';
 import { FieldProvider, type FieldDeps } from '../../sync/hooks/FieldProvider';
+import { StyleSheet } from 'react-native';
 import { CadScreen } from './CadScreen';
+import { ToolTile } from './SiteMapChrome';
 
 /**
  * «خريطة الموقع» draws the drawing itself under the features, like the web CAD screen (owner
@@ -339,6 +341,35 @@ describe('«خريطة الموقع» like the CAD screen', () => {
     expect(screen.getByTestId('update-button').props.accessibilityState).toMatchObject({
       disabled: false,
     });
+  });
+
+  it('opens the search empty, not with the last code (user test item 24)', async () => {
+    const { deps } = setup();
+    await openScreen(deps);
+    await fireEvent.press(await screen.findByTestId('download-bundle'));
+    await layOut();
+    await fireEvent.press(screen.getByTestId('search-toggle'));
+    await fireEvent.changeText(screen.getByTestId('feature-search-input'), '١-١');
+    await fireEvent.press(screen.getByTestId(`feature-search-${BOX}`));
+    await fireEvent.press(screen.getByTestId('search-toggle'));
+    expect(screen.getByTestId('feature-search-input').props.value).toBe('');
+  });
+
+  it('clips the drawing in its own area, so the screen never scrolls sideways (user test item 23)', async () => {
+    const { deps } = setup();
+    await openScreen(deps);
+    await fireEvent.press(await screen.findByTestId('download-bundle'));
+    await layOut();
+    expect(StyleSheet.flatten(screen.getByTestId('cad-area').props.style)).toMatchObject({
+      overflow: 'hidden',
+    });
+  });
+
+  it('keeps a hyphenated tool name whole: «As‑Built», never «As-» / «Built» (user test item 30)', async () => {
+    await render(
+      <ToolTile icon="pencil" label="وضع As-Built" onPress={() => undefined} testID="tile" />,
+    );
+    expect(screen.getByText('وضع As\u2011Built')).toBeTruthy();
   });
 
   it('selects what is under the finger on the page, not where the touched shape says (note 4)', async () => {

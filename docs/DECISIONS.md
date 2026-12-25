@@ -1477,3 +1477,23 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - i18n: `certificates.issueConfirm`, `issueYes`, `issuedDone`; the same under `contractorCertificates`, plus `scope` and `picker.loadingContractors`; `takeoff.withWork`, `shownWithWork`, `showAll`, `noWork` (ar/en/fr).
 - Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
 - Next ADR: 094. Next migration: 0048.
+
+## ADR-094: the phone recording — quantity typed, errors after «التالي», a full review, no developer notes, Cairo times, a still screen under the search — Accepted (owner, 2026-12-25: «نفذ التقسيم ال ٧», then «ابدا» for PR 5, 2026-12-26); follows ADR-056, ADR-066 and ADR-078
+
+**Context:** user test items 23–31, on Android and the iPhone `/field/`. Opening «بحث» on the site map moved the whole screen right (back button and title cut). The search box kept the last code, so typing added to it. The work step showed two developer notes («… المرحلة 2»), the photos step a third and «مطلوب 1 (general)». Red errors showed before anything was entered (activity, lines, photos). A quantity could only be stepped with ±1 / ±10 (70 m = 7 taps). The review step showed counts only («1 بند · 0 مهمة · 1 صورة»). The tool rail cut «As-Built» into «As-» / «Built». The sync time read «4:46:47 PM» in English, as did the times of the waiting list and of the As-Built edits.
+
+**Decision:**
+- **Quantity typed or stepped:** a box between the buttons takes the quantity (decimal keypad; Arabic digits and decimal marks accepted; up to 4 decimals). Empty or zero clears the line, as the buttons do. A value that is not a quantity says so under the box and keeps «التالي» closed. A digging line keeps its length × width × depth.
+- **Errors after «التالي»:** «nothing chosen yet» (no activity, no line, a required photo missing) is not shown before the supervisor presses «التالي»; «التالي» stays open to say it, at the step. A problem from what was typed (contractor above what is left, materials, ports, a wrong quantity) shows at once and keeps «التالي» closed, as before.
+- **Review line by line:** each line with its code and description, who did it (and the part), «الكمية: N — الوحدة: …», and its materials; then the label and the note. The counts and warnings stay above it.
+- **No developer notes** on the phone. The generic photo rule (ADR-023, no Phase 2 photo rules: ADR-045) reads «الصور المطلوبة: 1 على الأقل».
+- **Times in Cairo**, 24-hour digits: the last sync (the time alone on the same day, the date before it on another), the waiting list and the As-Built edits (`YYYY-MM-DD HH:mm`).
+- **Search:** opens empty each time. The drawing is clipped inside its own area, so the screen cannot scroll sideways when the search box takes the focus.
+- **Tool names:** a hyphenated word stays whole on a tile («As‑Built»).
+
+**Consequences:**
+- Phone model: `parseTypedQuantity`, `setWorkQuantity`, `visibleProblems`, `nextBlocked`; phone helper `clockText`.
+- Phone screens: the recording wizard (quantity box, errors, review, photos text); the site map (search, drawing area); the tool tile; the sync bar, the waiting list and the As-Built edits.
+- i18n: `field.update.photoGeneral`, `quantity`, `reviewQuantity`, `reviewMaterials` (ar/en/fr); `phase2Items`, `suggestedUnavailable`, `phase2Photos` removed. No server change, no migration.
+- Android waits for the teammate's EAS update; the iPhone web app has it on the next deploy. The web recording page is PR 6 (items 32, 33, 37–41).
+- Next ADR: 095. Next migration: 0048.
