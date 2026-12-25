@@ -676,9 +676,10 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       await this.db.execute(
         sql`INSERT INTO contractor_certificate_sources
               (certificate_id, project_id, version, update_id, line_no, work_order_item_id,
-               quantity, unit_price)
+               scope_key, quantity, unit_price)
             VALUES (${certificate.id}, ${certificate.projectId}, ${version.version},
                     ${source.updateId}, ${source.lineNo}, ${source.workOrderItemId},
+                    ${contractorScopeKey(source.scope)},
                     ${source.quantity}::numeric, ${source.unitPrice}::numeric)`,
       );
     }

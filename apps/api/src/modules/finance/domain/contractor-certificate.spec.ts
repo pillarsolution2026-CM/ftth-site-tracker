@@ -4,6 +4,7 @@ import {
   assertContractorFiguresAddUp,
   computeContractorCertificate,
   contractorOpenFlags,
+  contractorScopeKey,
   contractorScopeRefusal,
   contractorStatusRefusal,
   overlappingContractorPicks,
@@ -144,6 +145,13 @@ describe('computeContractorCertificate', () => {
       ['c1', null, '4'],
       ['i1', 'تركيب البوكس', '3'],
       ['i1', 'لحام البوكس', '3'],
+    ]);
+    // Each taken execution line points at its own row by the scope's key.
+    expect(result.sources.map((x) => [x.workOrderItemId, contractorScopeKey(x.scope)])).toEqual([
+      ['i1', contractorScopeKey('لحام البوكس')],
+      ['i1', contractorScopeKey('تركيب البوكس')],
+      ['i1', contractorScopeKey('لحام البوكس')],
+      ['c1', ''],
     ]);
     expect(result.total).toBe('100');
   });

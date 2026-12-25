@@ -64,6 +64,8 @@ export interface ContractorSource {
   updateId: string;
   lineNo: number;
   workOrderItemId: string;
+  /** The scope of the row it is paid on (ADR-093), as on the contractor line. */
+  scope: string | null;
   quantity: string;
   unitPrice: string;
 }
@@ -298,6 +300,7 @@ export function computeContractorCertificate(input: {
       updateId: line.updateId,
       lineNo: line.lineNo,
       workOrderItemId: line.workOrderItemId,
+      scope: line.scope,
       quantity: canonical(line.open),
       unitPrice: canonical(line.unitPrice),
     })),

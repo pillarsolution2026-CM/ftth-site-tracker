@@ -1470,7 +1470,7 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 
 **Consequences:**
 - Shared: `cairoDateTimeOf` / `cairoDateTimeByRule`; `takeoffRowHasWork`; `ContractorCertificateLineSchema.scope` (nullable, default null; detail rows have it too).
-- Migration `0047`: `contractor_certificate_lines.scope` and `scope_key` ('' = the whole line), `contractor_certificate_details.scope_key`; the unique key of a frozen row and the detail's reference take `scope_key`.
+- Migration `0047`: `contractor_certificate_lines.scope` and `scope_key` ('' = the whole line), `scope_key` on `contractor_certificate_details` and `contractor_certificate_sources`; the unique key of a frozen row and both references to it take `scope_key`; the issue check adds up each row's sources and detail per scope.
 - API: the candidate lines carry the contractor line's scope; rows and detail rows are keyed by scope; frozen and read back with it; the Excel description names it.
 - Web: the issue question and done notice on both certificate pages; contractor heading with the contractor; scope under the description (company and portal); takeoff checkbox «البنود التي فيها عمل فقط».
 - Phone (Android and iPhone `/field/`): the issue question and done word on both certificates; titles and list numbers; Cairo history time; scope on the lines and detail; the scope picker's label and loading line; the takeoff toggle; the iPhone select.
