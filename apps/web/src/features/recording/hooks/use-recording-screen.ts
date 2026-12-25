@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { workDayOf, type FeatureType, type PhotoRequirement, type WorkType } from '@ftth/shared';
+import { workDayOf, type PhotoRequirement, type WorkType } from '@ftth/shared';
 import { useDiscardGuard } from '@/shared/ui/discard-confirm';
 import type { RecordingServices } from '../api/browser-services';
 import { elementOfTarget, groupedLinesFor, itemsForActivity, usesGroups } from '../model/group-nav';
 import { draftOfEntry, photosOfEntry } from '../model/entry-edit';
+import type { MapFeature } from '../model/map-model';
 import type { OutboxEntry } from '../model/outbox';
 import { assignKeys, missingPhotos, photoRequirementsOf } from '../model/photo-model';
 import { isDraftDirty, workDateOf } from '../model/recording-draft';
@@ -32,14 +33,14 @@ interface Args {
   projectId: string;
   services: RecordingServices;
   identity: RecordingIdentity;
-  /** Asks before lines or photos of the form are dropped. */
-  typeName: (type: FeatureType) => string;
+  /** An element's name as shown (ADR-091), kept with an update waiting in the outbox. */
+  nameOf: (feature: MapFeature) => string;
 }
 
 const NO_REQUIREMENTS: PhotoRequirement[] = [{ key: 'general', minCount: 1 }];
 
 /** The whole recording screen as one view model: the bundle, the form, the photos, the outbox. */
-export function useRecordingScreen({ projectId, services, identity, typeName }: Args) {
+export function useRecordingScreen({ projectId, services, identity, nameOf }: Args) {
   const source = useRecordingBundle(services.api, projectId);
   const { bundle, features } = source;
   const today = workDayOf(services.now());
@@ -129,7 +130,7 @@ export function useRecordingScreen({ projectId, services, identity, typeName }: 
     bundle,
     drawingId: source.drawing?.drawingId ?? bundle?.revision?.drawingId ?? null,
     feature,
-    elementLabel: feature ? (feature.code ?? typeName(feature.type)) : null,
+    elementLabel: feature ? nameOf(feature) : null,
     draft,
     photos: photos.photos,
     requirements,

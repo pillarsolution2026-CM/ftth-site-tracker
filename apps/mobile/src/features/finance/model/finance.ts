@@ -1,6 +1,8 @@
 import {
   CERTIFICATE_CONFLICT_REASONS,
   FEATURE_TYPES,
+  compareElements,
+  type RouteEnds,
   type FeatureType,
   CertificateScopeSchema,
   addExact,
@@ -16,7 +18,7 @@ import {
   type MeResponse,
   type RecordClientApprovalRequest,
 } from '@ftth/shared';
-import type { MessageKey } from '@ftth/i18n';
+import { elementName as nameOf, ltr, type Locale } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
 
 /**
@@ -66,15 +68,35 @@ export const isIsoDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(
 export const knownFeatureType = (type: string): FeatureType | null =>
   (FEATURE_TYPES as readonly string[]).includes(type) ? (type as FeatureType) : null;
 
-/** An element's code, else its type's name (an unknown type shows as a dash). */
-export function elementName(
-  element: { featureCode: string | null; featureType: string },
-  t: (key: MessageKey) => string,
-): string {
-  if (element.featureCode) return element.featureCode;
-  const type = knownFeatureType(element.featureType);
-  return type ? t(`featureType.${type}`) : '—';
+/** A certificate option or check element: its type and code; a route's length and end codes. */
+export interface FinanceElement {
+  featureType: string;
+  featureCode: string | null;
+  lengthM?: string | null | undefined;
+  routeEnds?: RouteEnds | undefined;
 }
+
+/**
+ * An element's name (ADR-091): its type, then its code kept left-to-right («وصلة J1»); a route by
+ * the codes at its ends and its length. An unknown type shows its code alone, else a dash.
+ */
+export function elementName(element: FinanceElement, locale: Locale): string {
+  const type = knownFeatureType(element.featureType);
+  if (!type) return element.featureCode ? ltr(element.featureCode) : '—';
+  return nameOf(locale, {
+    type,
+    code: element.featureCode,
+    lengthM: element.lengthM,
+    routeEnds: element.routeEnds,
+  });
+}
+
+/** Elements in reading order: by type, then codes as numbers; a route by its ends (item 20). */
+export const byElementOrder = (a: FinanceElement, b: FinanceElement): number =>
+  compareElements(
+    { type: a.featureType, code: a.featureCode, routeEnds: a.routeEnds },
+    { type: b.featureType, code: b.featureCode, routeEnds: b.routeEnds },
+  );
 
 // ---------- errors ----------
 

@@ -602,6 +602,14 @@ describe('scope', () => {
       civilOpen: false,
       installationOpen: true,
     });
+    // ADR-091: a route option carries its design length and the codes at its ends (its name).
+    const route = options.mainElements.find((e) => e.featureType === 'route');
+    expect(route?.lengthM).toMatch(/^\d+(\.\d+)?$/);
+    expect(route).toHaveProperty('routeEnds.fromCode');
+    expect(route).toHaveProperty('routeEnds.toCode');
+    expect(options.mainElements.find((e) => e.featureType === 'joint')).not.toHaveProperty(
+      'routeEnds',
+    );
     expect(options.clientCuts).toEqual([]);
     expect(options.vatPercent).toBe('14');
   });

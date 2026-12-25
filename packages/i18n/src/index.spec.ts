@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directionOf, ltr, messages, translate } from './index.js';
+import { directionOf, elementName, ltr, messages, plainText, translate } from './index.js';
 
 function keysOf(node: unknown, prefix = ''): string[] {
   return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
@@ -93,5 +93,45 @@ describe('i18n', () => {
 
   it('isolates LTR values', () => {
     expect(ltr('F 36 C')).toBe('⁦F 36 C⁩');
+  });
+
+  // ADR-091 (owner 2026-12-25: «بطرفيه وطوله»): user test items 10, 20, 34 and 36.
+  describe('element names', () => {
+    it('puts the type before the code and keeps the code left-to-right', () => {
+      expect(elementName('ar', { type: 'box', code: '1-4/3' })).toBe(`بوكس ${ltr('1-4/3')}`);
+      expect(elementName('en', { type: 'cabinet', code: '1-4' })).toBe(`Cabinet ${ltr('1-4')}`);
+      expect(elementName('ar', { type: 'joint', code: null })).toBe('وصلة');
+    });
+
+    it('names a route by the codes at its ends and its length in whole metres', () => {
+      const route = {
+        type: 'route',
+        code: null,
+        lengthM: '84.6',
+        routeEnds: { fromCode: '1-4', toCode: '1-4/3' },
+      };
+      expect(elementName('ar', route)).toBe(`مسار من ${ltr('1-4')} إلى ${ltr('1-4/3')} · 85 م`);
+      expect(elementName('en', route)).toBe(`Route from ${ltr('1-4')} to ${ltr('1-4/3')} · 85 m`);
+      expect(elementName('fr', route)).toBe(`Tracé de ${ltr('1-4')} à ${ltr('1-4/3')} · 85 m`);
+    });
+
+    it('shows «…» at an end without a code, and leaves out an unknown length', () => {
+      expect(
+        elementName('ar', {
+          type: 'route',
+          code: null,
+          lengthM: null,
+          routeEnds: { fromCode: null, toCode: ' ' },
+        }),
+      ).toBe('مسار من … إلى …');
+    });
+
+    it('falls back to the type for a route from an older server', () => {
+      expect(elementName('ar', { type: 'route', code: null, lengthM: '12' })).toBe('مسار');
+    });
+
+    it('drops the isolate marks for searching', () => {
+      expect(plainText(elementName('ar', { type: 'box', code: '1-4/3' }))).toBe('بوكس 1-4/3');
+    });
   });
 });

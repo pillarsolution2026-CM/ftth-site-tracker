@@ -813,6 +813,11 @@
     "cabinet": "Cabinet",
     "ring": "Ring (microduct, no box)"
   },
+  "elementName": {
+    "route": "Route from {from} to {to} · {length} m",
+    "routeNoLength": "Route from {from} to {to}",
+    "noEnd": "…"
+  },
   "mapping": {
     "title": "CAD mapping",
     "backToFile": "Back to the file",

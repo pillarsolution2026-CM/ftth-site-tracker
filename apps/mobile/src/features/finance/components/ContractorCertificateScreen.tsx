@@ -46,7 +46,7 @@ export function ContractorCertificateScreen({
   onEditScope: () => void;
   share?: typeof shareFile | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   // Leaving with a form half typed asks first (owner trial 2026-12-21).
   const leave = useGuardedLeave();
@@ -165,7 +165,7 @@ export function ContractorCertificateScreen({
               </Text>
               {certificate.checks.outsideZone.map((element) => (
                 <Text key={element.featureId} style={{ color: theme.text }}>
-                  • {elementName(element, t)} — {t('contractorCertificates.checks.accepted')}:{' '}
+                  • {elementName(element, locale)} — {t('contractorCertificates.checks.accepted')}:{' '}
                   <Text style={styles.ltr}>{element.accepted}</Text>
                 </Text>
               ))}

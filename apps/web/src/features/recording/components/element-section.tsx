@@ -2,7 +2,6 @@
 
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import { Ltr } from '@/shared/ui/ltr';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useElementSearch, LIST_LIMIT } from '../hooks/use-element-search';
 import type { DrawingBackground } from '../model/drawing-background';
@@ -71,7 +70,7 @@ export function ElementSection({
               className="m-0 max-h-72 list-none overflow-y-auto p-0"
               aria-label={t('recording.element.list')}
             >
-              {search.shown.map((feature) => {
+              {search.shown.map(({ feature, name }) => {
                 const selected = feature.id === selectedId;
                 return (
                   <li key={feature.id}>
@@ -88,8 +87,7 @@ export function ElementSection({
                       }
                     >
                       <span aria-hidden="true">{selected ? '✓' : '○'}</span>
-                      <Ltr className="font-semibold">{feature.code ?? '—'}</Ltr>
-                      <span>{t(`featureType.${feature.type}`)}</span>
+                      <span className="font-semibold">{name}</span>
                       {feature.design ? (
                         <span className="text-sm">({t('recording.element.asBuilt')})</span>
                       ) : null}

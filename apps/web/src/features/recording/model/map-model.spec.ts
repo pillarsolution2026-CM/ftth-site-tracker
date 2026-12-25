@@ -3,7 +3,9 @@ import { CABINET, ROUTE, makeBundle } from '../testing/fixtures';
 import {
   boundsOf,
   fitBounds,
+  inListOrder,
   mapFeatures,
+  type MapFeature,
   matchesSearch,
   pan,
   pickAt,
@@ -69,6 +71,44 @@ describe('the element map', () => {
     expect(matchesSearch({ code: 'CAB-1', type: 'cabinet' }, 'Cabinet', 'cab')).toBe(true);
     expect(matchesSearch({ code: 'R-100', type: 'route' }, 'Route', 'cabinet')).toBe(false);
     expect(matchesSearch({ code: null, type: 'route' }, 'Route', '')).toBe(true);
+  });
+
+  // ADR-091: a route is found by the codes at its ends, which are its name.
+  it('finds a route by the codes of its ends', () => {
+    const name = 'Route from 1-4 to 1-4/3 · 85 m';
+    expect(matchesSearch({ code: null, type: 'route' }, name, '1-4/3')).toBe(true);
+    expect(matchesSearch({ code: null, type: 'route' }, name, '1-5')).toBe(false);
+  });
+
+  it('carries a route length and ends to the list', () => {
+    const [first] = bundle.features;
+    if (!first) throw new Error('fixture');
+    const [route] = mapFeatures(
+      [
+        {
+          ...first,
+          type: 'route',
+          lengthM: '84.6',
+          routeEnds: { fromCode: '1-4', toCode: null },
+        },
+      ],
+      [],
+    );
+    expect(route).toMatchObject({ lengthM: '84.6', routeEnds: { fromCode: '1-4', toCode: null } });
+  });
+
+  // User test item 35: the list was in text order (1-4/10 before 1-4/2).
+  it('lists the elements by type, then codes as numbers', () => {
+    const [base] = features;
+    if (!base) throw new Error('fixture');
+    const el = (type: MapFeature['type'], code: string): MapFeature => ({
+      ...base,
+      id: `${type}-${code}`,
+      type,
+      code,
+    });
+    const order = inListOrder([el('box', '1-4/10'), el('cabinet', '1-4'), el('box', '1-4/2')]);
+    expect(order.map((f) => f.code)).toEqual(['1-4/2', '1-4/10', '1-4']);
   });
 });
 

@@ -271,7 +271,7 @@ describe('the recording screen (ADR-067)', () => {
     await save(ctx);
     expect(
       await screen.findByText(
-        'The server did not accept the recording: Port 4 of ODF2 cassette 1 is recorded on Box 1 ' +
+        'The server did not accept the recording: Port 4 of ODF2 cassette 1 is recorded on \u2066Box 1\u2069 ' +
           'in the same cabinet: change the ports. Correct it and save again; nothing was recorded.',
       ),
     ).toBeInTheDocument();
@@ -481,10 +481,10 @@ describe('the recording screen (ADR-067)', () => {
     await ctx.user.click(within(question).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByAltText('Photo 1')).toBeInTheDocument();
-    expect(screen.getByText(/Recording on: Route R-100/)).toBeInTheDocument();
+    expect(screen.getByText(/Recording on: Route \u2066R-100\u2069/)).toBeInTheDocument();
     await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
     await ctx.user.click(screen.getByRole('button', { name: 'Discard changes' }));
-    expect(screen.getByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Recording on: Cabinet \u2066CAB-1\u2069/)).toBeInTheDocument();
     expect(screen.queryByAltText('Photo 1')).not.toBeInTheDocument();
     await addPhoto(ctx);
     expect(position).toHaveBeenCalledTimes(2);
@@ -514,7 +514,7 @@ describe('the recording screen (ADR-067)', () => {
     await ctx.user.type(search, 'cab');
     expect(screen.queryByRole('button', { name: /R-100/ })).not.toBeInTheDocument();
     await ctx.user.click(screen.getByRole('button', { name: /CAB-1/ }));
-    expect(screen.getByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Recording on: Cabinet \u2066CAB-1\u2069/)).toBeInTheDocument();
   });
 
   it('picks the element tapped on the map, in project metres, and ignores a tap far from everything', async () => {
@@ -526,9 +526,9 @@ describe('the recording screen (ADR-067)', () => {
     const view = fitBounds(boundsOf(features) ?? { minX: 0, minY: 0, maxX: 1, maxY: 1 }, 640, 420);
     const cabinet = toScreen(view, 500050, 3300050);
     fireEvent.click(map, { clientX: cabinet.sx + 4, clientY: cabinet.sy - 3 });
-    expect(await screen.findByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
+    expect(await screen.findByText(/Recording on: Cabinet \u2066CAB-1\u2069/)).toBeInTheDocument();
     fireEvent.click(map, { clientX: 2, clientY: 2 });
-    expect(screen.getByText(/Recording on: Cabinet CAB-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Recording on: Cabinet \u2066CAB-1\u2069/)).toBeInTheDocument();
     expect(
       document.querySelector(
         '[data-feature="5f8fad5b-d9cb-469f-a165-70867728950b"][data-selected]',

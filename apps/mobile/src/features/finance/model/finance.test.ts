@@ -4,6 +4,7 @@ import {
   buildApproval,
   buildScope,
   cabinetKey,
+  byElementOrder,
   elementName,
   financeListProblemOf,
   financeProblemOf,
@@ -64,14 +65,39 @@ describe('financeListProblemOf', () => {
 });
 
 describe('display helpers', () => {
-  it('colours the status and names an element by code, else by type', () => {
+  it('colours the status', () => {
     expect(statusTone('draft')).toBe('neutral');
     expect(statusTone('issued')).toBe('brand');
     expect(statusTone('client_approved')).toBe('success');
-    const t = (key: string) => `t:${key}`;
-    expect(elementName({ featureCode: 'R-7', featureType: 'route' }, t)).toBe('R-7');
-    expect(elementName({ featureCode: null, featureType: 'route' }, t)).toBe('t:featureType.route');
-    expect(elementName({ featureCode: null, featureType: 'alien' }, t)).toBe('—');
+  });
+
+  // ADR-091 (user test item 20): the scope picker listed 4 «وصلة» and 12 «مسار» with no codes.
+  it('names an element by its type and code, a route by its ends and length', () => {
+    expect(elementName({ featureCode: 'J1', featureType: 'joint' }, 'ar')).toBe(
+      'وصلة \u2066J1\u2069',
+    );
+    expect(elementName({ featureCode: null, featureType: 'joint' }, 'ar')).toBe('وصلة');
+    expect(
+      elementName(
+        {
+          featureCode: null,
+          featureType: 'route',
+          lengthM: '670',
+          routeEnds: { fromCode: 'J1', toCode: '1-4' },
+        },
+        'ar',
+      ),
+    ).toBe('مسار من \u2066J1\u2069 إلى \u20661-4\u2069 · 670 م');
+    expect(elementName({ featureCode: 'X9', featureType: 'alien' }, 'ar')).toBe('\u2066X9\u2069');
+    expect(elementName({ featureCode: null, featureType: 'alien' }, 'ar')).toBe('—');
+  });
+
+  it('lists elements by type, then codes as numbers', () => {
+    const list = [
+      { featureCode: 'J10', featureType: 'joint' },
+      { featureCode: 'J2', featureType: 'joint' },
+    ];
+    expect([...list].sort(byElementOrder).map((e) => e.featureCode)).toEqual(['J2', 'J10']);
   });
 
   it('gives the date of Cairo', () => {

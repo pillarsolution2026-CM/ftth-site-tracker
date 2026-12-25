@@ -813,6 +813,11 @@
     "cabinet": "Armoire",
     "ring": "Ring (microconduit sans boîtier)"
   },
+  "elementName": {
+    "route": "Tracé de {from} à {to} · {length} m",
+    "routeNoLength": "Tracé de {from} à {to}",
+    "noEnd": "…"
+  },
   "mapping": {
     "title": "Mapping du fichier CAO",
     "backToFile": "Retour au fichier",

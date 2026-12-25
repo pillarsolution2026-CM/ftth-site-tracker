@@ -8,7 +8,7 @@ import {
   type ComponentRef,
 } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { ltr } from '@ftth/i18n';
+import { elementName, ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType, type OfflineFeature } from '@ftth/shared';
 import { cadPalette, minTouchTarget, spacing, typography, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
@@ -82,7 +82,7 @@ export function CadScreen({
   onBack,
   projectName,
 }: CadScreenProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const {
     bundle,
@@ -361,9 +361,7 @@ export function CadScreen({
   const railTop = topBar ? topBar.y + topBar.height + spacing.sm : insets.top + 84;
   const planning = onPlanning && bundle.revision?.drawingId ? bundle.revision.drawingId : null;
   const canPropose = !!(picked && onProposePoint && canProposePoint(picked.type));
-  const pickedTitle = picked
-    ? `${t(`featureType.${picked.type}`)} ${picked.code ? ltr(picked.code) : ''}`.trim()
-    : '';
+  const pickedTitle = picked ? elementName(locale, picked) : '';
   const statusTexts = [
     features.length === 0
       ? bundle.revision

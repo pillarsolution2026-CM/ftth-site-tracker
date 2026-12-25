@@ -15,6 +15,7 @@ import {
   EMPTY_SCOPE_DRAFT,
   buildScope,
   cabinetKey,
+  byElementOrder,
   elementName,
   financeProblemOf,
   isIsoDate,
@@ -52,7 +53,7 @@ export function NewCertificateScreen({
   /** The saved certificate (new draft, edited draft or new version). */
   onCreated: (certificateId: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   // Leaving with a form half typed asks first (owner trial 2026-12-21).
   const leave = useGuardedLeave();
@@ -203,7 +204,9 @@ export function NewCertificateScreen({
             .filter((site) => draft.siteIds.includes(site.id))
             .map((site) => {
               const cabinets = options.cabinets.filter((c) => c.siteId === site.id);
-              const elements = options.mainElements.filter((e) => e.siteId === site.id);
+              const elements = options.mainElements
+                .filter((e) => e.siteId === site.id)
+                .sort(byElementOrder);
               return (
                 <Card key={site.id} testID={`picker-site-card-${site.id}`}>
                   <Text style={[styles.site, { color: theme.text }]}>{site.name}</Text>
@@ -241,7 +244,7 @@ export function NewCertificateScreen({
                   {elements.map((element) => (
                     <PartRow
                       key={element.featureId}
-                      name={elementName(element, t)}
+                      name={elementName(element, locale)}
                       open={element}
                       value={draft.elements[element.featureId] ?? ''}
                       onChange={(part) => {

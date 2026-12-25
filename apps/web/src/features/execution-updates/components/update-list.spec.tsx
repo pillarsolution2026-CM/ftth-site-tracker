@@ -188,8 +188,7 @@ describe('UpdateListView (ADR-059)', () => {
     view([update]);
     const card = screen.getByText('note text').closest('[data-update]') as HTMLElement;
     const inCard = within(card);
-    expect(inCard.getByText('Cabinet')).toBeInTheDocument();
-    expect(inCard.getByText('1-7')).toBeInTheDocument();
+    expect(inCard.getByText('Cabinet \u20661-7\u2069')).toBeInTheDocument();
     expect(inCard.getByText('Secondary 2')).toBeInTheDocument();
     expect(inCard.getByText('Revision 3')).toBeInTheDocument();
     expect(inCard.getByText('Supervisor one')).toBeInTheDocument();

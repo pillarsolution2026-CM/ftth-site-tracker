@@ -28,6 +28,7 @@ export * from './finance/certificate-materials.js';
 export * from './contractors/contractor.schemas.js';
 export * from './contractors/contractor-portal.schemas.js';
 export * from './cad/cad-file.schemas.js';
+export * from './design/element-name.js';
 export * from './cad/drawing-kind.schemas.js';
 export * from './cad/site-drawings.schemas.js';
 export * from './cad/cad-extraction.schemas.js';

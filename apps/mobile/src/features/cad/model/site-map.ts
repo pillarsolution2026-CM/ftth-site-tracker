@@ -1,4 +1,9 @@
-import { INVISIBLE_MARKS, type FeatureType, type OfflineFeature } from '@ftth/shared';
+import {
+  compareElements,
+  INVISIBLE_MARKS,
+  type FeatureType,
+  type OfflineFeature,
+} from '@ftth/shared';
 import { coordinatesOf, fitBounds, toScreen, type Bounds, type Viewport } from './viewport';
 
 /**
@@ -100,8 +105,9 @@ export interface FeatureSearch {
 
 /**
  * Elements of the shown layers whose code contains the typed text, or whose type is named by it
- * (as the web's «ابحث بالكود أو النوع»); case, spaces and Arabic digits are ignored. Codes that
- * start with the text come first, then the rest by code; at most `limit` are returned.
+ * (as the web's «ابحث بالكود أو النوع»); a route also by the codes at its ends, its name (ADR-091).
+ * Case, spaces and Arabic digits are ignored. Codes that start with the text come first, then the
+ * rest in reading order (numbers as numbers: 1-4/2 before 1-4/10); at most `limit` are returned.
  */
 export function searchFeatures(
   features: readonly OfflineFeature[],
@@ -122,17 +128,19 @@ export function searchFeatures(
     }
     return hit;
   };
-  const matches: { feature: OfflineFeature; code: string; starts: boolean }[] = [];
+  const matches: { feature: OfflineFeature; starts: boolean }[] = [];
   for (const feature of features) {
     if (!visible.has(feature.type)) continue;
-    const code = feature.code ? searchKey(feature.code) : '';
-    const at = code === '' ? -1 : code.indexOf(key);
-    if (at >= 0 || typeMatches(feature.type)) {
-      matches.push({ feature, code, starts: at === 0 });
+    const codes = [feature.code, feature.routeEnds?.fromCode, feature.routeEnds?.toCode]
+      .filter((code): code is string => !!code)
+      .map(searchKey);
+    const at = codes.map((code) => code.indexOf(key));
+    if (at.some((index) => index >= 0) || typeMatches(feature.type)) {
+      matches.push({ feature, starts: at.includes(0) });
     }
   }
   matches.sort((a, b) =>
-    a.starts === b.starts ? a.code.localeCompare(b.code, 'en') : a.starts ? -1 : 1,
+    a.starts === b.starts ? compareElements(a.feature, b.feature) : a.starts ? -1 : 1,
   );
   return { found: matches.slice(0, limit).map((entry) => entry.feature), total: matches.length };
 }

@@ -10,7 +10,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { ltr } from '@ftth/i18n';
+import { elementName, ltr } from '@ftth/i18n';
 import { FEATURE_TYPES, type FeatureType, type OfflineFeature } from '@ftth/shared';
 import { minTouchTarget, spacing, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
@@ -239,7 +239,7 @@ export function FeatureSearchPanel({
   result: FeatureSearch;
   onPick: (feature: OfflineFeature) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   return (
     <View style={styles.search}>
@@ -275,11 +275,8 @@ export function FeatureSearchPanel({
           testID={`feature-search-${feature.id}`}
         >
           <Text style={[styles.resultType, { color: theme.text }]}>
-            {t(`featureType.${feature.type}`)}
+            {elementName(locale, feature)}
           </Text>
-          {feature.code ? (
-            <Text style={[styles.resultCode, { color: theme.text }]}>{ltr(feature.code)}</Text>
-          ) : null}
         </Pressable>
       ))}
       {result.total > result.found.length ? (
@@ -387,6 +384,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
   },
-  resultType: { fontWeight: '700', fontSize: typography.size.md },
-  resultCode: { flex: 1, writingDirection: 'ltr', fontSize: typography.size.md },
+  resultType: { flexShrink: 1, fontWeight: '700', fontSize: typography.size.md },
 });

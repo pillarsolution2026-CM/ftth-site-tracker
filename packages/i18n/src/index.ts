@@ -44,3 +44,41 @@ export function translate(
 export function ltr(value: string | number): string {
   return `⁦${value}⁩`;
 }
+
+/** What names an element on screen (ADR-091); structural, so each app passes its own shape. */
+export interface ElementNameInput {
+  type: string;
+  code: string | null;
+  /** A route's design length in metres (decimal text). */
+  lengthM?: string | null | undefined;
+  /** A route's end codes (`RouteEnds` of @ftth/shared); absent from an older server. */
+  routeEnds?: { fromCode: string | null; toCode: string | null } | null | undefined;
+}
+
+/**
+ * An element's name (ADR-091): its type, then its code kept left-to-right («بوكس 1-4/3»). A route
+ * has no code: «مسار من 1-4 إلى 1-4/3 · 85 م» from the codes at its ends («…» where there is
+ * none) and its design length in whole metres. Without a code, the type alone.
+ */
+export function elementName(locale: Locale, element: ElementNameInput): string {
+  const types: Record<string, string> = messages[locale].featureType;
+  const typeName = types[element.type] ?? element.type;
+  if (element.type === 'route' && element.routeEnds) {
+    const end = (code: string | null): string =>
+      code === null || code.trim() === '' ? translate(locale, 'elementName.noEnd') : ltr(code);
+    const ends = { from: end(element.routeEnds.fromCode), to: end(element.routeEnds.toCode) };
+    const metres =
+      element.lengthM === null || element.lengthM === undefined
+        ? Number.NaN
+        : Math.round(Number(element.lengthM));
+    return Number.isFinite(metres)
+      ? translate(locale, 'elementName.route', { ...ends, length: metres })
+      : translate(locale, 'elementName.routeNoLength', ends);
+  }
+  return element.code ? `${typeName} ${ltr(element.code)}` : typeName;
+}
+
+/** A name or sentence without the isolate marks of `ltr`, for searching and comparing. */
+export function plainText(value: string): string {
+  return value.replace(/[\u2066-\u2069]/g, '');
+}

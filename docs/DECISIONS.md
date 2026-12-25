@@ -1416,4 +1416,22 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 **Consequences:**
 - Phone: `features/cross-connection` (API client on the existing routes, model, two screens), routes `/cross-connection/[projectId]` and `/cross-connection/[projectId]/cabinet`, the section in `projectSections` and «كمّل من مكان ما وقفت». i18n `mobileUx.project.crossConnection(Hint)`, `crossConnection.phone.*` (ar/en/fr). No server change, no migration.
 - Android waits for the teammate's EAS update; the iPhone web app has it on the next deploy.
-- Next ADR: 091. Next migration: 0047.
+- Next ADR: 091 (taken by ADR-091). Next migration: 0047.
+
+## ADR-091: element names — the type before the code, a route by its ends and length, codes in reading order — Accepted (owner, 2026-12-25: «بطرفيه وطوله، نفّذ»); follows ADR-082
+
+**Context:** user test items 10, 20, 34, 35 and 36. A route has no code in the drawing, so every route showed as «مسار» (235 on the web record page, 12 in the phone scope picker, the phone review cards). The phone review card showed the code alone («1-4/3»); the web scope pickers showed the raw type word («route R-9»). Inside an Arabic sentence a code such as «1-4/1» read «4/1-1» on the web («تسجّل على: بوكس 1-4/1»). Element lists were in text order (1-4/10 before 1-4/2).
+
+**Decision:**
+- An element is named by its type, then its code kept left-to-right: «بوكس 1-4/3», «كابينة 1-4», «وصلة J1». Without a code, the type alone.
+- A route is named by the codes of the elements at its two ends and its design length in whole metres: «مسار من 1-4 إلى 1-4/3 · 85 م». An end is the nearest cabinet / box / joint / hhi / mh within 1 m (the ADR-082 rule of the takeoff and the cross-connection, no new rule); «…» where there is none or it has no code. «من» is the route's first drawn point, «إلى» its last.
+- Codes inside a sentence are isolated left-to-right (the web record page, the port refusal).
+- Element lists are by type, then codes in reading order: runs of digits compare as numbers (1-4/2 before 1-4/10); a route by the code at its first end, then its last; an element without a code last.
+- One name everywhere: web recording (list, «تسجّل على», summary, waiting list), web review list, web scope pickers (client and contractor), phone review cards, phone scope pickers and checks, phone map (selected element, search) and the recording header. A route is also found by the codes at its ends.
+
+**Consequences:**
+- Shared: `RouteEndsSchema`, `compareCodes`, `compareElements`; `routeEnds` on `OfflineFeature`, `UpdateListItem` (+ `featureLengthM`) and `CertificateOptionElement` (+ `lengthM`), optional (an older server sends none; the clients then show «مسار» as before).
+- i18n: `elementName(locale, element)`, `plainText`, keys `elementName.route`, `routeNoLength`, `noEnd` (ar/en/fr).
+- API: `ROUTE_FROM_CODE` / `ROUTE_TO_CODE` in `db/route-ends.ts` (same end element as `nearestEndElement`) in the offline package, the update list and both certificate option queries. No migration (the 0044 index serves the search).
+- Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
+- Next ADR: 092. Next migration: 0047.

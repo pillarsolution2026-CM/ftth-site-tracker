@@ -9,7 +9,8 @@ import {
   type WorkType,
 } from '@ftth/shared';
 import { sql } from 'drizzle-orm';
-import { toDecimalText } from '../../../common/decimal-text.js';
+import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
+import { ROUTE_FROM_CODE, ROUTE_TO_CODE, withRouteEnds } from '../../../db/route-ends.js';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
@@ -408,9 +409,14 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       feature_id: string;
       feature_type: string;
       code: string | null;
+      length_m: string | null;
+      route_from: string | null;
+      route_to: string | null;
     }>(
       this.db,
-      sql`SELECT c.site_id, df.feature_id, df.feature_type, df.code
+      sql`SELECT c.site_id, df.feature_id, df.feature_type, df.code,
+                 df.length_m::text AS length_m,
+                 ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
           FROM (${current}) c
           JOIN design_features df ON df.revision_id = c.revision_id
           WHERE c.drawing_kind = 'general'
@@ -435,6 +441,8 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
         featureId: row.feature_id,
         featureType: row.feature_type,
         featureCode: row.code,
+        lengthM: toDecimalTextOrNull(row.length_m),
+        ...withRouteEnds(row),
       })),
       drawn,
       lines:

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DrawingKindSchema } from '../cad/drawing-kind.schemas.js';
 import { DecimalStringSchema } from '../common/decimal.js';
+import { RouteEndsSchema } from '../design/element-name.js';
 import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
@@ -108,6 +109,9 @@ export const UpdateListItemSchema = z.object({
   featureType: FeatureTypeSchema.nullable(),
   /** The element's code or name in the drawing (a cabinet's name); null when it has none. */
   featureCode: z.string().nullable(),
+  /** ADR-091: a route's design length (m) and the codes at its ends, which name it. */
+  featureLengthM: DecimalStringSchema.nullable().optional(),
+  routeEnds: RouteEndsSchema.optional(),
   siteId: z.uuid().nullable(),
   siteName: z.string().nullable(),
   drawingKind: DrawingKindSchema,

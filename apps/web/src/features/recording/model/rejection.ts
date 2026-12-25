@@ -5,6 +5,7 @@ import {
   type LineMaterialProblem,
   type OpRejectionCode,
 } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import {
   failureOfProblem,
   type MaterialFailure,
@@ -52,7 +53,8 @@ export function describeRejection(
       message: {
         key: 'recording.rejection.ODF_PORTS_TAKEN',
         params: {
-          box: details.box ?? '—',
+          // The box name keeps its order inside the Arabic sentence (user test item 34).
+          box: details.box ? ltr(details.box) : '—',
           odf: details.odf ?? '—',
           cassette: details.cassette ?? '—',
           port: details.port ?? '—',
