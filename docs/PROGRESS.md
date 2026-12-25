@@ -1075,4 +1075,13 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
 - **Tests:** API unit `cross-connection.spec.ts` (`sheetValues`); API int `cross-connection.int-spec.ts` (values match the sheet, access and scope); web `cross-connection-sheet-page.spec.tsx` (groups, three views, «—», download, not found, no cabinet, no access, Arabic RTL), the card link, the BFF allow-list; e2e `cross-connection.spec.ts` (open from the list at phone width, three views, the page never scrolls sideways); i18n key parity.
 - **Checked locally (mock API, test data):** at 1280 and 390 wide. The first phone check found the page 797 wide (the hidden «فارغ» label of empty cells escaped the table's scroll box); fixed, and the e2e test now guards it.
-- **Not checked yet:** staging after deploy.
+- **Checked on staging (2026-12-25), after PR #168:** all 8 cabinets of «تجربه أ» have «عرض الشيت». Cabinet 1-4 matches the recording (feeder 12 cores / 670 m, bundle «1×4way 7/3.5» 650 m, LGX 2 × 1:8, ODF2 144; Box 1 ODF2 ports 1-4 and Box 2 5-8; box cables 85 and 68 m, tube colours أزرق and أحمر). No sideways scroll at 474 and 390 px; the box column stays in place.
+
+### User test of «تجربه أ», item 8: the cross-connection on the phone (owner, 2026-12-25) — ADR-090
+- **Done:** a project section «الكروس كونكشن» on the phone for admin, PM, QC and the site supervisor (his sites). It lists the cabinets by site with «N ناقص» or «كامل»; a cabinet opens «الناقص» (box, field, reason, comment, date) and «قيم الشيت» (the web's groups; boxes as cards in three views). The Excel stays on the web.
+  - Android and iPhone `/field/`: the same screens (one code).
+  - Web: nothing to change (ADR-089 page).
+  - A site supervisor now opens a project on its page (map and cross-connection) instead of straight on the map (owner «خليه بصفحة المشروع بالمربعين»).
+- **Tests:** phone API client (paths, key encoded, shared schemas); model (who reads, groups by site, values as on the web, errors); screens (list, open, empty, retry; missing first, values and three views, «—» read as «فارغ», complete cabinet, no boxes, not found and retry); project sections and «كمّل من مكان ما وقفت»; i18n key parity.
+- **Checked locally (phone web build at 390 and 375 px, e2e mock API, test data):** the section tile, the cabinet list, both tabs and the three views; nothing scrolls sideways. The first look showed box and cabinet names on the left edge of Arabic cards; fixed to start on the right.
+- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

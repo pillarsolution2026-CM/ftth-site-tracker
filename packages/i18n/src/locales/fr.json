@@ -5075,6 +5075,12 @@
         "lgx": "LGX nombre × capacité",
         "odf2Capacity": "Capacité ODF2"
       }
+    },
+    "phone": {
+      "lead": "Choisissez une armoire pour voir les manquants et les valeurs de sa feuille. Le fichier Excel se télécharge sur le web.",
+      "tabMissing": "Manquants",
+      "tabValues": "Valeurs de la feuille",
+      "noMissing": "Rien ne manque dans cette armoire."
     }
   },
   "mobileReview": {
@@ -5308,6 +5314,8 @@
       "drawingsHint": "Importer, préparer, publier",
       "review": "Vérifier les travaux",
       "reviewHint": "Mises à jour des superviseurs",
+      "crossConnection": "Cross-connexion",
+      "crossConnectionHint": "Manquants et valeurs de la feuille",
       "workOrder": "Ordre de travail",
       "workOrderHint": "Articles et quantités",
       "finance": "Décomptes",

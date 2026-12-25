@@ -17,6 +17,7 @@ const ICONS: Record<ProjectSection, IconName> = {
   map: 'pin',
   drawings: 'layers',
   review: 'checkCircle',
+  crossConnection: 'route',
   workOrder: 'list',
   finance: 'money',
   team: 'users',
