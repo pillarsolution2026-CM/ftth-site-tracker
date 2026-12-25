@@ -1,4 +1,5 @@
 import {
+  installsBox,
   MaterialKindSchema,
   MaterialSpecsSchema,
   OdfPortsSchema,
@@ -320,6 +321,11 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
       row,
       fact: {
         recordsPorts: recordsOdfPorts({
+          featureType: row.feature_type,
+          main: mains.get(row.contract_item_id) ?? null,
+          scope: row.scope,
+        }),
+        installsBox: installsBox({
           featureType: row.feature_type,
           main: mains.get(row.contract_item_id) ?? null,
           scope: row.scope,

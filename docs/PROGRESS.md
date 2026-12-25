@@ -1060,5 +1060,12 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Web: the cross-connection page (reason filter and list) and the Excel «النواقص» sheet.
   - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
 - **Tests:** API unit `cross-connection.spec.ts` (no route, feeder not recorded, three ODFs still unclear); web page tests; i18n key parity.
+- **Checked on staging (2026-12-24), after PR #166:** a trial ODF recorded and approved on cabinet 1-1 (feeder route, feeder cable not recorded): 2-12-3-12 with ODF 144 ×1, note «(بيانات تجربة)». The page, filtered by the new reason, and the Excel «النواقص» sheet list ODF1 and ODF2 «يتحدد بعد تسجيل كابل التغذية».
+
+### User test of «تجربه أ», item 6: a box installed without its box material (owner «نفّذ», 2026-12-25) — ADR-088
+- **Done:** a box whose installation is approved with no box material gets «التركيب معتمد بدون مهمة البوكس (النوع والسعة)» on «البوكس (النوع والسعة)», not «لم يُسجَّل». «لم يُسجَّل» stays for a box whose installation is not recorded (only «لحام البوكس» or «تركيب الخوصة», or nothing).
+  - Web: the cross-connection page (reason filter and list) and the Excel «النواقص» sheet.
+  - Phone (Android and iPhone `/field/`): no cross-connection screen (user test item 8); nothing to change.
+- **Tests:** API unit `cross-connection.spec.ts` (bare install, splice only, newer pending line, rejected, nothing); API int `cross-connection.int-spec.ts` (a record from before ADR-084: page and Excel); web page tests; i18n key parity.
 - **Not checked yet:** staging after deploy.
 

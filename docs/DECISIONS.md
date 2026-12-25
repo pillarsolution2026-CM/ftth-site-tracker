@@ -1371,5 +1371,18 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 
 **Consequences:**
 - Shared: `needs_feeder` in `CROSS_CONNECTION_REASONS`. API: the ODF block of `buildCrossConnection`; the Excel label. i18n `crossConnection.reason.needs_feeder` (ar/en/fr). No migration.
-- Next ADR: 088. Next migration: 0047.
+- Next ADR: 088 (taken by ADR-088). Next migration: 0047.
+
+## ADR-088: a box installed and approved without its box material is not «not recorded» — Accepted (owner «نفّذ», 2026-12-25); changes ADR-068, follows ADR-084
+
+**Context:** user test item 6. The cross-connection sheet gave the box's «البوكس (النوع والسعة)» the reason «لم يُسجَّل» when the box's installation was approved with no box material, as for a box nobody worked on (box 1-4/3 of the trial). ADR-084 now refuses such a record when the contract's materials list offers a box material under the line; it can still happen when the list offers none, and on records from before ADR-084.
+
+**Decision:**
+- New reason `no_box_material`, «التركيب معتمد بدون مهمة البوكس (النوع والسعة)», on the box field when no approved box material is found, an approved line installs the box (`installsBox`, ADR-084: a BOX line given whole or its part «تركيب البوكس»), and the latest BOX line is approved.
+- «لم يُسجَّل» stays for a box whose installation is not recorded, including a box with only «لحام البوكس» or «تركيب الخوصة» approved. A newer pending, returned or rejected BOX line keeps its own reason.
+- Web page (reason filter and list) and the Excel «النواقص» sheet. The phone has no cross-connection screen (user test item 8).
+
+**Consequences:**
+- Shared: `no_box_material` in `CROSS_CONNECTION_REASONS`. API: `LineFact.installsBox`, read with the shared `installsBox` from the line's main group and performer part; the box block of `buildCrossConnection`; the Excel label. i18n `crossConnection.reason.no_box_material` (ar/en/fr). No migration.
+- Next ADR: 089. Next migration: 0047.
 
