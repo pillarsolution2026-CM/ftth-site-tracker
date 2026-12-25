@@ -5075,6 +5075,12 @@
         "lgx": "LGX count × capacity",
         "odf2Capacity": "ODF2 capacity"
       }
+    },
+    "phone": {
+      "lead": "Pick a cabinet to see what is missing and its sheet values. The Excel file is downloaded on the web.",
+      "tabMissing": "Missing",
+      "tabValues": "Sheet values",
+      "noMissing": "Nothing is missing in this cabinet."
     }
   },
   "mobileReview": {
@@ -5308,6 +5314,8 @@
       "drawingsHint": "Upload, prepare, publish",
       "review": "Review work",
       "reviewHint": "Supervisors' updates",
+      "crossConnection": "Cross-connection",
+      "crossConnectionHint": "Missing items and sheet values",
       "workOrder": "Work order",
       "workOrderHint": "Items and quantities",
       "finance": "Certificates",

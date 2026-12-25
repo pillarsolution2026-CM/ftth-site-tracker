@@ -18,6 +18,9 @@ export function openSection(router: Router, projectId: string, section: ProjectS
     case 'review':
       router.push({ pathname: '/review/[projectId]', params });
       return;
+    case 'crossConnection':
+      router.push({ pathname: '/cross-connection/[projectId]', params });
+      return;
     case 'workOrder':
       router.push({ pathname: '/work-order/[projectId]', params });
       return;

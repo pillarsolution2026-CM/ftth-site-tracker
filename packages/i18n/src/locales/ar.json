@@ -5075,6 +5075,12 @@
         "lgx": "LGX العدد × السعة",
         "odf2Capacity": "سعة ODF2"
       }
+    },
+    "phone": {
+      "lead": "اختر الكابينة لعرض الناقص وقيم الشيت. ملف الإكسيل يُنزَّل من الويب.",
+      "tabMissing": "الناقص",
+      "tabValues": "قيم الشيت",
+      "noMissing": "لا يوجد ناقص في هذه الكابينة."
     }
   },
   "mobileReview": {
@@ -5308,6 +5314,8 @@
       "drawingsHint": "رفع وتجهيز ونشر",
       "review": "مراجعة العمل",
       "reviewHint": "تحديثات المشرفين",
+      "crossConnection": "الكروس كونكشن",
+      "crossConnectionHint": "الناقص وقيم الشيت",
       "workOrder": "أمر التكليف",
       "workOrderHint": "البنود والكميات",
       "finance": "المستخلصات",

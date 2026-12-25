@@ -1400,4 +1400,20 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 
 **Consequences:**
 - Shared: `CrossConnectionSheetResponseSchema` (+ cable, bundle and box values). API: `GET /projects/:projectId/cross-connection/:siteId/sheet?cabinet=KEY`, `sheetValues` in the cross-connection domain, `GetCrossConnectionSheetUseCase`. Web: the BFF allow-list adds `/sheet` (GET only); the cabinet sheet page and its route; «عرض الشيت» on the cabinet card. i18n `crossConnection.openSheet`, `crossConnection.sheet.*` (ar/en/fr). No migration.
-- Next ADR: 090. Next migration: 0047.
+- Next ADR: 090 (taken by ADR-090). Next migration: 0047.
+
+## ADR-090: the cross-connection on the phone (Android and iPhone `/field/`) — Accepted (owner, 2026-12-25: the section as proposed, then «نفذ التقسيم ال ٧»); follows ADR-068 and ADR-089
+
+**Context:** user test item 8. The phone app had no cross-connection screen: the missing list and the sheet values were on the web only, so a supervisor on site could not see what his cabinets still miss.
+
+**Decision:**
+- A project section «الكروس كونكشن» on the phone for whoever reads it (`execution:read`): admin, PM, QC and the site supervisor (his sites only, as on the web). Online only, read only.
+- The section lists the cabinets by site, each with its box count and «N ناقص» or «كامل». A cabinet opens one screen with two tabs: «الناقص» (box or the cabinet itself, field, reason, the reviewer comment and the work date) and «قيم الشيت» (the web's groups, ADR-089). It opens on «الناقص» when something is missing, else on the values.
+- On the phone the boxes are cards, one per box, in the web's three views («البورتات», «البوكس», «الكابل والباندل»), so nothing scrolls sideways. «—» marks an empty value, read as «فارغ». Box and cabinet names start on the reading side and keep their left-to-right order.
+- The Excel file stays on the web; the section says so.
+- With a second section, a site supervisor now opens a project on its page (map and cross-connection) instead of straight on the map: the rule of 2026-12-12 opens a project directly only when it has one section. Owner 2026-12-25: «خليه بصفحة المشروع بالمربعين». «كمّل من مكان ما وقفت» still goes back to the last section.
+
+**Consequences:**
+- Phone: `features/cross-connection` (API client on the existing routes, model, two screens), routes `/cross-connection/[projectId]` and `/cross-connection/[projectId]/cabinet`, the section in `projectSections` and «كمّل من مكان ما وقفت». i18n `mobileUx.project.crossConnection(Hint)`, `crossConnection.phone.*` (ar/en/fr). No server change, no migration.
+- Android waits for the teammate's EAS update; the iPhone web app has it on the next deploy.
+- Next ADR: 091. Next migration: 0047.
