@@ -132,6 +132,83 @@ export const CrossConnectionFileQuerySchema = z.object({
 });
 export type CrossConnectionFileQuery = z.infer<typeof CrossConnectionFileQuerySchema>;
 
+const DecimalText = z.string().nullable();
+const CountSchema = z.number().int().nullable();
+
+/** ADR-089: a cable on the sheet (feeder or box): cores, length and drum start / end (metres). */
+export const CrossConnectionCableSchema = z.object({
+  cores: CountSchema,
+  length: DecimalText,
+  start: DecimalText,
+  end: DecimalText,
+});
+export type CrossConnectionCable = z.infer<typeof CrossConnectionCableSchema>;
+
+/** ADR-089: a bundle on the sheet: its number, type, length and drum start / end (metres). */
+export const CrossConnectionBundleSchema = z.object({
+  no: CountSchema,
+  type: z.string().nullable(),
+  length: DecimalText,
+  start: DecimalText,
+  end: DecimalText,
+});
+export type CrossConnectionBundle = z.infer<typeof CrossConnectionBundleSchema>;
+
+/** ADR-089: one row of the sheet's box table, the columns the system fills. Null = empty cell. */
+export const CrossConnectionBoxValuesSchema = z.object({
+  featureId: z.string(),
+  /** As in the missing list («Box 1 (1-4/1)»). */
+  name: z.string(),
+  /** The drawn box number (as written when it is not a positive integer). */
+  numberText: z.string().nullable(),
+  passiveOdfPort: CountSchema,
+  odf1Cassette: z.string().nullable(),
+  odf1Port: CountSchema,
+  lgxNo: CountSchema,
+  lgxCapacity: z.string().nullable(),
+  lgxPort: CountSchema,
+  odf2Cassette: z.string().nullable(),
+  odf2Port: CountSchema,
+  odf2Connection: z.string().nullable(),
+  type: z.string().nullable(),
+  capacity: CountSchema,
+  address: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  cable: CrossConnectionCableSchema,
+  bundle: CrossConnectionBundleSchema,
+  tubeColour: z.string().nullable(),
+});
+export type CrossConnectionBoxValues = z.infer<typeof CrossConnectionBoxValuesSchema>;
+
+/**
+ * ADR-089: GET /projects/:projectId/cross-connection/:siteId/sheet?cabinet=KEY (`execution:read`,
+ * same scope as the file; 404 NOT_FOUND likewise): the values of the cabinet's sheet, the same
+ * cells as the Excel file without the columns filled outside the system (codes, central side).
+ */
+export const CrossConnectionSheetResponseSchema = z.object({
+  siteId: z.uuid(),
+  siteName: z.string(),
+  cabinetKey: z.string(),
+  cabinetName: z.string(),
+  cabinet: z.object({
+    lat: z.number().nullable(),
+    lng: z.number().nullable(),
+    address: z.string().nullable(),
+    boxCount: z.number().int().min(0),
+    feeder: CrossConnectionCableSchema,
+    feederBundle: CrossConnectionBundleSchema,
+    odf1Cassette: z.string().nullable(),
+    odf1Capacity: CountSchema,
+    connection: z.string().nullable(),
+    lgx: z.string().nullable(),
+    odf2Capacity: CountSchema,
+  }),
+  boxes: z.array(CrossConnectionBoxValuesSchema),
+  missingCount: z.number().int().min(0),
+});
+export type CrossConnectionSheetResponse = z.infer<typeof CrossConnectionSheetResponseSchema>;
+
 /** Plain ASCII download name. */
 export const crossConnectionFileName = (cabinetKey: string): string =>
   `cross-connection-${cabinetKey.replace(/[^A-Za-z0-9-]+/g, '_')}.xlsx`;

@@ -5022,7 +5022,60 @@
     "workDate": "Work date",
     "openUpdates": "Open the recorded work",
     "fieldColumn": "Field",
-    "reasonColumn": "Reason"
+    "reasonColumn": "Reason",
+    "openSheet": "View sheet",
+    "sheet": {
+      "title": "Cabinet sheet",
+      "lead": "The accepted values of the cabinet sheet, the same as in the Excel file. An empty cell (—) has its reason in the missing list.",
+      "back": "Back to cross-connection",
+      "empty": "Empty",
+      "cabinetSection": "Cabinet",
+      "boxesSection": "Boxes",
+      "views": "Columns shown",
+      "view": {
+        "ports": "Ports",
+        "box": "Box",
+        "cable": "Cable and bundle"
+      },
+      "noBoxes": "The drawing has no boxes for this cabinet.",
+      "noCabinet": "Pick the cabinet on the cross-connection page.",
+      "group": {
+        "cabinet": "Cabinet",
+        "feeder": "Feeder cable",
+        "feederBundle": "Feeder bundle",
+        "inside": "Inside cabinet",
+        "passiveOdf": "Central – Passive ODF",
+        "odf1In": "Cabinet IN – ODF1",
+        "lgx": "Cabinet splitter LGX",
+        "odf2Out": "Cabinet OUT – ODF2",
+        "box": "Box",
+        "boxCable": "Box cable",
+        "boxBundle": "Box bundle"
+      },
+      "col": {
+        "port": "Port",
+        "odf1Cassette": "ODF1 / Cassette",
+        "odf2Cassette": "ODF2 / Cassette",
+        "fibers": "Connection",
+        "no": "No.",
+        "capacity": "Capacity",
+        "boxNumber": "Box No.",
+        "type": "Type",
+        "address": "Address",
+        "lat": "Lat",
+        "lng": "Long",
+        "cores": "Cores",
+        "length": "Length (m)",
+        "start": "Start",
+        "end": "End",
+        "colour": "Colour / No.",
+        "boxCount": "Boxes",
+        "odf1Capacity": "ODF1 capacity",
+        "connection": "Connection",
+        "lgx": "LGX count × capacity",
+        "odf2Capacity": "ODF2 capacity"
+      }
+    }
   },
   "mobileReview": {
     "open": "Review work",

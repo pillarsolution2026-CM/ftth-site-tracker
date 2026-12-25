@@ -127,6 +127,20 @@ describe('cross-connection page', () => {
     expect(screen.getByText('No missing item matches the search.')).toBeInTheDocument();
   });
 
+  it('links each cabinet to the page of its sheet values (ADR-089)', async () => {
+    fetchMock.mockResolvedValue(list(data()));
+    view();
+    await screen.findByText('CAB-1');
+    expect(within(card('CAB-1')).getByRole('link', { name: 'View sheet CAB-1' })).toHaveAttribute(
+      'href',
+      `/en/projects/${PROJECT}/cross-connection/${SITE_A}?cabinet=CAB%201%2Fx`,
+    );
+    // A complete cabinet has its sheet too.
+    expect(
+      within(card('CAB-2')).getByRole('link', { name: 'View sheet CAB-2' }),
+    ).toBeInTheDocument();
+  });
+
   it('downloads the sheet through the BFF with the cabinet key encoded', async () => {
     fetchMock.mockResolvedValueOnce(list(data()));
     fetchMock.mockResolvedValueOnce(new Response('x', { status: 200 }));

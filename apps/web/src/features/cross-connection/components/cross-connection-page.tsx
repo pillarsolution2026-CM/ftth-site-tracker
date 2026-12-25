@@ -22,6 +22,11 @@ import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 import { FilterBar } from '@/shared/ui/filter-bar';
 
 type Controller = ReturnType<typeof useCrossConnection>;
+type SheetHref = (cabinet: VisibleCabinet['cabinet']) => string;
+
+/** A link that looks like the outline button next to it. */
+const LINK_BUTTON =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-(--color-link)/70 bg-(--color-surface) px-4 text-base font-semibold text-(--color-link) hover:border-(--color-link) hover:bg-(--color-brand)/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)';
 
 function MissingList({ entry, updatesHref }: { entry: VisibleCabinet; updatesHref: string }) {
   const { t } = useI18n();
@@ -92,10 +97,12 @@ function CabinetCard({
   entry,
   state,
   updatesHref,
+  sheetHref,
 }: {
   entry: VisibleCabinet;
   state: Controller;
   updatesHref: string;
+  sheetHref: SheetHref;
 }) {
   const { t } = useI18n();
   const { cabinet } = entry;
@@ -123,6 +130,13 @@ function CabinetCard({
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Link
+          href={sheetHref(cabinet)}
+          className={LINK_BUTTON}
+          aria-label={`${t('crossConnection.openSheet')} ${cabinet.cabinetName}`}
+        >
+          {t('crossConnection.openSheet')}
+        </Link>
         <Button
           variant="outline"
           disabled={state.downloadingId === id}
@@ -158,9 +172,11 @@ function CabinetCard({
 export function CrossConnectionView({
   state,
   updatesHref,
+  sheetHref,
 }: {
   state: Controller;
   updatesHref: string;
+  sheetHref: SheetHref;
 }) {
   const { t } = useI18n();
   const error = !state.canRead ? 'FORBIDDEN' : state.errorCode;
@@ -227,7 +243,12 @@ export function CrossConnectionView({
           >
             {site.cabinets.map((entry) => (
               <li key={entry.cabinet.cabinetKey}>
-                <CabinetCard entry={entry} state={state} updatesHref={updatesHref} />
+                <CabinetCard
+                  entry={entry}
+                  state={state}
+                  updatesHref={updatesHref}
+                  sheetHref={sheetHref}
+                />
               </li>
             ))}
           </ul>
@@ -241,6 +262,12 @@ export function CrossConnectionPage({ projectId }: { projectId: string }) {
   const { locale } = useI18n();
   const state = useCrossConnection(projectId);
   return (
-    <CrossConnectionView state={state} updatesHref={`/${locale}/projects/${projectId}/updates`} />
+    <CrossConnectionView
+      state={state}
+      updatesHref={`/${locale}/projects/${projectId}/updates`}
+      sheetHref={(cabinet) =>
+        `/${locale}/projects/${projectId}/cross-connection/${encodeURIComponent(cabinet.siteId)}?cabinet=${encodeURIComponent(cabinet.cabinetKey)}`
+      }
+    />
   );
 }

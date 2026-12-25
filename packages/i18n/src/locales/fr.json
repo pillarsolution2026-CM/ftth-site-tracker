@@ -5022,7 +5022,60 @@
     "workDate": "Date des travaux",
     "openUpdates": "Ouvrir le travail enregistré",
     "fieldColumn": "Champ",
-    "reasonColumn": "Motif"
+    "reasonColumn": "Motif",
+    "openSheet": "Voir la feuille",
+    "sheet": {
+      "title": "Feuille de l’armoire",
+      "lead": "Les valeurs acceptées de la feuille de l’armoire, les mêmes que dans le fichier Excel. Une cellule vide (—) a sa raison dans la liste des manques.",
+      "back": "Retour au cross-connect",
+      "empty": "Vide",
+      "cabinetSection": "Armoire",
+      "boxesSection": "Boîtiers",
+      "views": "Colonnes affichées",
+      "view": {
+        "ports": "Ports",
+        "box": "Boîtier",
+        "cable": "Câble et faisceau"
+      },
+      "noBoxes": "Le plan n’a aucun boîtier pour cette armoire.",
+      "noCabinet": "Choisissez l’armoire sur la page cross-connect.",
+      "group": {
+        "cabinet": "Armoire",
+        "feeder": "Câble d’alimentation",
+        "feederBundle": "Faisceau principal",
+        "inside": "Dans l’armoire",
+        "passiveOdf": "Central – ODF passif",
+        "odf1In": "Armoire entrée – ODF1",
+        "lgx": "Coupleur de l’armoire LGX",
+        "odf2Out": "Armoire sortie – ODF2",
+        "box": "Boîtier",
+        "boxCable": "Câble du boîtier",
+        "boxBundle": "Faisceau du boîtier"
+      },
+      "col": {
+        "port": "Port",
+        "odf1Cassette": "ODF1 / Cassette",
+        "odf2Cassette": "ODF2 / Cassette",
+        "fibers": "Connexion",
+        "no": "N°",
+        "capacity": "Capacité",
+        "boxNumber": "N° boîtier",
+        "type": "Type",
+        "address": "Adresse",
+        "lat": "Lat",
+        "lng": "Long",
+        "cores": "Fibres",
+        "length": "Longueur (m)",
+        "start": "Début",
+        "end": "Fin",
+        "colour": "Couleur / N°",
+        "boxCount": "Boîtiers",
+        "odf1Capacity": "Capacité ODF1",
+        "connection": "Connexion",
+        "lgx": "LGX nombre × capacité",
+        "odf2Capacity": "Capacité ODF2"
+      }
+    }
   },
   "mobileReview": {
     "open": "Valider le travail",

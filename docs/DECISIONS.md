@@ -1384,5 +1384,20 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 
 **Consequences:**
 - Shared: `no_box_material` in `CROSS_CONNECTION_REASONS`. API: `LineFact.installsBox`, read with the shared `installsBox` from the line's main group and performer part; the box block of `buildCrossConnection`; the Excel label. i18n `crossConnection.reason.no_box_material` (ar/en/fr). No migration.
-- Next ADR: 089. Next migration: 0047.
+- Next ADR: 089 (taken by ADR-089). Next migration: 0047.
 
+## ADR-089: the values of a cabinet's cross-connection sheet on their own web page — Accepted (owner «اشتغل فيه», 2026-12-25); follows ADR-068
+
+**Context:** user test item 7. The web cross-connection page showed only each cabinet's missing list; its accepted values (ports, box type and capacity, address, coordinates, cables) were seen only by downloading the Excel. The owner asked for an easy, suitable display with no overlapping text that does not pile onto other pages.
+
+**Decision:**
+- A read-only page per cabinet, opened from the cabinet's card by «عرض الشيت»: `/projects/:projectId/cross-connection/:siteId?cabinet=KEY`, with a link back to the cross-connection page and «تنزيل Excel» for the same cabinet.
+- The values are the ones the Excel main sheet fills from the system (approved lines only, ADR-068); the columns left empty in the Excel for outside values (codes, central side, GPON) are not shown. An empty value shows «—»; its reason is in the missing list.
+- The cabinet values in four small groups: the cabinet (coordinates, address, box count), the feeder cable, the cabinet's main bundle, and inside the cabinet (ODF1, connection, LGX, ODF2).
+- The boxes in one table, one row per box, its columns split into three views: «البورتات», «البوكس», «الكابل والباندل». The box column stays in place while the rest scrolls sideways inside the table; values never wrap except the address. Codes, numbers and coordinates stay LTR.
+- Same access as the Excel: `execution:read`, scoped to the user's sites.
+- The phone has no cross-connection screen (user test item 8).
+
+**Consequences:**
+- Shared: `CrossConnectionSheetResponseSchema` (+ cable, bundle and box values). API: `GET /projects/:projectId/cross-connection/:siteId/sheet?cabinet=KEY`, `sheetValues` in the cross-connection domain, `GetCrossConnectionSheetUseCase`. Web: the BFF allow-list adds `/sheet` (GET only); the cabinet sheet page and its route; «عرض الشيت» on the cabinet card. i18n `crossConnection.openSheet`, `crossConnection.sheet.*` (ar/en/fr). No migration.
+- Next ADR: 090. Next migration: 0047.

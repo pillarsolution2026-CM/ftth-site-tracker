@@ -6,9 +6,11 @@ import { Readable } from 'node:stream';
 import {
   CrossConnectionFileQuerySchema,
   CrossConnectionListResponseSchema,
+  CrossConnectionSheetResponseSchema,
   XLSX_CONTENT_TYPE,
   type CrossConnectionFileQuery,
   type CrossConnectionListResponse,
+  type CrossConnectionSheetResponse,
 } from '@ftth/shared';
 import { sendDownload } from '../../../common/http/download.js';
 import { ProjectIdParam } from '../../../common/http/params.js';
@@ -26,6 +28,7 @@ import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
 import {
   GetCrossConnectionFileUseCase,
+  GetCrossConnectionSheetUseCase,
   ListCrossConnectionUseCase,
 } from '../application/cross-connection.use-cases.js';
 
@@ -38,6 +41,7 @@ export class CrossConnectionController {
   constructor(
     @Inject(ListCrossConnectionUseCase) private readonly list: ListCrossConnectionUseCase,
     @Inject(GetCrossConnectionFileUseCase) private readonly file: GetCrossConnectionFileUseCase,
+    @Inject(GetCrossConnectionSheetUseCase) private readonly values: GetCrossConnectionSheetUseCase,
   ) {}
 
   /** Every cabinet of the published Secondary drawings with what its sheet is missing. */
@@ -52,6 +56,25 @@ export class CrossConnectionController {
     return this.list.execute({
       projectId: canonical(projectId),
       scope: scopeOf(request, 'execution:read'),
+    });
+  }
+
+  /** ADR-089: the values of one cabinet's sheet (`?cabinet=` its key) for the web page; 404 likewise. */
+  @Get(':siteId/sheet')
+  @SyncRateLimit('sync')
+  @RequirePermission('execution:read')
+  @ApiOkResponse({ schema: openApiSchema(CrossConnectionSheetResponseSchema) })
+  sheetValues(
+    @ProjectIdParam() projectId: string,
+    @Param('siteId', UuidParamPipe) siteId: string,
+    @Query(new ZodValidationPipe(CrossConnectionFileQuerySchema)) query: CrossConnectionFileQuery,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CrossConnectionSheetResponse> {
+    return this.values.execute({
+      projectId: canonical(projectId),
+      scope: scopeOf(request, 'execution:read'),
+      siteId: canonical(siteId),
+      cabinetKey: query.cabinet,
     });
   }
 

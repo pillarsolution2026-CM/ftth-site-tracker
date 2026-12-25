@@ -2,10 +2,11 @@ import {
   cabinetNameKey,
   crossConnectionFileName,
   type CrossConnectionListResponse,
+  type CrossConnectionSheetResponse,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { ExecutionScope } from '../../execution/application/ports.js';
-import { buildCrossConnection } from '../domain/cross-connection.js';
+import { buildCrossConnection, sheetValues } from '../domain/cross-connection.js';
 import type { CrossConnectionQueries, CrossConnectionWorkbook } from './cross-connection.ports.js';
 
 /** Every cabinet of the caller's sites with what its cross-connection sheet is missing. */
@@ -30,6 +31,28 @@ export class ListCrossConnectionUseCase {
         };
       }),
     };
+  }
+}
+
+/**
+ * ADR-089: the values of one cabinet's sheet for the web page; a cabinet out of the caller's reach
+ * is not found (as the file).
+ */
+export class GetCrossConnectionSheetUseCase {
+  constructor(private readonly queries: CrossConnectionQueries) {}
+
+  async execute(input: {
+    projectId: string;
+    scope: ExecutionScope;
+    siteId: string;
+    cabinetKey: string;
+  }): Promise<CrossConnectionSheetResponse> {
+    const [facts] = await this.queries.cabinetFacts(input.projectId, input.scope, {
+      siteId: input.siteId,
+      cabinetKey: cabinetNameKey(input.cabinetKey),
+    });
+    if (facts === undefined) throw new AppError('NOT_FOUND', 'Cabinet not found');
+    return sheetValues(buildCrossConnection(facts));
   }
 }
 
