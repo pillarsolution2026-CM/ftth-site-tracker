@@ -4,6 +4,7 @@ import { SelectField } from './SelectField.web';
 jest.mock('./theme', () => ({
   useTheme: () => ({
     text: '#000',
+    surface: '#fafafa',
     border: '#ccc',
     surfaceAlt: '#fff',
     danger: '#f00',
@@ -45,5 +46,20 @@ describe('SelectField on the iPhone web app', () => {
       target: { value: 'b' },
     });
     expect(onChange).toHaveBeenCalledWith('b');
+  });
+
+  it('stays in reach of screen readers: no opacity 0, only its own text is see-through', () => {
+    // User test 2026-12-23, item 22: the contractor picker was skipped as hidden.
+    const tree = SelectField({ label: 'المقاول', value: 'b', options, onChange: jest.fn() });
+    const [select] = findAll(tree, 'select');
+    const props = select?.props as { style: Record<string, unknown>; 'aria-label': string };
+    expect(props['aria-label']).toBe('المقاول');
+    expect(props.style.opacity).toBeUndefined();
+    expect(props.style.color).toBe('transparent');
+    const [first] = findAll(select, 'option');
+    expect((first?.props as { style: Record<string, unknown> }).style).toMatchObject({
+      color: '#000',
+      backgroundColor: '#fafafa',
+    });
   });
 });

@@ -76,6 +76,14 @@ function exactFormat(value: string): string {
 
 type Row = ContractorCertificateLine & { supervisorName?: string };
 
+/**
+ * The description cell: the item's description, then the scope of his contractor line when he
+ * holds a part of it (ADR-093: «… — نطاق العمل: لحام البوكس»).
+ */
+export const describedRow = (
+  row: Pick<ContractorCertificateLine, 'description' | 'scope'>,
+): string => (row.scope ? `${row.description} — نطاق العمل: ${row.scope}` : row.description);
+
 class CertificateSheet {
   private row = 1;
   private readonly columns: number;
@@ -234,8 +242,9 @@ class CertificateSheet {
       const cell = { border: true };
       this.put(1, index + 1, cell);
       this.put(2, row.code, { ...cell, ltr: true, numFmt: '@' });
-      this.put(3, row.description, { ...cell, align: 'right' });
-      this.grow(3, 3, row.description);
+      const description = describedRow(row);
+      this.put(3, description, { ...cell, align: 'right' });
+      this.grow(3, 3, description);
       if (row.supervisorName !== undefined && this.heads === DETAIL_HEADS) {
         this.put(4, row.supervisorName, cell);
         this.grow(4, 4, row.supervisorName);

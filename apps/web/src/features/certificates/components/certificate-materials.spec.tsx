@@ -140,6 +140,7 @@ describe('materials used section', () => {
     renderPage();
     await screen.findByText('Blown cable 48');
     await userEvent.click(await screen.findByRole('button', { name: 'Issue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, issue' }));
     expect(await screen.findByText('Duct 40')).toBeInTheDocument();
     expect(getMaterials).toHaveBeenLastCalledWith(PROJECT_ID, CERT_ID, 2);
     expect(screen.queryByText('Blown cable 48')).not.toBeInTheDocument();

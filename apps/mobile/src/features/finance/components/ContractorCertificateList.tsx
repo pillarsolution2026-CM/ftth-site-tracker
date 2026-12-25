@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import type { MessageKey } from '@ftth/i18n';
+import { ltr, type MessageKey } from '@ftth/i18n';
 import type { ContractorCertificateSummary } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -76,16 +76,18 @@ export function ContractorCertificateList({
         </Card>
       ) : null}
       {items?.map((item) => {
+        // The number kept left to right, no «#» (item 17); a draft says «مسودة» once, in its pill.
         const label =
-          item.number === null
-            ? t('contractorCertificates.draftNumber')
-            : `#${String(item.number)}`;
+          item.number === null ? null : `${t('contractorCertificates.number')} ${ltr(item.number)}`;
         return (
           <Card
             key={item.id}
             onPress={() => onOpen(item.id)}
             testID={`contractor-certificate-${item.id}`}
-            accessibilityLabel={`${item.contractorName} ${label}`}
+            accessibilityLabel={[
+              item.contractorName,
+              label ?? t('contractorCertificates.status.draft'),
+            ].join(' ')}
           >
             <View style={styles.head}>
               <Text style={[styles.name, { color: theme.text }]}>{item.contractorName}</Text>
@@ -95,7 +97,8 @@ export function ContractorCertificateList({
               />
             </View>
             <Text style={{ color: theme.text }}>
-              {label} · <Text style={styles.ltr}>{totalMoneyText(item.total)}</Text> {item.currency}
+              {label ? `${label} · ` : ''}
+              <Text style={styles.ltr}>{totalMoneyText(item.total)}</Text> {item.currency}
             </Text>
             <Text style={{ color: theme.muted }}>
               {[

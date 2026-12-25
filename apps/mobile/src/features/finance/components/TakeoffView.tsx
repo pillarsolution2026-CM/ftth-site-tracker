@@ -4,11 +4,13 @@ import { spacing, typography } from '@ftth/ui-tokens';
 import {
   compareExact,
   roundForDisplay,
+  takeoffRowHasWork,
   type TakeoffResponse,
   type WorkOrderSummary,
 } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
+import { Button } from '../../../shared/ui/Button';
 import { Card, Pill } from '../../../shared/ui/Card';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { useTheme } from '../../../shared/ui/theme';
@@ -26,6 +28,8 @@ export function TakeoffView({ projectId, api }: { projectId: string; api: Financ
   const [picked, setPicked] = useState<string | null>(null);
   const [takeoff, setTakeoff] = useState<TakeoffResponse | null>(null);
   const [problem, setProblem] = useState<FinanceProblem | null>(null);
+  // A work order of 143 lines is mostly zero (user test item 21): the lines with work come first.
+  const [withWorkOnly, setWithWorkOnly] = useState(true);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -59,6 +63,9 @@ export function TakeoffView({ projectId, api }: { projectId: string; api: Financ
   useEffect(() => {
     if (picked) void loadTakeoff(picked);
   }, [loadTakeoff, picked]);
+
+  const rows = takeoff?.rows ?? [];
+  const shown = withWorkOnly ? rows.filter(takeoffRowHasWork) : rows;
 
   return (
     <View style={styles.wrap}>
@@ -98,7 +105,35 @@ export function TakeoffView({ projectId, api }: { projectId: string; api: Financ
           <Text style={{ color: theme.muted }}>{t('takeoff.empty')}</Text>
         </Card>
       ) : null}
-      {takeoff?.rows.map((row) => {
+      {takeoff && takeoff.rows.length > 0 ? (
+        <View style={styles.filter} testID="takeoff-filter">
+          {withWorkOnly ? (
+            <Text style={{ color: theme.text, fontWeight: '700' }} testID="takeoff-count">
+              {t('takeoff.shownWithWork', {
+                shown: String(shown.length),
+                total: String(takeoff.rows.length),
+              })}
+            </Text>
+          ) : null}
+          <Button
+            variant="outline"
+            icon={withWorkOnly ? undefined : 'check'}
+            label={
+              withWorkOnly
+                ? t('takeoff.showAll', { total: String(takeoff.rows.length) })
+                : t('takeoff.withWork')
+            }
+            onPress={() => setWithWorkOnly((value) => !value)}
+            testID="takeoff-toggle"
+          />
+        </View>
+      ) : null}
+      {takeoff && takeoff.rows.length > 0 && shown.length === 0 ? (
+        <Card testID="takeoff-no-work">
+          <Text style={{ color: theme.muted }}>{t('takeoff.noWork')}</Text>
+        </Card>
+      ) : null}
+      {shown.map((row) => {
         const above = compareExact(row.aboveWorkOrder, '0') > 0;
         const cut = compareExact(row.clientCutOpen, '0') > 0;
         return (
@@ -165,6 +200,7 @@ function Figure({
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.md },
+  filter: { gap: spacing.xs },
   item: { fontSize: typography.size.md, fontWeight: '800' },
   figure: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   ltr: ltrText,

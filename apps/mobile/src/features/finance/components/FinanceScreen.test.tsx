@@ -96,7 +96,8 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
       })),
     });
     const onOpen = await setup(api);
-    expect(await screen.findByText('#4')).toBeTruthy();
+    // The number kept left to right, no «#» read «4#» on an Arabic line (user test item 17).
+    expect(await screen.findByText('مستخلص \u20664\u2069')).toBeTruthy();
     expect(screen.getByText('1234.568')).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`certificate-${C1}`));
     expect(onOpen).toHaveBeenCalledWith(C1);
@@ -199,7 +200,36 @@ describe('FinanceScreen (ADR-074 part 2)', () => {
     });
     const onOpen = await setup(api);
     await fireEvent.press(await screen.findByTestId('finance-tab-contractors'));
+    // «الرقم 2», kept left to right, never «#2» read «2#» (user test item 17).
+    expect(await screen.findByText(/الرقم \u20662\u2069 · /)).toBeTruthy();
     await fireEvent.press(await screen.findByTestId(`contractor-certificate-${CC1}`));
     expect(onOpen).toHaveBeenCalledWith(CC1);
+  });
+
+  it('says «مسودة» once on a draft contractor certificate (item 18)', async () => {
+    const api = fakeFinanceApi({
+      listCertificates: jest.fn(async () => ({ items: [] })),
+      listContractorCertificates: jest.fn(async () => ({
+        items: [
+          {
+            id: CC1,
+            contractorId: R1,
+            contractorName: 'شركة النور',
+            number: null,
+            status: 'draft' as const,
+            version: 1,
+            issueDate: null,
+            currency: 'EGP',
+            total: '80',
+            createdAt: '2026-12-01T10:00:00+02:00',
+            lineCount: 1,
+          },
+        ],
+      })),
+    });
+    await setup(api);
+    await fireEvent.press(await screen.findByTestId('finance-tab-contractors'));
+    await screen.findByTestId(`contractor-certificate-${CC1}`);
+    expect(screen.getAllByText('مسودة')).toHaveLength(1);
   });
 });

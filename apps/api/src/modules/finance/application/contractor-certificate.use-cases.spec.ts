@@ -52,6 +52,7 @@ const work = (over: Partial<ContractorCandidateLine> = {}): ContractorCandidateL
   cabinetKey: '1-4',
   open: '2',
   unitPrice: '10.5',
+  scope: null,
   supervisorId: uuid(23),
   supervisorName: 'Ahmed',
   ...over,

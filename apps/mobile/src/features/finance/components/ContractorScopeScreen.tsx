@@ -57,7 +57,8 @@ export function ContractorScopeScreen({
   const leave = useGuardedLeave();
   const [stored, setStored] = useState<ContractorCertificate | null>(null);
   const [contractorId, setContractorId] = useState<string | null>(null);
-  const [contractors, setContractors] = useState<{ id: string; name: string }[]>([]);
+  // null while the list loads: «لا يوجد مقاولون» is said only once it is known (user test item 19).
+  const [contractors, setContractors] = useState<{ id: string; name: string }[] | null>(null);
   const [options, setOptions] = useState<ContractorCertificateOptionsResponse | null>(null);
   const [draft, setDraft] = useState<ContractorScopeDraft>(EMPTY_CONTRACTOR_DRAFT);
   const [error, setError] = useState<MessageKey | null>(null);
@@ -192,15 +193,23 @@ export function ContractorScopeScreen({
       {error ? <MessageCard messageKey={error} /> : null}
 
       <Card>
-        <SectionTitle>{t('contractorCertificates.picker.contractor')}</SectionTitle>
+        {/* A new one: the list itself is labelled «المقاول», once (user test item 18). */}
+        {mode === 'create' ? null : (
+          <SectionTitle>{t('contractorCertificates.picker.contractor')}</SectionTitle>
+        )}
         {mode === 'create' ? (
           <>
-            {contractors.length === 0 && error === null ? (
+            {contractors === null && error === null ? (
+              <Text style={{ color: theme.muted }} testID="contractor-loading">
+                {t('contractorCertificates.picker.loadingContractors')}
+              </Text>
+            ) : null}
+            {contractors?.length === 0 && error === null ? (
               <Text style={{ color: theme.muted }} testID="contractor-none">
                 {t('contractorCertificates.picker.noContractors')}
               </Text>
             ) : null}
-            {contractors.length > 0 ? (
+            {contractors && contractors.length > 0 ? (
               <SelectField
                 label={t('contractorCertificates.picker.contractor')}
                 value={contractorId ?? ''}
@@ -226,7 +235,7 @@ export function ContractorScopeScreen({
                 testID="contractor-register"
               />
             ) : null}
-            {contractorId === null ? (
+            {contractorId === null && contractors && contractors.length > 0 ? (
               <Text style={{ color: theme.muted }}>
                 {t('contractorCertificates.picker.contractorFirst')}
               </Text>

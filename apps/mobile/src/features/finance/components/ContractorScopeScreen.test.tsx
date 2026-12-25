@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import type { FinanceApi } from '../api/finance-api';
@@ -67,6 +67,26 @@ describe('ContractorScopeScreen (ADR-074 part 2-B)', () => {
     expect(screen.queryByTestId('contractor-pick-box')).toBeNull();
     await fireEvent.press(screen.getByTestId('contractor-register'));
     expect(onRegister).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it is loading, never «لا يوجد مقاولون» before the list comes (item 19)', async () => {
+    let answer: (value: typeof CONTRACTOR_OPTIONS) => void = () => undefined;
+    const api = fakeFinanceApi({
+      contractorOptions: jest.fn(
+        () =>
+          new Promise<typeof CONTRACTOR_OPTIONS>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    });
+    await setup(api);
+    expect(screen.getByTestId('contractor-loading')).toHaveTextContent('جارٍ تحميل المقاولين…');
+    expect(screen.queryByTestId('contractor-none')).toBeNull();
+    await act(async () => answer(CONTRACTOR_OPTIONS));
+    expect(await screen.findByTestId('contractor-pick-box')).toBeTruthy();
+    expect(screen.queryByTestId('contractor-loading')).toBeNull();
+    // «المقاول» once: the list's own label, no title above it (item 18).
+    expect(screen.getAllByText('المقاول')).toHaveLength(1);
   });
 
   it('revises an issued one with a reason and the version read', async () => {

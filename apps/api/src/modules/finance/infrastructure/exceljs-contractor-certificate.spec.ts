@@ -11,6 +11,7 @@ const row = (over: Partial<ContractorDetailRow>): ContractorDetailRow => {
     workOrderItemId: 'c1',
     code: '1-01',
     description: 'حفر',
+    scope: null,
     unit: 'م',
     workType: 'civil',
     quantity: '2',
@@ -70,10 +71,21 @@ function frozen(over: Partial<FrozenContractorVersion> = {}): FrozenContractorVe
       supervisorNames: ['أحمد', 'على'],
     },
     lines: detail.map(
-      ({ workOrderItemId, code, description, unit, workType, quantity, unitPrice, lineTotal }) => ({
+      ({
         workOrderItemId,
         code,
         description,
+        scope,
+        unit,
+        workType,
+        quantity,
+        unitPrice,
+        lineTotal,
+      }) => ({
+        workOrderItemId,
+        code,
+        description,
+        scope,
         unit,
         workType,
         quantity,
@@ -165,6 +177,31 @@ describe('ExcelJsContractorCertificate', () => {
       ['إجمالي التخطيط', '=SUM(H15:H15)'],
       ['الإجمالي (نفس إجمالي المستخلص)', '=H10+H13+H16'],
     ]);
+  });
+
+  it('names the scope of a row in its description, on both sheets (ADR-093)', async () => {
+    // User test 2026-12-23, item 15: a splice row showed only «تركيب بوكسيات …».
+    const splice = row({
+      workOrderItemId: 'i1',
+      code: '2-12-4-2',
+      description: 'تركيب بوكسيات توزيع سعة 4 فرعة',
+      scope: 'لحام البوكس',
+      workType: 'installation',
+      quantity: '2',
+      unitPrice: '120',
+    });
+    const { book } = await open(frozen({ lines: [splice], detail: [splice], total: '240' }));
+    const described = 'تركيب بوكسيات توزيع سعة 4 فرعة — نطاق العمل: لحام البوكس';
+    expect(texts(book.worksheets[0])).toContainEqual([
+      '1',
+      '2-12-4-2',
+      described,
+      'م',
+      '2',
+      '120',
+      '=E9*F9',
+    ]);
+    expect(texts(book.worksheets[1]).some((cells) => cells.includes(described))).toBe(true);
   });
 
   it('caches the frozen figures and hides no decimal', async () => {

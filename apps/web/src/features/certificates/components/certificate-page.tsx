@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { TAKEOFF_SHEET_KINDS, type Certificate } from '@ftth/shared';
+import { ltr } from '@ftth/i18n';
 import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { Checkbox } from '@/shared/ui/form-controls';
@@ -156,11 +157,10 @@ export function CertificatePage({
             </span>
             {t('certificates.backToList')}
           </Link>
+          {/* The status is said once, below (user test item 18): a draft has no number yet. */}
           <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold">
-            {t('certificates.one')}{' '}
-            {certificate.number === null ? (
-              t('certificates.draftNumber')
-            ) : (
+            {t('certificates.one')}
+            {certificate.number === null ? null : (
               <Ltr className="rounded-lg bg-(--color-brand)/10 px-2.5 py-0.5 text-(--color-link)">
                 {certificate.number}
               </Ltr>
@@ -168,6 +168,14 @@ export function CertificatePage({
           </h1>
         </div>
       </PageHeader>
+
+      {state.issuedNumber === null ? null : (
+        <Notice kind="success">
+          <p className="m-0" data-issue-done>
+            {t('certificates.issuedDone', { number: String(state.issuedNumber) })}
+          </p>
+        </Notice>
+      )}
 
       <dl
         className={`${PANEL} m-0 grid grid-cols-2 gap-px overflow-hidden border-t-[3px] border-t-(--color-accent) bg-(--color-border) ${certificate.clientApprovedOn ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}
@@ -314,8 +322,8 @@ export function CertificatePage({
               error={state.issueDateError ? t('validation.date') : undefined}
               onChange={(event) => state.setIssueDate(event.target.value)}
             />
-            <Button disabled={issueDisabled} onClick={state.submitIssue}>
-              {state.issuing ? t('common.saving') : t('certificates.issue')}
+            <Button disabled={issueDisabled || state.confirmingIssue} onClick={state.askIssue}>
+              {t('certificates.issue')}
             </Button>
             <Link href={`${basePath}/${certificate.id}/edit`} className={LINK}>
               {t('certificates.editScope')}
@@ -331,6 +339,21 @@ export function CertificatePage({
               checked={state.confirmNoPlanning}
               onChange={(event) => state.setConfirmNoPlanning(event.target.checked)}
             />
+          ) : null}
+          {state.confirmingIssue ? (
+            <Notice kind="warning">
+              <p className="m-0" data-issue-confirm>
+                {t('certificates.issueConfirm', { date: ltr(state.issueDate) })}
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button disabled={issueDisabled} onClick={state.submitIssue}>
+                  {state.issuing ? t('common.saving') : t('certificates.issueYes')}
+                </Button>
+                <Button variant="outline" disabled={state.issuing} onClick={state.cancelIssue}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </Notice>
           ) : null}
           {state.confirmingDelete ? (
             <Notice kind="warning">

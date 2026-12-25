@@ -164,6 +164,7 @@ export function contractorCertificate(
         workOrderItemId: I1,
         code: '1.1',
         description: 'حفر',
+        scope: null,
         unit: 'm',
         workType: 'civil',
         quantity: '10',

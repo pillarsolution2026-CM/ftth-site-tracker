@@ -4,6 +4,7 @@ import {
   assertContractorFiguresAddUp,
   computeContractorCertificate,
   contractorOpenFlags,
+  contractorScopeKey,
   contractorScopeRefusal,
   contractorStatusRefusal,
   overlappingContractorPicks,
@@ -64,6 +65,7 @@ function line(over: Partial<ContractorCandidateLine> = {}): ContractorCandidateL
     cabinetKey: '1-4',
     open: '1',
     unitPrice: '10',
+    scope: null,
     supervisorId: 's1',
     supervisorName: 'Ahmed',
     ...over,
@@ -124,6 +126,34 @@ describe('computeContractorCertificate', () => {
     expect(result.total).toBe('88.355906432');
     expect(result.sources).toHaveLength(5);
     expect(result.sources[1]?.unitPrice).toBe('10');
+  });
+
+  it('names the scope of each row, and keeps two scopes of one item and price apart (ADR-093)', () => {
+    // User test 2026-12-23, item 15: a splice row read «تركيب بوكسيات …» with no «لحام البوكس».
+    const result = compute([
+      line({ workOrderItemId: 'i1', workType: 'installation', scope: 'لحام البوكس', open: '2' }),
+      line({ workOrderItemId: 'i1', workType: 'installation', scope: 'تركيب البوكس', open: '3' }),
+      line({ workOrderItemId: 'i1', workType: 'installation', scope: ' لحام  البوكس ', open: '1' }),
+      line({ open: '4' }),
+    ]);
+    expect(result.lines.map((l) => [l.workOrderItemId, l.scope, l.quantity, l.lineTotal])).toEqual([
+      ['c1', null, '4', '40'],
+      ['i1', 'تركيب البوكس', '3', '30'],
+      ['i1', 'لحام البوكس', '3', '30'],
+    ]);
+    expect(result.detail.map((d) => [d.workOrderItemId, d.scope, d.quantity])).toEqual([
+      ['c1', null, '4'],
+      ['i1', 'تركيب البوكس', '3'],
+      ['i1', 'لحام البوكس', '3'],
+    ]);
+    // Each taken execution line points at its own row by the scope's key.
+    expect(result.sources.map((x) => [x.workOrderItemId, contractorScopeKey(x.scope)])).toEqual([
+      ['i1', contractorScopeKey('لحام البوكس')],
+      ['i1', contractorScopeKey('تركيب البوكس')],
+      ['i1', contractorScopeKey('لحام البوكس')],
+      ['c1', ''],
+    ]);
+    expect(result.total).toBe('100');
   });
 
   it('orders the prices of an item as numbers, not as text', () => {
@@ -351,5 +381,17 @@ describe('assertContractorFiguresAddUp', () => {
     expect(() => assertContractorFiguresAddUp(figures)).not.toThrow();
     spoil(figures);
     expect(() => assertContractorFiguresAddUp(figures)).toThrow(/contractor certificate/);
+  });
+
+  it('adds up each scope of an item on its own row (ADR-093)', () => {
+    // Two scopes of one item at one price: each row is its own detail, not the sum of both.
+    const figures = compute([
+      line({ scope: 'تركيب البوكس', open: '2' }),
+      line({ scope: 'لحام البوكس', open: '1' }),
+    ]);
+    expect(figures.lines).toHaveLength(2);
+    expect(() => assertContractorFiguresAddUp(figures)).not.toThrow();
+    Object.assign(figures.detail[0] as object, { scope: 'لحام البوكس' });
+    expect(() => assertContractorFiguresAddUp(figures)).toThrow(/is not its line/);
   });
 });

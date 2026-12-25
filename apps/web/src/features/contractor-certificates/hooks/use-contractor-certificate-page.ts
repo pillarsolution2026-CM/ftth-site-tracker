@@ -43,6 +43,9 @@ export function useContractorCertificatePage(
   const [issueDate, setIssueDate] = useState(todayInCairo);
   const [issueDateError, setIssueDateError] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // «إصدار» freezes the certificate: it asks first, then says it is done (user test item 13).
+  const [confirmingIssue, setConfirmingIssue] = useState(false);
+  const [issuedNumber, setIssuedNumber] = useState<number | null>(null);
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   const [versionChanged, setVersionChanged] = useState(false);
   const [downloading, setDownloading] = useState<Downloading | null>(null);
@@ -70,15 +73,36 @@ export function useContractorCertificatePage(
     );
   };
 
-  const submitIssue = () => {
+  /** «إصدار»: a valid date opens the question; nothing is sent yet. */
+  const askIssue = () => {
     if (!certificate) return;
     clearError();
+    setIssuedNumber(null);
     if (!isIsoDate(issueDate)) {
       setIssueDateError(true);
       return;
     }
     setIssueDateError(false);
-    issue.mutate({ issueDate, expectedVersion: certificate.version }, { onError: fail });
+    setConfirmingIssue(true);
+  };
+
+  /** «نعم، إصدار». */
+  const submitIssue = () => {
+    if (!certificate) return;
+    clearError();
+    issue.mutate(
+      { issueDate, expectedVersion: certificate.version },
+      {
+        onSuccess: (done) => {
+          setConfirmingIssue(false);
+          setIssuedNumber(done.number);
+        },
+        onError: (error) => {
+          setConfirmingIssue(false);
+          fail(error);
+        },
+      },
+    );
   };
 
   const submitDelete = () => {
@@ -104,7 +128,11 @@ export function useContractorCertificatePage(
     setIssueDate,
     issueDateError,
     issuing: issue.isPending,
+    askIssue,
+    confirmingIssue,
+    cancelIssue: () => setConfirmingIssue(false),
     submitIssue,
+    issuedNumber,
     confirmingDelete,
     setConfirmingDelete,
     deleting: remove.isPending,

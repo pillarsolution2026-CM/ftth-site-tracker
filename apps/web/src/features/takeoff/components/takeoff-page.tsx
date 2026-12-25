@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import type { TakeoffRow } from '@ftth/shared';
+import { takeoffRowHasWork, type TakeoffRow } from '@ftth/shared';
 import { ErrorNotice } from '@/shared/ui/error-notice';
-import { Select } from '@/shared/ui/form-controls';
+import { Checkbox, Select } from '@/shared/ui/form-controls';
 import { Ltr } from '@/shared/ui/ltr';
 import { PageHeader, Table, Td, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -111,6 +112,9 @@ export function TakeoffView({
   onFilterChange,
 }: TakeoffViewProps) {
   const { t } = useI18n();
+  // A work order of 143 lines is mostly zero (user test item 21): the lines with work come first.
+  const [withWorkOnly, setWithWorkOnly] = useState(true);
+  const shown = rows && withWorkOnly ? rows.filter(takeoffRowHasWork) : rows;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader className="mb-0">
@@ -173,11 +177,29 @@ export function TakeoffView({
             </option>
           ))}
         </Select>
+        <Checkbox
+          id="takeoff-with-work"
+          className="self-end"
+          label={t('takeoff.withWork')}
+          checked={withWorkOnly}
+          onChange={(event) => setWithWorkOnly(event.target.checked)}
+        />
       </div>
+      {rows && shown && withWorkOnly && rows.length > 0 ? (
+        <p className="m-0 text-sm" data-takeoff-count>
+          {t('takeoff.shownWithWork', {
+            shown: String(shown.length),
+            total: String(rows.length),
+          })}
+        </p>
+      ) : null}
       {errorCode ? <ErrorNotice code={errorCode} /> : null}
       {!errorCode && rows === null ? <LoadingState /> : null}
       {rows && rows.length === 0 ? <EmptyList>{t('takeoff.empty')}</EmptyList> : null}
-      {rows && rows.length > 0 ? (
+      {rows && rows.length > 0 && shown?.length === 0 ? (
+        <EmptyList>{t('takeoff.noWork')}</EmptyList>
+      ) : null}
+      {shown && shown.length > 0 ? (
         <Table aria-label={t('takeoff.title')}>
           <thead>
             <tr>
@@ -199,7 +221,7 @@ export function TakeoffView({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <Row key={row.workOrderItemId} row={row} />
             ))}
           </tbody>

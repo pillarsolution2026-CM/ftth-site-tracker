@@ -4,6 +4,7 @@ import {
   certificateTotals,
   compareExact,
   multiplyExact,
+  scopeKeyOf,
   WORK_TYPES,
   type CertificateScope,
   type ContractorCertificateChecks,
@@ -34,6 +35,8 @@ import {
 export interface ContractorCandidateLine extends CandidateLine {
   /** His price in force on the work date of the update. */
   unitPrice: string;
+  /** The scope of his contractor line as typed; null = the whole line (ADR-093). */
+  scope: string | null;
   /** Who recorded the update. */
   supervisorId: string;
   supervisorName: string;
@@ -61,6 +64,8 @@ export interface ContractorSource {
   updateId: string;
   lineNo: number;
   workOrderItemId: string;
+  /** The scope of the row it is paid on (ADR-093), as on the contractor line. */
+  scope: string | null;
   quantity: string;
   unitPrice: string;
 }
@@ -123,6 +128,12 @@ export function contractorStatusRefusal(
 /** Canonical text of a decimal, so equal amounts are one key («10» = «10.000»). */
 const canonical = (value: string): string => addExact(value);
 const typeOrder = (type: WorkType): number => WORK_TYPES.indexOf(type);
+
+/**
+ * The key a frozen row keeps its scope by (ADR-093): the shared comparison key of the typed scope,
+ * '' for the whole line, so rows of one item and price stay apart per scope.
+ */
+export const contractorScopeKey = (scope: string | null): string => scopeKeyOf(scope) ?? '';
 const natural = (a: string, b: string): number =>
   a.localeCompare(b, 'en', { numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
 const PLACE_ORDER: Record<ContractorCertificatePlace, number> = {
@@ -153,8 +164,9 @@ function coveredDrawings(
 
 /**
  * The certificate of a scope: his picked accepted work not yet in a contractor certificate, then
- * all his open planning of every covered drawing of the picked sites. One line per item and price,
- * line total = quantity × price, exact.
+ * all his open planning of every covered drawing of the picked sites. One line per item, scope
+ * (ADR-093: «لحام البوكس» is a line of its own, named) and price; line total = quantity × price,
+ * exact.
  */
 export function computeContractorCertificate(input: {
   scope: ContractorCertificateScope;
@@ -198,16 +210,18 @@ export function computeContractorCertificate(input: {
     const workType = item.workType ?? workTypes.get(item.workOrderItemId) ?? line.workType;
     workTypes.set(item.workOrderItemId, workType);
     const unitPrice = canonical(line.unitPrice);
+    const scopeKey = contractorScopeKey(line.scope);
     const base = {
       workOrderItemId: item.workOrderItemId,
       code: item.code,
       description: item.description,
+      scope: line.scope,
       unit: item.unit,
       workType,
       unitPrice,
     };
 
-    const lineKey = `${item.workOrderItemId}|${unitPrice}`;
+    const lineKey = `${item.workOrderItemId}|${scopeKey}|${unitPrice}`;
     const entry = lines.get(lineKey) ?? {
       row: { ...base, quantity: '0', lineTotal: '0' },
       lineNo: item.lineNo,
@@ -228,6 +242,7 @@ export function computeContractorCertificate(input: {
       line.siteId,
       cabinetKey ?? '',
       item.workOrderItemId,
+      scopeKey,
       unitPrice,
       line.supervisorId,
     ].join('|');
@@ -252,12 +267,13 @@ export function computeContractorCertificate(input: {
   }
 
   type Sortable = {
-    row: Pick<ContractorCertificateLine, 'workType' | 'unitPrice'>;
+    row: Pick<ContractorCertificateLine, 'workType' | 'unitPrice' | 'scope'>;
     lineNo: number;
   };
   const byLine = (a: Sortable, b: Sortable): number =>
     typeOrder(a.row.workType) - typeOrder(b.row.workType) ||
     a.lineNo - b.lineNo ||
+    natural(a.row.scope ?? '', b.row.scope ?? '') ||
     compareExact(a.row.unitPrice, b.row.unitPrice);
   const withTotal = <T extends ContractorCertificateLine>(row: T): T => ({
     ...row,
@@ -284,6 +300,7 @@ export function computeContractorCertificate(input: {
       updateId: line.updateId,
       lineNo: line.lineNo,
       workOrderItemId: line.workOrderItemId,
+      scope: line.scope,
       quantity: canonical(line.open),
       unitPrice: canonical(line.unitPrice),
     })),
@@ -395,7 +412,8 @@ export interface OpenFlags {
 
 /**
  * Refuses figures that do not add up: every line total = quantity × price, the detail rows of an
- * item and price = its line, Σ lines = Σ detail = total. The printed files go through it.
+ * item, scope (ADR-093) and price = its line, Σ lines = Σ detail = total. The printed files go
+ * through it.
  */
 export function assertContractorFiguresAddUp(figures: {
   lines: readonly ContractorCertificateLine[];
@@ -407,14 +425,14 @@ export function assertContractorFiguresAddUp(figures: {
     if (compareExact(row.lineTotal, multiplyExact(row.quantity, row.unitPrice)) !== 0) {
       throw new Error(`contractor certificate: a detail total of ${row.code} is wrong`);
     }
-    const key = `${row.workOrderItemId}|${canonical(row.unitPrice)}`;
+    const key = `${row.workOrderItemId}|${contractorScopeKey(row.scope)}|${canonical(row.unitPrice)}`;
     sums.set(key, addExact(sums.get(key) ?? '0', row.quantity));
   }
   for (const line of figures.lines) {
     if (compareExact(line.lineTotal, multiplyExact(line.quantity, line.unitPrice)) !== 0) {
       throw new Error(`contractor certificate: the line total of ${line.code} is wrong`);
     }
-    const key = `${line.workOrderItemId}|${canonical(line.unitPrice)}`;
+    const key = `${line.workOrderItemId}|${contractorScopeKey(line.scope)}|${canonical(line.unitPrice)}`;
     const sum = sums.get(key);
     if (sum === undefined || compareExact(sum, line.quantity) !== 0) {
       throw new Error(`contractor certificate: the detail of ${line.code} is not its line`);

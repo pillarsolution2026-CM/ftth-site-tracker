@@ -7,6 +7,7 @@ import {
   ContractorOwnCertificateListResponseSchema,
   ContractorOwnCertificateSchema,
   ContractorPortalResponseSchema,
+  scopeKeyOf,
   type ContractorCertificate,
   type ContractorCertificateScope,
 } from '@ftth/shared';
@@ -730,6 +731,79 @@ describe('price, supervisors and places', () => {
     }
   });
 
+  it('pays each scope of an item on its own named row, frozen with the version (ADR-093)', async () => {
+    // User test 2026-12-23, item 15: a splice row read «تركيب بوكسيات …» with no «لحام البوكس».
+    // I-01 is split by scope here: the whole lines of Alpha and Beta go first (nothing recorded).
+    await ctx.pool.query('DELETE FROM contractor_lines WHERE id = ANY($1::uuid[])', [
+      [w.alpha.lines['I-01'], w.beta.lines['I-01']],
+    ]);
+    const gamma = await register(
+      w.projectId,
+      w.workOrderId,
+      {},
+      `Gamma ${randomUUID().slice(0, 8)}`,
+    );
+    const holding = async (scopeText: string): Promise<Party> => {
+      const client = await ctx.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query<{ id: string }>(
+          `INSERT INTO contractor_lines
+             (project_id, registration_id, work_order_item_id, quantity, scope, scope_key)
+           VALUES ($1, $2, $3, 40, $4, $5) RETURNING id`,
+          [w.projectId, gamma.registrationId, w.items['I-01'], scopeText, scopeKeyOf(scopeText)],
+        );
+        const id = rows[0]?.id ?? '';
+        await client.query(
+          `INSERT INTO contractor_line_prices (contractor_line_id, effective_from, unit_price)
+           VALUES ($1, '2026-10-01', 3)`,
+          [id],
+        );
+        await client.query('COMMIT');
+        return { ...gamma, lines: { 'I-01': id } };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+    const install = await holding('تركيب البوكس');
+    const splice = await holding('لحام البوكس');
+    const box = { ...box14(), workType: 'installation' as const };
+    await accepted({ ...box, lines: [['I-01', '2']], by: install });
+    await accepted({ ...box, lines: [['I-01', '1']], by: splice });
+    await accepted({ ...box, lines: [['I-01', '1']], by: splice, supervisor: userIds.sup2 });
+
+    const named = (c: Pick<ContractorCertificate, 'lines'>) =>
+      c.lines.map((l) => [l.code, l.scope, l.quantity, l.lineTotal]);
+    const live = await draft(scope(), gamma);
+    // Same price, two scopes: two rows, never 4 boxes in one.
+    expect(named(live)).toEqual([
+      ['I-01', 'تركيب البوكس', '2', '6'],
+      ['I-01', 'لحام البوكس', '2', '6'],
+    ]);
+    const done = await issued(live);
+    expect(named(done)).toEqual(named(live));
+    expect(done.detail.map((d) => [d.scope, d.supervisorName, d.quantity])).toEqual([
+      ['تركيب البوكس', 'المشرف الأول', '2'],
+      ['لحام البوكس', 'المشرف الأول', '1'],
+      ['لحام البوكس', 'المشرف الثاني', '1'],
+    ]);
+    // The frozen rows read back with their scope.
+    const again = await read(done.id);
+    expect(named(again)).toEqual(named(done));
+    expect(again.detail).toEqual(done.detail);
+    const file = await download(as(tokens.pm)(http().get(`${base()}/${done.id}/certificate.xlsx`)));
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(file.body as ArrayBuffer);
+    const cells: string[] = [];
+    book.worksheets[0]?.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value))));
+    expect(cells.map((text) => text.replace(/[\u200e\u200f]/g, ''))).toContain(
+      'Test item I-01 — نطاق العمل: لحام البوكس',
+    );
+  });
+
   it('splits the detail by place and supervisor, and puts each line in one place', async () => {
     await accepted({ ...box14(), lines: [['C-01', '1']] });
     await accepted({ ...box14(), lines: [['C-01', '2']], supervisor: userIds.sup2 });
@@ -1322,7 +1396,19 @@ describe('permissions', () => {
     const body = ContractorOwnCertificateSchema.parse(res.body);
     expect(res.body).toEqual(body);
     expect(body.header.supervisorNames).toEqual(['المشرف الأول']);
-    for (const hidden of ['scope', 'checks', 'history', 'supervisorId', 'projectId', 'تعديل']) {
+    // The certificate's picked sites and cabinets stay internal; the scope of his own line
+    // («نطاق العمل», ADR-093) is his and is shown on each row.
+    expect(res.body).not.toHaveProperty('scope');
+    for (const hidden of [
+      'siteIds',
+      '"cabinets"',
+      'mainElementFeatureIds',
+      'checks',
+      'history',
+      'supervisorId',
+      'projectId',
+      'تعديل',
+    ]) {
       expect(JSON.stringify(res.body)).not.toContain(hidden);
     }
     const xlsx = await download(get(mine.token, `/${cert.id}/certificate.xlsx?version=1`));

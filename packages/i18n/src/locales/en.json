@@ -4384,7 +4384,11 @@
       "percentDone": "% done",
       "aboveWorkOrder": "Above work order",
       "clientCut": "Cut by client"
-    }
+    },
+    "withWork": "Only lines with work",
+    "shownWithWork": "Lines with work: {shown} of {total}",
+    "showAll": "Show every line ({total})",
+    "noWork": "No work is recorded on any line yet."
   },
   "certificates": {
     "title": "Certificates",
@@ -4584,7 +4588,10 @@
         "VERSION_NOT_FOUND": "This version does not exist for the certificate.",
         "NOTHING_OF_KIND": "This version has no materials."
       }
-    }
+    },
+    "issueConfirm": "Issue the certificate dated {date}? Once issued it takes its number and is frozen: it cannot be deleted, and any later change is a new version with a reason.",
+    "issueYes": "Yes, issue",
+    "issuedDone": "Certificate {number} issued"
   },
   "contractorCertificates": {
     "title": "Contractor certificates",
@@ -4675,7 +4682,8 @@
       "openWork": "Open work: {parts}",
       "noOpenWork": "No open work",
       "noSites": "Pick at least one site.",
-      "nothingPicked": "Pick a cabinet or a Main element before saving."
+      "nothingPicked": "Pick a cabinet or a Main element before saving.",
+      "loadingContractors": "Loading the contractors…"
     },
     "revise": {
       "open": "Revise",
@@ -4721,7 +4729,11 @@
       "open": "Open",
       "back": "Back to my certificates",
       "version": "Version"
-    }
+    },
+    "issueConfirm": "Issue the certificate dated {date}? Once issued it takes its number and is frozen: it cannot be deleted, and any later change is a new version with a reason.",
+    "issueYes": "Yes, issue",
+    "issuedDone": "Certificate {number} issued",
+    "scope": "Scope: {scope}"
   },
   "installedMaterials": {
     "title": "Materials",

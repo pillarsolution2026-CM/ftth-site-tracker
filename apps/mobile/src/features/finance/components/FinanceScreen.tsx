@@ -9,6 +9,7 @@ import { Card, Pill } from '../../../shared/ui/Card';
 import { useTheme } from '../../../shared/ui/theme';
 import type { FinanceApi } from '../api/finance-api';
 import {
+  certificateTitle,
   financeListProblemOf,
   statusTone,
   totalMoneyText,
@@ -137,13 +138,13 @@ export function FinanceScreen({
               key={item.id}
               onPress={() => onOpenCertificate(item.id)}
               testID={`certificate-${item.id}`}
-              accessibilityLabel={
-                item.number === null ? t('certificates.draftNumber') : `#${String(item.number)}`
-              }
+              accessibilityLabel={`${certificateTitle(t('certificates.one'), item.number)} ${t(
+                `certificates.status.${item.status}`,
+              )}`}
             >
               <View style={styles.cardHead}>
                 <Text style={[styles.number, { color: theme.text }]}>
-                  {item.number === null ? t('certificates.draftNumber') : `#${String(item.number)}`}
+                  {certificateTitle(t('certificates.one'), item.number)}
                 </Text>
                 <Pill
                   label={t(`certificates.status.${item.status}`)}

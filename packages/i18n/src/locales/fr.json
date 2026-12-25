@@ -4384,7 +4384,11 @@
       "percentDone": "% réalisé",
       "aboveWorkOrder": "Au-delà de l’ordre",
       "clientCut": "Déduit par le client"
-    }
+    },
+    "withWork": "Seulement les articles avec des travaux",
+    "shownWithWork": "Articles avec des travaux : {shown} sur {total}",
+    "showAll": "Afficher tous les articles ({total})",
+    "noWork": "Aucun travail n’est encore enregistré sur un article."
   },
   "certificates": {
     "title": "Décomptes",
@@ -4584,7 +4588,10 @@
         "VERSION_NOT_FOUND": "Cette version n'existe pas pour le décompte.",
         "NOTHING_OF_KIND": "Cette version n'a aucun matériel."
       }
-    }
+    },
+    "issueConfirm": "Émettre le décompte daté du {date} ? Une fois émis, il prend son numéro et est figé : il ne peut plus être supprimé, et toute modification ultérieure est une nouvelle version avec un motif.",
+    "issueYes": "Oui, émettre",
+    "issuedDone": "Décompte {number} émis"
   },
   "contractorCertificates": {
     "title": "Décomptes des sous-traitants",
@@ -4675,7 +4682,8 @@
       "openWork": "Travaux ouverts : {parts}",
       "noOpenWork": "Aucun travail ouvert",
       "noSites": "Choisissez au moins un site.",
-      "nothingPicked": "Choisissez une armoire ou un élément Principal avant d’enregistrer."
+      "nothingPicked": "Choisissez une armoire ou un élément Principal avant d’enregistrer.",
+      "loadingContractors": "Chargement des sous-traitants…"
     },
     "revise": {
       "open": "Réviser",
@@ -4721,7 +4729,11 @@
       "open": "Ouvrir",
       "back": "Retour à mes décomptes",
       "version": "Version"
-    }
+    },
+    "issueConfirm": "Émettre le décompte daté du {date} ? Une fois émis, il prend son numéro et est figé : il ne peut plus être supprimé, et toute modification ultérieure est une nouvelle version avec un motif.",
+    "issueYes": "Oui, émettre",
+    "issuedDone": "Décompte {number} émis",
+    "scope": "Périmètre : {scope}"
   },
   "installedMaterials": {
     "title": "Matériel",
