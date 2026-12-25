@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
-import type { ExecutionUpdate } from '@ftth/shared';
+import { cairoDateTimeOf, type ExecutionUpdate } from '@ftth/shared';
 import { spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -149,7 +149,7 @@ export function PendingScreen({
               <View style={styles.metaRow}>
                 <Icon name="clock" size={14} color={theme.muted} />
                 <Text style={[styles.meta, { color: theme.muted }]}>
-                  {ltr(new Date(row.op.capturedAt).toLocaleString())}
+                  {ltr(cairoDateTimeOf(row.op.capturedAt))}
                 </Text>
               </View>
               <Text style={[styles.state, { color: token.color }]}>

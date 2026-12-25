@@ -5,6 +5,7 @@ import {
   WORK_TYPES,
   ownCrewPerformers,
   performerKeyOf,
+  performerScopeOf,
   shiftDay,
   workDayOf,
   type CatalogItem,
@@ -61,10 +62,12 @@ import {
   materialCount,
   materialsOfLine,
   missingPhotos,
+  nextBlocked,
   openMain,
   offeredMaterialsFor,
   openSub,
   parseDimensions,
+  parseTypedQuantity,
   registeredBy,
   setWorkDate,
   photoRequirementsFor,
@@ -72,6 +75,7 @@ import {
   setLineMaterials,
   setLinePorts,
   setWorkDimensions,
+  setWorkQuantity,
   startDraft,
   startPlanningDraft,
   stepProblems,
@@ -79,12 +83,14 @@ import {
   unsyncedTotals,
   UPDATE_STEPS,
   usesGroups,
+  visibleProblems,
   workDateOf,
   workQuantity,
   type CapturedPhoto,
   type ContractorOverrun,
   type GroupPath,
   type UpdateDraft,
+  type UpdateStep,
   type UpdateTarget,
 } from '../model/update-wizard';
 import { LineMaterials } from './LineMaterials';
@@ -124,6 +130,18 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
   // drops contractor lines says so.
   const [dateInvalid, setDateInvalid] = useState(false);
   const [droppedLines, setDroppedLines] = useState(false);
+  // User test item 26: «nothing chosen yet» shows only once «التالي» was pressed on the step.
+  const [nextPressedOn, setNextPressedOn] = useState<ReadonlySet<UpdateStep>>(new Set());
+  // User test item 27: a typed quantity that is not a quantity keeps «التالي» closed.
+  const [badQuantities, setBadQuantities] = useState<ReadonlySet<string>>(new Set());
+  const markBadQuantity = (key: string, bad: boolean) =>
+    setBadQuantities((current) => {
+      if (current.has(key) === bad) return current;
+      const next = new Set(current);
+      if (bad) next.add(key);
+      else next.delete(key);
+      return next;
+    });
 
   const locate = () => {
     setLocating(true);
@@ -174,6 +192,8 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     materials: bundle.materials,
   };
   const problems = stepProblems(draft, draft.step, requirements, contractorContext);
+  const shownProblems =
+    draft.step === 'review' ? problems : visibleProblems(problems, nextPressedOn.has(draft.step));
   const overruns = contractorOverruns(draft, bundle.catalog, unsynced.byContractorLine);
   const items = itemsForActivity(bundle.catalog, draft.workType);
   // Lines with something that blocks «التالي», to mark the groups that hold them (owner trial
@@ -281,6 +301,10 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         exceeded={overruns.filter((overrun) => overrun.itemId === item.id)}
         draftTotal={enteredQuantity(draft, item.id)}
         onStep={(performer, delta) => setDraft((d) => stepWork(d, item.id, performer, delta))}
+        onType={(performer, quantity) =>
+          setDraft((d) => setWorkQuantity(d, item.id, performer, quantity))
+        }
+        onBadQuantity={markBadQuantity}
         onDimensions={(performer, dimensions) =>
           setDraft((d) => setWorkDimensions(d, item.id, performer, dimensions))
         }
@@ -341,8 +365,6 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               }}
             />
             {droppedLines ? <Notice text={t('field.update.workDate.dropped')} /> : null}
-            <Notice text={t('field.update.phase2Items')} />
-            <Notice text={t('field.update.suggestedUnavailable')} />
             {workList()}
           </>
         ) : null}
@@ -401,9 +423,6 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         ) : null}
         {draft.step === 'photos' ? (
           <>
-            {bundle.settings.photoRequirements.status === 'unavailable' ? (
-              <Notice text={t('field.update.phase2Photos')} />
-            ) : null}
             {requirements.map((requirement) => {
               const missing = missingPhotos(draft, [requirement])[0];
               return (
@@ -424,10 +443,13 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
                   />
                   <Text style={{ color: theme.text, flex: 1, fontWeight: '600' }}>
                     {missing
-                      ? t('field.update.photoRequired', {
-                          count: ltr(missing.minCount),
-                          key: requirement.key,
-                        })
+                      ? // The generic requirement of ADR-023 has no name to show (item 29).
+                        requirement.key === 'general'
+                        ? t('field.update.photoGeneral', { count: ltr(missing.minCount) })
+                        : t('field.update.photoRequired', {
+                            count: ltr(missing.minCount),
+                            key: requirement.key,
+                          })
                       : `✓ ${t('field.update.photosComplete')}`}
                   </Text>
                   <PhotoSourceButtons
@@ -462,6 +484,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             <Text style={{ color: theme.text }} testID="review-work-date">
               {t('field.update.workDate.label')}: {ltr(workDate)}
             </Text>
+            <ReviewLines draft={draft} catalog={bundle.catalog} />
             {warnings.warnings.map((warning) => (
               <View key={warning} style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
                 <Icon name="alert" size={20} color={theme.warning} />
@@ -486,7 +509,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             ) : null}
           </>
         ) : null}
-        {problems.map((problem) => (
+        {shownProblems.map((problem) => (
           <View key={problem} style={[styles.problem, { backgroundColor: theme.dangerSoft }]}>
             <Icon name="alert" size={18} color={theme.danger} />
             <Text
@@ -535,8 +558,19 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
           <Button
             grow
             label={t('field.update.next')}
-            onPress={() => setDraft((d) => goNext(d, requirements, contractorContext))}
-            disabled={problems.length > 0 || busy || (draft.step === 'work' && dateInvalid)}
+            onPress={() => {
+              // What is missing is said now, at the step (item 26).
+              if (problems.length > 0) {
+                setNextPressedOn((current) => new Set(current).add(draft.step));
+                return;
+              }
+              setDraft((d) => goNext(d, requirements, contractorContext));
+            }}
+            disabled={
+              nextBlocked(problems) ||
+              busy ||
+              (draft.step === 'work' && (dateInvalid || badQuantities.size > 0))
+            }
             testID="wizard-next"
           />
         )}
@@ -614,6 +648,8 @@ function WorkItemCard({
   exceeded,
   draftTotal,
   onStep,
+  onType,
+  onBadQuantity,
   onDimensions,
 }: {
   item: CatalogItem;
@@ -631,6 +667,9 @@ function WorkItemCard({
   exceeded: readonly ContractorOverrun[];
   draftTotal: string;
   onStep: (performer: LinePerformer, delta: number) => void;
+  /** A quantity typed in the box between the buttons (item 27). */
+  onType: (performer: LinePerformer, quantity: string) => void;
+  onBadQuantity: (key: string, bad: boolean) => void;
   onDimensions: (performer: LinePerformer, dimensions: LineDimensions | null) => void;
 }) {
   const { t } = useI18n();
@@ -690,6 +729,8 @@ function WorkItemCard({
               <Stepper
                 quantity={workQuantity(draft, item.id, performer)}
                 onStep={(delta) => onStep(performer, delta)}
+                onType={(quantity) => onType(performer, quantity)}
+                onBad={(bad) => onBadQuantity(`${item.id}|${key}`, bad)}
                 idPrefix={`work-${item.code}-${key}`}
               />
             )}
@@ -915,37 +956,155 @@ function GroupedItems({
   );
 }
 
+/**
+ * The quantity of a works line: typed in the box (decimal keypad, Arabic digits accepted), or
+ * stepped with the buttons around it (user test item 27: 70 m took 7 taps of «+10»).
+ */
 function Stepper({
   quantity,
   onStep,
+  onType,
+  onBad,
   idPrefix,
 }: {
   quantity: string;
   onStep: (delta: number) => void;
+  onType: (quantity: string) => void;
+  onBad: (bad: boolean) => void;
   idPrefix: string;
 }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const [text, setText] = useState(isZeroQuantity(quantity) ? '' : quantity);
+  // A button step replaces what is shown; what is being typed stays while it means the same.
+  useEffect(() => {
+    setText((current) =>
+      parseTypedQuantity(current) === quantity ? current : isZeroQuantity(quantity) ? '' : quantity,
+    );
+  }, [quantity]);
+  const bad = parseTypedQuantity(text) === null;
+  // Reports this field's state; a line that leaves the screen no longer holds «التالي».
+  useEffect(() => {
+    onBad(bad);
+  }, [bad]);
+  useEffect(() => () => onBad(false), []);
+  return (
+    <View style={styles.block}>
+      <View style={styles.stepper}>
+        {[-10, -1].map((delta) => (
+          <StepButton
+            key={delta}
+            delta={delta}
+            onPress={() => onStep(delta)}
+            testID={`${idPrefix}-${delta}`}
+          />
+        ))}
+        <TextInput
+          value={text}
+          onChangeText={(next) => {
+            setText(next);
+            const parsed = parseTypedQuantity(next);
+            if (parsed !== null) onType(parsed);
+          }}
+          keyboardType="decimal-pad"
+          inputMode="decimal"
+          maxLength={19}
+          placeholder="0"
+          placeholderTextColor={theme.muted}
+          accessibilityLabel={t('field.update.quantity')}
+          style={[
+            styles.quantityInput,
+            {
+              color: theme.text,
+              borderColor: bad ? theme.danger : theme.border,
+              backgroundColor: theme.surfaceAlt,
+            },
+          ]}
+          testID={`${idPrefix}-qty`}
+        />
+        {[1, 10].map((delta) => (
+          <StepButton
+            key={delta}
+            delta={delta}
+            onPress={() => onStep(delta)}
+            testID={`${idPrefix}-+${delta}`}
+          />
+        ))}
+      </View>
+      {bad ? (
+        <Text style={{ color: theme.danger }} testID={`${idPrefix}-qty-invalid`}>
+          {t('field.correct.problems.QUANTITY_INVALID')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * What will be saved, line by line (user test item 28: the review showed counts only): the
+ * line, who did it, the quantity and the materials under it; then the label and the note.
+ */
+function ReviewLines({ draft, catalog }: { draft: UpdateDraft; catalog: readonly CatalogItem[] }) {
+  const { t } = useI18n();
   const theme = useTheme();
   return (
-    <View style={styles.stepper}>
-      {[-10, -1].map((delta) => (
-        <StepButton
-          key={delta}
-          delta={delta}
-          onPress={() => onStep(delta)}
-          testID={`${idPrefix}-${delta}`}
-        />
-      ))}
-      <Text style={[styles.quantity, { color: theme.text }]} testID={`${idPrefix}-qty`}>
-        {ltr(quantity)}
-      </Text>
-      {[1, 10].map((delta) => (
-        <StepButton
-          key={delta}
-          delta={delta}
-          onPress={() => onStep(delta)}
-          testID={`${idPrefix}-+${delta}`}
-        />
-      ))}
+    <View style={styles.block} testID="review-lines">
+      {draft.work.map((line) => {
+        const item = catalog.find((candidate) => candidate.id === line.itemId);
+        const key = `${line.itemId}|${performerKeyOf(line.performer)}`;
+        const contractor =
+          line.performer.kind === 'contractor'
+            ? item?.contractors.find(
+                (candidate) =>
+                  line.performer.kind === 'contractor' &&
+                  candidate.contractorLineId === line.performer.contractorLineId,
+              )
+            : undefined;
+        const scope = item ? performerScopeOf(line.performer, item.contractors) : null;
+        const materials = materialsOfLine(draft, line.itemId, line.performer);
+        return (
+          <View
+            key={key}
+            style={[
+              styles.reviewLine,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+            testID={`review-line-${item?.code ?? line.itemId}`}
+          >
+            <Text style={[styles.itemTitle, { color: theme.text }]}>
+              {item ? `${ltr(item.code)} — ${item.description}` : ltr(line.itemId)}
+            </Text>
+            <Text style={{ color: theme.text }}>
+              {contractor ? contractor.contractorName : t('field.update.performerSelf')}
+              {scope ? ` · ${t('field.update.performerScope', { scope })}` : ''}
+            </Text>
+            <Text style={{ color: theme.text, fontWeight: '700' }}>
+              {t('field.update.reviewQuantity', {
+                quantity: ltr(line.quantity),
+                unit: unitText(item?.unit ?? ''),
+              })}
+            </Text>
+            {materials.length > 0 ? (
+              <Text style={{ color: theme.text }}>
+                {t('field.update.reviewMaterials')}{' '}
+                {materials
+                  .map((material) => `${material.name} (${ltr(material.quantity)})`)
+                  .join('، ')}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
+      {draft.label.trim() ? (
+        <Text style={{ color: theme.text }} testID="review-label">
+          {t('field.update.label')}: {draft.label.trim()}
+        </Text>
+      ) : null}
+      {draft.note.trim() ? (
+        <Text style={{ color: theme.text }} testID="review-note">
+          {t('field.update.note')}: {draft.note.trim()}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1177,6 +1336,7 @@ const styles = StyleSheet.create({
   },
   item: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
   itemTitle: { fontWeight: '800' },
+  block: { gap: spacing.xs },
   performer: {
     borderTopWidth: 1,
     paddingTop: spacing.sm,
@@ -1204,6 +1364,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quantity: { minWidth: 72, textAlign: 'center', fontSize: typography.size.xl, fontWeight: '800' },
+  // What the four buttons leave in the row (86 px on a 360 px phone), never wider than 120.
+  quantityInput: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 56,
+    maxWidth: 120,
+    minHeight: minTouchTarget,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    textAlign: 'center',
+    writingDirection: 'ltr',
+    // 16 px or more: Safari does not zoom the page when the box is tapped.
+    fontSize: typography.size.xl,
+    fontWeight: '800',
+  },
+  reviewLine: { borderWidth: 1, borderRadius: 14, padding: spacing.md, gap: spacing.xs },
   choice: {
     borderWidth: 1.5,
     borderRadius: 16,

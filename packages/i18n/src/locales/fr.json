@@ -3380,9 +3380,7 @@
       "saved": "Enregistré sur l'appareil — envoi dès que le réseau revient",
       "cancel": "Annuler",
       "noItems": "Aucun article de bon de commande pour cette activité.",
-      "phase2Items": "Tous les articles de l'activité sont affichés : le lien article–type d'élément et la séparation travaux/matériels arrivent avec la phase 2.",
       "discardText": "Supprimer les modifications remet à zéro toutes les quantités, fournitures et photos saisies dans cette mise à jour.",
-      "suggestedUnavailable": "Pas de quantité suggérée avant les règles de la phase 2.",
       "recorded": "Enregistré {recorded} sur {quantity}",
       "label": "Label",
       "note": "Remarques",
@@ -3394,7 +3392,6 @@
       "takePhoto": "Prendre une photo",
       "photoRequired": "{count} requise(s) ({key})",
       "photosComplete": "Photos obligatoires complètes",
-      "phase2Photos": "Les photos requises par activité arrivent avec les règles de la phase 2 ; pour l'instant au moins une photo.",
       "processingPhoto": "Préparation de la photo…",
       "acknowledge": "Compris, enregistrer quand même",
       "summaryLines": "{count} articles",
@@ -3441,7 +3438,11 @@
       "summaryMaterials": "{count} matériels",
       "materialsUnder": "Matériels posés avec cette ligne",
       "materialsShow": "Matériels ({count})",
-      "materialsHide": "Masquer les matériels"
+      "materialsHide": "Masquer les matériels",
+      "photoGeneral": "Photos requises : au moins {count}",
+      "quantity": "Quantité",
+      "reviewQuantity": "Quantité : {quantity} — unité : {unit}",
+      "reviewMaterials": "Matériels :"
     },
     "warnings": {
       "GPS_FAR": "Vous êtes à plus de {distance} m de l'élément",

@@ -1,5 +1,6 @@
 import { createProjectCrs } from '@ftth/geo';
 import {
+  DECIMAL4_PATTERN,
   LineDimensionsSchema,
   RecordUpdateOpSchema,
   elementKeyOf,
@@ -227,6 +228,31 @@ export function stepWork(
         isLine(line, itemId, performer) ? { ...line, quantity: next } : line,
       )
     : [...draft.work, { itemId, performer, quantity: next }];
+  return { ...draft, work: work.filter((line) => !isZeroQuantity(line.quantity)) };
+}
+
+/**
+ * A typed quantity (user test item 27: 70 m took 7 taps of «+10»): Arabic digits and decimal
+ * marks converted; empty is zero. Null when it is not a quantity of up to 4 decimals.
+ */
+export function parseTypedQuantity(text: string): string | null {
+  const typed = normalizeDecimalInput(text);
+  if (typed === '') return '0';
+  return DECIMAL4_PATTERN.test(typed) ? typed : null;
+}
+
+/** The quantity of a works line as typed; zero clears the line, as the buttons do. */
+export function setWorkQuantity(
+  draft: UpdateDraft,
+  itemId: string,
+  performer: LinePerformer,
+  quantity: string,
+): UpdateDraft {
+  // A dimensioned line takes its quantity from L × W × D, never typed.
+  if (draft.work.find((line) => isLine(line, itemId, performer))?.dimensions) return draft;
+  const work = draft.work.some((line) => isLine(line, itemId, performer))
+    ? draft.work.map((line) => (isLine(line, itemId, performer) ? { ...line, quantity } : line))
+    : [...draft.work, { itemId, performer, quantity }];
   return { ...draft, work: work.filter((line) => !isZeroQuantity(line.quantity)) };
 }
 
@@ -676,6 +702,22 @@ export type StepProblem =
   | 'WORK_DATE_IN_FUTURE'
   | 'MATERIALS'
   | 'ODF_PORTS';
+
+/**
+ * «Nothing chosen yet» (user test item 26): not an error before the supervisor presses «التالي»,
+ * which stays open to say what is missing. Other problems come from what was typed: shown at
+ * once, and «التالي» stays closed.
+ */
+const WAITS_FOR_INPUT: readonly StepProblem[] = ['NO_ACTIVITY', 'NO_LINES', 'PHOTOS_MISSING'];
+
+export const visibleProblems = (
+  problems: readonly StepProblem[],
+  nextPressed: boolean,
+): StepProblem[] =>
+  nextPressed ? [...problems] : problems.filter((problem) => !WAITS_FOR_INPUT.includes(problem));
+
+export const nextBlocked = (problems: readonly StepProblem[]): boolean =>
+  problems.some((problem) => !WAITS_FOR_INPUT.includes(problem));
 
 /** What the phone knows about contractor quantities (for the block of ADR-052). */
 export interface ContractorContext {

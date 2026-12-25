@@ -35,6 +35,10 @@ import {
   ROOT_PATH,
   setWorkDate,
   setWorkDimensions,
+  setWorkQuantity,
+  parseTypedQuantity,
+  visibleProblems,
+  nextBlocked,
   startPlanningDraft,
   usesGroups,
   goBack,
@@ -210,6 +214,33 @@ describe('update wizard', () => {
     draft = stepWork(draft, id(101), SELF, -1);
     expect(draft.work).toEqual([{ itemId: id(101), performer: SELF, quantity: '9' }]);
     expect(stepWork(draft, id(101), SELF, -10).work).toEqual([]);
+  });
+
+  it('takes a typed quantity as typed, Arabic digits too, and clears the line when emptied (user test item 27)', () => {
+    let draft = chooseWorkType(startDraft(box), 'civil');
+    draft = setWorkQuantity(draft, id(101), SELF, '70');
+    expect(draft.work).toEqual([{ itemId: id(101), performer: SELF, quantity: '70' }]);
+    // The buttons go on from the typed value.
+    expect(stepWork(draft, id(101), SELF, 1).work[0]?.quantity).toBe('71');
+    draft = setWorkQuantity(draft, id(101), SELF, '12.5');
+    expect(workQuantity(draft, id(101), SELF)).toBe('12.5');
+    expect(setWorkQuantity(draft, id(101), SELF, '0').work).toEqual([]);
+    expect(parseTypedQuantity('٧٠٫٥')).toBe('70.5');
+    expect(parseTypedQuantity('.35')).toBe('0.35');
+    expect(parseTypedQuantity('')).toBe('0');
+    expect(parseTypedQuantity('  ')).toBe('0');
+    for (const bad of ['-3', '1.23456', 'abc', '.', '1e3'])
+      expect(parseTypedQuantity(bad)).toBeNull();
+  });
+
+  it('says «nothing chosen yet» only after «التالي»; an error from what was typed shows at once (user test item 26)', () => {
+    expect(visibleProblems(['NO_ACTIVITY'], false)).toEqual([]);
+    expect(visibleProblems(['NO_ACTIVITY'], true)).toEqual(['NO_ACTIVITY']);
+    expect(visibleProblems(['NO_LINES', 'MATERIALS'], false)).toEqual(['MATERIALS']);
+    expect(visibleProblems(['PHOTOS_MISSING'], false)).toEqual([]);
+    // «التالي» stays open to say what is missing; a typed error keeps it closed.
+    expect(nextBlocked(['NO_LINES', 'PHOTOS_MISSING', 'NO_ACTIVITY'])).toBe(false);
+    expect(nextBlocked(['NO_LINES', 'CONTRACTOR_QUANTITY_EXCEEDED'])).toBe(true);
   });
 
   it('splits one work line between several performers, each with its own quantity', () => {

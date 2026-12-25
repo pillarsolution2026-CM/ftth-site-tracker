@@ -23,6 +23,7 @@ import { FieldProvider, type FieldDeps } from '../../sync/hooks/FieldProvider';
 import type { CapturedPhoto, UpdateTarget } from '../model/update-wizard';
 import { UpdateWizardScreen, type UpdateWizardDeps } from './UpdateWizardScreen';
 import { pickDate, shownDate } from '../../../shared/ui/date-field-testing';
+import { unitText } from '../../../shared/model/unit-text';
 
 /**
  * The supervisor's flow on the real components and the real local database (LokiJS adapter of
@@ -379,34 +380,50 @@ describe('supervisor field flow', () => {
       </I18nProvider>,
     );
 
-    // 1 activity
+    // 1 activity: nothing in red before «التالي» (user test item 26); «التالي» then says why.
     expect(await screen.findByTestId('step-indicator')).toBeTruthy();
-    expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(true);
+    expect(screen.queryByTestId('problem-NO_ACTIVITY')).toBeNull();
+    await fireEvent.press(screen.getByTestId('wizard-next'));
+    expect(screen.getByTestId('problem-NO_ACTIVITY')).toBeTruthy();
+    expect(screen.getByTestId('activity-civil')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('activity-civil'));
     await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 2 work items: stepper buttons, no keyboard
+    // 2 work items: the buttons, or the quantity typed in the box between them; no developer note
     await fireEvent.press(await screen.findByTestId('work-C-01-self:حفر-+1'));
     await fireEvent.press(screen.getByTestId('work-C-01-self:حفر-+1'));
-    expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toContain('2');
+    expect(screen.getByTestId('work-C-01-self:حفر-qty').props.value).toBe('2');
+    expect(screen.queryByText(/المرحلة 2/)).toBeNull();
     await fireEvent.press(screen.getByTestId('wizard-next'));
     // 3 label & location
     expect(await screen.findByTestId('label-input')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('note-input'), 'حفر يدوي');
     await fireEvent.press(screen.getByTestId('wizard-next'));
-    // 4 photos: mandatory
-    expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(true);
+    // 4 photos: mandatory, said in plain words (no «general», no developer note: items 25, 29)
+    expect(screen.getByText(t('field.update.photoGeneral', { count: ltr(1) }))).toBeTruthy();
+    expect(screen.queryByText(/general|المرحلة 2/)).toBeNull();
+    expect(screen.queryByTestId('problem-PHOTOS_MISSING')).toBeNull();
+    await fireEvent.press(screen.getByTestId('wizard-next'));
+    expect(screen.getByTestId('problem-PHOTOS_MISSING')).toBeTruthy();
     // both ways are offered; a photo picked from the phone goes through the same capture dependency
     expect(screen.getByTestId('photo-general-camera')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('photo-general-library'));
     expect(wizard.capturePhoto).toHaveBeenLastCalledWith(
       expect.objectContaining({ requirementKey: 'general', source: 'library' }),
     );
-    await waitFor(() =>
-      expect(screen.getByTestId('wizard-next').props.accessibilityState.disabled).toBe(false),
-    );
+    expect(await screen.findByText(`✓ ${t('field.update.photosComplete')}`)).toBeTruthy();
+    expect(screen.queryByTestId('problem-PHOTOS_MISSING')).toBeNull();
     await fireEvent.press(screen.getByTestId('wizard-next'));
     // 5 review: GPS is 120 m away → warning that must be acknowledged before saving
     expect(await screen.findByTestId('warning-GPS_FAR')).toBeTruthy();
+    // What will be saved, line by line, not counts only (user test item 28).
+    expect(screen.getByTestId('review-line-C-01')).toHaveTextContent(
+      t('field.update.reviewQuantity', { quantity: ltr('2'), unit: unitText('عدد') }),
+      { exact: false },
+    );
+    expect(screen.getByTestId('review-line-C-01')).toHaveTextContent('نطاق العمل: حفر', {
+      exact: false,
+    });
+    expect(screen.getByTestId('review-note')).toHaveTextContent('حفر يدوي', { exact: false });
     expect(screen.getByTestId('wizard-save').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId('acknowledge'));
     await fireEvent.press(screen.getByTestId('wizard-save'));
@@ -645,7 +662,7 @@ describe('supervisor field flow', () => {
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
       await press('photo-general-camera');
-      await waitFor(() => expect(disabled('wizard-next')).toBe(false));
+      expect(await screen.findByText(`✓ ${t('field.update.photosComplete')}`)).toBeTruthy();
       await press('wizard-next');
       await press('acknowledge');
       await press('wizard-save');
@@ -769,6 +786,43 @@ describe('supervisor field flow', () => {
       expect(api.pushes[0]?.ops[0]).toMatchObject({ payload: { workDate: '2026-10-19' } });
     });
 
+    it('types the quantity, Arabic digits too, and refuses a wrong one at the line (user test item 27)', async () => {
+      await openWork();
+      const box = 'work-C-01-self:حفر-qty';
+      await fireEvent.changeText(screen.getByTestId(box), '٧');
+      await press('work-C-01-self:حفر-+1');
+      expect(screen.getByTestId(box).props.value).toBe('8');
+      await fireEvent.changeText(screen.getByTestId(box), '1.23456');
+      expect(screen.getByTestId(`${box}-invalid`)).toHaveTextContent(
+        t('field.correct.problems.QUANTITY_INVALID'),
+      );
+      expect(disabled('wizard-next')).toBe(true);
+      await fireEvent.changeText(screen.getByTestId(box), '٢٫٥');
+      expect(screen.queryByTestId(`${box}-invalid`)).toBeNull();
+      expect(disabled('wizard-next')).toBe(false);
+      // The typed value goes on to the review as typed.
+      await press('wizard-next');
+      await press('wizard-next');
+      await press('photo-general-camera');
+      expect(await screen.findByText(`✓ ${t('field.update.photosComplete')}`)).toBeTruthy();
+      await press('wizard-next');
+      expect(screen.getByTestId('review-line-C-01')).toHaveTextContent(
+        t('field.update.reviewQuantity', { quantity: ltr('2.5'), unit: unitText('عدد') }),
+        { exact: false },
+      );
+    });
+
+    it('says a line is missing only after «التالي», at the step (user test item 26)', async () => {
+      await openWork();
+      expect(screen.queryByTestId('problem-NO_LINES')).toBeNull();
+      expect(disabled('wizard-next')).toBe(false);
+      await press('wizard-next');
+      expect(screen.getByTestId('problem-NO_LINES')).toBeTruthy();
+      expect(screen.getByTestId(`work-C-01-${CONTRACTOR_A}`)).toBeTruthy();
+      await press('work-C-01-self:حفر-+1');
+      expect(screen.queryByTestId('problem-NO_LINES')).toBeNull();
+    });
+
     it('blocks a quantity above what is left of the contractor; the company itself has no limit', async () => {
       await openWork();
       // Bundle: 20 - 15 = 5 left. 6 is refused, naming the contractor and what is left.
@@ -817,13 +871,13 @@ describe('supervisor field flow', () => {
       expect(screen.getByTestId('work-C-01-self:حفر')).toBeTruthy();
       await press('discard-no');
       expect(screen.queryByTestId('discard')).toBeNull();
-      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toBe(ltr('2'));
+      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.value).toBe('2');
       await press('wizard-back');
       await press('discard-yes');
       // Back on the activity step; the same activity again shows nothing of the dropped lines.
       await press('activity-civil');
       await press('wizard-next');
-      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.children).toBe(ltr('0'));
+      expect(screen.getByTestId('work-C-01-self:حفر-qty').props.value).toBe('');
     });
 
     it('goes back at once when nothing was typed (owner trial 2026-12-21)', async () => {
@@ -1249,7 +1303,7 @@ describe('supervisor field flow', () => {
       await press('wizard-next'); // location
       await press('wizard-next'); // photos
       await press('photo-general-camera');
-      await waitFor(() => expect(disabled('wizard-next')).toBe(false));
+      expect(await screen.findByText(`✓ ${t('field.update.photosComplete')}`)).toBeTruthy();
       await press('wizard-next');
     }
 
