@@ -837,9 +837,10 @@ describe('a box installed without its box material (ADR-088)', () => {
   }
 
   it('says the installation is approved without it, on the page and in the Excel', async () => {
-    const boxOf = async () => (await missingOf('Box 3 (k1/3)')).find((e) => e.field === 'box');
+    // Box 4 has only its cable so far; the newer revision above reads it as number 7.
+    const boxOf = async () => (await missingOf('Box 7 (k1/4)')).find((e) => e.field === 'box');
     expect(await boxOf()).toMatchObject({ reason: 'not_recorded' });
-    const id = await record('box3', [
+    const id = await record('box4', [
       line('BOX', '1', [m(BOX8, '1', { bundleNo: 1, tubeColour: 'red' })]),
     ]);
     await approveAll(id);
@@ -851,7 +852,7 @@ describe('a box installed without its box material (ADR-088)', () => {
       rows.push([1, 2, 3].map((c) => String(row.getCell(c).value ?? '')).join(' | ')),
     );
     expect(rows).toContain(
-      'Box 3 (k1/3) | البوكس (النوع والسعة) | التركيب معتمد بدون مهمة البوكس (النوع والسعة)',
+      'Box 7 (k1/4) | البوكس (النوع والسعة) | التركيب معتمد بدون مهمة البوكس (النوع والسعة)',
     );
   });
 });
