@@ -77,9 +77,9 @@ export function BuiltDrawingTab({
         </div>
       ) : null}
       {drawing.stateLoading ? <LoadingState /> : null}
-      {drawing.noBackground ? (
+      {drawing.background !== null ? (
         <Notice kind="info" live={false}>
-          {t('builtDrawing.noBackground')}
+          {t(`builtDrawing.background.${drawing.background}`)}
         </Notice>
       ) : null}
       {source && state && scene && layers ? (

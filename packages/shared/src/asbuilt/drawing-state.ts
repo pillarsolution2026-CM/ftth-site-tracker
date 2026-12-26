@@ -486,7 +486,7 @@ function routeTexts(
   const planType =
     planLaid !== null && laidPlain !== null && laidPlain !== planLaid ? planLaid : null;
   const planLength = planM === null ? null : lengthText(planM, metre);
-  const plan = [planType, planLength].filter((part): part is string => part !== null).join(' · ');
+  const plan = [planType, planLength].filter((part): part is string => part !== null).join(' ');
   const planLines = plan === '' || certificate !== null ? [] : [asPlanText(plan)];
 
   if (element.base.ways === 1) {

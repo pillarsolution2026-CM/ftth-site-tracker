@@ -71,6 +71,14 @@ const emptyView = {
   truncated: false,
 };
 
+const viewState = (status: 'none' | 'queued' | 'ready') => ({
+  cadFileId: CAD_1,
+  status,
+  errorCode: null,
+  sizeBytes: status === 'ready' ? 10 : null,
+  renderedAt: status === 'ready' ? '2026-12-26T10:00:00.000Z' : null,
+});
+
 function serve(source: DrawingStateSource, extra: Route = () => undefined): string[] {
   return stubApi((url) => {
     const custom = extra(url);
@@ -82,6 +90,9 @@ function serve(source: DrawingStateSource, extra: Route = () => undefined): stri
       return {
         body: { ...source, drawing: { ...source.drawing, drawingId: GENERAL, kind: 'general' } },
       };
+    }
+    if (url.includes('/cad-files/') && url.endsWith('/view/status')) {
+      return { body: viewState('ready') };
     }
     if (url.includes('/cad-files/') && url.endsWith('/view')) return { body: emptyView };
     if (url.includes('/asbuilt/edits')) return { body: { items: [], total: 0 } };
@@ -192,6 +203,21 @@ describe('the drawing tab', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /As-Built drawing/ })).toBeInTheDocument();
+  });
+
+  it('asks for the original drawing when it was never made, the elements shown meanwhile', async () => {
+    const urls = serve(secondary(), (url) =>
+      url.endsWith('/view/status')
+        ? { body: viewState('none') }
+        : url.endsWith('/view')
+          ? { status: 202, body: viewState('queued') }
+          : undefined,
+    );
+    open({ initialDrawingId: id('drawing') });
+    expect(await screen.findByText(/being prepared for the first time/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /As-Built drawing/ })).toBeInTheDocument();
+    // Asked once; the file itself is read only when it is ready.
+    expect(urls.filter((url) => url.endsWith(`/cad-files/${CAD_1}/view`))).toHaveLength(1);
   });
 
   it('says so when there is no published drawing', async () => {

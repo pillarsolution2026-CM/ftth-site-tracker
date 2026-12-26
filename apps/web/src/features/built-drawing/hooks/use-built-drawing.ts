@@ -5,11 +5,12 @@ import { buildDrawingScene, buildDrawingState } from '@ftth/shared';
 import { errorCodeOf } from '@/shared/api/bff-client';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useProject } from '@/features/projects/hooks/project-access-context';
-import { useBuiltDrawingList, useDrawingState, useOriginalView } from '../api/queries';
+import { useBuiltDrawingList, useDrawingState } from '../api/queries';
 import { buildBuiltLayers, hasOriginal } from '../model/built-layers';
 import { cabinetRows } from '../model/cabinets-model';
 import { nameOfElement, namesOf } from '../model/element-names';
 import { panelOf, stepElementIds } from '../model/panel-model';
+import { useOriginalView } from './use-original-view';
 import { drawingsOfSite, sitesOf, siteKeyOf, withQuery } from '../model/url-state';
 
 /** Keeps the chosen drawing in the address (`?drawing=`) without a page load. */
@@ -43,7 +44,7 @@ export function useBuiltDrawing(projectId: string, initialDrawingId: string | nu
   const drawing = named ?? drawings[0] ?? null;
 
   const stateQuery = useDrawingState(projectId, drawing?.drawingId ?? null);
-  const viewQuery = useOriginalView(projectId, drawing?.cadFileId ?? null);
+  const original = useOriginalView(projectId, drawing?.cadFileId ?? null, can('design:write'));
   const source = stateQuery.data ?? null;
 
   const metre = t('builtDrawing.metre');
@@ -53,14 +54,14 @@ export function useBuiltDrawing(projectId: string, initialDrawingId: string | nu
   );
   // Hidden by the user or not available: the scene draws the elements alone.
   const [showOriginal, setShowOriginal] = useState(true);
-  const view = viewQuery.data ?? null;
-  const viewPending = viewQuery.isPending;
-  const scene = useMemo(() => {
-    if (source === null || state === null) return null;
-    // While the original is on its way nothing stands in for it: the drawing does not flash.
-    const original = showOriginal && (viewPending || hasOriginal(source, view));
-    return buildDrawingScene(source, state, { original });
-  }, [source, state, view, viewPending, showOriginal]);
+  const { view } = original;
+  const scene = useMemo(
+    () =>
+      source === null || state === null
+        ? null
+        : buildDrawingScene(source, state, { original: showOriginal && hasOriginal(source, view) }),
+    [source, state, view, showOriginal],
+  );
   const layers = useMemo(
     () => (source === null || scene === null ? null : buildBuiltLayers(source, scene, view)),
     [source, scene, view],
@@ -146,12 +147,13 @@ export function useBuiltDrawing(projectId: string, initialDrawingId: string | nu
     state,
     scene,
     layers,
-    /** The original drawing could not be loaded or does not fit: the elements are shown alone. */
-    noBackground:
-      source !== null &&
-      (viewQuery.isError || (layers !== null && !layers.hasBackground)) &&
-      !viewQuery.isPending,
-    viewLoading: viewQuery.isPending && drawing !== null,
+    /** Why the elements are shown alone; null with the original drawing under them. */
+    background:
+      source === null || layers === null || layers.hasBackground
+        ? null
+        : original.status === 'ready'
+          ? ('unavailable' as const)
+          : original.status,
     selectedId,
     select: setSelectedId,
     selectFromList,

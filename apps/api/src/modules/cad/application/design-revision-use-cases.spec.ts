@@ -63,6 +63,15 @@ let uow: InMemoryCadUnitOfWork;
 let queue: RecordingJobQueue;
 let clock: FakeClock;
 let ids: IdGenerator;
+/** The original drawings asked for by a publish. */
+let askedViews: string[];
+let viewsDown: boolean;
+const views = {
+  execute: async (_projectId: string, cadFileId: string) => {
+    if (viewsDown) throw new Error('queue down');
+    askedViews.push(cadFileId);
+  },
+};
 
 const MAPPING: CadMappingInput = {
   rules: [{ source: 'layer', layer: 'N_DUC_CBL', target: 'route' }],
@@ -125,6 +134,8 @@ beforeEach(() => {
   let n = 0;
   ids = { next: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
   uow = new InMemoryCadUnitOfWork();
+  askedViews = [];
+  viewsDown = false;
   queue = new RecordingJobQueue();
   clock = new FakeClock(new Date('2026-10-28T10:00:00Z'));
   uow.files.rows.set(FILE, processedFile());
@@ -512,6 +523,7 @@ describe('review, publish and discard', () => {
       new InMemoryWorkOrderLines(),
       new InMemoryWorkOrderSites(),
       DRAWING_FLOW_ALL_ON,
+      views,
     ).execute({
       projectId: PROJECT,
       revisionId,
@@ -653,7 +665,10 @@ describe('review, publish and discard', () => {
   it('publishes without acknowledgement when nothing is open and numbers revisions per project', async () => {
     await review({ action: 'confirm' });
     expect((await publish()).revNo).toBe(1);
+    // The As-Built drawing shows the original of every drawing of the site (ADR-097).
+    expect(askedViews.sort()).toEqual([FILE, SEC_FILE]);
     expect(await reason(publish())).toMatchObject({ details: { reason: 'NOT_DRAFT' } });
+    expect(askedViews).toHaveLength(2);
     expect(await reason(review({ action: 'reject' }))).toMatchObject({
       code: 'CONFLICT',
       details: { reason: 'REVISION_LOCKED' },
@@ -668,6 +683,7 @@ describe('review, publish and discard', () => {
       new InMemoryWorkOrderLines(),
       new InMemoryWorkOrderSites(),
       DRAWING_FLOW_ALL_ON,
+      views,
     ).execute({
       projectId: PROJECT,
       revisionId: next.id,
@@ -675,6 +691,13 @@ describe('review, publish and discard', () => {
       request: { acknowledgeOpenItems: false },
     });
     expect(second.revNo).toBe(2);
+  });
+
+  it('stays published when the original drawings cannot be asked for', async () => {
+    await review({ action: 'confirm' });
+    viewsDown = true;
+    expect(await publish()).toMatchObject({ status: 'published', revNo: 1 });
+    expect(askedViews).toEqual([]);
   });
 
   describe('discard', () => {
@@ -987,6 +1010,7 @@ describe('publish readiness and gate (ADR-038, ADR-040)', () => {
       new InMemoryWorkOrderLines(),
       new InMemoryWorkOrderSites(),
       DRAWING_FLOW_ALL_ON,
+      views,
     ).execute({
       projectId: PROJECT,
       revisionId,
@@ -1085,6 +1109,7 @@ describe('publish readiness and gate (ADR-038, ADR-040)', () => {
         new InMemoryWorkOrderLines(),
         sites,
         DRAWING_FLOW_ALL_ON,
+        views,
       ).execute({
         projectId: PROJECT,
         revisionId,

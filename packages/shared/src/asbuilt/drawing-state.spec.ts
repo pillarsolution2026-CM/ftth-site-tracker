@@ -189,7 +189,7 @@ describe('the As-Built drawing of a cabinet', () => {
     record(scene, 'A', 'dig', '210', WHOLE);
     expect(drawn(scene, 'A').texts[0]).toMatchObject({
       above: ['12 Way * 0.35*0.70'],
-      plan: ['As Plan 7 Way · 210 م'],
+      plan: ['As Plan 7 Way 210 م'],
     });
   });
 

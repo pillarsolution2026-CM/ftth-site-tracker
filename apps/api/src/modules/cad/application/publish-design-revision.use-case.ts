@@ -7,6 +7,7 @@ import {
   type PublishDesignRevisionRequest,
   type PublishReadiness,
 } from '@ftth/shared';
+import { Logger } from '@nestjs/common';
 import { AppError } from '../../../common/app-error.js';
 import type { Clock } from '../../../common/clock.js';
 import type { CadTx, CadUnitOfWork } from '../domain/cad-file.repository.js';
@@ -236,6 +237,13 @@ const BLOCKED_MESSAGE: Record<PublishBlockedDetails['reason'], string> = {
 const refuse = (details: PublishBlockedDetails): AppError =>
   new AppError('CONFLICT', BLOCKED_MESSAGE[details.reason], details);
 
+/** Asks the worker for the drawing view of a file (ADR-039); one that is ready stays as it is. */
+export interface DrawingViewRequests {
+  execute(projectId: string, cadFileId: string): Promise<unknown>;
+}
+
+const logger = new Logger('PublishDesignRevision');
+
 /**
  * Publishes the SITE (ADR-049 part B): every draft of the revision's site, together, with one
  * revision number. The site's drawing rows are locked in id order, then its drafts, so two
@@ -248,6 +256,7 @@ export class PublishDesignRevisionUseCase {
     private readonly workOrderLines: WorkOrderLines,
     private readonly sites: WorkOrderSites,
     private readonly flow: DrawingFlow,
+    private readonly views: DrawingViewRequests,
   ) {}
 
   async execute(input: {
@@ -264,7 +273,8 @@ export class PublishDesignRevisionUseCase {
       flow: this.flow,
     };
 
-    return this.uow.run(async (tx) => {
+    const cadFileIds = new Set<string>();
+    const published = await this.uow.run(async (tx) => {
       const seen = await tx.revisions.find(projectId, revisionId);
       if (!seen) throw new AppError('NOT_FOUND', 'Design revision not found');
       assertPublishable(seen);
@@ -323,9 +333,30 @@ export class PublishDesignRevisionUseCase {
           },
         });
       }
-      const published = await tx.revisions.find(projectId, revisionId);
-      if (!published) throw new AppError('INTERNAL', 'The design revision disappeared');
-      return published;
+      for (const id of siteRevisionIds) {
+        const drawn = await tx.revisions.find(projectId, id);
+        if (drawn) cadFileIds.add(drawn.cadFileId);
+      }
+      const done = await tx.revisions.find(projectId, revisionId);
+      if (!done) throw new AppError('INTERNAL', 'The design revision disappeared');
+      return done;
     });
+    await this.requestViews(projectId, cadFileIds);
+    return published;
+  }
+
+  /**
+   * The original drawing is shown under the published elements on the As-Built page, the recording
+   * map and the phone (ADR-097), whose users cannot ask for it themselves. Published stays
+   * published when the queue is down: the As-Built page asks again.
+   */
+  private async requestViews(projectId: string, cadFileIds: ReadonlySet<string>): Promise<void> {
+    for (const cadFileId of cadFileIds) {
+      try {
+        await this.views.execute(projectId, cadFileId);
+      } catch (error) {
+        logger.warn(`Could not request the view of file ${cadFileId}: ${String(error)}`);
+      }
+    }
   }
 }

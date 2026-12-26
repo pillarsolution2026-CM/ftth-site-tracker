@@ -1207,3 +1207,10 @@ Added because staging had no way to create a project, a user or an assignment. I
   - When the original drawing cannot be shown (not prepared, not fitting, switched off), the elements not executed were missing. The scene now draws every element and writes its name.
   - «بانتظار المراجعة» showed beside «المدني لم يكتمل» when nothing waited.
   - Texts: executed names first, then the bundle's own text, which slides along its route to find room; a connector is said inside the text of its single; symbols are smaller while the whole site is in view.
+- **Staging:** PR #178 merged (`/health` 83a79f7). Looked at with the trial work order: both drawings open; the Secondary shows its original faint, recorded work strong with its texts, the panel of a cabinet and what is left per cabinet; the As-Built DXF of the Secondary was written by the worker in 7 seconds (1.5 MB); the certificate screen locks every cabinet and element, since none is finished.
+- **Fixes after the second look (web, Android, iPhone):**
+  - Web only: «سجّل شغل» never received the As-Built state, because the gateway of the web did not know its route. The page worked without it in silence: no As-Built look on its map, no part of a route, no «خلص», no cancel or رينج. The phones ask the server directly and had it. A test now sends every call of the page through the real gateway.
+  - The original of a drawing nobody had opened in the CAD viewer was never prepared, so the trial General showed its elements alone everywhere. Publishing now asks for it, and the As-Built page asks for the older ones.
+  - While the original downloads, the elements are shown alone at once with a line that says why (before: only the connector dots).
+  - The connector dots and the T of a رينج shrink with the symbols while the whole site is in view.
+  - «As Plan 7 Way 485 م» without the dot between type and length.

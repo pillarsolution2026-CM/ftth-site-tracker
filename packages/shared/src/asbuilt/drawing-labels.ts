@@ -68,6 +68,9 @@ export function labelAnchors(
 export const sceneSymbolPx = (metresPerPixel: number): number =>
   Math.min(9, Math.max(3, 6 / metresPerPixel));
 
+/** The marks of a route (a connector's dot, the T of a رينج) shrink with the symbols. */
+export const sceneMarkScale = (metresPerPixel: number): number => sceneSymbolPx(metresPerPixel) / 9;
+
 interface Box {
   readonly left: number;
   readonly top: number;
