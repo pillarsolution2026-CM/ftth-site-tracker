@@ -84,6 +84,8 @@ export interface SceneBadge {
 export interface SceneLabel {
   readonly elementId: string;
   readonly at: ProjectXY;
+  /** Other places along its route where the text says the same; the nearest first. */
+  readonly along: readonly ProjectXY[];
   /** A name beside its symbol («1-4/3», «1-4»); null on a route. */
   readonly title: string | null;
   /** The name the design gave it, when it differs. */
@@ -112,6 +114,12 @@ export interface DrawingScene {
 
 const xy = (p: Point): ProjectXY => [p.x, p.y];
 
+/** How far along its route a text may slide to find room, as parts of the route. */
+const SLIDES = [0.125, -0.125, 0.25, -0.25, 0.375, -0.375];
+
+/** Two texts nearer than this on their route stand at one place. */
+const SAME_PLACE_M = 0.01;
+
 /** The middle of a route, or the place of a symbol; and the direction there. */
 export function anchorOf(geometry: AsBuiltGeometry): { at: ProjectXY; angleRad: number } {
   const line = lineOf(geometry);
@@ -120,7 +128,20 @@ export function anchorOf(geometry: AsBuiltGeometry): { at: ProjectXY; angleRad: 
   return { at: xy(middle.point), angleRad: middle.angle };
 }
 
-export function buildDrawingScene(source: DrawingStateSource, state: DrawingState): DrawingScene {
+export interface SceneOptions {
+  /**
+   * The original drawing is shown under the scene (the default). False when it cannot be: not
+   * prepared yet, not downloaded, or not fitting the elements. Then the scene draws every element
+   * itself, as designed, and writes its name, so no part of the network is missing.
+   */
+  readonly original?: boolean;
+}
+
+export function buildDrawingScene(
+  source: DrawingStateSource,
+  state: DrawingState,
+  { original = true }: SceneOptions = {},
+): DrawingScene {
   const bases = new Map(source.elements.map((element) => [element.id, element]));
   const handles = new Map<string, HandleLook>();
   const lines: SceneLine[] = [];
@@ -132,13 +153,13 @@ export function buildDrawingScene(source: DrawingStateSource, state: DrawingStat
     const base = bases.get(element.id);
     if (base === undefined) continue;
     const own: SceneColor = { handle: base.handles[0] ?? null, layer: base.layer };
-    const label = labelsOf(element, base, state);
+    const label = labelsOf(element, base, state, original);
     labels.push(...label);
     showOriginal(handles, element, base, label.length > 0);
 
     const line = element.type === 'route' ? lineOf(element.geometry) : null;
-    if (line !== null) lines.push(...linesOf(element, line, own));
-    else symbols.push(...symbolsOf(element, base, own));
+    if (line !== null) lines.push(...linesOf(element, line, own, original));
+    else symbols.push(...symbolsOf(element, base, own, original));
     marks.push(...marksOf(element, line, state));
   }
   marks.push(...connectorMarks(state));
@@ -177,7 +198,12 @@ function showOriginal(
   }
 }
 
-function linesOf(element: ElementDrawing, line: Polyline, own: SceneColor): SceneLine[] {
+function linesOf(
+  element: ElementDrawing,
+  line: Polyline,
+  own: SceneColor,
+  original: boolean,
+): SceneLine[] {
   const make = (points: Polyline | null, role: SceneLine['role'], waiting: boolean): SceneLine[] =>
     points === null
       ? []
@@ -188,7 +214,7 @@ function linesOf(element: ElementDrawing, line: Polyline, own: SceneColor): Scen
     return [...out, ...make(line, 'cancelled', element.cancelled === 'waiting')];
   }
   if (element.removed) out.push(...make(line, 'removed', false));
-  else if (element.added || element.planGeometry !== null) {
+  else if (element.added || element.planGeometry !== null || !original) {
     out.push(...make(line, 'design', element.waiting));
   }
   for (const span of element.strongSpans) {
@@ -197,7 +223,12 @@ function linesOf(element: ElementDrawing, line: Polyline, own: SceneColor): Scen
   return out;
 }
 
-function symbolsOf(element: ElementDrawing, base: DrawingElement, own: SceneColor): SceneSymbol[] {
+function symbolsOf(
+  element: ElementDrawing,
+  base: DrawingElement,
+  own: SceneColor,
+  original: boolean,
+): SceneSymbol[] {
   const at = pointOf(element.geometry);
   if (at === null) return [];
   const made = { ...own, elementId: element.id, type: element.type };
@@ -205,7 +236,8 @@ function symbolsOf(element: ElementDrawing, base: DrawingElement, own: SceneColo
   const out: SceneSymbol[] =
     plan === null ? [] : [{ ...made, type: base.type, at: xy(plan), role: 'plan', waiting: false }];
   // A رينج is its T end, not a symbol.
-  const missing = base.origin === 'added' || base.removed || element.planGeometry !== null;
+  const missing =
+    !original || base.origin === 'added' || base.removed || element.planGeometry !== null;
   if (missing && element.type !== 'ring') {
     out.push({
       ...made,
@@ -311,6 +343,7 @@ function labelsOf(
   element: ElementDrawing,
   base: DrawingElement,
   state: DrawingState,
+  original: boolean,
 ): SceneLabel[] {
   const line = element.type === 'route' ? lineOf(element.geometry) : null;
   const { at } = anchorOf(element.geometry);
@@ -320,12 +353,21 @@ function labelsOf(
     waiting: element.waiting,
     cancelled: element.cancelled,
   };
-  const none = { above: [], below: [], plan: [], items: [], title: null, planTitle: null };
+  const none = {
+    along: [],
+    above: [],
+    below: [],
+    plan: [],
+    items: [],
+    title: null,
+    planTitle: null,
+  };
   if (line === null) {
     const changed =
       element.planCode !== null || element.planGeometry !== null || element.type !== base.type;
     // With nothing recorded the design keeps its own words: only what is new is written.
     const said =
+      !original ||
       changed ||
       element.added ||
       element.removed ||
@@ -339,6 +381,7 @@ function labelsOf(
       {
         ...common,
         at,
+        along: [],
         title: element.code,
         planTitle: element.planCode,
         above: text?.above ?? [],
@@ -354,23 +397,39 @@ function labelsOf(
   }
   const place = (atM: number | null): ProjectXY =>
     atM === null ? at : xy(pointAtMeasure(line, atM).point);
+  // An item said at the place of a text is a line of it, not a second block beside it.
+  const middleM = polylineLength(line) / 2;
+  const withText = (item: ShownItem): number =>
+    element.texts.findIndex(
+      (text) => Math.abs((text.atM ?? middleM) - (item.atM ?? middleM)) < SAME_PLACE_M,
+    );
   const texts = element.texts.map((text, index): SceneLabel => ({
     ...common,
     ...none,
     at: place(text.atM),
+    // A route with parts of its own digging says each part at its place.
+    along:
+      element.texts.length > 1
+        ? []
+        : SLIDES.map((part) => (text.atM ?? middleM) + part * 2 * middleM)
+            .filter((atM) => atM > 0 && atM < 2 * middleM)
+            .map(place),
     above: text.above,
     below: text.below,
     plan: text.plan,
+    items: element.items.filter((item) => withText(item) === index),
     // Once, with the total of the route.
     badge: index === element.texts.length - 1 ? badge : null,
   }));
-  const items = element.items.map((item): SceneLabel => ({
-    ...common,
-    ...none,
-    at: place(item.atM),
-    items: [item],
-    badge: null,
-  }));
+  const items = element.items
+    .filter((item) => withText(item) === -1)
+    .map((item): SceneLabel => ({
+      ...common,
+      ...none,
+      at: place(item.atM),
+      items: [item],
+      badge: null,
+    }));
   return [...texts, ...items];
 }
 
@@ -390,7 +449,10 @@ function badgeOf(element: ElementDrawing, state: DrawingState): SceneBadge | nul
   );
   const last = lastFinished(civil, installation);
   if (last !== null) return last;
-  return started ? { state: 'open', accepted: false } : null;
+  if (!started) return null;
+  const steps = [...(civil?.steps ?? []), ...(installation?.steps ?? [])];
+  // «بانتظار المراجعة» only when something recorded does wait, not because work is left.
+  return { state: 'open', accepted: !steps.some((step) => step.look === 'waiting') };
 }
 
 function lastFinished(

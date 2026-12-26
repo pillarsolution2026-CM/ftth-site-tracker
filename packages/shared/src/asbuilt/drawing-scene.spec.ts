@@ -14,7 +14,12 @@ import {
   secondary,
   WHOLE,
 } from './__fixtures__/drawing-scene.js';
-import { placeDrawingLabels } from './drawing-labels.js';
+import {
+  drawingLabelPriority,
+  labelAnchors,
+  placeDrawingLabels,
+  sceneSymbolPx,
+} from './drawing-labels.js';
 import { buildDrawingScene, type DrawingScene } from './drawing-scene.js';
 import { buildDrawingState } from './drawing-state.js';
 import type { DrawingStateSource } from './drawing-state.schemas.js';
@@ -50,6 +55,27 @@ describe('the shapes of the As-Built drawing', () => {
       ['connector', [60, 40], 'faint'],
       ['connector', [200, 0], 'faint'],
     ]);
+  });
+
+  it('are drawn whole by the scene when the original drawing cannot be shown', () => {
+    const from = withHandles(secondary());
+    record(from, 'A', 'seven', '40', between([0, 0], [40, 0]));
+    record(from, 'b1', 'box', '1');
+    edit(from, 'b3', 'cancel');
+    const scene = buildDrawingScene(from, buildDrawingState(from), { original: false });
+    expect(linesOf(scene, 'A').map(([role]) => role)).toEqual(['design', 'strong']);
+    const routes = from.elements.filter((e) => e.type === 'route');
+    for (const route of routes) {
+      expect(
+        scene.lines.filter((l) => l.elementId === route.id && l.role === 'design').length,
+      ).toBe(1);
+    }
+    const drawn = (name: string) => scene.symbols.find((s) => s.elementId === id(name))?.role;
+    expect([drawn('b1'), drawn('b2')]).toEqual(['strong', 'design']);
+    expect(scene.symbols).toHaveLength(from.elements.length - routes.length);
+    // The names the original would have written.
+    expect(labelOf(scene, 'b2')).toMatchObject([{ title: '1-4/2', badge: null }]);
+    expect(labelOf(scene, 'b3')).toMatchObject([{ title: '1-4/3', cancelled: 'waiting' }]);
   });
 
   it('fill with the recorded stretches; the rest stays as designed', () => {
@@ -102,6 +128,20 @@ describe('the shapes of the As-Built drawing', () => {
     record(from, 's1', 'dig', '30', WHOLE, { status: 'pending' });
     expect(labelOf(sceneOf(from), 'b1')[0]?.badge).toEqual({ state: 'open', accepted: false });
     expect(labelOf(sceneOf(from), 'b2')).toEqual([]);
+    // Accepted: work is left on the way, but nothing of it waits for a review.
+    const accepted = secondary();
+    record(accepted, 's1', 'dig', '30', WHOLE);
+    expect(labelOf(sceneOf(accepted), 'b1')[0]?.badge).toEqual({ state: 'open', accepted: true });
+  });
+
+  it('says a connector within the text of its single, at one place', () => {
+    const from = withHandles(secondary());
+    record(from, 's1', 'single', '30', WHOLE);
+    record(from, 's1', 'connector', '1', WHOLE);
+    const labels = labelOf(sceneOf(from), 's1');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]?.above).toHaveLength(1);
+    expect(labels[0]?.items).toMatchObject([{ main: 'كونيكتور', quantity: '1' }]);
   });
 
   it('a cancelled element is dashed with its mark, and keeps no text but its name', () => {
@@ -226,6 +266,34 @@ describe('the place of the texts', () => {
       ['c', 100, 180],
       ['d', 100, 80],
     ]);
+  });
+
+  it('gives room to names, then to a bundle’s own text, then to the rest', () => {
+    const says = { title: null, above: [], below: [], items: [], chips: [] };
+    const bundle = { ...says, above: ['7 Way * 0.35*0.70'], below: ['As Built 239 م'], chips: [1] };
+    const named = { ...says, title: '1-4/9', above: ['ABF 4 Core *395'], items: [1], chips: [1] };
+    const single = { ...says, above: ['1 Way 8m* 0.35*0.70'], chips: [1] };
+    const designed = { ...says, title: '1-4/12' };
+    const ranks = [named, bundle, designed, single, says].map(drawingLabelPriority);
+    expect(ranks).toEqual([...ranks].sort((a, b) => b - a));
+    expect(new Set(ranks).size).toBe(5);
+  });
+
+  it('draws a symbol smaller while the whole site is in view, never too small to see', () => {
+    expect([0.05, 1, 100].map(sceneSymbolPx)).toEqual([9, 6, 3]);
+  });
+
+  it('slides the text of a route along it to a free place on the screen', () => {
+    const slides = { ...label('route', 150, 150), along: [{ x: 150, y: 260 }] };
+    const taken = Array.from({ length: 4 }, (_, i) => label(`box${i}`, 150, 150, 1));
+    const placed = placeDrawingLabels([...taken, slides], screen);
+    expect(placed.find((p) => p.label === 'route')).toMatchObject({ left: 160, top: 240 });
+    expect(
+      labelAnchors({ at: [900, 900], along: [[150, 260]] }, (sx, sy) => ({ sx, sy }), screen),
+    ).toEqual({ x: 150, y: 260, along: [] });
+    // Its middle is off the screen, another part of it is not.
+    const seen = placeDrawingLabels([{ ...slides, x: 900, y: 900 }], screen);
+    expect(seen.map((p) => [p.left, p.top])).toEqual([[160, 240]]);
   });
 
   it('leaves out what finds no room, except the selected one, and what is off the screen', () => {

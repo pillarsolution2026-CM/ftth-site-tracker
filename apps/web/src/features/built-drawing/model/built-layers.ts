@@ -110,6 +110,10 @@ export function fitFeaturesOf(source: DrawingStateSource): FitFeature[] {
   return out;
 }
 
+/** True when the original drawing can be laid on the elements; else the scene draws them all. */
+export const hasOriginal = (source: DrawingStateSource, view: DrawingView | null): boolean =>
+  view !== null && fitDrawingToCrs(view, fitFeaturesOf(source)) !== null;
+
 /** Bounds of every element of the source (the canvas fits to them). */
 export function elementBounds(source: DrawingStateSource): Bounds | null {
   const b = emptyBounds();

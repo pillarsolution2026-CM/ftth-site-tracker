@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { placeDrawingLabels, type DrawingScene, type DrawingState } from '@ftth/shared';
+import {
+  drawingLabelPriority,
+  labelAnchors,
+  type LabelToPlace,
+  placeDrawingLabels,
+  type DrawingScene,
+  type DrawingState,
+} from '@ftth/shared';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { toScreen, type Viewport } from '@/features/recording/model/map-model';
 import type { BuiltLayers } from '../model/built-layers';
@@ -9,7 +16,6 @@ import {
   blockSize,
   isEmptyBlock,
   labelBlock,
-  labelPriority,
   LABEL_MAX_METRES_PER_PIXEL,
   type ChipKind,
   type LabelBlock,
@@ -78,6 +84,7 @@ export function BuiltSurface({
         .map((label, index) => ({
           index,
           at: label.at,
+          along: label.along,
           block: labelBlock(label, state.elements.get(label.elementId)),
         }))
         .filter((entry) => !isEmptyBlock(entry.block)),
@@ -86,24 +93,16 @@ export function BuiltSurface({
 
   const placed = useMemo(() => {
     if (!showTexts || vp.metresPerPixel > LABEL_MAX_METRES_PER_PIXEL) return [];
-    const near: {
-      label: (typeof entries)[number];
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      priority: number;
-    }[] = [];
+    const near: LabelToPlace<(typeof entries)[number]>[] = [];
     for (const entry of entries) {
-      const { sx, sy } = toScreen(vp, entry.at[0], entry.at[1]);
-      // Off screen: no room is spent on it.
-      if (sx < 0 || sy < 0 || sx > vp.widthPx || sy > vp.heightPx) continue;
+      const anchors = labelAnchors(entry, (x, y) => toScreen(vp, x, y), vp);
+      if (anchors === null) continue;
       near.push({
         label: entry,
-        x: sx,
-        y: sy,
+        ...anchors,
         ...blockSize(entry.block, (key) => t(key).length * 7),
-        priority: entry.block.elementId === selectedId ? Infinity : labelPriority(entry.block),
+        priority:
+          entry.block.elementId === selectedId ? Infinity : drawingLabelPriority(entry.block),
       });
     }
     return placeDrawingLabels(near, { widthPx: vp.widthPx, heightPx: vp.heightPx });

@@ -109,16 +109,6 @@ export function blockSize(block: LabelBlock, wordWidth: (key: MessageKey) => num
 /** A label is shown from this zoom: a block on a street is unreadable when the whole site fits. */
 export const LABEL_MAX_METRES_PER_PIXEL = 1.5;
 
-/** Bigger first when blocks compete for room: what says most about the element. */
-export function labelPriority(block: LabelBlock): number {
-  return (
-    (block.title !== null ? 2 : 0) +
-    (block.chips.length > 0 ? 1 : 0) +
-    block.items.length * 0.1 +
-    (block.above.length + block.below.length) * 0.05
-  );
-}
-
 /** A label with nothing to say (a bare shape, no text) is not drawn. */
 export const isEmptyBlock = (block: LabelBlock): boolean =>
   block.title === null &&

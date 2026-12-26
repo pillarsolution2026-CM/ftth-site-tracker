@@ -130,7 +130,7 @@ export function CadScreen({
   // ADR-097: the drawing as the phone knows it, with its own unsent work. The elements the
   // supervisor added are picked for recording at once, before the next refresh brings them in.
   const built = useBuiltState(bundle?.revision?.drawingId ?? null);
-  const builtScene = useBuiltScene(built);
+  const builtScene = useBuiltScene(built, shownScene !== null);
   const designFeatures = bundle?.features;
   const features = useMemo(
     () => withAddedFeatures(designFeatures ?? [], built?.own ?? null),

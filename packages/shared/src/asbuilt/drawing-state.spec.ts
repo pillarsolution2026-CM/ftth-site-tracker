@@ -54,6 +54,21 @@ describe('the As-Built drawing of a cabinet', () => {
     expect(DrawingStateSourceSchema.parse(scene)).toEqual(scene);
   });
 
+  it('takes a route as the design drew it, its doubled points and many vertices too', () => {
+    // A flattened curve kept in millimetres repeats a point: the drawing is not an edit to refuse.
+    const scene = secondary();
+    const curve = Array.from({ length: 3000 }, (_, i): [number, number] => [i / 100, 40]);
+    scene.elements.push(
+      element('doubled', { ways: 7, geometry: line([0, 30], [50, 30], [50, 30], [90, 30]) }),
+      element('curve', { ways: 7, geometry: { type: 'LineString', coordinates: curve } }),
+    );
+    approve(scene, 'doubled', { cancelled: true });
+    record(scene, 'curve', 'seven', '10', between([5, 40], [15, 40]));
+    expect(DrawingStateSourceSchema.safeParse(scene).error).toBeUndefined();
+    expect(drawn(scene, 'curve').strongSpans).toEqual([{ fromM: 5, toM: 15, waiting: false }]);
+    expect(drawn(scene, 'doubled').cancelled).toBe('yes');
+  });
+
   it('with nothing recorded everything is faint and every step is open', () => {
     const state = buildDrawingState(secondary());
     expect([...state.elements.values()].some((e) => e.strong || e.waiting)).toBe(false);

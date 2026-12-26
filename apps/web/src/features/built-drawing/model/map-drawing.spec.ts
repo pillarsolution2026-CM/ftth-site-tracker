@@ -49,6 +49,9 @@ describe('the drawing as it stands for the recording map', () => {
     const drawing = buildMapDrawing(secondary(), null, { metre: 'm' });
     expect(drawing.scene.lines.filter((line) => line.role === 'strong')).toEqual([]);
     expect(drawing.layers.hasBackground).toBe(false);
+    // Without the original drawing the scene draws the design itself, faint.
+    const routes = secondary().elements.filter((element) => element.type === 'route');
+    expect(drawing.scene.lines.map((line) => line.role)).toEqual(routes.map(() => 'design'));
   });
 
   it('shows the device’s own unsent recording at once, waiting for review', () => {

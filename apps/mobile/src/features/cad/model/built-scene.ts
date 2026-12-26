@@ -1,5 +1,7 @@
 import type { MessageKey } from '@ftth/i18n';
 import {
+  drawingLabelPriority,
+  labelAnchors,
   placeDrawingLabels,
   type DrawingScene as BuiltScene,
   type DrawingState,
@@ -211,7 +213,8 @@ export interface LabelItem {
 
 export interface LabelBlock {
   elementId: string;
-  at: readonly [number, number];
+  at: SceneLabel['at'];
+  along: SceneLabel['along'];
   title: string | null;
   above: readonly string[];
   below: readonly string[];
@@ -260,6 +263,7 @@ export function labelBlock(
   return {
     elementId: label.elementId,
     at: label.at,
+    along: label.along,
     title: label.title,
     above: label.above,
     below: label.below,
@@ -314,16 +318,6 @@ export function blockSize(block: LabelBlock, wordWidth: (key: MessageKey) => num
 /** A label is shown from this zoom: a block on a street is unreadable when the whole site fits. */
 export const LABEL_MAX_METRES_PER_PIXEL = 1.5;
 
-/** Bigger first when blocks compete for room: what says most about the element. */
-export function labelPriority(block: LabelBlock): number {
-  return (
-    (block.title !== null ? 2 : 0) +
-    (block.chips.length > 0 ? 1 : 0) +
-    block.items.length * 0.1 +
-    (block.above.length + block.below.length) * 0.05
-  );
-}
-
 export interface PlacedBlock {
   block: LabelBlock;
   left: number;
@@ -344,16 +338,15 @@ export function placeBlocks(
 ): PlacedBlock[] {
   if (vp.metresPerPixel > LABEL_MAX_METRES_PER_PIXEL) return [];
   const candidates = blocks.flatMap((block) => {
-    const { sx, sy } = toScreen(vp, block.at[0], block.at[1]);
-    if (sx < 0 || sy < 0 || sx > vp.widthPx || sy > vp.heightPx) return [];
+    const anchors = labelAnchors(block, (x, y) => toScreen(vp, x, y), vp);
+    if (anchors === null) return [];
     const size = blockSize(block, wordWidth);
     return [
       {
         label: block,
-        x: sx,
-        y: sy,
+        ...anchors,
         ...size,
-        priority: block.elementId === selectedId ? Infinity : labelPriority(block),
+        priority: block.elementId === selectedId ? Infinity : drawingLabelPriority(block),
       },
     ];
   });

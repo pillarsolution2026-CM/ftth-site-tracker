@@ -17,7 +17,7 @@ import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import {
   AsBuiltEditSchema,
   AsBuiltFeatureStateSchema,
-  AsBuiltGeometrySchema,
+  DrawnGeometrySchema,
 } from './asbuilt.schemas.js';
 
 /**
@@ -42,7 +42,7 @@ export const DrawingElementSchema = z.object({
   /** As the design has it (an added element: as the supervisor wrote it). */
   code: z.string().nullable(),
   layer: z.string(),
-  geometry: AsBuiltGeometrySchema,
+  geometry: DrawnGeometrySchema,
   /** Corners of what the symbol draws, when kept (ADR-082). */
   area: z.array(ProjectXYSchema).nullable(),
   /** Drawn length of a route. */

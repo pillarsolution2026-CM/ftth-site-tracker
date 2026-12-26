@@ -130,7 +130,8 @@ const drawnCabinet = (ids: Ids, name = '1-1', isNew = true) => [
   {
     id: ids.bundle,
     type: 'route' as const,
-    wkt: wkt(at(0, 0), at(100, 0)),
+    // A flattened curve has points less than a millimetre apart: read back, they are the same.
+    wkt: wkt(at(0, 0), at(50, 0), at(50.0001, 0), at(100, 0)),
     isNew,
     attrs: { ...route(7, '100'), zoneCabinet: name },
   },
