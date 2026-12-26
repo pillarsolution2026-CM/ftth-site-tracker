@@ -59,7 +59,9 @@ export function resolveElements(
     let moved = base.origin === 'design' && (state?.geometryVersion ?? 0) > 0;
     let cancelled = state?.cancelled ?? false;
     let changes: ElementChanges = state?.changes ?? {};
-    let label = state && state.labelVersion > 0 ? state.label : null;
+    // The label a new element came with is already its code («14» in cabinet 1-4 → «1-4/14»).
+    const labelled = base.origin === 'added' ? 1 : 0;
+    let label = state && state.labelVersion > labelled ? state.label : null;
     if (mode === 'all') {
       for (const edit of waiting) {
         if (edit.kind === 'move' || edit.kind === 'reshape') {

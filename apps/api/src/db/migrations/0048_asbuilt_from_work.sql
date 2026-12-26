@@ -210,6 +210,33 @@ BEGIN
 END;
 $$;
 
+-- An edit of an added element waits for the element itself to be approved, although it has its
+-- identity from the start.
+CREATE OR REPLACE FUNCTION asbuilt_edits_target_check() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  known_type text;
+BEGIN
+  IF NEW.kind IN ('add_route', 'add_symbol') THEN
+    IF EXISTS (SELECT 1 FROM features f WHERE f.id = NEW.feature_id) THEN
+      RAISE EXCEPTION 'asbuilt_edits: an added feature needs a new id' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  SELECT f.feature_type INTO known_type
+    FROM features f
+   WHERE f.project_id = NEW.project_id AND f.id = NEW.feature_id
+     AND (f.origin = 'design' OR EXISTS (
+           SELECT 1 FROM asbuilt_features a
+            WHERE a.project_id = f.project_id AND a.feature_id = f.id AND a.added));
+  IF known_type IS NULL THEN
+    RAISE EXCEPTION 'asbuilt_edits: unknown feature %', NEW.feature_id USING ERRCODE = 'foreign_key_violation';
+  ELSIF known_type <> NEW.feature_type THEN
+    RAISE EXCEPTION 'asbuilt_edits: feature type mismatch' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
 -- Elements added before this migration: their identity, and the code their label gave them.
 INSERT INTO features (id, project_id, feature_type, first_revision_id, origin)
 SELECT e.feature_id, e.project_id, e.feature_type, e.design_revision_id, 'asbuilt'
@@ -231,12 +258,9 @@ BEGIN
   IF jsonb_typeof(reading) = 'object' THEN
     IF code IS NOT NULL THEN
       reading := reading || CASE base_type
-        WHEN 'box' THEN CASE WHEN position('/' IN code) > 0
-          THEN jsonb_build_object('cabinet', split_part(code, '/', 1),
-                                  'number', split_part(code, '/', 2))
-          ELSE jsonb_build_object('number', code) END
+        -- «1-4/14» → 14. Its cabinet is the one its way comes from: a number never moves it.
+        WHEN 'box' THEN jsonb_build_object('number', regexp_replace(code, '^.*/', ''))
         WHEN 'hhi' THEN jsonb_build_object('number', code)
-        WHEN 'cabinet' THEN jsonb_build_object('name', code)
         ELSE '{}'::jsonb END;
     END IF;
     IF base_type = 'hhi' AND changes ? 'kind' THEN
@@ -249,7 +273,8 @@ BEGIN
     out := (out - 'reading') || jsonb_build_object('zoneCabinet', reading -> 'cabinet');
   ELSIF converted_to = 'box' THEN
     out := out || jsonb_build_object('reading', jsonb_build_object(
-      'of', 'box', 'cabinet', out -> 'zoneCabinet', 'number', to_jsonb(code),
+      'of', 'box', 'cabinet', out -> 'zoneCabinet',
+      'number', to_jsonb(regexp_replace(code, '^.*/', '')),
       'cableCores', NULL, 'cableLengthM', NULL, 'shape', NULL, 'boxType', NULL,
       'texts', '{}'::jsonb));
   END IF;
@@ -260,12 +285,14 @@ $$;
 -- The columns of `design_features`, in its order, so a reader changes only the table it names:
 -- every element of the revision under its approved data changes, and, on a published revision, the
 -- elements added in the As-Built of its drawing on it or on an earlier one (not rejected).
+-- A cabinet keeps the name of the design here: it is what ties its boxes and its other drawing to it.
 -- Geometry: the design's own (the approved As-Built shape is `asbuilt_features.geom`), except an
 -- added element, which has no design.
 CREATE VIEW revision_elements AS
 SELECT df.revision_id, df.feature_id, df.project_id,
        COALESCE(a.converted_to, df.feature_type) AS feature_type,
-       COALESCE(a.changes ->> 'code', df.code) AS code,
+       CASE WHEN df.feature_type = 'cabinet' THEN df.code
+            ELSE COALESCE(a.changes ->> 'code', df.code) END AS code,
        df.layer, df.block_name, df.source_kind, df.source_handle, df.geom, df.length_m,
        CASE WHEN COALESCE(a.data_version, 0) = 0 THEN df.attrs
             ELSE built_attrs(df.feature_type, df.attrs, COALESCE(a.changes, '{}'::jsonb), a.converted_to)

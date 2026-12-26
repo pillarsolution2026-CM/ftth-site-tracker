@@ -18,6 +18,12 @@ export interface FlagFacts {
    * and no FEATURE_REMOVED.
    */
   onDrawing?: boolean;
+  /** ADR-097: a works line on a route with no part marked. */
+  partMissing?: boolean;
+  /** ADR-097: a marked point is away from every shape the route has. */
+  partOffRoute?: boolean;
+  /** ADR-097: installations on an element whose civil is not finished. */
+  civilNotFinished?: boolean;
 }
 
 /**
@@ -37,5 +43,8 @@ export function computeUpdateFlags(facts: FlagFacts): UpdateFlag[] {
   if (facts.itemOverrun) flags.push('ITEM_OVERRUN');
   if (!facts.revisionIsLatest) flags.push('REVISION_OUTDATED');
   if (!facts.onDrawing && !facts.featureInLatestRevision) flags.push('FEATURE_REMOVED');
+  if (facts.partMissing) flags.push('PART_MISSING');
+  if (facts.partOffRoute) flags.push('PART_OFF_ROUTE');
+  if (facts.civilNotFinished) flags.push('CIVIL_NOT_FINISHED');
   return flags;
 }

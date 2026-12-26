@@ -1,13 +1,20 @@
 import {
   coreRangeOfLine,
+  drawingLayersOf,
   scopeKeyOf,
   type AsBuiltEdit,
   type AsBuiltGeometry,
+  type DrawingLayer,
+  type DrawingStateSource,
   type LinePerformer,
+  type MappingRule,
   type OpResult,
+  type ProjectXY,
 } from '@ftth/shared';
 import { toDecimalTextOrNull } from '../../../common/decimal-text.js';
 import type { ApprovedVersions } from '../../asbuilt/domain/review.js';
+import { approvedVersionsOf } from '../../asbuilt/infrastructure/asbuilt-sql.js';
+import { DrizzleDrawingStateQueries } from '../../asbuilt/infrastructure/drizzle-drawing-state.queries.js';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import { sql, type SQL } from 'drizzle-orm';
 import { DrizzleLineReviewTx } from './drizzle-line-review.repository.js';
@@ -27,6 +34,7 @@ import type {
   ItemFacts,
   LatestRevision,
   NewAsBuiltEdit,
+  NewElementState,
   NewGpsProposal,
   NewUpdate,
   PlanningDrawing,
@@ -37,9 +45,10 @@ import type {
 export { rowsOf, uuidArray };
 
 /**
- * True for features drawn in a revision whose drawing belongs to one of the caller's sites
- * (ADR-054): revision -> `drawing_id` -> `site_drawings.site_id`. A drawing without a site (NULL)
- * is never in a site scope.
+ * True for elements of a revision whose drawing belongs to one of the caller's sites (ADR-054):
+ * revision -> `drawing_id` -> `site_drawings.site_id`. A drawing without a site (NULL) is never in
+ * a site scope. ADR-097: an element added in the As-Built (not rejected) is of the drawing it was
+ * added on.
  */
 export function siteCondition(
   projectId: string,
@@ -50,13 +59,19 @@ export function siteCondition(
   if (scope.kind === 'project') return sql`true`;
   if (scope.siteIds.length === 0) return sql`false`;
   return sql`EXISTS (
-    SELECT 1 FROM design_features sdf
-    JOIN design_revisions sr ON sr.project_id = sdf.project_id AND sr.id = sdf.revision_id
+    SELECT 1 FROM design_revisions sr
     JOIN site_drawings sd ON sd.project_id = sr.project_id AND sd.id = sr.drawing_id
-    WHERE sdf.project_id = ${projectId}
-      AND sdf.revision_id = ${revisionColumn}
-      AND sdf.feature_id = ${featureColumn}
-      AND sd.site_id = ANY(${uuidArray(scope.siteIds)}))`;
+    WHERE sr.project_id = ${projectId} AND sr.id = ${revisionColumn}
+      AND sd.site_id = ANY(${uuidArray(scope.siteIds)})
+      AND (EXISTS (
+          SELECT 1 FROM design_features sdf
+          WHERE sdf.revision_id = sr.id AND sdf.feature_id = ${featureColumn})
+        OR EXISTS (
+          SELECT 1 FROM asbuilt_edits sa
+          JOIN design_revisions ar ON ar.project_id = sa.project_id AND ar.id = sa.design_revision_id
+          WHERE sa.project_id = sr.project_id AND sa.feature_id = ${featureColumn}
+            AND sa.kind IN ('add_route', 'add_symbol') AND sa.status <> 'rejected'
+            AND ar.drawing_id = sr.drawing_id)))`;
 }
 
 /** text[] of enum constants (no commas by construction); empty list → '{}'. */
@@ -128,7 +143,13 @@ export class DrizzleExecutionTx implements ExecutionTx {
   async featureExists(projectId: string, featureId: string): Promise<boolean> {
     const rows = await rowsOf(
       this.db,
-      sql`SELECT 1 FROM features WHERE project_id = ${projectId} AND id = ${featureId}`,
+      // A new element that was rejected is no element of the project any more.
+      sql`SELECT 1 FROM features f
+          WHERE f.project_id = ${projectId} AND f.id = ${featureId}
+            AND (f.origin = 'design' OR NOT EXISTS (
+              SELECT 1 FROM asbuilt_edits e
+              WHERE e.project_id = f.project_id AND e.feature_id = f.id
+                AND e.kind IN ('add_route', 'add_symbol') AND e.status = 'rejected'))`,
     );
     return rows.length > 0;
   }
@@ -141,16 +162,21 @@ export class DrizzleExecutionTx implements ExecutionTx {
     const [row] = await rowsOf<{
       feature_type: FeatureInRevision['featureType'];
       published_at: Date;
+      cancelled: boolean;
     }>(
       this.db,
-      sql`SELECT df.feature_type, r.published_at
-          FROM design_features df
+      sql`SELECT df.feature_type, r.published_at, df.cancelled
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
             AND df.feature_id = ${featureId} AND r.status = 'published'`,
     );
     return row
-      ? { featureType: row.feature_type, revisionPublishedAt: new Date(row.published_at) }
+      ? {
+          featureType: row.feature_type,
+          revisionPublishedAt: new Date(row.published_at),
+          cancelled: row.cancelled,
+        }
       : null;
   }
 
@@ -189,7 +215,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
   ): Promise<boolean> {
     const rows = await rowsOf(
       this.db,
-      sql`SELECT 1 FROM design_features
+      sql`SELECT 1 FROM revision_elements
           WHERE project_id = ${projectId} AND revision_id = ${revisionId} AND feature_id = ${featureId}`,
     );
     return rows.length > 0;
@@ -352,7 +378,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
       sql`SELECT round(ST_Distance(
                 ST_Transform(ST_SetSRID(ST_MakePoint(${gps.lon}, ${gps.lat}), 4326), ST_SRID(df.geom)),
                 df.geom)::numeric, 3)::text AS d
-          FROM design_features df
+          FROM revision_elements df
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
             AND df.feature_id = ${featureId}`,
     );
@@ -434,7 +460,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
                END,
                ${enumArray(update.flags)},
                ${enumArray(update.acknowledgedWarnings)}
-        FROM design_features df
+        FROM revision_elements df
         WHERE df.project_id = ${update.projectId} AND df.revision_id = ${update.designRevisionId}
           AND df.feature_id = ${update.featureId}`);
     }
@@ -443,7 +469,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
         INSERT INTO execution_update_lines
           (update_id, project_id, line_no, role, work_order_item_id, quantity,
            performer, contractor_line_id, own_scope, own_scope_key, length_m, width_m, depth_m,
-           odf_ports)
+           odf_ports, part)
         VALUES (${update.id}, ${update.projectId}, ${index + 1}, ${line.role},
                 ${line.workOrderItemId}, ${line.quantity}::numeric,
                 ${line.performer?.kind ?? null},
@@ -453,7 +479,8 @@ export class DrizzleExecutionTx implements ExecutionTx {
                 ${line.dimensions?.lengthM ?? null}::numeric,
                 ${line.dimensions?.widthM ?? null}::numeric,
                 ${line.dimensions?.depthM ?? null}::numeric,
-                ${(line.odfPorts ?? []).length > 0 ? JSON.stringify(line.odfPorts) : null}::jsonb)`);
+                ${(line.odfPorts ?? []).length > 0 ? JSON.stringify(line.odfPorts) : null}::jsonb,
+                ${line.part ? JSON.stringify(line.part) : null}::jsonb)`);
     }
     for (const photo of update.photos) {
       await this.db.execute(sql`
@@ -480,8 +507,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
     const [row] = await rowsOf<{ published_at: Date; crs_epsg: number }>(
       this.db,
       sql`SELECT published_at, crs_epsg FROM design_revisions
-          WHERE project_id = ${projectId} AND id = ${revisionId} AND status = 'published'
-            AND drawing_kind = 'general'`,
+          WHERE project_id = ${projectId} AND id = ${revisionId} AND status = 'published'`,
     );
     return row ? { publishedAt: new Date(row.published_at), crsEpsg: row.crs_epsg } : null;
   }
@@ -502,20 +528,29 @@ export class DrizzleExecutionTx implements ExecutionTx {
   async asBuiltTarget(
     projectId: string,
     featureId: string,
-  ): Promise<{ featureType: AsBuiltEdit['featureType']; origin: 'design' | 'added' } | null> {
+  ): Promise<{
+    featureType: AsBuiltEdit['featureType'];
+    origin: 'design' | 'added';
+    cancelled: boolean;
+  } | null> {
     const [row] = await rowsOf<{
       feature_type: AsBuiltEdit['featureType'];
       origin: 'design' | 'added';
+      cancelled: boolean;
     }>(
       this.db,
-      sql`SELECT feature_type, 'design' AS origin FROM features
-            WHERE project_id = ${projectId} AND id = ${featureId}
-          UNION ALL
-          SELECT feature_type, 'added' AS origin FROM asbuilt_features
-            WHERE project_id = ${projectId} AND feature_id = ${featureId} AND added
-          LIMIT 1`,
+      // `features.feature_type`: what it was drawn as; an approved «رينج» is a data change. A new
+      // element takes edits once it is approved.
+      sql`SELECT f.feature_type, CASE f.origin WHEN 'design' THEN 'design' ELSE 'added' END AS origin,
+                 COALESCE(a.cancelled, false) AS cancelled
+          FROM features f
+          LEFT JOIN asbuilt_features a ON a.project_id = f.project_id AND a.feature_id = f.id
+          WHERE f.project_id = ${projectId} AND f.id = ${featureId}
+            AND (f.origin = 'design' OR a.added)`,
     );
-    return row ? { featureType: row.feature_type, origin: row.origin } : null;
+    return row
+      ? { featureType: row.feature_type, origin: row.origin, cancelled: row.cancelled }
+      : null;
   }
 
   async geometryFacts(
@@ -591,15 +626,102 @@ export class DrizzleExecutionTx implements ExecutionTx {
   }
 
   async approvedVersions(projectId: string, featureId: string): Promise<ApprovedVersions> {
-    const [row] = await rowsOf<{ geometry_version: number; label_version: number }>(
+    return approvedVersionsOf(this.db, projectId, featureId);
+  }
+
+  // ---- The As-Built drawing from recorded work (ADR-097) ----------------------------------
+
+  drawingSource(
+    projectId: string,
+    revisionId: string,
+    at: Date,
+  ): Promise<DrawingStateSource | null> {
+    return new DrizzleDrawingStateQueries(this.db).sourceOfRevision(projectId, revisionId, at);
+  }
+
+  async pointsOffRoute(
+    projectId: string,
+    revisionId: string,
+    featureId: string,
+    points: readonly ProjectXY[],
+    toleranceM: number,
+  ): Promise<boolean> {
+    const marked = sql.join(
+      points.map(([x, y]) => sql`(${x}::float8, ${y}::float8)`),
+      sql`, `,
+    );
+    const [row] = await rowsOf<{ off: boolean }>(
       this.db,
-      sql`SELECT geometry_version, label_version FROM asbuilt_features
-          WHERE project_id = ${projectId} AND feature_id = ${featureId}`,
+      sql`WITH shapes AS (
+            SELECT df.geom FROM revision_elements df
+            WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
+              AND df.feature_id = ${featureId}
+            UNION ALL
+            SELECT a.geom FROM asbuilt_features a
+            WHERE a.project_id = ${projectId} AND a.feature_id = ${featureId} AND a.geom IS NOT NULL
+            UNION ALL
+            SELECT e.geom FROM asbuilt_edits e
+            WHERE e.project_id = ${projectId} AND e.feature_id = ${featureId}
+              AND e.status = 'pending' AND e.geom IS NOT NULL
+          )
+          SELECT EXISTS (
+            SELECT 1 FROM (VALUES ${marked}) p(x, y)
+            WHERE NOT EXISTS (
+              SELECT 1 FROM shapes s
+              WHERE ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint(p.x, p.y), ST_SRID(s.geom)),
+                               ${toleranceM}::float8))) AS off`,
+    );
+    return row?.off === true;
+  }
+
+  async newElementPlace(
+    projectId: string,
+    revisionId: string,
+    srid: number,
+    geometry: AsBuiltGeometry,
+  ): Promise<{
+    drawing: 'general' | 'secondary';
+    layers: DrawingLayer[];
+    cabinet: string | null;
+  }> {
+    const [row] = await rowsOf<{
+      drawing_kind: 'general' | 'secondary';
+      rules: MappingRule[];
+      cabinet: string | null;
+    }>(
+      this.db,
+      sql`SELECT r.drawing_kind, r.rules,
+                 (SELECT c.name FROM (
+                    SELECT df.geom, CASE df.feature_type
+                             WHEN 'cabinet' THEN df.code
+                             WHEN 'box' THEN COALESCE(df.attrs -> 'reading' ->> 'cabinet',
+                                                      df.attrs ->> 'zoneCabinet')
+                             ELSE df.attrs ->> 'zoneCabinet' END AS name
+                    FROM revision_elements df
+                    WHERE df.project_id = r.project_id AND df.revision_id = r.id
+                      AND NOT df.cancelled) c
+                  WHERE c.name IS NOT NULL AND btrim(c.name) <> ''
+                  ORDER BY c.geom <-> ${projectGeometry(geometry, srid)}, c.name
+                  LIMIT 1) AS cabinet
+          FROM design_revisions r
+          WHERE r.project_id = ${projectId} AND r.id = ${revisionId}`,
     );
     return {
-      geometryVersion: row?.geometry_version ?? 0,
-      labelVersion: row?.label_version ?? 0,
+      drawing: row?.drawing_kind ?? 'general',
+      layers: drawingLayersOf(row?.rules ?? []),
+      cabinet: row?.drawing_kind === 'secondary' ? row.cabinet : null,
     };
+  }
+
+  async insertElementState(state: NewElementState): Promise<void> {
+    await this.db.execute(sql`
+      INSERT INTO element_stage_states
+        (id, project_id, client_op_id, feature_id, design_revision_id, stage, finished, shared_dig,
+         user_id, device_id, captured_at, received_at)
+      VALUES (${state.id}, ${state.projectId}, ${state.clientOpId}, ${state.featureId},
+              ${state.designRevisionId}, ${state.stage}, ${state.finished}, ${state.sharedDig},
+              ${state.userId}, ${state.deviceId}, ${state.capturedAt.toISOString()},
+              ${state.receivedAt.toISOString()})`);
   }
 
   async insertAsBuiltEdit(edit: NewAsBuiltEdit): Promise<{ lengthM: string | null }> {
@@ -609,7 +731,7 @@ export class DrizzleExecutionTx implements ExecutionTx {
       sql`INSERT INTO asbuilt_edits (
             id, project_id, client_op_id, feature_id, kind, feature_type, design_revision_id,
             base_version, geom, label, note, user_id, device_id, captured_at, received_at,
-            gps_wgs84, gps_accuracy_m, gps_at, flags)
+            gps_wgs84, gps_accuracy_m, gps_at, flags, layer, code, attrs, convert_to, changes)
           VALUES (
             ${edit.id}, ${edit.projectId}, ${edit.clientOpId}, ${edit.featureId}, ${edit.kind},
             ${edit.featureType}, ${edit.designRevisionId}, ${edit.baseVersion}::int,
@@ -619,9 +741,18 @@ export class DrizzleExecutionTx implements ExecutionTx {
             ${gps ? sql`ST_SetSRID(ST_MakePoint(${gps.lon}, ${gps.lat}), 4326)` : sql`NULL::geometry`},
             ${gps?.accuracyM ?? null}::double precision,
             ${gps ? gps.at.toISOString() : null}::timestamptz,
-            ${enumArray(edit.flags)})
+            ${enumArray(edit.flags)}, ${edit.added?.layer ?? null}, ${edit.added?.code ?? null},
+            ${edit.added ? JSON.stringify(edit.added.attrs) : null}::jsonb, ${edit.convertTo},
+            ${edit.changes ? JSON.stringify(edit.changes) : null}::jsonb)
           RETURNING length_m::text AS length_m`,
     );
+    if (edit.added) {
+      // ADR-097: its identity, so work can be recorded on it before the element is reviewed.
+      await this.db.execute(sql`
+        INSERT INTO features (id, project_id, feature_type, first_revision_id, origin)
+        VALUES (${edit.featureId}, ${edit.projectId}, ${edit.featureType},
+                ${edit.designRevisionId}, 'asbuilt')`);
+    }
     return { lengthM: toDecimalTextOrNull(row?.length_m ?? null) };
   }
 

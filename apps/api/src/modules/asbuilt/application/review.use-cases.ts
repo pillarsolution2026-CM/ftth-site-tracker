@@ -1,27 +1,28 @@
 import {
   EVENT_ENTITIES,
   EVENT_TYPES,
+  isAddKind,
+  isDataKind,
   type AsBuiltEdit,
   type AsBuiltReviewRefusal,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { Clock } from '../../../common/clock.js';
-import { decideApproval, decideRejection } from '../domain/review.js';
+import { dataEditRefusal, decideApproval, decideRejection } from '../domain/review.js';
 import type { AsBuiltReviewUnitOfWork, AsBuiltScope } from './ports.js';
 
+const REFUSALS: Record<AsBuiltReviewRefusal, string> = {
+  SELF_REVIEW: 'You cannot review an edit you recorded',
+  NOT_PENDING: 'The edit was already reviewed',
+  STALE_BASE: 'Another edit of this feature was approved since this one was drawn',
+  ELEMENT_HAS_WORK: 'Work that is not rejected is recorded on the element',
+  BOX_HAS_INSTALLATIONS: 'Installations are recorded on the box',
+};
+
 function refuse(refusal: AsBuiltReviewRefusal): never {
-  if (refusal === 'SELF_REVIEW') {
-    throw new AppError('FORBIDDEN', 'You cannot review an edit you recorded', {
-      reason: refusal,
-    });
-  }
-  throw new AppError(
-    'CONFLICT',
-    refusal === 'NOT_PENDING'
-      ? 'The edit was already reviewed'
-      : 'Another edit of this feature was approved since this one was drawn',
-    { reason: refusal },
-  );
+  throw new AppError(refusal === 'SELF_REVIEW' ? 'FORBIDDEN' : 'CONFLICT', REFUSALS[refusal], {
+    reason: refusal,
+  });
 }
 
 interface ReviewInput {
@@ -53,12 +54,18 @@ export class ApproveAsBuiltEditUseCase {
         current,
       });
       if (!decision.ok) refuse(decision.refusal);
+      const at = this.clock.now();
+      if (isDataKind(edit.kind)) {
+        const source = await tx.drawingSource(input.projectId, edit.designRevisionId, at);
+        const refusal = source === null ? null : dataEditRefusal(source, edit);
+        if (refusal !== null) refuse(refusal);
+      }
       await tx.markApproved({
         projectId: input.projectId,
         editId: edit.id,
         reviewerId: input.reviewerId,
         approvedVersion: decision.approvedVersion,
-        at: this.clock.now(),
+        at,
       });
       await tx.applyApproval({
         projectId: input.projectId,
@@ -101,6 +108,10 @@ export class RejectAsBuiltEditUseCase {
         reviewerId: input.reviewerId,
       });
       if (!decision.ok) refuse(decision.refusal);
+      // ADR-097: a new element takes work at once; the work is decided first.
+      if (isAddKind(edit.kind) && (await tx.hasWork(input.projectId, edit.featureId))) {
+        refuse('ELEMENT_HAS_WORK');
+      }
       await tx.markRejected({
         projectId: input.projectId,
         editId: edit.id,

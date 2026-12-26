@@ -7,6 +7,8 @@ import { z } from 'zod';
  *   route of the General, a cabinet's installations, a room, a joint. The ways to the boxes of a
  *   Secondary need no tick: their recorded parts say it. Civil always comes before installations.
  * - `sharedDig`: «الحفر مشترك مع مسار تاني»: the route was laid in a trench recorded on another one.
+ *   It stands apart from `finished`: a single of a Secondary has no «خلص» of its own, so it is sent
+ *   with `finished: false`.
  *
  * Every tick is an immutable record; the last one the server received for the element and stage
  * counts, and taking a tick back is a new record.

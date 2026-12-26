@@ -4,6 +4,7 @@ import {
   decideRejection,
   isBaseOutdated,
   nextVersion,
+  NOTHING_APPROVED,
   versionAxisOf,
   type ReviewFacts,
 } from './review.js';
@@ -14,7 +15,7 @@ const base: ReviewFacts = {
   baseVersion: 0,
   editorId: 'u-editor',
   reviewerId: 'u-reviewer',
-  current: { geometryVersion: 0, labelVersion: 0 },
+  current: NOTHING_APPROVED,
 };
 
 describe('versionAxisOf / nextVersion', () => {
@@ -27,29 +28,36 @@ describe('versionAxisOf / nextVersion', () => {
   });
 
   it('increments the right axis; an add is version 1', () => {
-    const current = { geometryVersion: 3, labelVersion: 5 };
+    const current = { geometryVersion: 3, labelVersion: 5, dataVersion: 7 };
     expect(nextVersion('reshape', current)).toBe(4);
     expect(nextVersion('move', current)).toBe(4);
     expect(nextVersion('label', current)).toBe(6);
     expect(nextVersion('add_route', current)).toBe(1);
+    // ADR-097: cancelling, «رينج» and changed values share the data axis.
+    for (const kind of ['cancel', 'restore', 'convert', 'change'] as const) {
+      expect(versionAxisOf(kind)).toBe('data');
+      expect(nextVersion(kind, current)).toBe(8);
+    }
   });
 });
 
 describe('isBaseOutdated', () => {
   it('compares geometry edits with the geometry version only', () => {
-    const current = { geometryVersion: 1, labelVersion: 4 };
+    const current = { geometryVersion: 1, labelVersion: 4, dataVersion: 0 };
     expect(isBaseOutdated('reshape', 1, current)).toBe(false);
     expect(isBaseOutdated('reshape', 0, current)).toBe(true);
   });
 
   it('compares label edits with the label version only', () => {
-    const current = { geometryVersion: 7, labelVersion: 2 };
+    const current = { geometryVersion: 7, labelVersion: 2, dataVersion: 0 };
     expect(isBaseOutdated('label', 2, current)).toBe(false);
     expect(isBaseOutdated('label', 1, current)).toBe(true);
   });
 
   it('never flags an add', () => {
-    expect(isBaseOutdated('add_route', null, { geometryVersion: 9, labelVersion: 9 })).toBe(false);
+    expect(
+      isBaseOutdated('add_route', null, { geometryVersion: 9, labelVersion: 9, dataVersion: 0 }),
+    ).toBe(false);
   });
 });
 
@@ -60,7 +68,7 @@ describe('decideApproval', () => {
       decideApproval({
         ...base,
         baseVersion: 2,
-        current: { geometryVersion: 2, labelVersion: 0 },
+        current: { geometryVersion: 2, labelVersion: 0, dataVersion: 0 },
       }),
     ).toEqual({ ok: true, approvedVersion: 3 });
   });
@@ -85,7 +93,11 @@ describe('decideApproval', () => {
 
   it('refuses a stale base', () => {
     expect(
-      decideApproval({ ...base, baseVersion: 0, current: { geometryVersion: 1, labelVersion: 0 } }),
+      decideApproval({
+        ...base,
+        baseVersion: 0,
+        current: { ...NOTHING_APPROVED, geometryVersion: 1 },
+      }),
     ).toEqual({ ok: false, refusal: 'STALE_BASE' });
   });
 
@@ -95,7 +107,7 @@ describe('decideApproval', () => {
         ...base,
         kind: 'add_symbol',
         baseVersion: null,
-        current: { geometryVersion: 0, labelVersion: 0 },
+        current: NOTHING_APPROVED,
       }),
     ).toEqual({ ok: true, approvedVersion: 1 });
   });

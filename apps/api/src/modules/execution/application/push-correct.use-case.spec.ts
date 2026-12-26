@@ -19,6 +19,7 @@ function facts(over: Partial<LineFacts> = {}): LineFacts {
   return {
     updateId: UPDATE,
     lineNo: 2,
+    role: 'work',
     status: 'returned',
     decisionCount: 1,
     correctionCount: 0,
@@ -53,6 +54,7 @@ function setup(lines: LineFacts[], opts: { busy?: boolean } = {}) {
     contractorWouldExceed: async () => false,
     contractorLinesExceeded: async () => new Set(),
     cabinetTakenByOtherDrawing: async () => false,
+    elementsNotStanding: async () => new Map(),
     insertDecision: async () => undefined,
     insertCorrection: async (input) => void written.push(`correction:${input.quantityAfter}`),
     refreshUpdateStatus: async () => void written.push('refresh'),
@@ -103,6 +105,7 @@ const correction = (payload: Partial<CorrectLineOp['payload']> = {}): CorrectLin
     note: null,
     materials: null,
     odfPorts: null,
+    part: null,
     expectedDecisionCount: 1,
     ...payload,
   },

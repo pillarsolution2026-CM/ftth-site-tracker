@@ -17,7 +17,14 @@ import {
   WHOLE,
 } from './__fixtures__/drawing-scene.js';
 import { DrawingStateSourceSchema, type DrawingStateSource } from './drawing-state.schemas.js';
-import { buildDrawingState, type ShownStage } from './drawing-state.js';
+import {
+  buildDrawingState,
+  canFinish,
+  civilNotFinished,
+  dataEditProblem,
+  type ShownStage,
+} from './drawing-state.js';
+import { drawingLayersOf } from './drawing-layers.js';
 
 const drawn = (from: DrawingStateSource, name: string) => {
   const found = buildDrawingState(from).elements.get(id(name));
@@ -332,6 +339,8 @@ describe('changes on the design', () => {
     expect(cabinet(scene).civil.holding).toEqual([
       { elementId: id('old'), step: 'REMOVED_ELEMENT', left: null },
     ]);
+    // The flag of the work itself is FEATURE_REMOVED, not «the civil is not finished».
+    expect(civilNotFinished(buildDrawingState(scene), id('old'))).toBe(false);
   });
 });
 
@@ -393,6 +402,74 @@ describe('the elements of a General', () => {
     expect(drawn(scene, 'g1').items.map(({ main, atM }) => [main, atM])).toEqual([
       ['طبقة خرسانية', 120],
       ['تخطيات', 210],
+    ]);
+  });
+});
+
+describe('what is asked before writing', () => {
+  it('installations before civil are told, wherever on the way they are recorded', () => {
+    const from = secondary();
+    const open = buildDrawingState(from);
+    for (const name of ['b1', 's1', 'cab']) expect(civilNotFinished(open, id(name))).toBe(true);
+    allCivil(from);
+    const done = buildDrawingState(from);
+    for (const name of ['b1', 's1', 'cab']) expect(civilNotFinished(done, id(name))).toBe(false);
+  });
+
+  it('«خلص» waits for everything but itself', () => {
+    const from = secondary();
+    expect(canFinish(buildDrawingState(from), id('cab'), 'installation')).toBe(false);
+    allCivil(from);
+    record(from, 'cab', 'body', '1');
+    record(from, 'cab', 'odf', '1');
+    expect(canFinish(buildDrawingState(from), id('cab'), 'installation')).toBe(false);
+    record(from, 'cab', 'splitter', '3');
+    expect(canFinish(buildDrawingState(from), id('cab'), 'installation')).toBe(true);
+    // A box is finished by its recorded lines: there is nothing to tick.
+    allInstallations(from);
+    expect(canFinish(buildDrawingState(from), id('b1'), 'installation')).toBe(false);
+  });
+
+  it('refuses to cancel what has work and to make a رينج of an installed box', () => {
+    const from = secondary();
+    const problem = (name: string, edit: Parameters<typeof dataEditProblem>[2]) =>
+      dataEditProblem(buildDrawingState(from), id(name), edit);
+    expect(problem('b1', { kind: 'cancel' })).toBeNull();
+    expect(problem('b1', { kind: 'convert', convertTo: 'ring' })).toBeNull();
+    expect(problem('b1', { kind: 'convert', convertTo: 'box' })).toBe('CONVERT_NOT_ALLOWED');
+    expect(problem('A', { kind: 'convert', convertTo: 'ring' })).toBe('CONVERT_NOT_ALLOWED');
+    record(from, 's1', 'single', '30', WHOLE);
+    expect(problem('s1', { kind: 'cancel' })).toBe('ELEMENT_HAS_WORK');
+    // The single is laid: civil only, so the box may still become a رينج.
+    expect(problem('b1', { kind: 'convert', convertTo: 'ring' })).toBeNull();
+    record(from, 's1', 'blow', '495', WHOLE, { status: 'pending' });
+    expect(problem('b1', { kind: 'convert', convertTo: 'ring' })).toBe('BOX_HAS_INSTALLATIONS');
+    approve(from, 'b2', { cancelled: true });
+    expect(problem('b2', { kind: 'change' })).toBe('ELEMENT_CANCELLED');
+    expect(problem('b2', { kind: 'restore' })).toBeNull();
+  });
+
+  it('the label a new element came with is already its code', () => {
+    const from = secondary();
+    from.elements.push({ ...box('b9', '14', 60, 60), origin: 'added' });
+    approve(from, 'b9', { geometryVersion: 1, labelVersion: 1, label: '14', dataVersion: 0 });
+    expect(drawn(from, 'b9').code).toBe('1-4/14');
+    from.approved.pop();
+    approve(from, 'b9', { geometryVersion: 1, labelVersion: 2, label: '15', dataVersion: 0 });
+    expect(drawn(from, 'b9').code).toBe('15');
+  });
+
+  it('reads the layers a new element may be put on from the frozen mapping', () => {
+    expect(
+      drawingLayersOf([
+        { source: 'layer', layer: '7WAY', target: 'route', ways: 7 },
+        { source: 'layer', layer: 'BOX', target: 'box', status: 'existing' },
+        { source: 'layer', layer: 'ZONE', target: 'zone' },
+        { source: 'block', block: 'CAB', target: 'cabinet', role: 'sub' },
+      ]),
+    ).toEqual([
+      { layer: '7WAY', type: 'route', ways: 7, kind: null, status: 'new' },
+      { layer: 'BOX', type: 'box', ways: null, kind: null, status: 'existing' },
     ]);
   });
 });

@@ -1561,3 +1561,55 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - i18n: `updatesList.hint` reworded, `updatesList.review.done.correct`, `contractorCertificates.header.numberOnIssue`, `field.problems.MATERIALS_EMPTY`, `installedMaterials.edit.pickColour` (ar).
 - No server change and no migration. Android waits for the teammate's EAS update. The iPhone web app and the web get it on the next deploy.
 - Next ADR: 097. Next migration: 0048.
+
+## ADR-097: the As-Built is a copy of the design filled by the recorded work; a cabinet enters a certificate only when finished; the certificate drawing is a DXF on the original file — Accepted (owner, 2026-12-26: decisions one by one, then «نفذ كل الاجزاء»); extends ADR-030, ADR-033, ADR-041, ADR-063 and ADR-066
+
+**Context:**
+- Recorded work is tied to an element, but nothing of it reached the drawing. The As-Built held shape and label edits only.
+- Its DXF export wrote generic symbols in a new file and failed on any drawing with a cabinet.
+- The certificate had no drawing, and an unfinished cabinet could be invoiced.
+
+**Decision (owner):**
+- **One drawing.** The As-Built is a copy of the As-Plan: same shapes and colours, faded. Executed work takes the strong colour, «كأنه بار بيتملي». Design revisions stay immutable.
+- **Executed part.** On a route every works line says which part was done: the first and last point, or the whole route. The parts of a work-order line add up. The typed quantity counts; the part gives the place only.
+- **Strong colour** only when the drawn element itself is installed (the bundle, the box, the cabinet). Digging or the base before that is text.
+- **Texts on screen.** Above the line: type and digging size. Below: «As Built X» over «As Plan Y». Each part with another digging kind carries its own size. Pulling is written «Pulling …». The As-Plan length is the written one. A changed value shows the new one as «As Built» over the old one as «As Plan».
+- **Review.** Work shows at once with «بانتظار المراجعة». Accepted: the mark goes. Rejected: the element returns to what it was.
+- **Finished.**
+  - The unit of a Secondary is the way cabinet → connector → box. Its civil is finished when the bundle (laid and dug) reaches the connector, and the connector, the single (laid and dug) and the end caps of the spares are done.
+  - It is «متكامل» when the cable is blown from the cabinet to the box and the box is installed. Installations are never finished before civil.
+  - The cabinet has its own state: base = civil; body, ODF and splitters = installations.
+  - In the General the supervisor ticks «المدني خلص», then «التركيبات خلصت».
+- **Cancelled.** It stays on the system: faint, dashed, ✕, «ملغي». It is absent from the certificate drawing and never holds its cabinet.
+- **رينج** (`ring`, ADR-033). A single dug and laid with its connector, ready for a box that will not be installed. Civil only, own numbers R1, R2…, drawn with a T end.
+- **Numbers.** Boxes run in sequence with no gap. As-Plan and As-Built numbers both show. The As-Built numbers are given when the certificate is created and can be edited by hand.
+- **Certificate.** A cabinet of a Secondary enters whole: civil when the civil of all its ways and its base is finished, installations likewise. An unfinished cabinet cannot be picked, and the screen names what is left. General elements enter one by one when finished. Accepted work only.
+- **Certificate drawing.** A DXF for AutoCAD on the original drawing: the certificate's elements only, executed lengths only, no As Plan, no cancelled elements. Bundle: «7 Way * 0.35*0.70» above, the length below. Single, one line: «1 Way 74m* 0.35*0.70». Fibre beside its box: «ABF 4 Core *495». A civil-only certificate shows boxes and cabinet faint and no fibre.
+
+**Decision (assumptions told to the owner with the plan, accepted with it):**
+1. After issue the As-Built number is used in the sheets and the cross-connection. LGX number and port are computed from the box number, so they follow it.
+2. An element with recorded work that is not rejected is not cancelled. A box with installations recorded does not become a رينج.
+3. Spares are counted again: the ways of the bundle less its boxes and رينج. A cancelled box adds one spare, so two end caps.
+4. Installation work on a way whose civil is not finished is kept with the flag `CIVIL_NOT_FINISHED` (ADR-024: the phone may be offline).
+5. A single without its own digging gets one question: «الحفر مشترك مع مسار تاني؟».
+6. Work is recorded on a new element at once; its lines are accepted only after the element is.
+7. Cancelling, رينج, number, type and new elements go through the As-Built review. Nobody reviews his own.
+8. The proposed numbers follow the As-Plan order; the next certificate starts after the numbers already issued.
+9. A single that starts on another single shares its way (drawn once).
+10. A single whose start the marks do not explain is an error before publishing (`SINGLE_START_UNCLEAR`).
+11. An existing route has no civil.
+12. The typed quantity is what is written and invoiced.
+13. The DXF keeps the coordinates, the base map and the layers of the original file.
+
+**Decision (technical):**
+- **One implementation.** `buildDrawingState` of `@ftth/shared` (geometry in `@ftth/geo`) turns one answer of the server into the drawing: strong stretches, texts, what is finished and what is left. The web, the phone (offline, with its own unsent work) and the server draw and judge with it. No total is stored.
+- **A part is kept as the marked points** (`part` jsonb, project CRS), never as measures. It is placed again on the shape the route has now. A point more than 2 m from every shape of the route is kept with `PART_OFF_ROUTE`, never refused and never moved in silence. A works line without a part carries `PART_MISSING`.
+- **«خلص» is an append-only record** (`element_state.set`). The last one the server received counts. The server refuses a tick while something else is left (`STAGE_NOT_READY`); taking it back always goes through. The ways of a Secondary need no tick.
+- **Cancel, restore, convert and change are As-Built edits** on an axis of their own (`data_version`), so a waiting shape edit does not go stale with them. The server judges them when they arrive and again when they are approved. ADR-030's «no delete tool» stays true of the data: a cancelled element is an edit, nothing is deleted.
+- **A new element has its identity from the moment it arrives** (`features.origin = 'asbuilt'`) and the attributes the drawing would have read: kind and ways by its layer, its number, and the cabinet around it.
+- **`revision_elements`** is the view of a published drawing as it stands: the design under its approved data changes, and the elements added on it. Every query where recorded work meets its element reads it. A cabinet keeps its design name there, because that name ties its boxes and its other drawing to it; a changed name is shown on the drawing only.
+- **A Secondary takes As-Built edits** like a General (ADR-040's limit ends).
+- **Where a single starts** is read by the CAD worker from the connector marks (mapping target `connector_mark`, Secondary only) and kept on the route (`reading.start`). A drawing whose marks are not mapped keeps the contact rule of ADR-041.
+- **Older phones.** A client says what it reads (`asBuilt=2` on push, pull and bundle). A phone that does not gets the old edit kinds, the old flags, the design elements and the refusal codes it knows.
+
+**Consequences:** migration `0048`. ADR-041's connector count reads the marks when their layer is mapped. The single line diagram («SLD») gets its own ADR later.

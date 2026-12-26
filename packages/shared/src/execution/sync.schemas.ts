@@ -79,9 +79,18 @@ export const SyncOpSchema = z.discriminatedUnion('kind', [
 ]);
 export type SyncOp = z.infer<typeof SyncOpSchema>;
 
+/**
+ * ADR-097: what the caller can read. An older phone parses edit kinds, flags and refusals with
+ * closed lists, so one new value would fail its whole answer and make it ask again for ever:
+ * without `2` the server leaves them out (a new refusal is sent as the nearest old one).
+ */
+export const AsBuiltSupportSchema = z.enum(['1', '2']);
+export type AsBuiltSupport = z.infer<typeof AsBuiltSupportSchema>;
+
 export const SyncPushRequestSchema = z
   .object({
     deviceId: z.uuid(),
+    asBuilt: AsBuiltSupportSchema.default('1'),
     ops: z.array(SyncOpSchema).min(1).max(EXECUTION_LIMITS.maxOpsPerPush),
   })
   .superRefine((request, ctx) => {
@@ -232,12 +241,7 @@ export const SyncCursorSchema = z.string().regex(/^(0|[1-9]\d{0,18})$/, 'Invalid
 export const SyncChangesQuerySchema = z.object({
   cursor: SyncCursorSchema.default('0'),
   limit: z.coerce.number().int().min(1).max(EXECUTION_LIMITS.maxPullPage).default(200),
-  /**
-   * ADR-097: what the caller can read. An older phone parses the edit kinds and flags with a closed
-   * list, so one new value would fail its whole pull: without `asBuilt=2` the server leaves the new
-   * kinds and flags out.
-   */
-  asBuilt: z.enum(['1', '2']).default('1'),
+  asBuilt: AsBuiltSupportSchema.default('1'),
 });
 export type SyncChangesQuery = z.infer<typeof SyncChangesQuerySchema>;
 
@@ -350,7 +354,14 @@ export type PhotoRequirement = z.infer<typeof PhotoRequirementSchema>;
  * features the bundle carries. Without it the bundle carries the General published last (as
  * before), so a device that does not know drawings keeps working.
  */
-export const SyncBootstrapQuerySchema = z.object({ drawingId: z.uuid().optional() });
+export const SyncBootstrapQuerySchema = z.object({
+  drawingId: z.uuid().optional(),
+  /**
+   * ADR-097: with `2` the features are the drawing's elements as they stand: a رينج that was a box,
+   * a changed number, and the elements added in the As-Built (waiting ones too), ready for work.
+   */
+  asBuilt: AsBuiltSupportSchema.default('1'),
+});
 export type SyncBootstrapQuery = z.infer<typeof SyncBootstrapQuerySchema>;
 
 /** A published drawing the supervisor may pick: site, kind, number and its latest revision. */

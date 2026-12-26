@@ -36,6 +36,10 @@ const asBuiltStubs: Pick<
   | 'addedFeatureInScope'
   | 'approvedVersions'
   | 'insertAsBuiltEdit'
+  | 'drawingSource'
+  | 'pointsOffRoute'
+  | 'newElementPlace'
+  | 'insertElementState'
   | 'proposalTarget'
   | 'insertGpsProposal'
   | 'materials'
@@ -53,8 +57,12 @@ const asBuiltStubs: Pick<
   revisionInScope: async () => true,
   geometryOutsideDrawing: async () => false,
   addedFeatureInScope: async () => true,
-  approvedVersions: async () => ({ geometryVersion: 0, labelVersion: 0 }),
+  approvedVersions: async () => ({ geometryVersion: 0, labelVersion: 0, dataVersion: 0 }),
   insertAsBuiltEdit: async () => ({ lengthM: null }),
+  drawingSource: async () => null,
+  pointsOffRoute: async () => false,
+  newElementPlace: async () => ({ drawing: 'general', layers: [], cabinet: null }),
+  insertElementState: async () => undefined,
 };
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

@@ -3,6 +3,7 @@ import { contractItemMains } from '../../../db/contract-main-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { cabinetKey } from '../../../db/element-cabinet.js';
 import { inScope } from '../../../db/recorded-updates.js';
+import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf } from '../../../db/sql.js';
 import type { ExecutionScope } from '../../execution/application/ports.js';
 import type {
@@ -36,7 +37,7 @@ export class DrizzleCabinetMaterialsQueries implements CabinetMaterialsQueries {
                    SELECT btrim(df.code)
                    FROM site_drawings d
                    JOIN design_revisions r ON r.project_id = d.project_id AND r.drawing_id = d.id
-                   JOIN design_features df ON df.revision_id = r.id
+                   JOIN ${revisionElements(sql`r.id`)} df ON true
                    WHERE d.project_id = ${projectId} AND d.site_id = t.site_id
                      AND r.status = 'published' AND df.feature_type = 'cabinet'
                      AND ${cabinetKey(sql`df.code`)} = t.key

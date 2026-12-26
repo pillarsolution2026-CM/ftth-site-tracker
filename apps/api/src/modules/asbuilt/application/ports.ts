@@ -1,4 +1,5 @@
 import type {
+  AsBuiltDrawingListResponse,
   AsBuiltEdit,
   AsBuiltEditDetail,
   AsBuiltEditListQuery,
@@ -7,6 +8,8 @@ import type {
   AsBuiltFeatureState,
   AsBuiltLengthsResponse,
   AsBuiltStateResponse,
+  AsBuiltSupport,
+  DrawingStateSource,
 } from '@ftth/shared';
 import type { Readable } from 'node:stream';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
@@ -34,12 +37,40 @@ export interface AsBuiltEditFeed {
     scope: AsBuiltScope,
     cursor: string,
     limit: number,
+    /** `1`: a phone that reads the shape tools on General drawings only (ADR-097). */
+    support: AsBuiltSupport,
   ): Promise<{ seq: string; edit: AsBuiltEdit }[]>;
 }
 
 /** Approved state in scope, for `GET sync/bootstrap`. */
 export interface AsBuiltStateReader {
-  stateInScope(projectId: string, scope: AsBuiltScope): Promise<AsBuiltFeatureState[]>;
+  stateInScope(
+    projectId: string,
+    scope: AsBuiltScope,
+    /** ADR-097: phones built before it know As-Built on General drawings only. */
+    reach: 'general' | 'all',
+  ): Promise<AsBuiltFeatureState[]>;
+}
+
+/**
+ * ADR-097: what the As-Built drawing of a published drawing is made of, on its latest published
+ * revision. `buildDrawingState` of @ftth/shared turns it into the drawing.
+ */
+export interface DrawingStateReader {
+  drawings(projectId: string, scope: AsBuiltScope): Promise<AsBuiltDrawingListResponse>;
+  /** Null when the drawing is unknown, not published or outside the scope (IDOR defence). */
+  source(
+    projectId: string,
+    drawingId: string,
+    scope: AsBuiltScope,
+    at: Date,
+  ): Promise<DrawingStateSource | null>;
+  /** The drawing of `revisionId` (its latest published revision, not that one). */
+  sourceOfRevision(
+    projectId: string,
+    revisionId: string,
+    at: Date,
+  ): Promise<DrawingStateSource | null>;
 }
 
 /**
@@ -64,6 +95,8 @@ export interface EditForReview {
   label: string | null;
   hasGeometry: boolean;
   lengthM: string | null;
+  convertTo: AsBuiltEdit['convertTo'];
+  designRevisionId: string;
 }
 
 export interface AsBuiltReviewTx {
@@ -76,6 +109,14 @@ export interface AsBuiltReviewTx {
     scope: AsBuiltScope,
   ): Promise<EditForReview | null>;
   currentVersions(projectId: string, featureId: string): Promise<ApprovedVersions>;
+  /** ADR-097: the drawing of the edit as it stands, in this transaction. */
+  drawingSource(
+    projectId: string,
+    revisionId: string,
+    at: Date,
+  ): Promise<DrawingStateSource | null>;
+  /** ADR-097: works lines that are not rejected are recorded on the element. */
+  hasWork(projectId: string, featureId: string): Promise<boolean>;
   markApproved(input: {
     projectId: string;
     editId: string;

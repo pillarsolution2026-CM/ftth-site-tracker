@@ -315,7 +315,7 @@ describe('recording As-Built edits through sync push', () => {
     expect(await code(move(f, f.boxA, E0, N0, 0, { revisionId: foreign }))).toBe(
       'REVISION_NOT_PUBLISHED',
     );
-    // A published SECONDARY revision is not writable until the supervisor's choice exists (ADR-040).
+    // ADR-097: a Secondary takes edits like a General, inside the caller's sites (this one has none).
     const secondaryFeature = randomUUID();
     const secondary = await publishRevision(
       ctx.pool,
@@ -326,7 +326,7 @@ describe('recording As-Built edits through sync push', () => {
     );
     expect(
       await code(move(f, secondaryFeature, E0 + 61, N0 + 6, 0, { revisionId: secondary })),
-    ).toBe('REVISION_NOT_PUBLISHED');
+    ).toBe('FEATURE_OUT_OF_SCOPE');
     expect(await code(label(f, randomUUID(), 'x'))).toBe('FEATURE_NOT_FOUND');
     expect(await code(addSymbol(f, E0, N0))).toBeNull(); // sanity: a valid add applies
     expect(

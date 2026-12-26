@@ -18,6 +18,8 @@ import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
+import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type {
   CertificateHeader,
@@ -228,8 +230,7 @@ export class DrizzleCertificateTx implements CertificateTx {
             JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
             JOIN site_drawings d
               ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-            LEFT JOIN design_features df
-              ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+            ${JOIN_ELEMENT}
             LEFT JOIN contractor_lines cl
               ON cl.project_id = ls.project_id AND cl.id = ls.contractor_line_id
             LEFT JOIN LATERAL (
@@ -377,7 +378,7 @@ export class DrizzleCertificateTx implements CertificateTx {
     const cabinets = await rowsOf<{ site_id: string; key: string }>(
       this.db,
       sql`SELECT DISTINCT d.site_id, k.key
-          FROM design_features df
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           CROSS JOIN LATERAL (VALUES (${cabinetKey(sql`df.code`)}),
@@ -392,7 +393,7 @@ export class DrizzleCertificateTx implements CertificateTx {
         : await rowsOf<{ feature_id: string; site_id: string }>(
             this.db,
             sql`SELECT DISTINCT df.feature_id, d.site_id
-                FROM design_features df
+                FROM revision_elements df
                 JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
                 JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
                 WHERE df.project_id = ${projectId} AND r.status = 'published'
@@ -445,7 +446,7 @@ export class DrizzleCertificateTx implements CertificateTx {
       sql`SELECT DISTINCT ON (c.position, c.site_id, ${cabinetKey(sql`df.code`)})
                  c.site_id, btrim(df.code) AS name, ${cabinetKey(sql`df.code`)} AS key
           FROM (${current}) c
-          JOIN design_features df ON df.revision_id = c.revision_id
+          JOIN ${revisionElements(sql`c.revision_id`)} df ON NOT df.cancelled AND NOT df.pending_add
           WHERE c.drawing_kind = 'secondary' AND df.feature_type = 'cabinet'
             AND ${cabinetKey(sql`df.code`)} IS NOT NULL
           ORDER BY c.position, c.site_id, ${cabinetKey(sql`df.code`)}, df.code`,
@@ -464,7 +465,7 @@ export class DrizzleCertificateTx implements CertificateTx {
                  df.length_m::text AS length_m,
                  ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
           FROM (${current}) c
-          JOIN design_features df ON df.revision_id = c.revision_id
+          JOIN ${revisionElements(sql`c.revision_id`)} df ON NOT df.cancelled AND NOT df.pending_add
           WHERE c.drawing_kind = 'general'
           ORDER BY c.position, c.site_id, df.feature_type, df.code NULLS LAST, df.feature_id`,
     );

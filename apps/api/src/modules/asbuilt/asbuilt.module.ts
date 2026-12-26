@@ -20,11 +20,14 @@ import type {
   AsBuiltLengthsPort,
   AsBuiltReadQueries,
   AsBuiltReviewUnitOfWork,
+  DrawingStateReader,
 } from './application/ports.js';
 import {
   GetAsBuiltEditUseCase,
   GetAsBuiltLengthsUseCase,
   GetAsBuiltStateUseCase,
+  GetDrawingStateUseCase,
+  ListAsBuiltDrawingsUseCase,
   ListAsBuiltEditsUseCase,
 } from './application/query.use-cases.js';
 import {
@@ -32,6 +35,7 @@ import {
   RejectAsBuiltEditUseCase,
 } from './application/review.use-cases.js';
 import {
+  ASBUILT_DRAWING_STATE,
   ASBUILT_EDIT_FEED,
   ASBUILT_EXPORT_QUERIES,
   ASBUILT_EXPORT_UNIT_OF_WORK,
@@ -49,6 +53,7 @@ import {
 } from './infrastructure/drizzle-asbuilt-export.repository.js';
 import { DrizzleAsBuiltReadQueries } from './infrastructure/drizzle-asbuilt-read.queries.js';
 import { DrizzleAsBuiltReviewUnitOfWork } from './infrastructure/drizzle-asbuilt-review.repository.js';
+import { DrizzleDrawingStateQueries } from './infrastructure/drizzle-drawing-state.queries.js';
 import { RedisAsBuiltJobQueue } from './infrastructure/redis-asbuilt-job-queue.js';
 import { AsBuiltRateLimitGuard } from './interface/asbuilt-rate-limit.guard.js';
 import { AsBuiltController } from './interface/asbuilt.controller.js';
@@ -74,6 +79,21 @@ const providers: Provider[] = [
   { provide: ASBUILT_LENGTHS_PORT, useExisting: ASBUILT_READ_QUERIES },
   { provide: ASBUILT_EDIT_FEED, useExisting: ASBUILT_READ_QUERIES },
   { provide: ASBUILT_STATE_READER, useExisting: ASBUILT_READ_QUERIES },
+  {
+    provide: ASBUILT_DRAWING_STATE,
+    inject: [DB],
+    useFactory: (db: Database) => new DrizzleDrawingStateQueries(db),
+  },
+  {
+    provide: ListAsBuiltDrawingsUseCase,
+    inject: [ASBUILT_DRAWING_STATE],
+    useFactory: (drawings: DrawingStateReader) => new ListAsBuiltDrawingsUseCase(drawings),
+  },
+  {
+    provide: GetDrawingStateUseCase,
+    inject: [ASBUILT_DRAWING_STATE],
+    useFactory: (drawings: DrawingStateReader) => new GetDrawingStateUseCase(drawings, systemClock),
+  },
   {
     provide: ASBUILT_REVIEW_UNIT_OF_WORK,
     inject: [DB, APP_ENV],
@@ -154,7 +174,13 @@ const providers: Provider[] = [
   imports: [IdentityModule],
   controllers: [AsBuiltController],
   providers,
-  exports: [ASBUILT_LENGTHS_PORT, ASBUILT_EDIT_FEED, ASBUILT_STATE_READER],
+  exports: [
+    ASBUILT_LENGTHS_PORT,
+    ASBUILT_EDIT_FEED,
+    ASBUILT_STATE_READER,
+    // The phone reads the same drawing under its own permission (sync module).
+    GetDrawingStateUseCase,
+  ],
 })
 export class AsBuiltModule implements OnApplicationShutdown {
   constructor(@Inject(ASBUILT_JOB_QUEUE) private readonly queue: AsBuiltJobQueue) {}

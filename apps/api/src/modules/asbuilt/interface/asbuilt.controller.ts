@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
+  AsBuiltDrawingListResponseSchema,
   AsBuiltEditDetailSchema,
   AsBuiltEditListQuerySchema,
   AsBuiltEditListResponseSchema,
@@ -23,7 +24,9 @@ import {
   AsBuiltExportSchema,
   AsBuiltLengthsResponseSchema,
   AsBuiltStateResponseSchema,
+  DrawingStateSourceSchema,
   RejectAsBuiltEditRequestSchema,
+  type AsBuiltDrawingListResponse,
   type AsBuiltEdit,
   type AsBuiltEditDetail,
   type AsBuiltEditListQuery,
@@ -33,6 +36,7 @@ import {
   type AsBuiltExportQuery,
   type AsBuiltLengthsResponse,
   type AsBuiltStateResponse,
+  type DrawingStateSource,
   type Permission,
   type RejectAsBuiltEditRequest,
 } from '@ftth/shared';
@@ -60,6 +64,8 @@ import {
   GetAsBuiltEditUseCase,
   GetAsBuiltLengthsUseCase,
   GetAsBuiltStateUseCase,
+  GetDrawingStateUseCase,
+  ListAsBuiltDrawingsUseCase,
   ListAsBuiltEditsUseCase,
 } from '../application/query.use-cases.js';
 import {
@@ -94,12 +100,44 @@ export class AsBuiltController {
     @Inject(RejectAsBuiltEditUseCase) private readonly reject: RejectAsBuiltEditUseCase,
     @Inject(GetAsBuiltStateUseCase) private readonly getState: GetAsBuiltStateUseCase,
     @Inject(GetAsBuiltLengthsUseCase) private readonly getLengths: GetAsBuiltLengthsUseCase,
+    @Inject(ListAsBuiltDrawingsUseCase) private readonly listDrawings: ListAsBuiltDrawingsUseCase,
+    @Inject(GetDrawingStateUseCase) private readonly getDrawing: GetDrawingStateUseCase,
     @Inject(RequestAsBuiltExportUseCase)
     private readonly requestExport: RequestAsBuiltExportUseCase,
     @Inject(ListAsBuiltExportsUseCase) private readonly listExports: ListAsBuiltExportsUseCase,
     @Inject(GetAsBuiltExportUseCase) private readonly getExport: GetAsBuiltExportUseCase,
     @Inject(DownloadAsBuiltExportUseCase) private readonly download: DownloadAsBuiltExportUseCase,
   ) {}
+
+  /** ADR-097: the published drawings of the caller's reach. */
+  @Get('drawings')
+  @RequirePermission('asbuilt:read')
+  @ApiOkResponse({ schema: openApiSchema(AsBuiltDrawingListResponseSchema) })
+  drawings(
+    @ProjectIdParam() projectId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<AsBuiltDrawingListResponse> {
+    return this.listDrawings.execute({
+      projectId: canonical(projectId),
+      scope: scopeOf(request, 'asbuilt:read'),
+    });
+  }
+
+  /** ADR-097: the drawing with everything recorded on it. */
+  @Get('drawings/:drawingId/state')
+  @RequirePermission('asbuilt:read')
+  @ApiOkResponse({ schema: openApiSchema(DrawingStateSourceSchema) })
+  drawingState(
+    @ProjectIdParam() projectId: string,
+    @Param('drawingId', UuidParamPipe) drawingId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<DrawingStateSource> {
+    return this.getDrawing.execute({
+      projectId: canonical(projectId),
+      drawingId: canonical(drawingId),
+      scope: scopeOf(request, 'asbuilt:read'),
+    });
+  }
 
   @Get('edits')
   @RequirePermission('asbuilt:read')

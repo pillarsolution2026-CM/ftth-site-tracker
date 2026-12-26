@@ -68,6 +68,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     const rows = await rowsOf<{
       update_id: string;
       line_no: number;
+      role: LineFacts['role'];
       status: LineFacts['status'];
       quantity: string;
       decision_count: number;
@@ -85,7 +86,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       depth_m: string | null;
     }>(
       this.db,
-      sql`SELECT ls.update_id, ls.line_no, ls.status, ls.quantity::text AS quantity,
+      sql`SELECT ls.update_id, ls.line_no, ls.role, ls.status, ls.quantity::text AS quantity,
                  ls.decision_count, ls.correction_count, ls.work_order_item_id,
                  ls.contractor_line_id, COALESCE(cl.scope_key, ls.own_scope_key) AS part,
                  u.user_id AS recorded_by, u.status AS update_status,
@@ -107,6 +108,7 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     return rows.map((row) => ({
       updateId: row.update_id,
       lineNo: row.line_no,
+      role: row.role,
       status: row.status,
       quantity: toDecimalText(row.quantity),
       decisionCount: row.decision_count,
@@ -229,6 +231,24 @@ export class DrizzleLineReviewTx implements LineReviewTx {
     return cabinetTakenByOtherDrawing(this.db, projectId, revisionId, featureId);
   }
 
+  async elementsNotStanding(
+    projectId: string,
+    featureIds: readonly string[],
+  ): Promise<Map<string, 'waiting' | 'gone'>> {
+    const rows = await rowsOf<{ id: string; problem: 'waiting' | 'gone' | null }>(
+      this.db,
+      sql`SELECT f.id, CASE
+                   WHEN a.cancelled OR e.status = 'rejected' THEN 'gone'
+                   WHEN e.status = 'pending' THEN 'waiting' END AS problem
+          FROM features f
+          LEFT JOIN asbuilt_features a ON a.project_id = f.project_id AND a.feature_id = f.id
+          LEFT JOIN asbuilt_edits e ON f.origin = 'asbuilt' AND e.project_id = f.project_id
+            AND e.feature_id = f.id AND e.kind IN ('add_route', 'add_symbol')
+          WHERE f.project_id = ${projectId} AND f.id = ANY(${uuidArray(featureIds)})`,
+    );
+    return new Map(rows.flatMap((row) => (row.problem === null ? [] : [[row.id, row.problem]])));
+  }
+
   async insertDecision(input: Parameters<LineReviewTx['insertDecision']>[0]): Promise<void> {
     const { line, input: decision } = input;
     await this.db.execute(
@@ -245,13 +265,14 @@ export class DrizzleLineReviewTx implements LineReviewTx {
       sql`INSERT INTO execution_line_corrections
             (project_id, update_id, line_no, correction_no, decision_no, quantity_before,
              quantity_after, length_m, width_m, depth_m, note, corrected_by, corrected_at,
-             odf_ports)
+             odf_ports, part)
           VALUES (${input.projectId}, ${line.updateId}, ${line.lineNo}, ${line.correctionCount + 1},
                   ${line.decisionCount}, ${line.quantity}::numeric, ${input.quantityAfter}::numeric,
                   ${dimensions?.lengthM ?? null}::numeric, ${dimensions?.widthM ?? null}::numeric,
                   ${dimensions?.depthM ?? null}::numeric, ${input.note}, ${input.correctorId},
                   ${input.at},
-                  ${input.odfPorts === null ? null : JSON.stringify(input.odfPorts)}::jsonb)`,
+                  ${input.odfPorts === null ? null : JSON.stringify(input.odfPorts)}::jsonb,
+                  ${input.part === null ? null : JSON.stringify(input.part)}::jsonb)`,
     );
   }
 

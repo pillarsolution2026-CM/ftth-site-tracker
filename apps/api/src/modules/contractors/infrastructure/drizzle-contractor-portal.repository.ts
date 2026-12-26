@@ -7,6 +7,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { toDecimalText } from '../../../common/decimal-text.js';
 import type { DbHandle } from '../../../db/db.module.js';
+import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import { rowsOf } from '../../../db/sql.js';
 import type {
   ContractorAccountContext,
@@ -46,7 +47,7 @@ function workLines(contractorId: string) {
     JOIN execution_line_state ls ON ls.update_id = l.update_id AND ls.line_no = l.line_no
     JOIN execution_updates u ON u.project_id = l.project_id AND u.id = l.update_id
     JOIN work_orders o ON o.project_id = r.project_id AND o.id = r.work_order_id
-    LEFT JOIN design_features df ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+    ${JOIN_ELEMENT}
     CROSS JOIN LATERAL ${priceInForceSql(sql`cl.id`, sql`u.work_date`)} price
     WHERE r.contractor_id = ${contractorId}`;
 }

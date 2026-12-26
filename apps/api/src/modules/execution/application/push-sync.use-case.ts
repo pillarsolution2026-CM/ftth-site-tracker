@@ -1,20 +1,32 @@
 import {
+  buildDrawingState,
+  canFinish,
+  civilNotFinished,
+  dataEditProblem,
   EVENT_ENTITIES,
   EVENT_TYPES,
   GPS_PROPOSAL_MAX_ACCURACY_M,
   installsBox,
+  isAddKind,
+  isDataKind,
   isGpsProposalFeatureType,
+  layerOf,
   lineNeedsDimensions,
   OP_REJECTION_CODES,
+  PART_OFF_ROUTE_M,
   recordsOdfPorts,
   scopeKeyOf,
+  takesPart,
+  type AsBuiltSupport,
   type CorrectLineOp,
   type OpRejectionCode,
   type OpResult,
   type AsBuiltEdit,
+  type ProjectXY,
   type ProposePlacementPointOp,
   type RecordAsBuiltEditOp,
   type RecordUpdateOp,
+  type SetElementStateOp,
   type SyncOp,
   workDayOf,
   CLOCK_SKEW_TOLERANCE_MS,
@@ -27,6 +39,8 @@ import {
   type PreparedMaterials,
 } from '../../materials/application/line-materials.js';
 import { takenPortsRefusal } from '../../materials/application/odf-ports.js';
+import { NOTHING_APPROVED } from '../../asbuilt/domain/review.js';
+import { newElementData } from '../../asbuilt/domain/drawing-element.js';
 import { Decimal } from '../../work-orders/domain/decimal.js';
 import {
   dataException,
@@ -58,6 +72,8 @@ export interface PushInput {
   /** Reach of `asbuilt:write` (Phase 4); null when no assignment grants it. */
   asBuiltScope?: ExecutionScope | null;
   ops: readonly SyncOp[];
+  /** ADR-097: what the phone can read; absent = built before it. */
+  asBuilt?: AsBuiltSupport;
 }
 
 class Rejection extends Error {
@@ -103,7 +119,9 @@ function rejectionOfCorrection(error: unknown): unknown {
  */
 function invalidDataCode(op: SyncOp): OpRejectionCode {
   if (op.kind === 'asbuilt_edit.record') return 'GEOMETRY_INVALID';
-  if (op.kind === 'placement_point.propose') return 'FEATURE_NOT_FOUND';
+  if (op.kind === 'placement_point.propose' || op.kind === 'element_state.set') {
+    return 'FEATURE_NOT_FOUND';
+  }
   // ADR-071: a correction — its materials, else "read the line again and correct it again".
   if (op.kind === 'execution_line.correct') {
     return (op.payload.materials ?? []).length > 0 ? 'MATERIAL_DETAIL_INVALID' : 'DECISION_CHANGED';
@@ -153,6 +171,20 @@ function performerScope(
   return line.performer?.scope ?? null;
 }
 
+/** The points marked on the route by the lines of an update (ADR-097). */
+function markedPoints(lines: RecordUpdateOp['payload']['lines']): ProjectXY[] {
+  return lines.flatMap(({ part }) =>
+    part?.kind === 'between' ? [part.from, part.to] : part?.kind === 'point' ? [part.at] : [],
+  );
+}
+
+/** The refusals a phone built before ADR-097 can reach, as the nearest one it knows. */
+function readableBefore097(result: OpResult): OpResult {
+  return result.outcome === 'rejected' && result.code === 'ELEMENT_CANCELLED'
+    ? { ...result, code: 'FEATURE_NOT_FOUND' }
+    : result;
+}
+
 /** The event's lines: every material with the id it was stored under. */
 function linesWithMaterialIds(
   lines: RecordUpdateOp['payload']['lines'],
@@ -184,7 +216,7 @@ export class PushSyncUseCase {
   async execute(input: PushInput): Promise<OpResult[]> {
     const results: OpResult[] = [];
     for (const op of input.ops) results.push(await this.applyOnce(input, op));
-    return results;
+    return input.asBuilt === '2' ? results : results.map(readableBefore097);
   }
 
   private async applyOnce(input: PushInput, op: SyncOp): Promise<OpResult> {
@@ -245,7 +277,7 @@ export class PushSyncUseCase {
         return { clientOpId: op.clientOpId, outcome: 'rejected', code: 'PHOTO_ID_REUSED' };
       }
       // The same new feature id raced in from a push to another project (per-project locks).
-      if (violated === 'asbuilt_edits_one_add_idx') {
+      if (violated === 'asbuilt_edits_one_add_idx' || violated === 'features_pkey') {
         return { clientOpId: op.clientOpId, outcome: 'rejected', code: 'FEATURE_ID_REUSED' };
       }
       // A concurrent resend of the same op committed first: answer as a resend.
@@ -253,6 +285,7 @@ export class PushSyncUseCase {
         violated === 'sync_operations_pkey' ||
         violated === 'execution_updates_client_op_id_key' ||
         violated === 'asbuilt_edits_client_op_id_key' ||
+        violated === 'element_stage_states_client_op_id_key' ||
         violated === 'gps_point_proposals_client_op_id_key'
       ) {
         return this.uow.run(async (tx) => {
@@ -302,6 +335,7 @@ export class PushSyncUseCase {
         op.payload.featureId === null ? 'DRAWING_OUT_OF_SCOPE' : 'FEATURE_OUT_OF_SCOPE',
       );
     }
+    if (op.kind === 'element_state.set') return this.setState(tx, input, input.scope, op, hash);
     return this.record(tx, input, input.scope, op, hash);
   }
 
@@ -345,30 +379,20 @@ export class PushSyncUseCase {
       throw new Rejection('ITEM_WORK_TYPE_MISMATCH');
     }
     this.checkDimensions(items, payload.lines);
+    this.checkParts(target, payload.lines);
     const contractorLines = await this.checkContractorLines(tx, projectId, payload.lines, workDate);
     const lines = ownCrewParts(items, payload.lines);
     if (await tx.anyPhotoExists(payload.photos.map((photo) => photo.photoId))) {
       throw new Rejection('PHOTO_ID_REUSED');
     }
 
-    const latest = await tx.latestPublishedRevision(projectId, payload.designRevisionId);
-    const revisionIsLatest = latest?.id === payload.designRevisionId;
-    let featureInLatestRevision = true;
-    if (featureId !== null) {
-      featureInLatestRevision = revisionIsLatest
-        ? true
-        : latest !== null && (await tx.featureInRevision(projectId, latest.id, featureId));
-      // An older revision must not widen the supervisor's reach: when the feature is still in the
-      // latest revision, it must be in scope there too (security review, Phase 3).
-      if (
-        latest &&
-        !revisionIsLatest &&
-        featureInLatestRevision &&
-        !(await tx.featureInScope(projectId, latest.id, featureId, scope))
-      ) {
-        throw new Rejection('FEATURE_OUT_OF_SCOPE');
-      }
-    }
+    const { revisionIsLatest, featureInLatestRevision } = await this.againstLatest(
+      tx,
+      projectId,
+      scope,
+      featureId,
+      payload.designRevisionId,
+    );
     const materials = await this.prepareMaterials(
       tx,
       projectId,
@@ -384,6 +408,7 @@ export class PushSyncUseCase {
         : null;
     const receivedAt = this.clock.now();
     const capturedAt = new Date(op.capturedAt);
+    const points = markedPoints(lines);
     const flags = computeUpdateFlags({
       capturedAt,
       receivedAt,
@@ -394,6 +419,24 @@ export class PushSyncUseCase {
       revisionIsLatest,
       featureInLatestRevision,
       onDrawing: featureId === null,
+      partMissing:
+        payload.workType !== 'planning' &&
+        takesPart(target.featureType) &&
+        lines.some((line) => line.role === 'work' && !line.part),
+      partOffRoute:
+        featureId !== null &&
+        points.length > 0 &&
+        (await tx.pointsOffRoute(
+          projectId,
+          payload.designRevisionId,
+          featureId,
+          points,
+          PART_OFF_ROUTE_M,
+        )),
+      civilNotFinished:
+        featureId !== null &&
+        payload.workType === 'installation' &&
+        (await this.civilOpen(tx, projectId, payload.designRevisionId, featureId, receivedAt)),
     });
 
     const updateId = this.ids.next();
@@ -465,6 +508,124 @@ export class PushSyncUseCase {
         photoIds: payload.photos.map((photo) => photo.photoId),
         flags,
       },
+    });
+    return result;
+  }
+
+  /**
+   * How the revision the phone worked on stands against the drawing's latest one. An older revision
+   * must not widen the supervisor's reach: when the element is still in the latest revision, it must
+   * be in scope there too (security review, Phase 3).
+   */
+  private async againstLatest(
+    tx: ExecutionTx,
+    projectId: string,
+    scope: ExecutionScope,
+    featureId: string | null,
+    designRevisionId: string,
+  ): Promise<{ revisionIsLatest: boolean; featureInLatestRevision: boolean }> {
+    const latest = await tx.latestPublishedRevision(projectId, designRevisionId);
+    const revisionIsLatest = latest?.id === designRevisionId;
+    if (featureId === null || revisionIsLatest) {
+      return { revisionIsLatest, featureInLatestRevision: true };
+    }
+    const featureInLatestRevision =
+      latest !== null && (await tx.featureInRevision(projectId, latest.id, featureId));
+    if (
+      latest &&
+      featureInLatestRevision &&
+      !(await tx.featureInScope(projectId, latest.id, featureId, scope))
+    ) {
+      throw new Rejection('FEATURE_OUT_OF_SCOPE');
+    }
+    return { revisionIsLatest, featureInLatestRevision };
+  }
+
+  /** ADR-097: only a works line on a route says which part of it was done. */
+  private checkParts(target: FeatureInRevision, lines: RecordUpdateOp['payload']['lines']): void {
+    const wrong = lines.findIndex(
+      (line) => line.part && (line.role !== 'work' || !takesPart(target.featureType)),
+    );
+    if (wrong >= 0) throw new Rejection('PART_INVALID', { line: String(wrong) });
+  }
+
+  private async civilOpen(
+    tx: ExecutionTx,
+    projectId: string,
+    revisionId: string,
+    featureId: string,
+    at: Date,
+  ): Promise<boolean> {
+    const source = await tx.drawingSource(projectId, revisionId, at);
+    return source !== null && civilNotFinished(buildDrawingState(source), featureId);
+  }
+
+  /**
+   * ADR-097: «المدني خلص» / «التركيبات خلصت» / «الحفر مشترك» on an element of the caller's sites. A
+   * tick is refused while something it stands for is left (`drawing-stages.ts` says what), and
+   * taking one back always goes through.
+   */
+  private async setState(
+    tx: ExecutionTx,
+    input: PushInput,
+    scope: ExecutionScope,
+    op: SetElementStateOp,
+    hash: string,
+  ): Promise<OpResult> {
+    const { projectId, userId, deviceId } = input;
+    const { payload } = op;
+    const { featureId, designRevisionId, stage, finished, sharedDig } = payload;
+    const target = await this.elementTarget(tx, projectId, scope, featureId, designRevisionId);
+    await this.againstLatest(tx, projectId, scope, featureId, designRevisionId);
+    if (sharedDig && !takesPart(target.featureType)) throw new Rejection('STAGE_NOT_READY');
+    const receivedAt = this.clock.now();
+    if (finished) {
+      const source = await tx.drawingSource(projectId, designRevisionId, receivedAt);
+      const ready =
+        source !== null &&
+        canFinish(
+          buildDrawingState({
+            ...source,
+            ticks: [
+              ...source.ticks.filter((t) => t.featureId !== featureId || t.stage !== stage),
+              { featureId, stage, finished: false, sharedDig, byName: '', at: op.capturedAt },
+            ],
+          }),
+          featureId,
+          stage,
+        );
+      if (!ready) throw new Rejection('STAGE_NOT_READY');
+    }
+
+    const stateId = this.ids.next();
+    const result: OpResult = { clientOpId: op.clientOpId, outcome: 'applied', updateId: stateId };
+    await tx.insertOperation({
+      clientOpId: op.clientOpId,
+      projectId,
+      userId,
+      deviceId,
+      kind: op.kind,
+      payloadSha256: hash,
+      result,
+      receivedAt,
+    });
+    await tx.insertElementState({
+      ...payload,
+      id: stateId,
+      projectId,
+      clientOpId: op.clientOpId,
+      userId,
+      deviceId,
+      capturedAt: new Date(op.capturedAt),
+      receivedAt,
+    });
+    await tx.appendEvent({
+      projectId,
+      entity: EVENT_ENTITIES.elementState,
+      entityId: stateId,
+      type: EVENT_TYPES.elementStateSet,
+      actorId: userId,
+      payload: { clientOpId: op.clientOpId, deviceId, ...payload, capturedAt: op.capturedAt },
     });
     return result;
   }
@@ -567,6 +728,7 @@ export class PushSyncUseCase {
     if (!(await tx.featureInScope(projectId, designRevisionId, featureId, scope))) {
       throw new Rejection('FEATURE_OUT_OF_SCOPE');
     }
+    if (feature.cancelled) throw new Rejection('ELEMENT_CANCELLED');
     // ADR-058: a cabinet shared by the General and a Secondary takes its work in one drawing.
     if (
       feature.featureType === 'cabinet' &&
@@ -834,7 +996,9 @@ export class PushSyncUseCase {
   /**
    * One As-Built edit (ADR-030). Check order, first failure wins (phase-4 contracts): write
    * permission, published revision, target (new id for adds; known feature for the rest), tool
-   * versus feature kind, geometry validity, site scope. Flags are never a rejection.
+   * versus feature kind, geometry validity, site scope, then what the drawing itself does not allow
+   * (ADR-097: a cancelled element, recorded work, a layer it does not have). Flags are never a
+   * rejection.
    */
   private async recordAsBuilt(
     tx: ExecutionTx,
@@ -850,9 +1014,9 @@ export class PushSyncUseCase {
     const revision = await tx.publishedRevision(projectId, payload.designRevisionId);
     if (!revision) throw new Rejection('REVISION_NOT_PUBLISHED');
 
-    const isAdd = payload.kind === 'add_route' || payload.kind === 'add_symbol';
     let featureType: AsBuiltEdit['featureType'];
     let origin: 'design' | 'added' | 'new';
+    let cancelled = false;
     if (payload.kind === 'add_route' || payload.kind === 'add_symbol') {
       if (await tx.featureIdTaken(payload.featureId)) throw new Rejection('FEATURE_ID_REUSED');
       featureType = payload.kind === 'add_route' ? 'route' : payload.featureType;
@@ -874,9 +1038,10 @@ export class PushSyncUseCase {
       }
       featureType = target.featureType;
       origin = target.origin;
+      cancelled = target.cancelled === true;
     }
 
-    const geometry = payload.kind === 'label' ? null : payload.geometry;
+    const geometry = 'geometry' in payload ? payload.geometry : null;
     if (geometry) {
       const facts = await tx.geometryFacts(revision.crsEpsg, geometry);
       if (!facts.valid || (featureType === 'route' && !(facts.lengthM > 0))) {
@@ -922,6 +1087,25 @@ export class PushSyncUseCase {
 
     const receivedAt = this.clock.now();
     const capturedAt = new Date(op.capturedAt);
+    if (cancelled && payload.kind !== 'restore') throw new Rejection('ELEMENT_CANCELLED');
+    if (payload.kind === 'convert' && featureType !== 'box' && featureType !== 'ring') {
+      throw new Rejection('CONVERT_NOT_ALLOWED');
+    }
+    if (isDataKind(payload.kind) && payload.kind !== 'restore' && payload.kind !== 'change') {
+      const source = await tx.drawingSource(projectId, payload.designRevisionId, receivedAt);
+      const problem =
+        source === null
+          ? null
+          : dataEditProblem(buildDrawingState(source), payload.featureId, {
+              kind: payload.kind,
+              convertTo: payload.kind === 'convert' ? payload.to : null,
+            });
+      if (problem !== null) throw new Rejection(problem);
+    }
+    const added =
+      payload.kind === 'add_route' || payload.kind === 'add_symbol'
+        ? await this.newElement(tx, projectId, revision.crsEpsg, featureType, payload)
+        : null;
     const baseVersion = 'baseVersion' in payload ? payload.baseVersion : null;
     // Sites have no boundary: a supervisor's geometry is kept to its drawing by review (flag only).
     const outsideDrawing =
@@ -938,8 +1122,8 @@ export class PushSyncUseCase {
       outsideDrawing,
       kind: payload.kind,
       baseVersion,
-      current: isAdd
-        ? { geometryVersion: 0, labelVersion: 0 }
+      current: isAddKind(payload.kind)
+        ? NOTHING_APPROVED
         : await tx.approvedVersions(projectId, payload.featureId),
       capturedAt,
       receivedAt,
@@ -979,6 +1163,9 @@ export class PushSyncUseCase {
       receivedAt,
       gps: payload.gps ? { ...payload.gps, at: new Date(payload.gps.at) } : null,
       flags,
+      added,
+      convertTo: payload.kind === 'convert' ? payload.to : null,
+      changes: payload.kind === 'change' ? payload.changes : null,
     });
     await tx.appendEvent({
       projectId,
@@ -996,8 +1183,40 @@ export class PushSyncUseCase {
         label,
         lengthM,
         flags,
+        ...(added === null ? {} : { layer: added.layer, code: added.code }),
+        ...(payload.kind === 'convert' ? { convertTo: payload.to } : {}),
+        ...(payload.kind === 'change' ? { changes: payload.changes } : {}),
       },
     });
     return result;
+  }
+
+  /** ADR-097: what the drawing would have read on the new element, by its layer and its place. */
+  private async newElement(
+    tx: ExecutionTx,
+    projectId: string,
+    srid: number,
+    type: AsBuiltEdit['featureType'],
+    payload: Extract<RecordAsBuiltEditOp['payload'], { kind: 'add_route' | 'add_symbol' }>,
+  ): Promise<{ layer: string | null; code: string | null; attrs: Record<string, unknown> }> {
+    const place = await tx.newElementPlace(
+      projectId,
+      payload.designRevisionId,
+      srid,
+      payload.geometry,
+    );
+    const layer = payload.layer === null ? null : layerOf(place.layers, payload.layer, type);
+    // A phone built before ADR-097 sends no layer: the element is kept, without one.
+    if (payload.layer !== null && layer === null) throw new Rejection('LAYER_NOT_FOUND');
+    return {
+      layer: layer?.layer ?? null,
+      ...newElementData({
+        type,
+        label: payload.label,
+        layer,
+        drawing: place.drawing,
+        cabinet: place.cabinet,
+      }),
+    };
   }
 }

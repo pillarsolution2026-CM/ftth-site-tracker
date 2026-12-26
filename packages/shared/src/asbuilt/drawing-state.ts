@@ -7,7 +7,7 @@ import {
 } from '@ftth/geo';
 import type { FeatureType, ItemStatus } from '../design/feature-types.js';
 import type { ElementStage } from '../execution/element-state.schemas.js';
-import type { AsBuiltGeometry } from './asbuilt.schemas.js';
+import type { AsBuiltConvertType, AsBuiltDataKind, AsBuiltGeometry } from './asbuilt.schemas.js';
 import type { DrawingStateSource } from './drawing-state.schemas.js';
 import {
   lineOf,
@@ -603,4 +603,67 @@ function cabinetsOf(
     });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Questions asked before writing (web, phone and server)
+
+/**
+ * ADR-097: installations are recorded on an element whose civil is not finished. Never a refusal:
+ * the phone warns, and the reviewer sees `CIVIL_NOT_FINISHED`.
+ */
+export function civilNotFinished(state: DrawingState, elementId: string): boolean {
+  const open = (stage: ShownStage | null | undefined): boolean => stage != null && !stage.finished;
+  const own = state.paths.get(elementId);
+  if (own !== undefined) return open(own.civil);
+  const through = [...state.paths.values()].filter((path) => path.singleId === elementId);
+  if (through.length > 0) return through.some((path) => open(path.civil));
+  const element = state.elements.get(elementId);
+  // An element the new design dropped has a flag of its own: nobody can finish its civil.
+  return element !== undefined && !element.removed && open(element.civil);
+}
+
+const TICK_STEP: Readonly<Record<ElementStage, StageStep>> = {
+  civil: 'TICK_CIVIL',
+  installation: 'TICK_INSTALLATION',
+};
+
+/** Whether «خلص» may be said of the element now: it takes a tick, and only the tick is left. */
+export function canFinish(state: DrawingState, elementId: string, stage: ElementStage): boolean {
+  const steps = state.elements.get(elementId)?.[stage]?.steps ?? [];
+  const tick = TICK_STEP[stage];
+  return (
+    steps.some((step) => step.step === tick) &&
+    steps.every((step) => step.step === tick || step.look !== 'open')
+  );
+}
+
+/** Why a change of an element's data is refused (the push and the review answer with these). */
+export type DataEditProblem =
+  'ELEMENT_CANCELLED' | 'ELEMENT_HAS_WORK' | 'BOX_HAS_INSTALLATIONS' | 'CONVERT_NOT_ALLOWED';
+
+/**
+ * ADR-097, the owner's rules: what has recorded work (not rejected) is not cancelled, and a box
+ * with installations — on it or on its single — does not become a رينج.
+ */
+export function dataEditProblem(
+  state: DrawingState,
+  elementId: string,
+  edit: { readonly kind: AsBuiltDataKind; readonly convertTo?: AsBuiltConvertType | null },
+): DataEditProblem | null {
+  const element = state.elements.get(elementId);
+  if (element === undefined || edit.kind === 'restore') return null;
+  if (element.cancelled === 'yes') return 'ELEMENT_CANCELLED';
+  if (edit.kind === 'cancel')
+    return state.work.of(elementId).length > 0 ? 'ELEMENT_HAS_WORK' : null;
+  if (edit.kind === 'change') return null;
+  if ((element.type !== 'box' && element.type !== 'ring') || edit.convertTo === element.type) {
+    return 'CONVERT_NOT_ALLOWED';
+  }
+  if (edit.convertTo !== 'ring') return null;
+  const single = state.paths.get(elementId)?.singleId;
+  const installed = [elementId, ...(single == null ? [] : [single])].some((id) =>
+    state.work.of(id).some((placed) => placed.line.workType === 'installation'),
+  );
+  return installed ? 'BOX_HAS_INSTALLATIONS' : null;
 }

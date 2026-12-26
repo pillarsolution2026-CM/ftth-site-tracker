@@ -16,6 +16,7 @@ import {
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
+  DrawingStateSourceSchema,
   EXECUTION_LIMITS,
   OfflineBundleSchema,
   PhotoUploadStatusSchema,
@@ -26,6 +27,7 @@ import {
   SyncPushRequestSchema,
   SyncPushResponseSchema,
   UPLOAD_OFFSET_HEADER,
+  type DrawingStateSource,
   type OfflineBundle,
   type Permission,
   type PhotoUploadStatus,
@@ -61,6 +63,7 @@ import {
   GetSyncChangesUseCase,
 } from '../application/sync-queries.use-cases.js';
 import { EXECUTION_CLOCK } from '../execution.tokens.js';
+import { GetDrawingStateUseCase } from '../../asbuilt/application/query.use-cases.js';
 import { ExpectedUserGuard } from './expected-user.guard.js';
 import { SyncRateLimit, SyncRateLimitGuard } from './sync-rate-limit.guard.js';
 
@@ -116,6 +119,7 @@ export class SyncController {
     @Inject(GetSyncChangesUseCase) private readonly changes: GetSyncChangesUseCase,
     @Inject(GetRevisionViewUseCase) private readonly revisionView: GetRevisionViewUseCase,
     @Inject(GetDrawingBackgroundUseCase) private readonly background: GetDrawingBackgroundUseCase,
+    @Inject(GetDrawingStateUseCase) private readonly drawingState: GetDrawingStateUseCase,
     @Inject(GetPhotoUploadStatusUseCase) private readonly photoStatus: GetPhotoUploadStatusUseCase,
     @Inject(PutPhotoChunkUseCase) private readonly photoChunk: PutPhotoChunkUseCase,
     @Inject(EXECUTION_CLOCK) private readonly clock: Clock,
@@ -141,6 +145,7 @@ export class SyncController {
       scope: scopeOrNull(request, 'execution:write'),
       asBuiltScope: scopeOrNull(request, 'asbuilt:write'),
       ops: body.ops,
+      asBuilt: body.asBuilt,
     });
     return { serverTime: this.clock.now().toISOString(), results };
   }
@@ -159,6 +164,27 @@ export class SyncController {
       drawingId: query.drawingId,
       scope: scopeOf(request, 'execution:read'),
       asBuiltScope: scopeOrNull(request, 'asbuilt:read'),
+      asBuilt: query.asBuilt,
+    });
+  }
+
+  /**
+   * ADR-097: a drawing of the caller's sites with everything recorded on it. The phone keeps it and
+   * draws the As-Built offline with its own unsent work on top.
+   */
+  @Get('drawings/:drawingId/state')
+  @SyncRateLimit('sync')
+  @RequirePermission('execution:read')
+  @ApiOkResponse({ schema: openApiSchema(DrawingStateSourceSchema) })
+  getDrawingState(
+    @ProjectIdParam() projectId: string,
+    @Param('drawingId', UuidParamPipe) drawingId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<DrawingStateSource> {
+    return this.drawingState.execute({
+      projectId: canonical(projectId),
+      drawingId: canonical(drawingId),
+      scope: scopeOf(request, 'execution:read'),
     });
   }
 

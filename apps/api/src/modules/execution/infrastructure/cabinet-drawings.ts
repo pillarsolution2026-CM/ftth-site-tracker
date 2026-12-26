@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { DbHandle } from '../../../db/db.module.js';
 import { rowsOf } from '../../../db/sql.js';
+import { revisionElements } from '../../../db/revision-elements.js';
 
 /** ADR-058: the cabinet of the same name and site has non-rejected work on another drawing. */
 export async function cabinetTakenByOtherDrawing(
@@ -16,7 +17,7 @@ export async function cabinetTakenByOtherDrawing(
     sql`WITH mine AS (
           SELECT upper(regexp_replace(df.code, '[[:space:]]', '', 'g')) AS name_key,
                  r.drawing_id, d.site_id
-          FROM design_features df
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
@@ -29,8 +30,7 @@ export async function cabinetTakenByOtherDrawing(
           JOIN execution_updates u ON u.project_id = ${projectId}
           JOIN design_revisions ur ON ur.project_id = u.project_id AND ur.id = u.design_revision_id
           JOIN site_drawings ud ON ud.project_id = ur.project_id AND ud.id = ur.drawing_id
-          JOIN design_features uf ON uf.project_id = u.project_id
-            AND uf.revision_id = u.design_revision_id AND uf.feature_id = u.feature_id
+          JOIN ${revisionElements(sql`u.design_revision_id`, sql`u.feature_id`)} uf ON true
           WHERE u.feature_type = 'cabinet' AND u.status <> 'rejected'
             AND ur.drawing_id <> mine.drawing_id
             AND ud.site_id IS NOT DISTINCT FROM mine.site_id
