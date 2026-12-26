@@ -138,7 +138,13 @@ export function PendingScreen({
               ? t(`items.workTypes.${row.op.payload.workType}`)
               : row.type === 'correction'
                 ? t('field.pending.kinds.correction', { lineNo: ltr(row.op.payload.lineNo) })
-                : t('field.pending.kinds.placementPoint');
+                : row.type === 'tick'
+                  ? t(
+                      row.op.payload.finished
+                        ? `elementFinish.${row.op.payload.stage}`
+                        : 'elementFinish.undo',
+                    )
+                  : t('field.pending.kinds.placementPoint');
           const featureId = row.type === 'correction' ? null : row.op.payload.featureId;
           const refusal = entry.rejection
             ? rejectionText(entry.rejection, entry.rejectionDetails)

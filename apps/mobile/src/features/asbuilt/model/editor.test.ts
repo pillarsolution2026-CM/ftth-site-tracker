@@ -382,6 +382,12 @@ describe('base versions and stale state', () => {
       label: 'R-1 معتمد',
       geometryVersion: 2,
       labelVersion: 1,
+      dataVersion: 0,
+      cancelled: false,
+      convertedTo: null,
+      changes: null,
+      layer: null,
+      cabinet: null,
     },
   ];
 
@@ -513,6 +519,12 @@ describe('base versions and stale state', () => {
       added: true,
       geometryVersion: 1,
       labelVersion: 1,
+      dataVersion: 0,
+      cancelled: false,
+      convertedTo: null,
+      changes: null,
+      layer: null,
+      cabinet: null,
     });
     const s = moveSymbol(ctx, startEditor(), added, { x: E + 10, y: N + 9 });
     expect(save(ctx, s)[0]?.payload).toMatchObject({

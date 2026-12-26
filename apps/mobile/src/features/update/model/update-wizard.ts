@@ -16,12 +16,14 @@ import {
   performerScopeOf,
   readOdfPortDrafts,
   recordsOdfPorts,
+  takesPart,
   volumeOf,
   workDayOf,
   type DrawingKind,
   type ElementKey,
   type GroupedLines,
   type LineDimensions,
+  type LinePart,
   type CatalogContractor,
   type CatalogItem,
   type ClientWarning,
@@ -49,11 +51,12 @@ import {
 
 /**
  * The fixed steps of the update tool (plan, "مبادئ UI/UX"):
- * activity › work items (each with its materials, ADR-066) › label & location › photos › review.
+ * activity › work items (each with its materials, ADR-066) › executed part (a route only, ADR-097) ›
+ * label & location › photos › review.
  * The separate materials step is gone: a material is recorded under its works line, never as a
  * `material` line (owner 2026-12-01, same as the web recording screen of ADR-067).
  */
-export const UPDATE_STEPS = ['activity', 'work', 'location', 'photos', 'review'] as const;
+export const UPDATE_STEPS = ['activity', 'work', 'part', 'location', 'photos', 'review'] as const;
 export type UpdateStep = (typeof UPDATE_STEPS)[number];
 
 export interface CapturedPhoto {
@@ -115,6 +118,14 @@ export interface UpdateDraft {
    * or any earlier day. null = today (the day of saving).
    */
   workDate?: string | null;
+  /**
+   * ADR-097: the part of the route the work was done on, one for the whole recording; a works line
+   * may have its own (`linePart`). Only a route has parts. Kept with the draft, never read as a
+   * quantity: the supervisor types the quantity.
+   */
+  part?: LinePart | null;
+  /** The part of one works line that differs from `part`, by `lineKeyOf(itemId, performer)`. */
+  linePart?: Readonly<Record<string, LinePart>>;
 }
 
 const emptyDraft = (target: UpdateTarget): UpdateDraft => ({
@@ -165,7 +176,9 @@ export function hasEntries(draft: UpdateDraft): boolean {
     draft.photos.length > 0 ||
     draft.label !== start.label ||
     draft.note.trim() !== '' ||
-    (draft.workDate ?? null) !== null
+    (draft.workDate ?? null) !== null ||
+    (draft.part ?? null) !== null ||
+    Object.keys(draft.linePart ?? {}).length > 0
   );
 }
 
@@ -197,9 +210,25 @@ export function elementOfDraft(draft: Pick<UpdateDraft, 'target'>, kind: Drawing
 }
 
 export function chooseWorkType(draft: UpdateDraft, workType: WorkType): UpdateDraft {
-  // Changing the activity drops lines of the previous one: items belong to one work type.
+  // Changing the activity drops lines of the previous one: items belong to one work type. The
+  // part belongs to the element, so it stays; a part of one line goes with the line.
   if (draft.workType === workType) return draft;
-  return { ...draft, workType, work: [], lineMaterials: {} };
+  return { ...draft, workType, work: [], lineMaterials: {}, linePart: {} };
+}
+
+/**
+ * The recording is moved to another element: the lines stay, the part does not (it is a place on
+ * the route that was picked), and the label starts from the new element's code.
+ */
+export function retarget(draft: UpdateDraft, feature: OfflineFeature): UpdateDraft {
+  if (draft.target.kind === 'feature' && draft.target.feature.id === feature.id) return draft;
+  return {
+    ...draft,
+    target: { kind: 'feature', feature },
+    label: feature.code ?? '',
+    part: null,
+    linePart: {},
+  };
 }
 
 const isLine = (line: WorkLine, itemId: string, performer: LinePerformer): boolean =>
@@ -311,6 +340,60 @@ export function enteredQuantity(draft: Pick<UpdateDraft, 'work'>, itemId: string
     ...draft.work.filter((line) => line.itemId === itemId).map((line) => line.quantity),
   );
 }
+
+// ---------- the executed part of a route (ADR-097) ----------
+
+/** Only a route's works lines carry a part, and never a «التخطيط» update. */
+export const needsPart = (draft: Pick<UpdateDraft, 'target' | 'workType'>): boolean => {
+  const feature = featureOf(draft);
+  return feature !== null && draft.workType !== 'planning' && takesPart(feature.type);
+};
+
+/** The steps of this draft in order: the part step only for a route. */
+export const stepsOf = (draft: Pick<UpdateDraft, 'target' | 'workType'>): readonly UpdateStep[] =>
+  needsPart(draft) ? UPDATE_STEPS : UPDATE_STEPS.filter((step) => step !== 'part');
+
+/** The part chosen for this line alone, or null when it follows the common one. */
+export const ownPartOf = (
+  draft: Pick<UpdateDraft, 'linePart'>,
+  itemId: string,
+  performer: LinePerformer,
+): LinePart | null => draft.linePart?.[lineKeyOf(itemId, performer)] ?? null;
+
+/** The part of a works line: its own, else the common one; null = not marked yet. */
+export const partOfLine = (
+  draft: Pick<UpdateDraft, 'part' | 'linePart'>,
+  itemId: string,
+  performer: LinePerformer,
+): LinePart | null => ownPartOf(draft, itemId, performer) ?? draft.part ?? null;
+
+/** The common part (null clears it). */
+export const setPart = (draft: UpdateDraft, part: LinePart | null): UpdateDraft => ({
+  ...draft,
+  part,
+});
+
+/** The part of one line (null: it follows the common part again). */
+export function setLinePart(
+  draft: UpdateDraft,
+  itemId: string,
+  performer: LinePerformer,
+  part: LinePart | null,
+): UpdateDraft {
+  const key = lineKeyOf(itemId, performer);
+  const others = Object.entries(draft.linePart ?? {}).filter(([entry]) => entry !== key);
+  return { ...draft, linePart: Object.fromEntries(part ? [...others, [key, part]] : others) };
+}
+
+/** Works lines of a route that have no part yet. */
+export const linesWithoutPart = (draft: UpdateDraft): readonly WorkLine[] =>
+  needsPart(draft)
+    ? draft.work.filter((line) => partOfLine(draft, line.itemId, line.performer) === null)
+    : [];
+
+/** The works lines that follow the common part. */
+export const linesOnCommonPart = (draft: UpdateDraft): readonly WorkLine[] =>
+  draft.work.filter((line) => ownPartOf(draft, line.itemId, line.performer) === null);
 
 // ---------- materials of a works line (ADR-066) ----------
 
@@ -725,7 +808,8 @@ export type StepProblem =
   | 'WORK_DATE_IN_FUTURE'
   | 'MATERIALS'
   | 'MATERIALS_EMPTY'
-  | 'ODF_PORTS';
+  | 'ODF_PORTS'
+  | 'PART_MISSING';
 
 /**
  * «Nothing chosen yet» (user test item 26): not an error before the supervisor presses «التالي»,
@@ -737,6 +821,7 @@ const WAITS_FOR_INPUT: readonly StepProblem[] = [
   'NO_LINES',
   'PHOTOS_MISSING',
   'MATERIALS_EMPTY',
+  'PART_MISSING',
 ];
 
 export const visibleProblems = (
@@ -806,6 +891,8 @@ export function stepProblems(
       if (draft.work.some((line) => linePortsBlocked(draft, line))) problems.push('ODF_PORTS');
       return problems;
     }
+    case 'part':
+      return linesWithoutPart(draft).length > 0 ? ['PART_MISSING'] : [];
     case 'location': {
       const problems: StepProblem[] = [];
       if (draft.label.trim().length > 200) problems.push('LABEL_TOO_LONG');
@@ -827,14 +914,16 @@ export function goNext(
   contractors?: ContractorContext,
 ): UpdateDraft {
   if (stepProblems(draft, draft.step, requirements, contractors).length > 0) return draft;
-  const index = UPDATE_STEPS.indexOf(draft.step);
-  return { ...draft, step: UPDATE_STEPS[Math.min(index + 1, UPDATE_STEPS.length - 1)] ?? 'review' };
+  const steps = stepsOf(draft);
+  const index = steps.indexOf(draft.step);
+  return { ...draft, step: steps[Math.min(index + 1, steps.length - 1)] ?? 'review' };
 }
 
 /** Every step has a way back (plan). */
 export function goBack(draft: UpdateDraft): UpdateDraft {
-  const index = UPDATE_STEPS.indexOf(draft.step);
-  return { ...draft, step: UPDATE_STEPS[Math.max(index - 1, 0)] ?? 'activity' };
+  const steps = stepsOf(draft);
+  const index = steps.indexOf(draft.step);
+  return { ...draft, step: steps[Math.max(index - 1, 0)] ?? 'activity' };
 }
 
 export interface WarningContext {
@@ -927,12 +1016,15 @@ export function buildRecordOp(
     // ADR-085: typed only under a line that records them (the editor shows nowhere else).
     const ports = readOdfPortDrafts(portsOfLine(draft, line.itemId, line.performer));
     if ('problem' in ports) throw new Error('The ODF ports are not valid');
+    // ADR-097: where on the route; only a route's works line carries one.
+    const part = needsPart(draft) ? partOfLine(draft, line.itemId, line.performer) : null;
     return {
       workOrderItemId: line.itemId,
       quantity: line.quantity,
       role: 'work' as const,
       performer: line.performer,
       dimensions: line.dimensions ?? null,
+      ...(part ? { part } : {}),
       ...(materials.length > 0 ? { materials } : {}),
       ...(ports.ranges.length > 0 ? { odfPorts: ports.ranges } : {}),
     };

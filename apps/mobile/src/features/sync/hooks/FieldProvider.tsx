@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import type { Database } from '@nozbe/watermelondb';
 import type {
   AsBuiltEdit,
+  DrawingStateSource,
   OfflineBundle,
   OfflineDrawing,
   RecordAsBuiltEditOp,
@@ -25,6 +26,7 @@ import {
 } from '@ftth/sync';
 import { fetchBackgroundMeta, fetchBackgroundView } from '../api/background-api';
 import { fetchOfflineBundle } from '../api/bundle-api';
+import { fetchDrawingState } from '../api/state-api';
 import {
   obtainBackground,
   type BackgroundSource,
@@ -51,6 +53,7 @@ import {
 } from '../model/bundle-cache';
 import { RefreshThrottle, refreshKeyOf, withSteadyFeatures } from '../model/bundle-refresh';
 import { drawingsToDownload, pickInitialDrawing } from '../model/drawing-picker';
+import { loadCachedState, newerState, saveState } from '../model/state-cache';
 import { SyncScheduler } from '../model/sync-scheduler';
 
 /** Clock and timers of the automatic bundle refresh (tests drive them by hand). */
@@ -104,6 +107,14 @@ interface FieldContextValue {
   backgroundState: BackgroundState;
   /** Server copies of As-Built edits pulled by sync (ADR-030). */
   asBuiltEdits: AsBuiltEdit[];
+  /**
+   * ADR-097: the As-Built state of the open drawing as last downloaded (kept on the phone), null
+   * while there is none (never downloaded, an older server). Use `useBuiltState` for the drawing
+   * with the device's own unsent work on it.
+   */
+  drawingState: DrawingStateSource | null;
+  /** Downloads the state of the open drawing again, quietly; true when the fresh copy was taken. */
+  refreshDrawingState(): Promise<boolean>;
   userId: string;
   store: WatermelonSyncStore;
   /** Published drawings of the project as last downloaded (ADR-049 part B). */
@@ -169,6 +180,7 @@ export function FieldProvider({
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [entries, setEntries] = useState<OutboxEntry[]>([]);
   const [asBuiltEdits, setAsBuiltEdits] = useState<AsBuiltEdit[]>([]);
+  const [drawingState, setDrawingState] = useState<DrawingStateSource | null>(null);
   const [index, setIndex] = useState<DrawingIndex>(EMPTY_INDEX);
   const indexRef = useRef<DrawingIndex>(EMPTY_INDEX);
   const schedulerRef = useRef<SyncScheduler | null>(null);
@@ -193,6 +205,9 @@ export function FieldProvider({
   /** The bundle on screen, for callbacks that must not wait for a render. */
   const bundleRef = useRef<OfflineBundle | null>(null);
   const throttle = useRef(new RefreshThrottle());
+  /** The As-Built state of the open drawing has its own 30 s limit and trailing refresh. */
+  const stateThrottle = useRef(new RefreshThrottle());
+  const stateTrailing = useRef<unknown>(null);
   /** Site maps in front (their focus effects) and holds (As-Built editing). */
   const focusCount = useRef(0);
   const pauseCount = useRef(0);
@@ -276,6 +291,54 @@ export function FieldProvider({
     [backgroundSource, deps.files, deps.vault, projectId, userId],
   );
 
+  /** One drawing's As-Built state, refreshing the session once on 401 (as the bundle). */
+  const fetchState = useCallback(
+    async (drawingId: string): Promise<DrawingStateSource> => {
+      const request = async () =>
+        fetchDrawingState({
+          baseUrl: deps.baseUrl,
+          projectId,
+          drawingId,
+          accessToken: await deps.accessToken(),
+          ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
+        });
+      try {
+        return await request();
+      } catch (error) {
+        if (!(error instanceof TransportError && error.status === 401)) throw error;
+        if (!(await deps.refreshSession())) throw error;
+        return request();
+      }
+    },
+    [deps, projectId],
+  );
+
+  /**
+   * Downloads and keeps one drawing's state; shows it when that drawing is still the open one.
+   * Never throws: a failed download leaves what the phone has and never blocks recording.
+   */
+  const refreshState = useCallback(
+    async (drawingId: string | null): Promise<boolean> => {
+      if (!drawingId) return false;
+      try {
+        const fresh = await fetchState(drawingId);
+        try {
+          await saveState(deps.files, deps.vault, userId, projectId, fresh);
+        } catch {
+          // Not kept (a full phone): used now, downloaded again next time.
+        }
+        if (!mounted.current) return false;
+        if ((bundleRef.current?.revision?.drawingId ?? null) === drawingId) {
+          setDrawingState((held) => newerState(held, fresh));
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [deps.files, deps.vault, fetchState, projectId, userId],
+  );
+
   const updateIndex = useCallback(
     async (next: DrawingIndex) => {
       indexRef.current = next;
@@ -314,6 +377,10 @@ export function FieldProvider({
           // Its drawing too, so it opens offline with the drawing under the features.
           if (fresh.revision?.drawingId) {
             await keepBackground(fresh.revision.drawingId, fresh.revision.id);
+            // ADR-097: and its As-Built state, for the executed part and what is left.
+            await fetchState(fresh.revision.drawingId)
+              .then((state) => saveState(deps.files, deps.vault, userId, projectId, state))
+              .catch(() => undefined);
           }
         } catch {
           return;
@@ -325,7 +392,16 @@ export function FieldProvider({
       autoRunning.current = false;
       if (mounted.current) setAutoProgress(null);
     }
-  }, [deps.files, deps.vault, fetchBundle, keepBackground, projectId, updateIndex, userId]);
+  }, [
+    deps.files,
+    deps.vault,
+    fetchBundle,
+    fetchState,
+    keepBackground,
+    projectId,
+    updateIndex,
+    userId,
+  ]);
 
   useEffect(() => deps.onOnline(() => setBackgroundRetry((n) => n + 1)), [deps]);
 
@@ -356,6 +432,36 @@ export function FieldProvider({
       active = false;
     };
   }, [backgroundDrawing, backgroundRevision, backgroundRetry, keepBackground]);
+
+  // The open drawing's As-Built state (ADR-097): from the phone first, then downloaded quietly.
+  useEffect(() => {
+    let active = true;
+    setDrawingState((held) => (held?.drawing.drawingId === backgroundDrawing ? held : null));
+    if (!backgroundDrawing) return;
+    void (async () => {
+      const cached = await loadCachedState(
+        deps.files,
+        deps.vault,
+        userId,
+        projectId,
+        backgroundDrawing,
+      );
+      if (active && cached) setDrawingState((held) => newerState(held, cached));
+      if (active) await refreshState(backgroundDrawing);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [
+    backgroundDrawing,
+    backgroundRevision,
+    backgroundRetry,
+    deps.files,
+    deps.vault,
+    projectId,
+    refreshState,
+    userId,
+  ]);
 
   /** The map is in front and nothing is being edited on it: a fresh bundle may be swapped in. */
   const mayShowFresh = useCallback(() => focusCount.current > 0 && pauseCount.current === 0, []);
@@ -407,6 +513,7 @@ export function FieldProvider({
             }
           }
           void autoDownload();
+          void refreshState(target);
           return true;
         } catch {
           // Offline, server error, session ended: keep what is shown; the next trigger retries.
@@ -427,10 +534,43 @@ export function FieldProvider({
       fetchBundle,
       mayShowFresh,
       projectId,
+      refreshState,
       showBundle,
       updateIndex,
       userId,
     ],
+  );
+
+  /**
+   * After a sync round that sent or pulled something, the state follows quickly (at most once per
+   * 30 s; an ask held back runs at its end), so the server's own answer replaces the phone's count.
+   */
+  const autoRefreshState = useCallback(
+    (options: { later?: boolean } = {}) => {
+      const drawingId = bundleRef.current?.revision?.drawingId ?? null;
+      if (!drawingId) return;
+      const now = clock.now();
+      const wait = stateThrottle.current.waitFor(drawingId, now);
+      if (wait === 0) {
+        stateThrottle.current.mark(drawingId, now);
+        void refreshState(drawingId).then((ok) => {
+          if (!ok) stateThrottle.current.forget(drawingId, now);
+        });
+        return;
+      }
+      if (options.later && stateTrailing.current === null) {
+        stateTrailing.current = clock.setTimer(() => {
+          stateTrailing.current = null;
+          autoRefreshState();
+        }, wait);
+      }
+    },
+    [clock, refreshState],
+  );
+
+  const refreshDrawingState = useCallback(
+    () => refreshState(bundleRef.current?.revision?.drawingId ?? null),
+    [refreshState],
   );
 
   /** Shows a fresh copy kept while the map was not free, if it is still the open drawing. */
@@ -532,6 +672,9 @@ export function FieldProvider({
           // server's numbers replace the phone's own count soon (see `bundleLacks`).
           if (report.outcome === 'ok' && active) {
             autoRefresh({ later: report.applied + report.duplicates > 0 });
+            if (report.applied + report.duplicates + report.pulled > 0) {
+              autoRefreshState({ later: true });
+            }
           }
         })();
       },
@@ -583,12 +726,24 @@ export function FieldProvider({
       offOnline();
       offForeground();
     };
-  }, [autoDownload, autoRefresh, deps, projectId, refreshLocal, showBundle, store, userId]);
+  }, [
+    autoDownload,
+    autoRefresh,
+    autoRefreshState,
+    deps,
+    projectId,
+    refreshLocal,
+    showBundle,
+    store,
+    userId,
+  ]);
 
   useEffect(
     () => () => {
       if (trailing.current !== null) clock.clearTimer(trailing.current);
       trailing.current = null;
+      if (stateTrailing.current !== null) clock.clearTimer(stateTrailing.current);
+      stateTrailing.current = null;
     },
     [clock],
   );
@@ -620,6 +775,7 @@ export function FieldProvider({
         throttle.current.mark(refreshKeyOf(fresh), clock.now());
         // The list of drawings is fresh now: fetch the others in the background.
         void autoDownload();
+        void refreshState(held);
         return true;
       } catch {
         // A failed download keeps the drawing already on the device.
@@ -637,6 +793,7 @@ export function FieldProvider({
       deps.vault,
       fetchBundle,
       projectId,
+      refreshState,
       showBundle,
       updateIndex,
       userId,
@@ -711,6 +868,8 @@ export function FieldProvider({
       lastSyncAt,
       entries,
       asBuiltEdits,
+      drawingState,
+      refreshDrawingState,
       background,
       backgroundState,
       userId,
@@ -738,6 +897,7 @@ export function FieldProvider({
       bundleStatus,
       clearDrawingUnavailable,
       download,
+      drawingState,
       drawingUnavailable,
       entries,
       index,
@@ -747,6 +907,7 @@ export function FieldProvider({
       record,
       recordAsBuilt,
       refreshBundle,
+      refreshDrawingState,
       selectDrawing,
       siteMapFocused,
       store,

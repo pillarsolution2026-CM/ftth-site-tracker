@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { elementName, ltr } from '@ftth/i18n';
 import {
   WORK_TYPES,
+  civilNotFinished,
   ownCrewPerformers,
   performerKeyOf,
   performerScopeOf,
@@ -27,10 +28,12 @@ import { DiscardConfirm, useDiscardGuard, useLeaveGuard } from '../../../shared/
 import { IconBadge, Pill } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
+import { partText } from '../../../shared/model/part-text';
 import { unitText } from '../../../shared/model/unit-text';
 import { PhotoSourceButtons } from '../../camera/components/PhotoSourceButtons';
 import type { CaptureRequest, PhotoSource } from '../../camera/hooks/usePhotoCapture';
 import { useField } from '../../sync/hooks/FieldProvider';
+import { useBuiltState } from '../../sync/hooks/useBuiltState';
 import {
   acknowledge,
   buildRecordOp,
@@ -57,6 +60,8 @@ import {
   lineMaterialsIncomplete,
   linePortsBlocked,
   mainGroupOf,
+  needsPart,
+  partOfLine,
   portsOfLine,
   workLineNeedsBox,
   workLineRecordsPorts,
@@ -80,9 +85,9 @@ import {
   startDraft,
   startPlanningDraft,
   stepProblems,
+  stepsOf,
   stepWork,
   unsyncedTotals,
-  UPDATE_STEPS,
   usesGroups,
   visibleProblems,
   workDateOf,
@@ -96,6 +101,7 @@ import {
 } from '../model/update-wizard';
 import { LineMaterials } from './LineMaterials';
 import { OdfPortsEditor } from './OdfPortsEditor';
+import { PartStep } from './PartStep';
 
 export interface UpdateWizardDeps {
   capturePhoto(request: CaptureRequest): Promise<CapturedPhoto | null>;
@@ -125,6 +131,8 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     target.kind === 'feature' ? startDraft(target.feature) : startPlanningDraft(target.drawingId),
   );
   const feature = featureOf(draft);
+  // ADR-097: the drawing as the phone knows it, with its own unsent work (null: nothing stored).
+  const built = useBuiltState(bundle?.revision?.drawingId ?? null);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
   // ADR-057: a typed work date that is not valid yet blocks the work step; a date change that
@@ -177,7 +185,14 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
     catalog: bundle.catalog,
     unsyncedByItem,
   });
-  const stepIndex = UPDATE_STEPS.indexOf(draft.step);
+  const steps = stepsOf(draft);
+  const stepIndex = steps.indexOf(draft.step);
+  // ADR-097: installations on an element whose civil is not finished: a warning, never a block.
+  const civilOpen =
+    draft.workType === 'installation' &&
+    feature !== null &&
+    built !== null &&
+    civilNotFinished(built.state, feature.id);
   const back = () => {
     if (stepIndex === 0) discard.guard(entered, onCancel);
     else if (draft.step === 'work') discard.guard(entered, () => setDraft(discardEntries));
@@ -328,12 +343,12 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         <Text style={[styles.stepText, { color: theme.muted }]} testID="step-indicator">
           {t('field.update.stepOf', {
             current: ltr(stepIndex + 1),
-            total: ltr(UPDATE_STEPS.length),
+            total: ltr(steps.length),
           })}{' '}
-          — {t(`field.steps.${draft.step}`)}
+          — {draft.step === 'part' ? t('executedPart.title') : t(`field.steps.${draft.step}`)}
         </Text>
         <View style={styles.progress}>
-          {UPDATE_STEPS.map((step, index) => (
+          {steps.map((step, index) => (
             <View
               key={step}
               style={[
@@ -370,8 +385,17 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               }}
             />
             {droppedLines ? <Notice text={t('field.update.workDate.dropped')} /> : null}
+            {civilOpen ? <Notice text={t('executedPart.civilOpen')} testID="civil-open" /> : null}
             {workList()}
           </>
+        ) : null}
+        {draft.step === 'part' && feature ? (
+          <PartStep
+            draft={draft}
+            feature={feature}
+            catalog={bundle.catalog}
+            onDraft={(change) => setDraft(change)}
+          />
         ) : null}
         {draft.step === 'location' ? (
           <>
@@ -490,6 +514,9 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               {t('field.update.workDate.label')}: {ltr(workDate)}
             </Text>
             <ReviewLines draft={draft} catalog={bundle.catalog} />
+            {civilOpen ? (
+              <Notice text={t('executedPart.civilOpen')} testID="civil-open-review" />
+            ) : null}
             {warnings.warnings.map((warning) => (
               <View key={warning} style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
                 <Icon name="alert" size={20} color={theme.warning} />
@@ -521,7 +548,9 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
               style={[styles.problemText, { color: theme.danger }]}
               testID={`problem-${problem}`}
             >
-              {t(`field.problems.${problem}`)}
+              {problem === 'PART_MISSING'
+                ? t('executedPart.required')
+                : t(`field.problems.${problem}`)}
             </Text>
           </View>
         ))}
@@ -1093,6 +1122,15 @@ function ReviewLines({ draft, catalog }: { draft: UpdateDraft; catalog: readonly
                 unit: unitText(item?.unit ?? ''),
               })}
             </Text>
+            {needsPart(draft) ? (
+              <Text
+                style={{ color: theme.text }}
+                testID={`review-part-${item?.code ?? line.itemId}`}
+              >
+                {t('executedPart.title')}:{' '}
+                {partText(t, partOfLine(draft, line.itemId, line.performer))}
+              </Text>
+            ) : null}
             {materials.length > 0 ? (
               <Text style={{ color: theme.text }}>
                 {t('field.update.reviewMaterials')}{' '}
@@ -1197,10 +1235,10 @@ function Choice({
   );
 }
 
-function Notice({ text }: { text: string }) {
+function Notice({ text, testID }: { text: string; testID?: string }) {
   const theme = useTheme();
   return (
-    <View style={[styles.notice, { backgroundColor: theme.brandSoft }]}>
+    <View style={[styles.notice, { backgroundColor: theme.brandSoft }]} testID={testID}>
       <Icon name="alert" size={16} color={theme.dark ? theme.text : theme.brand} />
       <Text style={[styles.noticeText, { color: theme.text }]}>{text}</Text>
     </View>
