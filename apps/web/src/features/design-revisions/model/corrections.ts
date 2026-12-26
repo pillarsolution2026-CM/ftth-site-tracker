@@ -29,7 +29,7 @@ export type FixToolKind =
 
 /**
  * Which tool a problem code uses (ADR-038, ADR-041). `RING_LABEL_MISMATCH`, `BOX_NOT_REACHED` and
- * `CABINET_ZONE_MISSING` are fixed in AutoCAD. A route's LABEL_TYPE_MISMATCH (its place carries
+ * `CABINET_ZONE_MISSING` are fixed in AutoCAD; `SINGLE_START_UNCLEAR` (ADR-097) has no automatic correction (map the connector marks or redraw). A route's LABEL_TYPE_MISMATCH (its place carries
  * `params.role`; its handle is the text) is fixed by editing that text; a point's by the older
  * edit-or-place-an-item tool.
  */
@@ -65,6 +65,7 @@ export function toolOf(
     case 'RING_LABEL_MISMATCH':
     case 'BOX_NOT_REACHED':
     case 'CABINET_ZONE_MISSING':
+    case 'SINGLE_START_UNCLEAR':
       return 'none';
   }
 }

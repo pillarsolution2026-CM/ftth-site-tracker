@@ -62,6 +62,10 @@ function baseEdit(overrides: Partial<AsBuiltEdit> & Pick<AsBuiltEdit, 'id'>): As
     reviewedBy: null,
     reviewedAt: null,
     approvedVersion: null,
+    convertTo: null,
+    changes: null,
+    layer: null,
+    cabinet: null,
     ...overrides,
   };
 }
@@ -154,6 +158,12 @@ function seeds(ownerId: string): Seed[] {
           label: null,
           geometryVersion: 1,
           labelVersion: 0,
+          dataVersion: 0,
+          cancelled: false,
+          convertedTo: null,
+          changes: null,
+          layer: null,
+          cabinet: null,
         },
         approvable: false,
       },

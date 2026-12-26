@@ -116,6 +116,10 @@ export const KIND_LABEL: Record<AsBuiltEditKind, MessageKey> = {
   add_route: 'asbuiltReview.kind.add_route',
   add_symbol: 'asbuiltReview.kind.add_symbol',
   label: 'asbuiltReview.kind.label',
+  cancel: 'asbuiltReview.kind.cancel',
+  restore: 'asbuiltReview.kind.restore',
+  convert: 'asbuiltReview.kind.convert',
+  change: 'asbuiltReview.kind.change',
 };
 
 export const FEATURE_TYPE_LABEL: Record<FeatureType, MessageKey> = {
@@ -154,6 +158,12 @@ export function reviewErrorKey(code: ClientErrorCode, reason: string | null): Me
   if (code === 'FORBIDDEN' && reason === 'SELF_REVIEW') return 'asbuiltReview.error.SELF_REVIEW';
   if (code === 'CONFLICT' && reason === 'NOT_PENDING') return 'asbuiltReview.error.NOT_PENDING';
   if (code === 'CONFLICT' && reason === 'STALE_BASE') return 'asbuiltReview.error.STALE_BASE';
+  if (code === 'CONFLICT' && reason === 'ELEMENT_HAS_WORK') {
+    return 'asbuiltReview.error.ELEMENT_HAS_WORK';
+  }
+  if (code === 'CONFLICT' && reason === 'BOX_HAS_INSTALLATIONS') {
+    return 'asbuiltReview.error.BOX_HAS_INSTALLATIONS';
+  }
   return `errors.${code}`;
 }
 

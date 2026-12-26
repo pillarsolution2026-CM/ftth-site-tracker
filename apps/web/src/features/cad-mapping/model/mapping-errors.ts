@@ -15,8 +15,12 @@ function isConflictReason(reason: string | null): reason is ConflictReason {
   return reason !== null && (CONFLICT_REASONS as readonly string[]).includes(reason);
 }
 
-/** 422 on save: a text role or zone layer that the file's drawing kind does not read (ADR-041). */
-const KIND_REASONS = ['ROLE_NOT_FOR_KIND', 'ZONE_NOT_FOR_KIND'] as const;
+/** 422 on save: a text role, zone layer or connector mark that the file's drawing kind does not read (ADR-041). */
+const KIND_REASONS = [
+  'ROLE_NOT_FOR_KIND',
+  'ZONE_NOT_FOR_KIND',
+  'CONNECTOR_MARK_NOT_FOR_KIND',
+] as const;
 type KindReason = (typeof KIND_REASONS)[number];
 
 function isKindReason(reason: string | null): reason is KindReason {

@@ -3655,6 +3655,10 @@
       "noLength": "Pas un tracé",
       "noDesign": "Élément ajouté : pas de conception",
       "noGeometry": "Cette modification ne change que l'étiquette, il n'y a rien à dessiner.",
+      "layer": "Calque du dessin",
+      "cabinet": "Armoire (donnée par le serveur)",
+      "changes": "Ce qui change",
+      "notRecorded": "Non enregistré",
       "crs": "Coordonnées dans le CRS du projet EPSG:{epsg}, en mètres"
     },
     "legend": {

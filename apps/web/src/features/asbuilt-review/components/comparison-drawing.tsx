@@ -33,6 +33,8 @@ export interface ComparisonDrawingProps {
   designCode: string | null;
   proposedLabel: string | null;
   crsEpsg: number;
+  /** A cancel: the element is crossed out (a ✕, so it is not colour or dash alone). */
+  cancelled?: boolean;
 }
 
 function Symbol({ layer, x, y }: { layer: Layer; x: number; y: number }) {
@@ -96,6 +98,7 @@ export function ComparisonDrawing({
   designCode,
   proposedLabel,
   crsEpsg,
+  cancelled = false,
 }: ComparisonDrawingProps) {
   const { t } = useI18n();
   const box = bboxOf([design, current, proposed]);
@@ -154,6 +157,19 @@ export function ComparisonDrawing({
           ) : null,
         )}
         {labels}
+        {cancelled && proposed ? (
+          <text
+            data-testid="cancelled-mark"
+            x={labelAnchor(proposed, transform)[0]}
+            y={labelAnchor(proposed, transform)[1] + 8}
+            textAnchor="middle"
+            fontSize={28}
+            fontWeight="bold"
+            fill="var(--status-rejected)"
+          >
+            ✕
+          </text>
+        ) : null}
         {bar.metres > 0 ? (
           <g data-testid="scale-bar">
             <line
