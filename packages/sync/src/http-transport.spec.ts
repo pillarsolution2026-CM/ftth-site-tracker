@@ -27,7 +27,7 @@ describe('createHttpTransport', () => {
     const { client, calls } = transport(async () =>
       json(200, { serverTime: '2026-10-30T10:00:00Z', results: [] }),
     );
-    const response = await client.push({ deviceId: PHOTO, ops: [] });
+    const response = await client.push({ deviceId: PHOTO, asBuilt: '2', ops: [] });
     expect(response.results).toEqual([]);
     expect(calls[0]?.url).toBe(`https://api.example/projects/${PROJECT}/sync/push`);
     expect(new Headers(calls[0]?.init.headers).get('Authorization')).toBe('Bearer t');
@@ -90,7 +90,7 @@ describe('createHttpTransport', () => {
       async () => json(200, { serverTime: '2026-10-30T10:00:00Z', results: [] }),
       '',
     );
-    await client.push({ deviceId: PHOTO, ops: [] });
+    await client.push({ deviceId: PHOTO, asBuilt: '2', ops: [] });
     expect(new Headers(calls[0]?.init.headers).has('Authorization')).toBe(false);
   });
 });

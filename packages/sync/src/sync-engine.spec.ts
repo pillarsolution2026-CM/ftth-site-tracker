@@ -104,6 +104,10 @@ function asBuiltEditFrom(
     baseVersion: 'baseVersion' in payload ? payload.baseVersion : null,
     geometry: 'geometry' in payload ? payload.geometry : null,
     label: 'label' in payload ? payload.label : null,
+    convertTo: null,
+    changes: null,
+    layer: null,
+    cabinet: null,
     lengthM: '15',
     note: null,
     userId: randomUUID(),
@@ -175,7 +179,7 @@ class FakeServer implements SyncTransport {
         this.asBuiltEdits.push(asBuiltEditFrom(op, updateId, request.deviceId));
         return { clientOpId: op.clientOpId, outcome: 'applied', updateId };
       }
-      if (op.kind === 'placement_point.propose') {
+      if (op.kind === 'placement_point.propose' || op.kind === 'element_state.set') {
         return { clientOpId: op.clientOpId, outcome: 'applied', updateId };
       }
       for (const photo of op.payload.photos) {
@@ -197,7 +201,7 @@ class FakeServer implements SyncTransport {
         deviceId: request.deviceId,
         workType: op.payload.workType,
         status: 'pending',
-        lines: op.payload.lines,
+        lines: op.payload.lines.map((line) => ({ ...line, part: line.part ?? null })),
         label: null,
         note: null,
         capturedAt: op.capturedAt,
