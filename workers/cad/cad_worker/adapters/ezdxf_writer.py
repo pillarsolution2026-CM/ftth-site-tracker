@@ -31,7 +31,7 @@ TEXT_FONT = "arial.ttf"  # TrueType font with Arabic glyphs on Windows/AutoCAD
 MTEXT_TOP_LEFT = 1
 
 
-def _define_symbols(doc: Drawing, used: tuple[str, ...]) -> None:
+def define_symbols(doc: Drawing, used: tuple[str, ...]) -> None:
     """Small symbols drawn on layer 0 with BYLAYER colour, so they take the INSERT's layer."""
     h = SYMBOL_SIZE_M / 2.0
     square = [(-h, -h), (h, -h), (h, h), (-h, h)]
@@ -46,6 +46,13 @@ def _define_symbols(doc: Drawing, used: tuple[str, ...]) -> None:
             block.add_line((-h, h), (h, -h), dxfattribs=attribs)
         elif name == SYMBOL_BLOCKS["joint"]:
             block.add_circle((0, 0), h, dxfattribs=attribs)
+        elif name == SYMBOL_BLOCKS["cabinet"]:  # wider than a box, a line down its middle
+            wide = [(-1.3 * h, -h), (1.3 * h, -h), (1.3 * h, h), (-1.3 * h, h)]
+            block.add_lwpolyline(wide, format="xy", close=True, dxfattribs=attribs)
+            block.add_line((0, -h), (0, h), dxfattribs=attribs)
+        elif name == SYMBOL_BLOCKS["ring"]:  # the T end of a single
+            block.add_line((-h, h), (h, h), dxfattribs=attribs)
+            block.add_line((0, h), (0, -h), dxfattribs=attribs)
         else:  # manhole
             block.add_circle((0, 0), h, dxfattribs=attribs)
             r = h * math.sqrt(0.5)
@@ -67,7 +74,7 @@ class EzdxfDxfWriter:
                 doc.layers.get(spec.name).color = spec.color
             else:
                 doc.layers.add(spec.name, color=spec.color)
-        _define_symbols(doc, drawing.blocks)
+        define_symbols(doc, drawing.blocks)
         msp = doc.modelspace()
         for e in drawing.entities:
             if isinstance(e, PolylineEntity):

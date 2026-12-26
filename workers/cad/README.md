@@ -17,6 +17,15 @@ protocol:
   edits on `ASBUILT_EDITS`, added features on `ASBUILT_ADDED`, status texts; written to
   `projects/<projectId>/asbuilt/<exportId>.dxf`, row `done` (or `failed`). Layer names are checked
   and texts sanitised in `domain/asbuilt_drawing.py`.
+  A row with a drawing `model` (ADR-097, `DrawingExportModel` of `packages/shared`, mirrored in
+  `domain/export_model.py`) is written into the revision's own `converted.dxf` instead: first the
+  frozen corrections (`adapters/ezdxf_corrections.py`), then the model
+  (`adapters/ezdxf_model.py`); everything the model does not name stays as it is, but for what is
+  drawn around an element on an ignored or cleared layer (frames, leaders, circles), which shares its
+  fate (`domain/companions.py`). What could not be drawn is a warning in the log (`HANDLE_NOT_FOUND`, `COUNT_NOT_FOUND`, `CORRECTION_NOT_DRAWN` …).
+  It runs in a child process (`adapters/export_process.py`) with `EXPORT_TIMEOUT_S` (300) and
+  `EXPORT_MAX_MEMORY_MB` (3072, Linux); failures: `MODEL_INVALID`, `FILE_MISSING`, `READ_FAILED`,
+  `TOO_LARGE`, `TIMEOUT`, `STORAGE_FAILED`, `INTERNAL`.
 - `cad.render_view` (ADR-039): the drawing view («عارض الرسومات») of a processed file. Every
   model-space entity is flattened on its own with `ezdxf.disassemble` (blocks exploded, curves and
   bulges to vertices, hatch outlines, texts kept) and grouped under its top-level handle

@@ -9,6 +9,7 @@ import signal
 import sys
 from types import FrameType
 
+from cad_worker.adapters.export_process import SubprocessModelWriter
 from cad_worker.adapters.ezdxf_reader import EzdxfReader
 from cad_worker.adapters.ezdxf_writer import EzdxfDxfWriter
 from cad_worker.adapters.libredwg_converter import LibreDwgWasmConverter, default_script
@@ -55,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
         repo=PostgresExportRepository(settings.database_url),
         storage=storage,
         writer=EzdxfDxfWriter(),
+        model_writer=SubprocessModelWriter(
+            timeout_s=settings.export_timeout_s, max_memory_mb=settings.export_max_memory_mb
+        ),
     )
     view = ViewDeps(
         repo=PostgresViewRepository(settings.database_url),

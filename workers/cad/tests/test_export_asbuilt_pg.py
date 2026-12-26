@@ -14,6 +14,7 @@ import pytest
 from ezdxf import recover
 from ezdxf.document import Drawing
 
+from cad_worker.adapters.export_process import EzdxfModelWriter
 from cad_worker.adapters.ezdxf_reader import EzdxfReader
 from cad_worker.adapters.ezdxf_writer import EzdxfDxfWriter
 from cad_worker.adapters.postgres_export_repo import PostgresExportRepository
@@ -55,7 +56,10 @@ def storage_root(tmp_path: Path) -> Path:
 @pytest.fixture
 def deps(database_url: str, storage_root: Path) -> ExportDeps:
     return ExportDeps(
-        PostgresExportRepository(database_url), FsStorage(storage_root), EzdxfDxfWriter()
+        PostgresExportRepository(database_url),
+        FsStorage(storage_root),
+        EzdxfDxfWriter(),
+        EzdxfModelWriter(),
     )
 
 
@@ -331,7 +335,10 @@ def test_storage_failure_fails_and_writes_nothing(
     db: psycopg.Connection[Any], database_url: str, storage_root: Path
 ) -> None:
     deps = ExportDeps(
-        PostgresExportRepository(database_url), BrokenStorage(storage_root), EzdxfDxfWriter()
+        PostgresExportRepository(database_url),
+        BrokenStorage(storage_root),
+        EzdxfDxfWriter(),
+        EzdxfModelWriter(),
     )
     q = queue_export(db, seed_network(db))
     assert run_export(q.job(), deps, "w1") == "failed"
@@ -355,7 +362,10 @@ def test_unexpected_error_fails_with_internal(
     db: psycopg.Connection[Any], database_url: str, storage_root: Path
 ) -> None:
     deps = ExportDeps(
-        PostgresExportRepository(database_url), FsStorage(storage_root), CrashingWriter()
+        PostgresExportRepository(database_url),
+        FsStorage(storage_root),
+        CrashingWriter(),
+        EzdxfModelWriter(),
     )
     q = queue_export(db, seed_network(db))
     assert run_export(q.job(), deps, "w1") == "failed"

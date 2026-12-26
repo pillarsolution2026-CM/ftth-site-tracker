@@ -16,7 +16,7 @@ from cad_worker.domain.asbuilt_drawing import (
 )
 from cad_worker.domain.design import FeatureType
 
-POINT_TYPES: tuple[FeatureType, ...] = ("box", "hhi", "joint", "mh")
+POINT_TYPES: tuple[FeatureType, ...] = ("box", "cabinet", "hhi", "joint", "mh", "ring")
 
 
 def test_all_symbols_and_layer_zero_audit_clean() -> None:
@@ -38,7 +38,7 @@ def test_all_symbols_and_layer_zero_audit_clean() -> None:
     assert set(SYMBOL_BLOCKS.values()) <= {b.name for b in doc.blocks}
     assert doc.layers.get("0").color == 7
     msp = doc.modelspace()
-    assert len(msp.query("INSERT")) == 5
+    assert len(msp.query("INSERT")) == len(POINT_TYPES) + 1
     assert {t.dxf.style for t in msp.query("TEXT")} == {"FTTH_TEXT"}
     assert "MH-1 %%%%%%c" in {t.dxf.text for t in msp.query("TEXT")}
     assert data.decode("utf-8")  # R2018 files are UTF-8

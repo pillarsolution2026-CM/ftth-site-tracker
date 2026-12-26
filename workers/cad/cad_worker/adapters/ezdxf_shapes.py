@@ -61,6 +61,7 @@ RELATIVE_DISTANCE = 1e-3
 _SKIPPED = frozenset({"ATTDEF", "ATTRIB"})
 _LINE_LIKE = frozenset({"SOLID", "TRACE", "3DFACE"})
 _NESTED = frozenset({"INSERT", "DIMENSION"})
+_COMPOSITE = frozenset({"DIMENSION", "MULTILEADER", "MLINE"})
 _SPLINE_FRAME_FLAG = 16
 
 
@@ -313,6 +314,29 @@ def insert_geometry(e: Any, meter: _Meter) -> ShapeGeometry:
     for child in walk(unrotated, meter):
         _collect_one(child, child.dxftype(), out)
     return out.geometry()
+
+
+def drawn_paths(e: Any, budget: ExplosionBudget) -> tuple[tuple[Xy, ...], ...] | None:
+    """The lines an entity draws where it is (WCS), blocks exploded, curves flattened; texts and
+    attributes are left out. None when it is too complex or cannot be read (ADR-097)."""
+    kind = e.dxftype()
+    composite = kind == "INSERT" or (hasattr(e, "virtual_entities") and kind in _COMPOSITE)
+    out = _Collector()
+    try:
+        if kind == "INSERT" and budget.is_heavy(e):
+            return None
+        for part in walk(e, budget.meter()) if composite else (e,):
+            if part.dxftype() == "LEADER":
+                out.path(part.vertices)
+            elif part.dxftype() not in ("TEXT", "MTEXT"):
+                _collect_one(part, part.dxftype(), out)
+    except ShapeTooLargeError:
+        if kind == "INSERT":
+            budget.mark_heavy(e)
+        return None
+    except Exception:  # an entity ezdxf only carries along
+        return None
+    return tuple(out.paths)
 
 
 # (min x, min y, max x, max y) of what a symbol draws, drawing units (WCS).
