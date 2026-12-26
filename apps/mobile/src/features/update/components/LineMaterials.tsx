@@ -50,13 +50,16 @@ interface LineMaterialsProps {
   hasCabinet: boolean;
   /** The works line: its main group and its quantity as it stands now. */
   line: MaterialsLine;
+  /** A required field still empty is red (default); the wizard waits for «التالي» (PR 7). */
+  showEmpty?: boolean;
 }
 
 /**
  * The materials installed with ONE works line (ADR-066), recorded with it in the same update: add
  * from the offered list, remove, only the fields the kind takes, the same live checks as the web
- * and the server (`@ftth/shared` material drafts). Required fields are marked from the start: on
- * the phone a field still empty is what is left to do.
+ * and the server (`@ftth/shared` material drafts). Required fields are marked from the start; a
+ * field still empty turns red only once «التالي» was pressed (`showEmpty`, PR 7), a wrong value at
+ * once.
  */
 export function LineMaterials({
   idPrefix,
@@ -65,6 +68,7 @@ export function LineMaterials({
   offered,
   hasCabinet,
   line,
+  showEmpty = true,
 }: LineMaterialsProps) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -85,6 +89,7 @@ export function LineMaterials({
           idPrefix={`${idPrefix}-material-${index}`}
           draft={draft}
           hasCabinet={hasCabinet}
+          showEmpty={showEmpty}
           lineMessages={besideOf(index)}
           blowingQuantity={line.main === BLOWING_MAIN_GROUP ? line.quantity : null}
           onChange={(patch) =>
@@ -170,10 +175,12 @@ function MaterialCard({
   blowingQuantity,
   onChange,
   onRemove,
+  showEmpty,
 }: {
   idPrefix: string;
   draft: MaterialDraft;
   hasCabinet: boolean;
+  showEmpty: boolean;
   /** The shared line checks that name this material. */
   lineMessages: readonly MaterialMessage[];
   blowingQuantity: string | null;
@@ -183,7 +190,7 @@ function MaterialCard({
   const { t } = useI18n();
   const theme = useTheme();
   const rule = ruleOf(draft, hasCabinet);
-  const problems = visibleProblems(draft, hasCabinet, true);
+  const problems = visibleProblems(draft, hasCabinet, showEmpty);
   const fields = (['drumStart', 'drumEnd', 'bundleNo', 'tubeColour', 'address'] as const).filter(
     (field) => rule.allowed.includes(DETAIL_OF[field]),
   );

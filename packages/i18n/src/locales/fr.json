@@ -3458,6 +3458,7 @@
       "CONTRACTOR_QUANTITY_EXCEEDED": "Une quantité de sous-traitant dépasse son reste : réduisez-la ou demandez à l’administrateur de l’augmenter",
       "WORK_DATE_IN_FUTURE": "La date des travaux est après aujourd'hui — choisissez aujourd'hui ou un jour antérieur",
       "MATERIALS": "Un matériel sous une ligne est incomplet ou erroné — corrigez-le ou retirez-le",
+      "MATERIALS_EMPTY": "Un champ obligatoire d’une fourniture est encore vide — remplissez le champ signalé ou retirez la fourniture",
       "ODF_PORTS": "Les ports de l’armoire d’une ligne sont incomplets ou faux — corrigez-les ou videz-les"
     },
     "pending": {
@@ -4221,7 +4222,7 @@
   },
   "updatesList": {
     "title": "Travaux enregistrés",
-    "hint": "Lecture seule : ce que les superviseurs ont enregistré, tel que reçu par le serveur.",
+    "hint": "Ce que les superviseurs ont enregistré, tel que reçu par le serveur, avec l’état de revue de chaque ligne.",
     "filter": {
       "status": "Statut",
       "all": "Tous",
@@ -4348,7 +4349,8 @@
         "approve": "Ligne approuvée",
         "approveMany": "Lignes approuvées ({count})",
         "reject": "Ligne rejetée",
-        "return": "Ligne renvoyée pour correction de la quantité"
+        "return": "Ligne renvoyée pour correction de la quantité",
+        "correct": "Correction envoyée ; la ligne attend de nouveau la revue"
       },
       "corrected": {
         "title": "{name} a corrigé la quantité de {before} à {after} {unit}",
@@ -4631,7 +4633,8 @@
       "governorate": "Gouvernorat",
       "sites": "Sites",
       "cabinets": "Armoires",
-      "supervisors": "Superviseurs"
+      "supervisors": "Superviseurs",
+      "numberOnIssue": "Attribué à l’émission"
     },
     "sectionsTitle": "Lignes par section",
     "sectionTotal": "Total {section}",

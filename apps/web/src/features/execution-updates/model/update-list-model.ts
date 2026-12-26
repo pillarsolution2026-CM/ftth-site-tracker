@@ -44,6 +44,14 @@ export const STATUS_ICON: Record<UpdateStatus, string> = {
   rejected: '✕',
 };
 
+/** A line's review state is a mark and a word too (item 42). */
+export const LINE_STATE_ICON: Record<LineReviewStatus, string> = {
+  pending: '…',
+  returned: '↩',
+  approved: '✓',
+  rejected: '✕',
+};
+
 export const FLAG_LABEL: Record<UpdateFlag, MessageKey> = {
   CLOCK_AHEAD: 'updatesList.flags.CLOCK_AHEAD',
   CLOCK_BEHIND: 'updatesList.flags.CLOCK_BEHIND',

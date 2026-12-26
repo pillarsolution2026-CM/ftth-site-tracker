@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
-import { cairoDateTimeOf, type ExecutionUpdate } from '@ftth/shared';
+import { cairoDateTimeOf, lineStateCounts, type ExecutionUpdate } from '@ftth/shared';
 import { spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -33,6 +33,20 @@ const STATE_TOKEN = {
   applied: statusTokens.executed,
   rejected: statusTokens.rejected,
 } as const;
+
+/**
+ * User test item 42: the state of a pulled update from its lines — one word when they agree,
+ * otherwise each state with its count («معتمد (1) · مُرجَع للتصحيح (1)»), never «بانتظار
+ * المراجعة» over lines already decided. A server older than ADR-071 sends no line states.
+ */
+function reviewStatesText(review: ExecutionUpdate, t: ReturnType<typeof useI18n>['t']): string {
+  const counts = lineStateCounts(reviewedLines(review).map(({ review: line }) => line.status));
+  if (counts.length === 0) return t(`field.pending.updateStatus.${review.status}`);
+  if (counts.length === 1 && counts[0]) return t(`field.pending.lineStatus.${counts[0].status}`);
+  return counts
+    .map(({ status, count }) => `${t(`field.pending.lineStatus.${status}`)} (${ltr(count)})`)
+    .join(' · ');
+}
 
 /**
  * «في الانتظار»: every update saved on this device, its sync state and the server's review, line
@@ -162,8 +176,11 @@ export function PendingScreen({
                 <Text style={{ color: theme.danger }}>{t(refusal.key, refusal.params)}</Text>
               ) : null}
               {review ? (
-                <Text style={{ color: theme.text, fontWeight: '600' }}>
-                  {t(`field.pending.updateStatus.${review.status}`)}
+                <Text
+                  style={{ color: theme.text, fontWeight: '600' }}
+                  testID={`review-states-${review.id}`}
+                >
+                  {reviewStatesText(review, t)}
                   {review.reviewReason
                     ? ` · ${t('field.pending.reviewReason', { reason: review.reviewReason })}`
                     : ''}

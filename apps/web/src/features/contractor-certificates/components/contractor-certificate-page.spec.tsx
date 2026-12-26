@@ -169,6 +169,13 @@ describe('ContractorCertificatePage content', () => {
     ).toBeInTheDocument();
   });
 
+  it('says a draft takes its number on issue, not «draft» again in its details (PR 7)', async () => {
+    renderPage();
+    const header = await screen.findByRole('region', { name: 'Certificate details' });
+    expect(within(header).getByText('Given on issue')).toBeInTheDocument();
+    expect(within(header).queryByText('Draft')).toBeNull();
+  });
+
   it('lists the elements outside every zone and blocks the issue', async () => {
     getContractorCertificate.mockResolvedValue(
       contractorCertificate({

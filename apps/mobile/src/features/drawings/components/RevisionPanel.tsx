@@ -26,12 +26,18 @@ export function RevisionPanel({
   canWrite,
   api,
   onChanged,
+  reloadKey = 0,
 }: {
   projectId: string;
   revisionId: string;
   canWrite: boolean;
   api: PublishApi;
   onChanged: () => void;
+  /**
+   * Changes when the screen read its drawings again (user test item 45: after «نشر الموقع» the
+   * open panel still said «مسودة لم تُنشر»): the panel reads its revision again too.
+   */
+  reloadKey?: number;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -55,7 +61,7 @@ export function RevisionPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   useEffect(() => {
     if (!revision || !isBuilding(revision.status)) return undefined;

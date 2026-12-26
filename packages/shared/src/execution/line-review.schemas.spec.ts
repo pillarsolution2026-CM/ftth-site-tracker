@@ -4,6 +4,7 @@ import {
   CorrectReturnedLineRequestSchema,
   ReviewLinesRequestSchema,
   statusAfterDecision,
+  lineStateCounts,
   updateStatusOf,
   type LineReviewState,
 } from './line-review.schemas.js';
@@ -30,6 +31,12 @@ describe('per-line review (ADR-063)', () => {
     expect(updateStatusOf([])).toBe('pending');
     expect(updateStatusOf(['approved', 'pending'])).toBe('pending');
     expect(updateStatusOf(['approved', 'returned'])).toBe('pending');
+    // …so screens say the lines' states instead (item 42).
+    expect(lineStateCounts(['approved', 'returned', 'approved'])).toEqual([
+      { status: 'returned', count: 1 },
+      { status: 'approved', count: 2 },
+    ]);
+    expect(lineStateCounts([])).toEqual([]);
     expect(updateStatusOf(['rejected', 'rejected'])).toBe('rejected');
     expect(updateStatusOf(['approved', 'rejected'])).toBe('approved');
     expect(updateStatusOf(['approved'])).toBe('approved');

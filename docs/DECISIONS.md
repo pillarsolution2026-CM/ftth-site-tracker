@@ -1519,3 +1519,45 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - i18n: `installedMaterials.tubeColours.*`, `installedMaterials.edit.pickColour`, `typedColour`; `recording.lines.contract` became `recording.lines.recordedOf`; `recording.review.acknowledge` reworded (ar).
 - Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
 - Next ADR: 096. Next migration: 0048.
+
+## ADR-096: the last user-test items: a record's state from its lines, a word after a correction, the project menu on a phone, the drawings page after «نشر الموقع», smaller wording — Accepted (owner, 2026-12-25: «نفذ التقسيم ال ٧», then «ابدأ PR 7», 2026-12-26); follows ADR-065, ADR-071, ADR-078 and ADR-094
+
+**Decision:**
+- **A record's state from its lines (item 42, web «العمل المسجّل» and the phone waiting list):**
+  - When all lines are in the same state, the record shows one word.
+  - Otherwise it shows each state with its count, in this order: awaiting review, returned, approved, rejected («مقبول (1) · مُرجَع للتصحيح (1)»).
+  - «بانتظار المراجعة» no longer stands over lines that are already decided.
+  - A record whose server sends no line states keeps its own state.
+- **The web page:**
+  - It no longer says «للقراءة فقط», since it reviews and corrects. It now reads «ما سجّله المشرفون كما وصل إلى الخادم، وحالة مراجعة كل بند».
+  - After «إرسال التصحيح» it says «تم إرسال التصحيح، والبند عاد إلى انتظار المراجعة»: a correction makes a returned line pending again (ADR-071).
+- **The project menu at phone width (item 43, web):**
+  - One button names the current page («قائمة المشروع» then «ملفات الكاد») and opens the whole list, one item per row. Picking a page closes it.
+  - From tablet width up, the side menu stays as before. Nothing scrolls sideways.
+- **The patch-cord banner (item 44): checked, no change.** «كابينة 1-4: ناقص 5 باتش كورد» follows the ADR-065 rule: 2 LGX plus 3 boxes with a BOX works line (Box 1–3 of 1-4), none rejected, and no patch cord recorded.
+- **The phone drawings page after «نشر الموقع» (item 45, Android and iPhone):** the open review reads its revision again («منشورة»), and the build notice gives way to «تم نشر الموقع. سيراه المشرفون فور فتح التطبيق».
+- **Certificate header (web):** a draft's «رقم المستخلص» reads «يأخذ رقمه عند الإصدار», not «مسودة» a second time beside its state. The phone already shows «مسودة» once (ADR-093).
+- **Colour wording:** the placeholder reads «اختر لون الأنبوب», the word of its label «لون الأنبوب».
+- **Phone material fields (Android and iPhone):**
+  - A required field of a material that is still empty («اكتب الكمية», «هذا الحقل مطلوب») is not red before «التالي», like «nothing chosen yet» in ADR-094.
+  - «التالي» stays open to say it: the step shows «خانة مطلوبة في المهمات لم تُكتب بعد …», and the field turns red.
+  - A wrong value (zero, a bad number, a drum difference) shows at once and keeps «التالي» closed. Saving still needs every field.
+  - The correction screen has no «التالي»: its fields stay marked from the start, and its save stays closed until they are filled.
+  - The web already waited for a save try.
+
+**Consequences:**
+- Shared: `lineStateCounts`.
+- Web:
+  - the line states on the record card and the correction notice;
+  - the page text;
+  - the folded project menu (a menu icon, the existing `nav.menu` words);
+  - the certificate header;
+  - the colour placeholder.
+- Phone:
+  - the line states on the waiting list;
+  - the review panel reads again after a publish, with the published notice;
+  - the step problem `MATERIALS_EMPTY`, which waits for «التالي»;
+  - `showEmpty` on the materials of a line.
+- i18n: `updatesList.hint` reworded, `updatesList.review.done.correct`, `contractorCertificates.header.numberOnIssue`, `field.problems.MATERIALS_EMPTY`, `installedMaterials.edit.pickColour` (ar).
+- No server change and no migration. Android waits for the teammate's EAS update. The iPhone web app and the web get it on the next deploy.
+- Next ADR: 097. Next migration: 0048.

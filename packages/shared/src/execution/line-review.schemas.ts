@@ -54,6 +54,27 @@ export function updateStatusOf(lines: readonly LineReviewStatus[]): UpdateStatus
   return lines.every((status) => status === 'rejected') ? 'rejected' : 'approved';
 }
 
+const LINE_STATE_ORDER: readonly LineReviewStatus[] = [
+  'pending',
+  'returned',
+  'approved',
+  'rejected',
+];
+
+/**
+ * User test item 42: how many lines of an update are in each review state, in a fixed order
+ * (states with no line left out), so a screen says «معتمد (1) · مُرجَع (1)» instead of the whole
+ * update's «بانتظار المراجعة» over lines already decided.
+ */
+export function lineStateCounts(
+  statuses: readonly LineReviewStatus[],
+): { status: LineReviewStatus; count: number }[] {
+  return LINE_STATE_ORDER.flatMap((status) => {
+    const count = statuses.filter((candidate) => candidate === status).length;
+    return count === 0 ? [] : [{ status, count }];
+  });
+}
+
 const ReasonSchema = freeText(REVIEW_REASON_MAX_LENGTH);
 
 /** A line of an update: the update and the line number inside it (1..n). */

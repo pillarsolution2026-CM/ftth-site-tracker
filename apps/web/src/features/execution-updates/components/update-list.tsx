@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   correctionSignOf,
+  lineStateCounts,
   formatOdfPorts,
   type UpdateListItem,
   type UpdateListLine,
@@ -39,6 +40,7 @@ import {
   FLAG_LABEL,
   gpsText,
   isStatusFilter,
+  LINE_STATE_ICON,
   STATUS_FILTERS,
   STATUS_ICON,
   STATUS_LABEL,
@@ -175,7 +177,7 @@ function DoneNotice({ done, items }: { done: ReviewDone; items: readonly UpdateL
   const { t, locale } = useI18n();
   const update = done.updateId ? items.find((item) => item.id === done.updateId) : undefined;
   const text =
-    done.count > 1
+    done.count > 1 && done.decision !== 'correct'
       ? t('updatesList.review.done.approveMany', { count: done.count })
       : t(`updatesList.review.done.${done.decision}`);
   return (
@@ -184,6 +186,46 @@ function DoneNotice({ done, items }: { done: ReviewDone; items: readonly UpdateL
         {update ? `${text} · ${updateElementText(update, t, locale)}` : text}
       </span>
     </Notice>
+  );
+}
+
+const STATE_BADGE =
+  'inline-flex items-center gap-1 rounded-md border border-(--color-border) px-2 py-0.5 text-sm font-semibold';
+
+/**
+ * User test item 42: the state of a record is said from its lines — one word when they all agree,
+ * otherwise each state with its count — never «بانتظار المراجعة» over lines already decided.
+ */
+function LineStates({ update }: { update: UpdateListItem }) {
+  const { t } = useI18n();
+  const counts = lineStateCounts(
+    update.lines.flatMap((line) => (line.review ? [line.review.status] : [])),
+  );
+  if (counts.length === 0) {
+    return (
+      <span data-status={update.status} className={STATE_BADGE}>
+        <span aria-hidden="true">{STATUS_ICON[update.status]}</span>
+        {t(STATUS_LABEL[update.status])}
+      </span>
+    );
+  }
+  const single = counts.length === 1 ? counts[0] : undefined;
+  return (
+    <span data-line-states className="flex flex-wrap items-center gap-1">
+      {single ? (
+        <span data-status={single.status} className={STATE_BADGE}>
+          <span aria-hidden="true">{LINE_STATE_ICON[single.status]}</span>
+          {t(FILTER_LABEL[single.status])}
+        </span>
+      ) : (
+        counts.map(({ status, count }) => (
+          <span key={status} data-status={status} className={STATE_BADGE}>
+            <span aria-hidden="true">{LINE_STATE_ICON[status]}</span>
+            {t(FILTER_LABEL[status])} (<Ltr>{count}</Ltr>)
+          </span>
+        ))
+      )}
+    </span>
   );
 }
 
@@ -204,13 +246,7 @@ export function UpdateCard({
         <h2 className="m-0 text-lg font-semibold">
           <UpdateElement update={update} />
         </h2>
-        <span
-          data-status={update.status}
-          className="inline-flex items-center gap-1 rounded-md border border-(--color-border) px-2 py-0.5 text-sm font-semibold"
-        >
-          <span aria-hidden="true">{STATUS_ICON[update.status]}</span>
-          {t(STATUS_LABEL[update.status])}
-        </span>
+        <LineStates update={update} />
       </div>
       <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t('updatesList.field.site')}>{update.siteName ?? '—'}</Field>

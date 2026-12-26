@@ -207,6 +207,35 @@ describe('UpdateListView (ADR-059)', () => {
     expect(card.querySelector('[data-status="pending"]')).toHaveTextContent('Awaiting review');
   });
 
+  it('says the state of a record from its lines, never «awaiting» over decided lines (item 42)', () => {
+    const decided: UpdateListItem = {
+      ...update,
+      id: UPDATE_2,
+      lines: [
+        { ...digging, review: reviewState(1, { status: 'approved', decisionCount: 1 }) },
+        { ...pipe, review: reviewState(2, { status: 'returned', decisionCount: 1 }) },
+      ],
+    };
+    const allApproved: UpdateListItem = {
+      ...update,
+      status: 'approved',
+      lines: [{ ...digging, review: reviewState(1, { status: 'approved', decisionCount: 1 }) }],
+    };
+    view([decided, allApproved]);
+    const mixed = document.querySelector(`[data-update="${UPDATE_2}"]`) as HTMLElement;
+    const states = mixed.querySelector('[data-line-states]') as HTMLElement;
+    expect(states).toHaveTextContent('Approved (1)');
+    expect(states).toHaveTextContent('Returned for correction (1)');
+    expect(states).not.toHaveTextContent('Awaiting review');
+    const single = document.querySelector(`[data-update="${UPDATE}"]`) as HTMLElement;
+    expect(single.querySelector('[data-status="approved"]')).toHaveTextContent('Approved');
+  });
+
+  it('describes the page without «read only», as it reviews and corrects (item 42)', () => {
+    view([]);
+    expect(screen.queryByText(/Read only/)).toBeNull();
+  });
+
   it('shows the empty state and the site filter', () => {
     view([]);
     expect(screen.getByText('No recorded work matches this filter')).toBeInTheDocument();

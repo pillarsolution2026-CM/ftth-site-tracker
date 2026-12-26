@@ -107,6 +107,24 @@ describe('ProjectShell', () => {
     await userEvent.setup().selectOptions(screen.getByLabelText('Project'), P2);
     expect(push).toHaveBeenCalledWith(`/en/projects/${P2}/cad-files`);
   });
+  it('folds the menu on a phone behind one button naming the current page (user test item 43)', async () => {
+    me = user({ memberships: [member(P1, 'Alpha', 'pm')] });
+    renderShell();
+    const toggle = screen.getByRole('button', { name: /Project menu.*CAD files/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const menu = document.getElementById(toggle.getAttribute('aria-controls') ?? '') as HTMLElement;
+    // Folded below the md width, always open beside the page from it.
+    expect(menu.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(menu.className).toContain('md:flex');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(menu.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    // One page per row, names wrap: no sideways strip that cuts a name.
+    const list = screen.getByRole('navigation', { name: 'Project menu' }).querySelector('ul');
+    expect(list?.className).not.toContain('overflow-x-auto');
+    expect(list?.className).toContain('flex-col');
+  });
+
   it('offers a way back to the home page and remembers the opened project', () => {
     localStorage.clear();
     me = user({ memberships: [member(P1, 'Cairo', 'pm')] });

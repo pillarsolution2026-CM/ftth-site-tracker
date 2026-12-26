@@ -48,7 +48,8 @@ export interface CorrectionFailure {
  * the decision, how many lines, and the update when they are all of one.
  */
 export interface ReviewDone {
-  decision: LineReviewDecision;
+  /** `correct`: the supervisor's correction went through (user test item 42: no word before). */
+  decision: LineReviewDecision | 'correct';
   count: number;
   updateId: string | null;
 }
@@ -217,11 +218,13 @@ export function useLineReview(
       );
       if (!built.ok) return { message: built.error, material: built.material };
       try {
+        setDone(null);
         await correction.mutateAsync({
           updateId: update.id,
           lineNo: line.lineNo,
           body: built.request,
         });
+        setDone({ decision: 'correct', count: 1, updateId: update.id });
         return null;
       } catch (caught) {
         const refused = toReviewError(caught);
