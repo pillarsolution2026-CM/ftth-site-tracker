@@ -12,9 +12,32 @@ async function openAsBuilt(page: Page, linkName: string) {
   await page.getByRole('link', { name: /القاهرة الجديدة/ }).click();
   await page.getByRole('link', { name: linkName, exact: true }).click();
   await expect(page).toHaveURL(/\/asbuilt$/);
+  // The page opens on the drawing tab; the review list is the other one.
+  await page.getByRole('tab', { name: /Shape edits|تعديلات الشكل/ }).click();
 }
 
 test.describe.configure({ mode: 'serial' });
+
+test('the As-Built page opens on the drawing tab and keeps the other tab in the address', async ({
+  page,
+}) => {
+  await login(page, 'en');
+  await page.getByRole('link', { name: /القاهرة الجديدة/ }).click();
+  await page.getByRole('link', { name: 'As-Built', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'As-Built drawing' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByText('No published drawing yet.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Shape edits' }).click();
+  await expect(page).toHaveURL(/\/asbuilt\?tab=edits$/);
+  await expect(page.getByRole('table', { name: 'As-Built review' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Shape edits' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
 
 test('review: open a pending edit, see design dashed under the proposal, approve it (LTR)', async ({
   page,
@@ -122,10 +145,13 @@ test('review in Arabic (RTL): reject needs a reason; stale and own edits are ref
 test('export: request a DXF, watch it finish, download it through the BFF', async ({ page }) => {
   await login(page, 'en');
   await openAsBuilt(page, 'As-Built');
-
+  // The panel sits under the drawing tab, which the page opens on.
+  await page.getByRole('tab', { name: /^As-Built drawing$/ }).click();
+  await expect(page.getByText('Only accepted work is written in the file.')).toBeVisible();
   await page.getByRole('button', { name: 'Export As-Built DXF' }).click();
   const exports = page.getByRole('table', { name: 'As-Built DXF exports' });
   await expect(exports.getByText('Queued')).toBeVisible();
+  await expect(exports.getByText(/Main · Revision 1/)).toBeVisible();
   await expect(exports.getByText('Done')).toBeVisible({ timeout: 20_000 });
   await expect(exports.getByText('24 design, 2 edited, 1 added')).toBeVisible();
 

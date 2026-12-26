@@ -7,6 +7,7 @@ import {
   type CatalogItem,
   type ClientWarning,
   type LineDimensions,
+  type LinePart,
   type LinePerformer,
   type OdfPortDraft,
   type WorkType,
@@ -34,6 +35,10 @@ export interface DraftLine {
   materials: MaterialDraft[];
   /** ADR-085: the box's ports in the cabinet as typed; absent = none typed. */
   odfPorts?: OdfPortDraft[];
+  /** ADR-097: this line has a part of its own; false = it takes the common part of the draft. */
+  ownPart?: boolean;
+  /** ADR-097: its own part (only read while `ownPart`); null = not marked yet. */
+  part?: LinePart | null;
 }
 
 /** What is recorded on: a tapped element, or the «التخطيط» button of the drawing (ADR-056). */
@@ -49,6 +54,8 @@ export interface RecordingDraft {
   workDate: string | null;
   /** Warnings the user has seen and accepted. */
   acknowledged: ClientWarning[];
+  /** ADR-097: the part of the route every line takes unless it has its own; null = not marked. */
+  part: LinePart | null;
 }
 
 const NO_DIMENSIONS: DimensionTexts = { lengthM: '', widthM: '', depthM: '' };
@@ -62,6 +69,7 @@ export function emptyDraft(workDate: string | null = null): RecordingDraft {
     note: '',
     workDate,
     acknowledged: [],
+    part: null,
   };
 }
 

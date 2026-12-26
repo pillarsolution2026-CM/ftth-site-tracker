@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from cad_worker.domain.design import DesignFeatureDraft
 from cad_worker.domain.design_build import DrawingData
-from cad_worker.domain.role_reading import CONNECTOR_TOUCH_M, Reading, reading_totals
+from cad_worker.domain.role_reading import Reading, reading_totals
+from cad_worker.domain.singles import CONNECTOR_TOUCH_M
 from tests.support.reading_scenes import (
     GENERAL_RULES,
     SECONDARY_RULES,

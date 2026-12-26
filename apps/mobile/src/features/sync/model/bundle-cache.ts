@@ -2,6 +2,7 @@ import { OfflineBundleSchema, type OfflineBundle, type OfflineDrawing } from '@f
 import type { Vault } from '../../../shared/crypto/vault';
 import { backgroundFileName } from './background-cache';
 import type { DrawingChoice } from './drawing-picker';
+import { stateFileName } from './state-cache';
 
 /** Text files in the app's private storage; the bundle is stored sealed (ADR-025). */
 export interface TextFiles {
@@ -136,6 +137,7 @@ export async function pruneRemovedDrawings(
     for (const name of [
       fileName(userId, projectId, drawingId),
       backgroundFileName(userId, projectId, drawingId),
+      stateFileName(userId, projectId, drawingId),
     ]) {
       try {
         if (files.deleteText) await files.deleteText(name);

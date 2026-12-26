@@ -17,7 +17,12 @@ from psycopg.types.json import Jsonb
 from shapely import wkb
 
 from cad_worker.adapters.job_message import CadExportAsBuiltJob
-from cad_worker.application.ports import ExportFailureCode, ExportInputs, ExportResult
+from cad_worker.application.ports import (
+    ExportFailureCode,
+    ExportInputs,
+    ExportResult,
+    ModelExportInputs,
+)
 from cad_worker.domain.asbuilt_drawing import AsBuiltFeatureIn, DesignFeatureIn
 from cad_worker.domain.design import FEATURE_TYPES, FeatureType, Xy
 from cad_worker.domain.geo import reproject
@@ -27,9 +32,12 @@ UPDATE asbuilt_exports SET status = 'processing', started_at = now()
 WHERE id = %s AND project_id = %s AND current_job_id = %s AND status IN ('queued', 'processing')
 """
 LOCK_SQL = """
-SELECT e.revision_id, r.status, r.crs_epsg
+SELECT e.revision_id, r.status, r.crs_epsg, e.model, r.metres_per_unit, r.placement, r.rules,
+  r.corrections, CASE WHEN f.converted_storage_key IS NOT NULL THEN f.converted_storage_key
+    WHEN f.format = 'dxf' THEN f.storage_key END
 FROM asbuilt_exports e
 JOIN design_revisions r ON r.id = e.revision_id AND r.project_id = e.project_id
+JOIN cad_files f ON f.id = r.cad_file_id AND f.project_id = r.project_id
 WHERE e.id = %s AND e.project_id = %s AND e.current_job_id = %s AND e.status = 'processing'
 FOR UPDATE OF e
 """
@@ -114,6 +122,17 @@ class PostgresExportRepository:
                 revision_id=row[0],
                 revision_status=str(row[1]),
                 crs_epsg=int(row[2]),
+                model_export=None
+                if row[3] is None
+                else ModelExportInputs(
+                    model=row[3],
+                    crs_epsg=int(row[2]),
+                    metres_per_unit=float(row[4]),
+                    placement=row[5],
+                    rules=row[6],
+                    corrections=row[7],
+                    dxf_key=row[8],
+                ),
             )
             session = PostgresExportSession(conn, job, inputs)
             yield session

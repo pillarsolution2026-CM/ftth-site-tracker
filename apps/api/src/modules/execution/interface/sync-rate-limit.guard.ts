@@ -19,6 +19,12 @@ const BUCKET_KEY = 'syncRateBucket';
 /** Counts the route against the caller's per-user budget (security review M4). */
 export const SyncRateLimit = (bucket: SyncRateBucket) => SetMetadata(BUCKET_KEY, bucket);
 
+/**
+ * Operations of one minute that are judged on the whole drawing (security review of ADR-097): six
+ * full pushes of them. A phone that comes back with more sends the rest a minute later.
+ */
+export const DRAWING_OPS_PER_MINUTE = 300;
+
 /** Per-user fixed window; use after JwtAuthGuard. 429 RATE_LIMITED with Retry-After. */
 @Injectable()
 export class SyncRateLimitGuard implements CanActivate {
@@ -28,6 +34,12 @@ export class SyncRateLimitGuard implements CanActivate {
     @Inject(SYNC_RATE_LIMITS) private readonly limits: SyncRateLimits,
   ) {}
 
+  /** The push route counts its operations once they are read. */
+  countDrawingOps(userId: string, count: number, response: Response): void {
+    if (count === 0) return;
+    this.spend(`drawing-ops:${userId}`, DRAWING_OPS_PER_MINUTE, count, response);
+  }
+
   canActivate(context: ExecutionContext): boolean {
     const bucket = this.reflector.get<SyncRateBucket | undefined>(BUCKET_KEY, context.getHandler());
     // Fail closed: every sync route declares its bucket.
@@ -35,9 +47,19 @@ export class SyncRateLimitGuard implements CanActivate {
     const http = context.switchToHttp();
     const request = http.getRequest<AuthenticatedRequest>();
     if (!request.auth) throw new AppError('TOKEN_INVALID', 'Authentication required');
-    const decision = this.limiter.hit(`${bucket}:${request.auth.sub}`, this.limits[bucket]);
-    if (decision.allowed) return true;
-    http.getResponse<Response>().setHeader('Retry-After', String(decision.retryAfterSeconds));
+    this.spend(
+      `${bucket}:${request.auth.sub}`,
+      this.limits[bucket],
+      1,
+      http.getResponse<Response>(),
+    );
+    return true;
+  }
+
+  private spend(key: string, limit: number, cost: number, response: Response): void {
+    const decision = this.limiter.hit(key, limit, cost);
+    if (decision.allowed) return;
+    response.setHeader('Retry-After', String(decision.retryAfterSeconds));
     throw new AppError('RATE_LIMITED');
   }
 }

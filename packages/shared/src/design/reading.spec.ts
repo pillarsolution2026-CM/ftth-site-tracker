@@ -410,11 +410,12 @@ describe('problems fail closed (ADR-041 review)', () => {
 });
 
 describe('owner answers to the ADR-041 questions (2026-11-11)', () => {
-  it('adds three blocking codes and a suggested value on places', () => {
+  it('adds blocking codes (one more in ADR-097) and a suggested value on places', () => {
     for (const code of [
       'BOX_CABINET_UNKNOWN',
       'CABINET_NAME_DUPLICATE',
       'CONNECTOR_SIZE_MISSING',
+      'SINGLE_START_UNCLEAR',
     ] as const) {
       expect(DrawingProblemCodeSchema.parse(code)).toBe(code);
       expect(blocksPublishing(code)).toBe(true);

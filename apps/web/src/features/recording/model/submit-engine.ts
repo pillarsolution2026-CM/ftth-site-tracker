@@ -207,7 +207,7 @@ export async function runEntry(initial: OutboxEntry, deps: EngineDeps): Promise<
     try {
       response = await transport.push(
         entry.projectId,
-        { deviceId: entry.deviceId, ops: [entry.op] },
+        { deviceId: entry.deviceId, asBuilt: '2', ops: [entry.op] },
         entry.userId,
       );
     } catch (error) {

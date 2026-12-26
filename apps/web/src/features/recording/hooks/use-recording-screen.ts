@@ -1,11 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { workDayOf, type PhotoRequirement, type WorkType } from '@ftth/shared';
+import {
+  civilNotFinished,
+  isDataKind,
+  routeLineOf,
+  workDayOf,
+  type ElementStage,
+  type PhotoRequirement,
+  type WorkType,
+} from '@ftth/shared';
+import type { Polyline } from '@ftth/geo';
 import { useDiscardGuard } from '@/shared/ui/discard-confirm';
 import type { RecordingServices } from '../api/browser-services';
 import { elementOfTarget, groupedLinesFor, itemsForActivity, usesGroups } from '../model/group-nav';
 import { draftOfEntry, photosOfEntry } from '../model/entry-edit';
+import { buildDataEditOp, buildFinishOp, tickOf, type DataEdit } from '../model/element-ops';
+import { draftTakesPart } from '../model/part-draft';
 import type { MapFeature } from '../model/map-model';
 import type { OutboxEntry } from '../model/outbox';
 import { assignKeys, missingPhotos, photoRequirementsOf } from '../model/photo-model';
@@ -17,6 +28,10 @@ import {
   unsyncedTotals,
   type Problem,
 } from '../model/recording-rules';
+import { useI18n } from '@/shared/i18n/locale-provider';
+import { buildMapDrawing } from '@/features/built-drawing/model/map-drawing';
+import { useBuiltState } from './use-built-state';
+import { useElementOps } from './use-element-ops';
 import { useGps } from './use-gps';
 import { usePhotos } from './use-photos';
 import { useRecordingBundle } from './use-recording-bundle';
@@ -35,12 +50,21 @@ interface Args {
   identity: RecordingIdentity;
   /** An element's name as shown (ADR-091), kept with an update waiting in the outbox. */
   nameOf: (feature: MapFeature) => string;
+  /** The user may edit the As-Built (`asbuilt:write`): the data changes of ADR-097. */
+  canEditAsBuilt?: boolean;
 }
 
 const NO_REQUIREMENTS: PhotoRequirement[] = [{ key: 'general', minCount: 1 }];
 
 /** The whole recording screen as one view model: the bundle, the form, the photos, the outbox. */
-export function useRecordingScreen({ projectId, services, identity, nameOf }: Args) {
+export function useRecordingScreen({
+  projectId,
+  services,
+  identity,
+  nameOf,
+  canEditAsBuilt = false,
+}: Args) {
+  const { t } = useI18n();
   const source = useRecordingBundle(services.api, projectId);
   const { bundle, features } = source;
   const today = workDayOf(services.now());
@@ -50,12 +74,47 @@ export function useRecordingScreen({ projectId, services, identity, nameOf }: Ar
   const gps = useGps(services.position);
   const photos = usePhotos({ codec: services.codec, now: services.now, uuid: services.uuid });
   const refresh = source.refresh;
+  // ADR-097: what is left, the ticks and the executed stretches; refreshed after every send.
+  const drawingId = source.drawing?.drawingId ?? bundle?.revision?.drawingId ?? null;
+  const built = useBuiltState(services.api, projectId, drawingId);
+  const refreshBuilt = built.refresh;
   const outbox = useRecordingOutbox({
     services,
     projectId,
     userId: identity.userId,
-    onFinished: () => void refresh(),
+    onFinished: () => {
+      void refresh();
+      void refreshBuilt();
+    },
   });
+  const elementOps = useElementOps({
+    services,
+    projectId,
+    userId: identity.userId,
+    onSent: () => {
+      void refresh();
+      void refreshBuilt();
+    },
+  });
+
+  // ADR-097: the map shows the drawing as it stands, with this device's unsent recordings on it.
+  const metre = t('builtDrawing.metre');
+  const unsentOps = useMemo(
+    () => outbox.entries.filter((e) => !e.applied && e.refused === null).map((e) => e.op),
+    [outbox.entries],
+  );
+  const mapDrawing = useMemo(
+    () =>
+      built.source
+        ? buildMapDrawing(built.source, source.view, {
+            metre,
+            unsent: unsentOps,
+            catalog: { items: bundle?.catalog ?? [], materials: bundle?.materials ?? [] },
+            state: built.state,
+          })
+        : null,
+    [built.source, built.state, source.view, metre, unsentOps, bundle],
+  );
 
   const target = draft.target;
   const feature =
@@ -71,6 +130,53 @@ export function useRecordingScreen({ projectId, services, identity, nameOf }: Ar
       bundle && element && usesGroups(bundle) ? groupedLinesFor(bundle, element, items) : null,
     [bundle, element, items],
   );
+
+  // ---- ADR-097: the picked element in the drawing state (null while it cannot be read) ----
+  const state = built.state;
+  const elementState = state && feature ? (state.elements.get(feature.id) ?? null) : null;
+  const approvedOnBundle = feature
+    ? (bundle?.asBuilt.find((entry) => entry.featureId === feature.id) ?? null)
+    : null;
+  const cancelled = elementState
+    ? elementState.cancelled === 'yes'
+    : (approvedOnBundle?.cancelled ?? false);
+  const needsPart = draftTakesPart(draft, feature?.type ?? null);
+  const routeLine: Polyline | null = useMemo(() => {
+    if (!feature || feature.type !== 'route') return null;
+    const drawn = state ? routeLineOf(state, feature.id) : null;
+    if (drawn) return drawn;
+    // The state could not be read: the route's own line of the bundle.
+    return feature.geometry.type === 'LineString'
+      ? feature.geometry.coordinates.map(([x, y]) => ({ x, y }))
+      : null;
+  }, [state, feature]);
+  const civilOpen =
+    draft.workType === 'installation' && state && feature
+      ? civilNotFinished(state, feature.id)
+      : false;
+  const dataChangePending =
+    feature && built.source
+      ? built.source.pending.some(
+          (edit) =>
+            edit.featureId === feature.id && isDataKind(edit.kind) && edit.status === 'pending',
+        )
+      : false;
+  const ticks = built.source?.ticks ?? [];
+
+  const stamp = (featureId: string) => ({
+    clientOpId: services.uuid(),
+    capturedAt: services.now(),
+    designRevisionId: bundle?.revision?.id ?? '',
+    featureId,
+  });
+  const finishOp = (stage: ElementStage, finished: boolean, sharedDig: boolean) => {
+    if (!feature || !bundle?.revision) return;
+    try {
+      void elementOps.send(buildFinishOp({ ...stamp(feature.id), stage, finished, sharedDig }));
+    } catch {
+      elementOps.invalid();
+    }
+  };
 
   const unsynced = useMemo(
     () => unsyncedTotals(outbox.entries, bundle?.serverTime ?? ''),
@@ -128,7 +234,7 @@ export function useRecordingScreen({ projectId, services, identity, nameOf }: Ar
     projectId,
     userId: identity.userId,
     bundle,
-    drawingId: source.drawing?.drawingId ?? bundle?.revision?.drawingId ?? null,
+    drawingId,
     feature,
     elementLabel: feature ? nameOf(feature) : null,
     draft,
@@ -222,6 +328,47 @@ export function useRecordingScreen({ projectId, services, identity, nameOf }: Ar
       if (!blocked) void submit.save();
     },
     addPhotos,
+    // ---- ADR-097 ----
+    built,
+    /** The drawing as it stands for the element map; null while the state cannot be read. */
+    mapDrawing,
+    cancelled,
+    needsPart,
+    routeLine,
+    civilOpen,
+    elementState,
+    dataChangePending,
+    canEditAsBuilt,
+    ticks,
+    elementOps,
+    /** «المدني خلص» / «التركيبات خلصت» and taking it back; civil keeps its shared-dig value. */
+    finish: (stage: ElementStage, finished: boolean) =>
+      finishOp(
+        stage,
+        finished,
+        stage === 'civil' ? (tickOf(ticks, feature?.id ?? '', 'civil')?.sharedDig ?? false) : false,
+      ),
+    /** «الحفر مشترك مع مسار آخر»: the civil tick keeps its value (false when none yet). */
+    setSharedDig: (shared: boolean) =>
+      finishOp('civil', tickOf(ticks, feature?.id ?? '', 'civil')?.finished ?? false, shared),
+    changeElement: (edit: DataEdit, note: string | null) => {
+      if (!feature || !bundle?.revision) return;
+      try {
+        void elementOps.send(
+          buildDataEditOp({
+            ...stamp(feature.id),
+            baseVersion:
+              built.source?.approved.find((entry) => entry.featureId === feature.id)?.dataVersion ??
+              approvedOnBundle?.dataVersion ??
+              0,
+            edit,
+            note,
+          }),
+        );
+      } catch {
+        elementOps.invalid();
+      }
+    },
     pickFeature: (picked: { id: string; code: string | null }) => {
       if (!source.switching && picked.id !== feature?.id) {
         startOver(() => form.pickFeature(picked), 'element');

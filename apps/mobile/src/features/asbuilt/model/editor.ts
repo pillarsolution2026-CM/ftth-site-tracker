@@ -25,6 +25,7 @@ import {
 } from '@ftth/geo';
 import {
   AsBuiltLabelSchema,
+  type DrawingLayer,
   RecordAsBuiltEditOpSchema,
   type FeatureType,
   type GpsFix,
@@ -82,6 +83,8 @@ export interface EditorContext {
   state: AsBuiltState;
   /** The published revision of the bundle the supervisor draws on (null: nothing to edit). */
   revisionId: string | null;
+  /** ADR-097: the layers of the drawing a new element may be put on; absent = none known. */
+  layers?: readonly DrawingLayer[];
 }
 
 type Entry =
@@ -662,7 +665,45 @@ export function staleFeatures(ctx: EditorContext, s: EditorSession): string[] {
   return stale;
 }
 
+/** The layers of the drawing that draw an element of this type (one is chosen by itself). */
+export const layersForType = (
+  ctx: Pick<EditorContext, 'layers'>,
+  type: FeatureType,
+): readonly DrawingLayer[] => (ctx.layers ?? []).filter((layer) => layer.type === type);
+
+/**
+ * The layer a new element is sent on (ADR-097): the one chosen, else the only one of its type;
+ * null when the drawing's layers are not known, as before.
+ */
+export function layerOfAdded(
+  ctx: Pick<EditorContext, 'layers'>,
+  type: FeatureType,
+  chosen: string | undefined,
+): string | null {
+  const layers = layersForType(ctx, type);
+  if (chosen !== undefined && layers.some((layer) => layer.layer === chosen)) return chosen;
+  return layers.length === 1 ? (layers[0]?.layer ?? null) : null;
+}
+
+/** New elements that still need their layer picked: their type has several layers. */
+export function addedNeedingLayer(
+  ctx: EditorContext,
+  s: EditorSession,
+  chosen: Readonly<Record<string, string>>,
+): string[] {
+  return s.addedOrder.filter((id) => {
+    const info = s.added[id];
+    if (!info) return false;
+    return (
+      layersForType(ctx, info.featureType).length > 1 &&
+      layerOfAdded(ctx, info.featureType, chosen[id]) === null
+    );
+  });
+}
+
 export interface SaveInput {
+  /** The layer picked for each new element, by id (`elementChange.layer`). */
+  layers?: Readonly<Record<string, string>>;
   newClientOpId: () => string;
   now: Date;
   note?: string | null;
@@ -707,6 +748,7 @@ export function buildOps(
             ...common(edit.featureId),
             geometry: { type: 'LineString', coordinates: routeToCoordinates(edit.geometry) },
             label: edit.label,
+            layer: layerOfAdded(ctx, 'route', input.layers?.[edit.featureId]),
           };
         case 'add_symbol':
           return {
@@ -715,6 +757,7 @@ export function buildOps(
             featureType: edit.featureType,
             geometry: { type: 'Point', coordinates: [edit.at.x, edit.at.y] },
             label: edit.label,
+            layer: layerOfAdded(ctx, edit.featureType, input.layers?.[edit.featureId]),
           };
         case 'move':
           return {

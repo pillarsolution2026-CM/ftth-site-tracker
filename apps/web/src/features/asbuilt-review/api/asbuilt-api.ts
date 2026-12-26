@@ -54,8 +54,16 @@ export function listAsBuiltExports(projectId: string): Promise<AsBuiltExportList
   return bffJson(`${root(projectId)}/exports`, AsBuiltExportListResponseSchema);
 }
 
-export function requestAsBuiltExport(projectId: string): Promise<AsBuiltExport> {
-  return bffJson(`${root(projectId)}/exports`, AsBuiltExportSchema, { method: 'POST', body: {} });
+/** The DXF of one drawing (ADR-097); without one the server takes the General published last. */
+export function requestAsBuiltExport(
+  projectId: string,
+  drawingId: string | null,
+): Promise<AsBuiltExport> {
+  return bffJson(
+    `${root(projectId)}/exports${toQueryString(drawingId === null ? {} : { drawingId })}`,
+    AsBuiltExportSchema,
+    { method: 'POST', body: {} },
+  );
 }
 
 /** Plain link to the DXF; the browser sends its session cookie to the proxy (attachment). */

@@ -17,6 +17,7 @@ import { FROM_UPDATES, inScope, JOIN_ELEMENT } from '../../../db/recorded-update
 import { ROUTE_FROM_CODE, ROUTE_TO_CODE, withRouteEnds } from '../../../db/route-ends.js';
 import type { ExecutionScope, UpdateListCaller, UpdateListQueries } from '../application/ports.js';
 import { rowsOf } from '../../../db/sql.js';
+import { linePartOf } from '../../asbuilt/infrastructure/drizzle-drawing-state.queries.js';
 import { offeredUnder } from '../../materials/domain/installed-materials.js';
 import {
   installedMaterials,
@@ -58,6 +59,7 @@ interface LineRow {
   contractItemId: string | null;
   materials: MaterialJson[];
   odfPorts: unknown;
+  part: unknown;
 }
 
 /** Read side of the web list of recorded updates (ADR-059). Never writes. */
@@ -88,6 +90,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       route_to: string | null;
       site_id: string | null;
       site_name: string | null;
+      drawing_id: string;
       drawing_kind: UpdateListItem['drawingKind'];
       drawing_ordinal: number;
       rev_no: number;
@@ -112,7 +115,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                  df.code AS feature_code, ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet,
                  df.length_m::text AS feature_length_m,
                  ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to,
-                 d.site_id, s.name AS site_name, d.drawing_kind, d.ordinal AS drawing_ordinal,
+                 d.site_id, s.name AS site_name, d.id AS drawing_id, d.drawing_kind, d.ordinal AS drawing_ordinal,
                  r.rev_no, usr.display_name AS supervisor_name,
                  to_char(u.work_date, 'YYYY-MM-DD') AS work_date, u.captured_at, u.received_at,
                  ST_Y(u.gps_wgs84) AS lat, ST_X(u.gps_wgs84) AS lon, u.gps_accuracy_m,
@@ -129,6 +132,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
                      'contractItemId', i.contract_item_id,
                      'materials', ${LINE_MATERIALS_JSON},
                      'odfPorts', ls.odf_ports,
+                     'part', ls.part,
                      'quantity', l.quantity::text,
                      'dimensions', CASE WHEN l.length_m IS NULL THEN NULL ELSE json_build_object(
                        'lengthM', l.length_m::text, 'widthM', l.width_m::text,
@@ -174,6 +178,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       ...withRouteEnds(row),
       siteId: row.site_id,
       siteName: row.site_name,
+      drawingId: row.drawing_id,
       drawingKind: row.drawing_kind,
       drawingOrdinal: row.drawing_ordinal,
       revNo: row.rev_no,
@@ -190,7 +195,8 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       label: row.label,
       note: row.note,
       reviewReason: row.review_reason,
-      lines: row.lines.map(({ review, contractItemId, materials: recorded, odfPorts, ...line }) => {
+      lines: row.lines.map((fields) => {
+        const { review, contractItemId, materials: recorded, odfPorts, part, ...line } = fields;
         const state = mapReviewState(review);
         const canCorrect =
           state.status === 'returned' &&
@@ -212,6 +218,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
             list.length > 0,
           offeredMaterials: canCorrect ? list : [],
           odfPorts: OdfPortsSchema.catch([]).parse(odfPorts ?? []),
+          part: linePartOf(part),
           recordsOdfPorts:
             line.role === 'work' &&
             recordsOdfPorts({

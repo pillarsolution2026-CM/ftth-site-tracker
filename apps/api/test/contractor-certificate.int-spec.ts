@@ -100,7 +100,7 @@ async function setAttrs(revisionId: string, attrs: Record<string, unknown>): Pro
     await client.query('SET LOCAL session_replication_role = replica');
     for (const [featureId, value] of Object.entries(attrs)) {
       await client.query(
-        'UPDATE design_features SET attrs = $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
+        'UPDATE design_features SET attrs = attrs || $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
         [revisionId, featureId, JSON.stringify(value)],
       );
     }
@@ -253,7 +253,8 @@ async function newWorld(from?: World): Promise<World> {
     ],
     1,
     'secondary',
-    { siteId: siteA },
+    // The client's certificate takes its cabinets too: nothing of them is left (ADR-097).
+    { siteId: siteA, existing: true },
   );
   await setAttrs(secondaryRevision, {
     [s.box14]: { reading: { of: 'box', cabinet: '1-4', number: '1' } },

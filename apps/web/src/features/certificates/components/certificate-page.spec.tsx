@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROJECT_ID, QC_ACCESS, renderScreen } from '@/test-utils/render';
 import {
   CERT_FEATURE,
+  CERT_FEATURE_2,
   CERT_ID,
   CERT_ITEM,
   CERT_SITE,
   certificate,
   certificateLine,
+  numberRow,
 } from '@/test-utils/certificates';
 import { ApiClientError } from '@/shared/api/bff-client';
 import { WORK_ORDER_ID } from '@/test-utils/work-orders';
@@ -28,11 +30,15 @@ const getCertificate = vi.fn();
 const issueCertificate = vi.fn();
 const deleteCertificate = vi.fn();
 const recordClientApproval = vi.fn();
+const getNumbers = vi.fn();
 vi.mock('../api/certificates-api', () => ({
   getCertificate: (...a: unknown[]) => getCertificate(...a),
   issueCertificate: (...a: unknown[]) => issueCertificate(...a),
   deleteCertificate: (...a: unknown[]) => deleteCertificate(...a),
   recordClientApproval: (...a: unknown[]) => recordClientApproval(...a),
+}));
+vi.mock('../api/certificate-numbers-api', () => ({
+  getCertificateNumbers: (...a: unknown[]) => getNumbers(...a),
 }));
 vi.mock('../api/certificate-documents-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -72,6 +78,7 @@ function renderPage(access?: Parameters<typeof renderScreen>[1]) {
 beforeEach(() => {
   push.mockReset();
   getCertificate.mockReset().mockResolvedValue(certificate());
+  getNumbers.mockReset().mockResolvedValue({ version: 1, rows: [], problems: [] });
   issueCertificate.mockReset().mockResolvedValue(certificate({ status: 'issued', number: 1 }));
   deleteCertificate.mockReset().mockResolvedValue(undefined);
   recordClientApproval.mockReset().mockResolvedValue(certificate({ status: 'client_approved' }));
@@ -168,6 +175,8 @@ describe('CertificatePage issue', () => {
       certificate({
         checks: {
           planningMissing: [],
+          unfinished: [],
+          numbers: [],
           outsideZone: [
             {
               featureId: CERT_FEATURE,
@@ -198,6 +207,8 @@ describe('CertificatePage issue', () => {
       certificate({
         checks: {
           outsideZone: [],
+          unfinished: [],
+          numbers: [],
           planningMissing: [
             {
               drawingId: 'a1000000-0000-4000-8000-000000000009',
@@ -357,5 +368,94 @@ describe('CertificatePage client approval', () => {
     renderPage({ access: QC_ACCESS });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(getCertificate).not.toHaveBeenCalled();
+  });
+});
+
+describe('CertificatePage: unfinished picks and numbers (ADR-097)', () => {
+  const unfinished = {
+    stage: 'installation' as const,
+    siteId: CERT_SITE,
+    cabinetName: '1-4',
+    featureId: null,
+    holdingCount: 3,
+    holding: [
+      {
+        featureId: CERT_FEATURE,
+        featureType: 'route',
+        featureCode: null,
+        step: 'LAYING' as const,
+        left: '12.5',
+      },
+    ],
+  };
+
+  it('lists what is left of an unfinished pick and stops the issue', async () => {
+    getCertificate.mockResolvedValue(
+      certificate({ checks: { ...certificate().checks, unfinished: [unfinished] } }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText('Some picks are not finished: fix them before issuing'),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Picks that are not finished' });
+    expect(within(list).getByText(/Cabinet 1-4 · Installations/)).toBeInTheDocument();
+    expect(within(list).getByText(/Laying/)).toBeInTheDocument();
+    expect(within(list).getByText('and 2 more')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeDisabled();
+  });
+
+  it('waits for typed numbers to be saved before the issue', async () => {
+    getNumbers.mockResolvedValue({
+      version: 1,
+      rows: [
+        numberRow(),
+        numberRow({
+          featureId: CERT_FEATURE_2,
+          planCode: 'B-2',
+          number: 2,
+          code: '1-4/2',
+          proposed: 2,
+        }),
+      ],
+      problems: [],
+    });
+    const user = userEvent.setup();
+    renderPage();
+    const field = await screen.findByLabelText(/^Box B-1: New number/);
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeEnabled();
+    await user.clear(field);
+    await user.type(field, '2');
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeDisabled();
+    expect(screen.getByText(/Save the numbering before the issue/)).toBeInTheDocument();
+  });
+
+  it('names a number problem and stops the issue', async () => {
+    getCertificate.mockResolvedValue(
+      certificate({
+        checks: {
+          ...certificate().checks,
+          numbers: [{ featureId: CERT_FEATURE, problem: 'DUPLICATE' }],
+        },
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText('The numbers of the boxes need correcting before issuing'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Two elements hold the same number')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeDisabled();
+  });
+
+  it.each([
+    ['CABINET_NOT_FINISHED', /A picked cabinet is not finished/],
+    ['ELEMENT_NOT_FINISHED', /A picked element is not finished/],
+    ['NUMBERS_INVALID', /The numbers of the boxes are not valid/],
+  ])('says the refusal %s in words', async (reason, text) => {
+    const user = userEvent.setup();
+    issueCertificate.mockRejectedValue(new ApiClientError('CONFLICT', 409, { reason }));
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Issue' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, issue' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });

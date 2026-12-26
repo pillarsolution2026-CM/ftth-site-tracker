@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { TAKEOFF_SHEET_KINDS, type Certificate } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
@@ -20,6 +21,8 @@ import { BACK_LINK, CertificateStatusLabel } from './certificate-list';
 import { PANEL } from '@/shared/ui/page-intro';
 import { CertificateLinesTable, CertificateTotalsBlock } from './certificate-tables';
 import { CertificateMaterials } from './certificate-materials';
+import { CertificateNumbers } from './certificate-numbers';
+import { CertificateDrawings } from './certificate-drawings';
 import { CertificateDocuments } from './certificate-documents';
 import { ClientApprovalForm } from './client-approval-form';
 import { LoadingState } from '@/shared/ui/list-state';
@@ -130,6 +133,7 @@ export function CertificatePage({
   const { t } = useI18n();
   const state = useCertificatePage(projectId, certificateId, basePath);
   const sites = useWorkOrderSites(projectId, workOrderId);
+  const [numbersDirty, setNumbersDirty] = useState(false);
   const siteName = (siteId: string) =>
     sites.data?.items.find((site) => site.id === siteId)?.name ?? siteId;
 
@@ -145,7 +149,8 @@ export function CertificatePage({
     : { busy: state.downloadingVersion, onDownload: state.downloadInvoiceFile };
   const blocked = issueBlocked(certificate);
   const needsConfirm = hasPlanningMissing(certificate);
-  const issueDisabled = blocked || (needsConfirm && !state.confirmNoPlanning) || state.issuing;
+  const issueDisabled =
+    blocked || numbersDirty || (needsConfirm && !state.confirmNoPlanning) || state.issuing;
 
   return (
     <div className="flex flex-col gap-5">
@@ -304,6 +309,22 @@ export function CertificatePage({
             version={certificate.version}
             draft={draft}
           />
+          <CertificateNumbers
+            projectId={projectId}
+            certificateId={certificate.id}
+            version={certificate.version}
+            draft={draft}
+            canWrite={state.canWrite}
+            siteName={siteName}
+            onDirty={setNumbersDirty}
+          />
+          <CertificateDrawings
+            projectId={projectId}
+            certificateId={certificate.id}
+            version={certificate.version}
+            draft={draft}
+            canWrite={state.canWrite}
+          />
         </>
       ) : null}
 
@@ -332,6 +353,11 @@ export function CertificatePage({
               {t('certificates.delete')}
             </Button>
           </div>
+          {numbersDirty ? (
+            <p className="m-0 text-sm" data-save-numbers-first>
+              {t('certificates.numbers.saveFirst')}
+            </p>
+          ) : null}
           {needsConfirm ? (
             <Checkbox
               id="cert-confirm-no-planning"

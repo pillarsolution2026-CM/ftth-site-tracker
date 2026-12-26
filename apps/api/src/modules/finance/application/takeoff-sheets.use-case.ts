@@ -4,7 +4,7 @@ import {
   type TakeoffSheetsConflictReason,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import { buildTakeoffSheets } from '../domain/takeoff-sheets.js';
+import { buildTakeoffSheets, numberedNetworks } from '../domain/takeoff-sheets.js';
 import type { CertificateUnitOfWork } from './certificate.ports.js';
 import type { TakeoffSheetQueries, TakeoffSheetWorkbook } from './takeoff-sheets.ports.js';
 
@@ -29,13 +29,16 @@ export class GetTakeoffSheetsUseCase {
     kind: TakeoffSheetKind;
     version: number | undefined;
   }): Promise<{ file: Buffer; fileName: string }> {
-    const frozen = await this.certificates.run(async (tx) => {
+    const { frozen, numbers } = await this.certificates.run(async (tx) => {
       const found = await tx.find(input.projectId, input.certificateId, false);
       if (!found) throw new AppError('NOT_FOUND', 'Certificate not found');
       if (found.status === 'draft') throw conflict('NOT_ISSUED');
       const version = input.version ?? found.version;
       if (version > found.version) throw conflict('VERSION_NOT_FOUND', { version });
-      return tx.latestVersion(found.id, version);
+      return {
+        frozen: await tx.latestVersion(found.id, version),
+        numbers: await tx.frozenNumbers(found.id, version),
+      };
     });
     const lines = frozen.lines.filter((line) => line.workType === input.kind);
     if (lines.length === 0) throw conflict('NOTHING_OF_KIND', { kind: input.kind });
@@ -70,7 +73,7 @@ export class GetTakeoffSheetsUseCase {
         addedBackCut: line.addedBackCut,
       })),
       sources,
-      networks,
+      networks: numberedNetworks(networks, numbers),
       cabinets: frozen.scope.cabinets.map((c) => ({
         siteId: c.siteId,
         cabinetName: c.cabinetName,

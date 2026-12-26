@@ -20,8 +20,10 @@ before: a `set_text` / `add_text` / `move_layer` fixes role texts too). Mirror o
   segments cannot mix one segment's bundle with the other's cable.
 - Codes: box = `box_code(cabinet, number)` (it belongs to the cabinet written on it), hhi = its
   number, cabinet = its name; None when the text is missing.
-- Connectors (Secondary): each end of a 1way route (rule `ways` = 1) lying within
-  `CONNECTOR_TOUCH_M` of a route of another known `ways` counts once.
+- Connectors (Secondary, `singles.py`): the ends of a 1way route (rule `ways` = 1) that lie on a
+  route of another known `ways`. With the connector marks mapped (ADR-097) each single gets its
+  `start` from them, and counts one connector when it starts on a bundle; without them the key
+  `start` is absent.
 - Zones (Secondary): curves on `zone` layers touching within `ZONE_TOUCH_M` form a group; its area
   is the convex hull of its vertices; a cabinet in a hull has a zone (smallest hull wins, keyed by
   the group's smallest handle).
@@ -52,7 +54,14 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon
 
 from cad_worker.domain.design import DesignFeatureDraft, FeatureKey, FeatureType, Xy
 from cad_worker.domain.design_build import MappingRules, SourceCurve, SourceText
+from cad_worker.domain.nearest import NEAREST_KEEP, Nearest, tie_ranks
 from cad_worker.domain.placement import Placer
+from cad_worker.domain.singles import (
+    StartReading,
+    one_way_routes,
+    read_single_starts,
+    touching_ends,
+)
 from cad_worker.domain.text_links import LINK_MIN_RADIUS_M
 from cad_worker.domain.text_roles import (
     CABINET_INFO_FIELDS,
@@ -86,12 +95,7 @@ ROLE_LINK_RADIUS_TEXT_HEIGHTS = 20
 # huge text height or stacked entities cannot make the linking quadratic. Pairs stay one-to-one and
 # nearest first; a text whose nearest few all went to nearer texts stays unlinked.
 ROLE_LINK_MAX_RADIUS_M = 250.0
-ROLE_LINK_MAX_CANDIDATES = 16
-# Technical tolerances (ADR-041), set on the Al-Fath Secondary golden run: 1way ends lie on the
-# bundle they leave (185 within 0.05 m, 187 within 0.5 m and still 187 at 1 m; 192 at 2 m), and
-# every box centre is 1.28-1.76 m from the end of its drop.
-CONNECTOR_TOUCH_M = 0.5
-BOX_REACH_M = 2.5
+ROLE_LINK_MAX_CANDIDATES = NEAREST_KEEP
 # Zone curves closer than this are one zone line (ADR-041).
 ZONE_TOUCH_M = 0.05
 _MILLI = Decimal("0.001")
@@ -187,6 +191,8 @@ class Reading:
     # Secondary only: feature -> `attrs.zoneCabinet` (None = outside every owned zone), for every
     # feature but boxes and cabinets. Empty on a General drawing (the key is not written).
     zone_cabinets: Mapping[FeatureKey, str | None] = field(default_factory=dict)
+    # Secondary with the connector marks mapped only (ADR-097): 1way route -> where it starts.
+    single_starts: Mapping[FeatureKey, StartReading] = field(default_factory=dict)
 
     def reading_of(self, key: FeatureKey) -> Mapping[str, object]:
         return self.readings.get(key, {})
@@ -240,6 +246,7 @@ def read_drawing(
     place: Placer,
     drawing_kind: DrawingKind,
     skip_texts: frozenset[str] = frozenset(),
+    connector_marks: Sequence[Xy] = (),
 ) -> Reading:
     read, unread = role_texts(texts, rules, place, skip_texts)
     index = _Index(features)
@@ -248,8 +255,13 @@ def read_drawing(
     by_feature, text_feature = _link(others, index)
     pairs = _pair_cables(cables, [t for t in others if t.slot == "bundle_label:type"])
     cable_pairs = _link_cables(cables, pairs, index, by_feature, text_feature)
-    one_way = _one_way_routes(features, rules)
-    connectors = _connectors(one_way, features, rules)
+    one_way = one_way_routes(features, rules)
+    starts: dict[FeatureKey, StartReading] = {}
+    if drawing_kind == "secondary" and rules.marks_connectors:
+        starts = read_single_starts(features, rules, connector_marks)
+        connectors = {key: start.connectors for key, start in starts.items()}
+    else:
+        connectors = touching_ends(one_way, features, rules)
     ends = tuple(p for f in one_way for p in (f.coords[0], f.coords[-1]))
     zones = _zone_groups(curves, rules, place)
     readings: dict[FeatureKey, dict[str, object]] = {}
@@ -265,7 +277,9 @@ def read_drawing(
         elif f.feature_type == "hhi":
             readings[f.key], codes[f.key] = _handhole(ft)
         elif f.is_route:
-            readings[f.key] = _route(ft, rules.ways.get(f.layer), connectors.get(f.key, 0))
+            readings[f.key] = _route(
+                ft, rules.ways.get(f.layer), connectors.get(f.key, 0), starts.get(f.key)
+            )
     secondary = drawing_kind == "secondary"
     zone_index = _ZoneIndex(zones) if secondary else None
     for f in features:
@@ -288,102 +302,11 @@ def read_drawing(
         zones=tuple(zones),
         unread_texts=unread,
         zone_cabinets=zone_cabinets,
+        single_starts=starts,
     )
 
 
 # ---------- linking ----------
-
-
-_QUERY_CHUNK = 1024
-# The nearest-features search starts within this reach and widens it by _REACH_GROWTH per round.
-_FIRST_REACH_M = 8.0
-_REACH_GROWTH = 4.0
-
-
-class _Near:
-    """Geometries with a tie rank; the nearest few within a radius."""
-
-    def __init__(self, geoms: Sequence[Point | LineString], ranks: Sequence[int]) -> None:
-        # Of stacked copies of one geometry (same distance to every text) only the lowest ranks
-        # can be among a text's nearest few: the others are left out of the tree.
-        stacked: dict[bytes, list[int]] = {}
-        for i, wkb in enumerate(shapely.to_wkb(list(geoms)).tolist()):
-            stacked.setdefault(wkb, []).append(i)
-        kept = sorted(
-            i
-            for same in stacked.values()
-            for i in sorted(same, key=ranks.__getitem__)[:ROLE_LINK_MAX_CANDIDATES]
-        )
-        self.local: NDArray[np.intp] = np.asarray(kept, dtype=np.intp)
-        self.geoms: NDArray[np.object_] = np.empty(len(kept), dtype=object)
-        self.geoms[:] = [geoms[i] for i in kept]
-        self.ranks: NDArray[np.int64] = np.asarray([ranks[i] for i in kept], dtype=np.int64)
-        self.tree = STRtree(self.geoms)
-
-    def nearest(
-        self, positions: Sequence[Xy], radii: Sequence[float]
-    ) -> list[list[tuple[float, int]]]:
-        """Per position: (distance, local index) of the ROLE_LINK_MAX_CANDIDATES nearest
-        geometries within its radius, nearest first, ties by rank.
-
-        Bulk queries in chunks, reach growing from `_FIRST_REACH_M` up to the radius: a position
-        with enough geometries within its current reach has its nearest few among them (all the
-        others are farther), so dense or stacked scenes are never searched to the full radius."""
-        out: list[list[tuple[float, int]]] = [[] for _ in positions]
-        if not positions:
-            return out
-        xy = np.asarray(positions, dtype=np.float64)
-        radius = np.asarray(radii, dtype=np.float64)
-        reach = np.minimum(radius, _FIRST_REACH_M)
-        pending: NDArray[np.intp] = np.arange(len(positions))
-        while len(pending):
-            unfinished: list[NDArray[np.intp]] = []
-            for start in range(0, len(pending), _QUERY_CHUNK):
-                chunk = pending[start : start + _QUERY_CHUNK]
-                unfinished.append(self._nearest_chunk(xy[chunk], radius, reach, chunk, out))
-            pending = np.concatenate(unfinished)
-            reach[pending] = np.minimum(reach[pending] * _REACH_GROWTH, radius[pending])
-        return out
-
-    def _nearest_chunk(
-        self,
-        xy: NDArray[np.float64],
-        radius: NDArray[np.float64],
-        reach: NDArray[np.float64],
-        chunk: NDArray[np.intp],
-        out: list[list[tuple[float, int]]],
-    ) -> NDArray[np.intp]:
-        """Fills `out` for the chunk's settled positions; returns the unsettled ones."""
-        points = shapely.points(xy)
-        left, right = self.tree.query(points, predicate="dwithin", distance=reach[chunk])
-        found = np.bincount(left, minlength=len(chunk))
-        settled = (found >= ROLE_LINK_MAX_CANDIDATES) | (reach[chunk] >= radius[chunk])
-        mine = settled[left]
-        left, right = left[mine], right[mine]
-        if len(left):
-            dists: NDArray[np.float64] = shapely.distance(points[left], self.geoms[right])
-            order = np.lexsort((self.ranks[right], dists, left))
-            left, right, dists = left[order], right[order], dists[order]
-            # Rank within each position's run; keep the first few.
-            firsts = np.flatnonzero(np.r_[True, left[1:] != left[:-1]])
-            run_start = np.repeat(firsts, np.diff(np.r_[firsts, len(left)]))
-            keep = np.arange(len(left)) - run_start < ROLE_LINK_MAX_CANDIDATES
-            for i, j, d in zip(
-                chunk[left[keep]].tolist(),
-                self.local[right[keep]].tolist(),
-                dists[keep].tolist(),
-                strict=True,
-            ):
-                out[i].append((d, j))
-        return chunk[~settled]
-
-
-def _ranks(keys: Sequence[str]) -> list[int]:
-    """Rank of each key in sorted order (ties between equal distances go to the smallest)."""
-    ranks = [0] * len(keys)
-    for rank, i in enumerate(sorted(range(len(keys)), key=keys.__getitem__)):
-        ranks[i] = rank
-    return ranks
 
 
 class _Index:
@@ -392,17 +315,17 @@ class _Index:
         by_type: dict[FeatureType, list[int]] = {}
         for n, f in enumerate(self.features):
             by_type.setdefault(f.feature_type, []).append(n)
-        self._by_type: dict[FeatureType, tuple[list[int], _Near]] = {}
+        self._by_type: dict[FeatureType, tuple[list[int], Nearest]] = {}
         for feature_type, members in by_type.items():
             geoms = [_feature_geom(self.features[n]) for n in members]
-            ranks = _ranks([self.features[n].source_handle for n in members])
-            self._by_type[feature_type] = (members, _Near(geoms, ranks))
+            ranks = tie_ranks([self.features[n].source_handle for n in members])
+            self._by_type[feature_type] = (members, Nearest(geoms, ranks))
 
     def within(
         self, texts: Sequence[RoleText], feature_type: FeatureType
     ) -> list[list[tuple[float, int]]]:
         """Per text: (distance, feature index) of the nearest features of a type within the
-        text's radius (`_Near.nearest`)."""
+        text's radius (`Nearest.nearest`)."""
         entry = self._by_type.get(feature_type)
         if entry is None or not texts:
             return [[] for _ in texts]
@@ -449,7 +372,7 @@ def _pair_cables(cables: Sequence[RoleText], bundles: Sequence[RoleText]) -> dic
     within the cable text's radius)."""
     if not cables or not bundles:
         return {}
-    near = _Near([Point(b.position) for b in bundles], _ranks([b.handle for b in bundles]))
+    near = Nearest([Point(b.position) for b in bundles], tie_ranks([b.handle for b in bundles]))
     pairs: list[tuple[float, str, str, int, int]] = []
     found = near.nearest([c.position for c in cables], [c.radius_m for c in cables])
     for i, (c, hits) in enumerate(zip(cables, found, strict=True)):
@@ -541,7 +464,9 @@ def _handhole(ft: FeatureTexts) -> tuple[dict[str, object], str | None]:
     return reading, num
 
 
-def _route(ft: FeatureTexts, ways: int | None, connectors: int) -> dict[str, object]:
+def _route(
+    ft: FeatureTexts, ways: int | None, connectors: int, start: StartReading | None
+) -> dict[str, object]:
     label = ft.one("bundle_label:type")
     length = ft.one("bundle_label:length")
     cable = ft.one("cable_label")
@@ -564,6 +489,7 @@ def _route(ft: FeatureTexts, ways: int | None, connectors: int) -> dict[str, obj
             if t.reading.count
         ],
         "connectors": connectors,
+        **({"start": start.start} if start is not None else {}),
         "texts": ft.handles_by_role(),
     }
 
@@ -603,41 +529,6 @@ def _cores(value: int | None) -> int | None:
 
 def _ways(value: int | None) -> int | None:
     return value if value is not None and 1 <= value <= 288 else None
-
-
-# ---------- connectors ----------
-
-
-def _one_way_routes(
-    features: Sequence[DesignFeatureDraft], rules: MappingRules
-) -> list[DesignFeatureDraft]:
-    return [f for f in features if f.is_route and rules.ways.get(f.layer) == 1]
-
-
-def _connectors(
-    one_way: Sequence[DesignFeatureDraft],
-    features: Sequence[DesignFeatureDraft],
-    rules: MappingRules,
-) -> dict[FeatureKey, int]:
-    """1way route -> ends lying on a route of another known ways (0, 1 or 2)."""
-    bundles = [
-        f
-        for f in features
-        if f.is_route and rules.ways.get(f.layer) not in (None, 1) and len(f.coords) >= 2
-    ]
-    if not bundles:
-        return {}
-    geoms = [LineString(f.coords) for f in bundles]
-    tree = STRtree(geoms)
-    out: dict[FeatureKey, int] = {}
-    for f in one_way:
-        n = 0
-        for end in (f.coords[0], f.coords[-1]):
-            hits = tree.query(Point(end), predicate="dwithin", distance=CONNECTOR_TOUCH_M)
-            n += 1 if len(hits) else 0
-        if n:
-            out[f.key] = n
-    return out
 
 
 # ---------- zones ----------

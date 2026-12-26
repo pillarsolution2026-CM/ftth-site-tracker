@@ -225,11 +225,15 @@ describe('mapping rules with meaning (ADR-041)', () => {
     const rules: MappingRule[] = [
       { source: 'layer', layer: 'T', target: 'label', textRoles: ['box_number', 'cabinet_info'] },
       { source: 'layer', layer: 'Z', target: 'zone' },
+      { source: 'layer', layer: 'Duct Connector', target: 'connector_mark' },
+      { source: 'block', block: 'END', target: 'connector_mark' },
     ];
     expect(mappingKindProblems(rules, 'secondary')).toEqual([]);
     expect(mappingKindProblems(rules, 'general')).toEqual([
       { index: 0, reason: 'ROLE_NOT_FOR_KIND', role: 'box_number' },
       { index: 1, reason: 'ZONE_NOT_FOR_KIND', role: null },
+      { index: 2, reason: 'CONNECTOR_MARK_NOT_FOR_KIND', role: null },
+      { index: 3, reason: 'CONNECTOR_MARK_NOT_FOR_KIND', role: null },
     ]);
   });
 });

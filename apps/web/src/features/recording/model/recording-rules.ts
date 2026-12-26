@@ -29,6 +29,7 @@ import type { OutboxEntry } from './outbox';
 import { isAbove, leftOf } from './quantity';
 import { resolveLine, workDateOf, type DraftLine, type RecordingDraft } from './recording-draft';
 import { mainGroupOf } from './group-nav';
+import { draftTakesPart, partOfLine } from './part-draft';
 
 // ---------- quantity left of a contractor (ADR-052) ----------
 
@@ -247,6 +248,8 @@ export const PROBLEM_CODES = [
   'MATERIALS',
   /** ADR-085: a row of the box's ports is incomplete or wrong. */
   'ODF_PORTS',
+  /** ADR-097: a works line of a route has no executed part yet. */
+  'PART_REQUIRED',
   'WORK_DATE_IN_FUTURE',
   'LABEL_TOO_LONG',
   'NOTE_TOO_LONG',
@@ -279,6 +282,7 @@ export function recordingProblems(draft: RecordingDraft, ctx: ProblemContext): P
   if (draft.lines.length === 0) problems.push({ code: 'NO_LINES' });
   const hasCabinet = ctx.feature?.hasCabinet ?? false;
   const featureType = isPlanningUpdate(draft) ? null : (ctx.feature?.type ?? null);
+  const takesPart = draftTakesPart(draft, featureType);
   for (const line of draft.lines) {
     const item = ctx.bundle.catalog.find((candidate) => candidate.id === line.itemId);
     const { quantity } = resolveLine(line, item);
@@ -297,6 +301,9 @@ export function recordingProblems(draft: RecordingDraft, ctx: ProblemContext): P
       'problem' in readOdfPortDrafts(line.odfPorts ?? [])
     ) {
       problems.push({ code: 'ODF_PORTS', lineKey: line.key });
+    }
+    if (takesPart && partOfLine(draft, line) === null) {
+      problems.push({ code: 'PART_REQUIRED', lineKey: line.key });
     }
   }
   for (const overrun of contractorOverruns(
@@ -359,6 +366,7 @@ export function buildRecordOp(input: BuildInput): RecordUpdateOp {
       ? readOdfPortDrafts(line.odfPorts ?? [])
       : { ranges: [] };
     if ('problem' in ports) throw new Error('The ODF ports are not valid');
+    const part = draftTakesPart(draft, featureType) ? partOfLine(draft, line) : null;
     const built = buildMaterials(line.materials, hasCabinet);
     if (!built.ok) throw new Error('The materials are not valid');
     const materials = built.materials.map(({ name, quantity: amount, details }) => ({
@@ -374,6 +382,7 @@ export function buildRecordOp(input: BuildInput): RecordUpdateOp {
       dimensions,
       ...(materials.length > 0 ? { materials } : {}),
       ...(ports.ranges.length > 0 ? { odfPorts: ports.ranges } : {}),
+      ...(part ? { part } : {}),
     };
   });
   const label = draft.label.trim();

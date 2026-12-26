@@ -3,6 +3,7 @@ import {
   type DrawingProblemCode,
   type DrawingProblemList,
   type DrawingView,
+  type HandleLook,
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
@@ -324,11 +325,14 @@ const MARKER_MARGIN_PX = 16;
 
 export interface FrameStroke {
   color: string;
+  /** 0..1; absent = 1. The As-Built site map fades the original by `HandleLook` (ADR-097). */
+  alpha?: number;
   /** SVG path data in screen pixels: «M x y L x y …» per drawing path. */
   d: string;
 }
 
 export interface FrameText {
+  alpha?: number;
   x: number;
   y: number;
   /** Font size in px. */
@@ -354,6 +358,14 @@ export interface Frame {
   /** Not everything on screen was drawn (too many points or texts): zoom in for the rest. */
   capped: boolean;
 }
+
+/** How faded each look of the original is (the base map most), as on the web. */
+export const LOOK_ALPHA: Record<HandleLook | 'base', number> = {
+  base: 0.22,
+  faint: 0.5,
+  strong: 1,
+  hidden: 0,
+};
 
 const px1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -399,11 +411,17 @@ export function frameOf(
   size: Size,
   hidden: ReadonlySet<number>,
   places: readonly ProblemPlace[],
+  /**
+   * How the As-Built drawing shows each entity by its handle (ADR-097): `hidden` is skipped (the
+   * scene draws it again), the rest are faded by `LOOK_ALPHA`; an entity not named is the base map.
+   */
+  looks?: ReadonlyMap<string, HandleLook>,
 ): Frame {
   const seen = visibleBounds(tf, size);
   const { entities } = scene.view;
   const b = scene.boxes;
   const byColor = new Map<string, string[]>();
+  const alphaOf = new Map<string, number>();
   const texts: FrameText[] = [];
   let points = 0;
   let capped = false;
@@ -416,13 +434,18 @@ export function frameOf(
     if (minX > seen.maxX || maxX < seen.minX || minY > seen.maxY || maxY < seen.minY) continue;
     const entity = entities[i];
     if (!entity || hidden.has(entity.layer)) continue;
+    const named = looks?.get(entity.handle);
+    if (named === 'hidden') continue;
+    const alpha = looks === undefined ? 1 : LOOK_ALPHA[named ?? 'base'];
     const color = scene.colors[i] ?? '#ffffff';
+    const group = alpha === 1 ? color : `${color}|${alpha}`;
+    alphaOf.set(group, alpha);
     const tiny = (maxX - minX) * tf.scale < MIN_SHAPE_PX && (maxY - minY) * tf.scale < MIN_SHAPE_PX;
     if (!tiny && !capped && entity.paths.length > 0) {
-      let parts = byColor.get(color);
+      let parts = byColor.get(group);
       if (!parts) {
         parts = [];
-        byColor.set(color, parts);
+        byColor.set(group, parts);
       }
       for (const path of entity.paths) {
         points += appendPath(parts, path, tf, size);
@@ -456,6 +479,7 @@ export function frameOf(
         rotation: text.rotation,
         text: text.text,
         color,
+        ...(alpha === 1 ? {} : { alpha }),
       });
     }
   }
@@ -472,7 +496,14 @@ export function frameOf(
     }
     markers.push({ x: px1(at.x), y: px1(at.y), index, blocking: place.blocking });
   });
-  const strokes = [...byColor].map(([color, parts]) => ({ color, d: parts.join('') }));
+  const strokes = [...byColor].map(([group, parts]) => {
+    const alpha = alphaOf.get(group) ?? 1;
+    return {
+      color: group.split('|')[0] as string,
+      ...(alpha === 1 ? {} : { alpha }),
+      d: parts.join(''),
+    };
+  });
   return { strokes: strokes.filter((stroke) => stroke.d !== ''), texts, markers, capped };
 }
 

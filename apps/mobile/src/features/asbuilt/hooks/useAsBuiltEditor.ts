@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GpsFix, PointFeatureType } from '@ftth/shared';
 import { useField } from '../../sync/hooks/FieldProvider';
+import { useBuiltState } from '../../sync/hooks/useBuiltState';
 import { buildAsBuiltState, type AsBuiltState } from '../model/asbuilt-state';
 import {
+  addedNeedingLayer,
   buildOps,
   canRedo,
   canUndo,
@@ -59,10 +61,18 @@ export function useAsBuiltEditor(deps: AsBuiltDeps) {
       bundle ? buildAsBuiltState({ bundle, remoteEdits: asBuiltEdits, entries, userId }) : null,
     [asBuiltEdits, bundle, entries, userId],
   );
+  // ADR-097: the drawing's layers, so a new element is put on one of them.
+  const built = useBuiltState(bundle?.revision?.drawingId ?? null);
+  const layers = built?.source.layers;
   const ctx: EditorContext | null = useMemo(
-    () => (state ? { state, revisionId: bundle?.revision?.id ?? null } : null),
-    [bundle, state],
+    () =>
+      state
+        ? { state, revisionId: bundle?.revision?.id ?? null, ...(layers ? { layers } : {}) }
+        : null,
+    [bundle, layers, state],
   );
+  /** The layer picked for each new element (the only one of a type is taken by itself). */
+  const [layerChoice, setLayerChoice] = useState<Readonly<Record<string, string>>>({});
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
 
@@ -105,6 +115,7 @@ export function useAsBuiltEditor(deps: AsBuiltDeps) {
       reset: () => {
         commit(startEditorUi());
         setNote('');
+        setLayerChoice({});
         setSaveError(null);
       },
     }),
@@ -131,6 +142,7 @@ export function useAsBuiltEditor(deps: AsBuiltDeps) {
         now: deps.now(),
         note,
         gps,
+        layers: layerChoice,
       });
       try {
         await recordAsBuilt(ops);
@@ -147,7 +159,7 @@ export function useAsBuiltEditor(deps: AsBuiltDeps) {
     } finally {
       setSaving(false);
     }
-  }, [deps, handlers, note, recordAsBuilt, saving]);
+  }, [deps, handlers, layerChoice, note, recordAsBuilt, saving]);
 
   const session = ui.session;
   const stale = ctx ? staleFeatures(ctx, session) : [];
@@ -165,7 +177,15 @@ export function useAsBuiltEditor(deps: AsBuiltDeps) {
     stale,
     canUndo: canUndo(session),
     canRedo: canRedo(session),
-    canSave: ctx !== null && hasChanges(ctx, session) && stale.length === 0 && !saving,
+    layerChoice,
+    chooseLayer: (id: string, layer: string) => setLayerChoice((now) => ({ ...now, [id]: layer })),
+    needLayer: ctx ? addedNeedingLayer(ctx, session, layerChoice) : [],
+    canSave:
+      ctx !== null &&
+      hasChanges(ctx, session) &&
+      stale.length === 0 &&
+      addedNeedingLayer(ctx, session, layerChoice).length === 0 &&
+      !saving,
     canFinish: canFinish(ui),
     lengthM: ctx ? liveLengthM(ctx, ui) : null,
   };

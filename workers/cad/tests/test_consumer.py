@@ -53,7 +53,7 @@ class ExplodingRepo:
         raise ConnectionError("database down")
 
 
-NO_EXPORT = ExportDeps(repo=None, storage=None, writer=None)  # type: ignore[arg-type]
+NO_EXPORT = ExportDeps(repo=None, storage=None, writer=None, model_writer=None)  # type: ignore[arg-type]
 NO_VIEW = ViewDeps(repo=None, storage=None, renderer=None)  # type: ignore[arg-type]
 
 
@@ -200,7 +200,7 @@ def test_export_job_infrastructure_error_leaves_job_in_flight() -> None:
     broker = MemoryBroker()
     deps = ImportDeps(repo=None, storage=None, converter=None, reader=None)  # type: ignore[arg-type]
     build = BuildDeps(repo=None, storage=None)  # type: ignore[arg-type]
-    export = ExportDeps(repo=ExplodingExportRepo(), storage=None, writer=None)  # type: ignore[arg-type]
+    export = ExportDeps(repo=ExplodingExportRepo(), storage=None, writer=None, model_writer=None)  # type: ignore[arg-type]
     with pytest.raises(ConnectionError):
         Consumer(broker, deps, "w", build, export, NO_VIEW).process_raw(json.dumps(EXPORT_MESSAGE))
     assert broker.acked == [] and broker.dead == []

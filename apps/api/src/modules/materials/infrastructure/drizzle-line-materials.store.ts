@@ -46,7 +46,7 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     const [row] = await rowsOf<{ site_id: string | null; cabinet_key: string | null }>(
       this.db,
       sql`SELECT d.site_id, ${ELEMENT_CABINET} AS cabinet_key
-          FROM design_features df
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}

@@ -194,6 +194,8 @@ describe('drawings taken away (ADR-054)', () => {
     expect(deleted).toEqual([
       `bundle-${USER}-${PROJECT}-${B_GEN.drawingId}.json`,
       `background-${USER}-${PROJECT}-${B_GEN.drawingId}.json`,
+      // ADR-097: the built-state file of that drawing goes too.
+      `state-${USER}-${PROJECT}-${B_GEN.drawingId}.json`,
     ]);
   });
 });

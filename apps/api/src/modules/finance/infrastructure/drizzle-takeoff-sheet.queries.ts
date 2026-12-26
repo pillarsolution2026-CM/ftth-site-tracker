@@ -3,6 +3,7 @@ import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Database } from '../../../db/db.module.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { END_ELEMENT_M, nearestEndElement } from '../../../db/route-ends.js';
+import { joinElementNow } from '../../../db/recorded-updates.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { SheetSourceRow, TakeoffSheetQueries } from '../application/takeoff-sheets.ports.js';
 import { pointName, type DrawingNetwork } from '../domain/takeoff-sheets.js';
@@ -52,8 +53,7 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
           JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
           JOIN site_drawings d
             ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-          LEFT JOIN design_features df
-            ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+          ${joinElementNow(sql`v.created_at`)}
           WHERE s.project_id = ${projectId} AND s.certificate_id = ${certificateId}
             AND s.version = ${version}
           ORDER BY u.work_date, u.received_at, u.id, s.line_no`,
@@ -106,9 +106,9 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
                       THEN ${cabinetKey(sql`COALESCE(p.code, p.attrs -> 'reading' ->> 'name')`)} END
                    AS cabinet_key,
                  ring.feature_id AS on_route
-          FROM design_features p
+          FROM revision_elements p
           LEFT JOIN LATERAL (
-            SELECT rt.feature_id FROM design_features rt
+            SELECT rt.feature_id FROM revision_elements rt
             WHERE p.feature_type = 'ring' AND rt.revision_id = p.revision_id
               AND rt.feature_type = 'route' AND ST_DWithin(rt.geom, p.geom, ${END_ELEMENT_M})
             ORDER BY rt.geom <-> p.geom, rt.feature_id LIMIT 1) ring ON true
@@ -131,7 +131,7 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
       sql`SELECT rt.revision_id, rt.feature_id,
                  COALESCE(${nearestEndElement(start)}, ${bare(start)}) AS start_node,
                  COALESCE(${nearestEndElement(end)}, ${bare(end)}) AS end_node
-          FROM design_features rt
+          FROM revision_elements rt
           WHERE rt.project_id = ${projectId} AND rt.revision_id = ANY(${uuidArray(ids)})
             AND rt.feature_type = 'route'
           ORDER BY rt.feature_id`,

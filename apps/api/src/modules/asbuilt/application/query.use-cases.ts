@@ -1,12 +1,20 @@
 import type {
+  AsBuiltDrawingListResponse,
   AsBuiltEditDetail,
   AsBuiltEditListQuery,
   AsBuiltEditListResponse,
   AsBuiltLengthsResponse,
   AsBuiltStateResponse,
+  DrawingStateSource,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
-import type { AsBuiltLengthsPort, AsBuiltReadQueries, AsBuiltScope } from './ports.js';
+import type { Clock } from '../../../common/clock.js';
+import type {
+  AsBuiltLengthsPort,
+  AsBuiltReadQueries,
+  AsBuiltScope,
+  DrawingStateReader,
+} from './ports.js';
 
 export class ListAsBuiltEditsUseCase {
   constructor(private readonly queries: AsBuiltReadQueries) {}
@@ -49,5 +57,33 @@ export class GetAsBuiltLengthsUseCase {
 
   execute(input: { projectId: string; scope: AsBuiltScope }): Promise<AsBuiltLengthsResponse> {
     return this.lengths.routeLengths(input.projectId, input.scope);
+  }
+}
+
+/** ADR-097: the published drawings the caller may open, for the picker of the As-Built page. */
+export class ListAsBuiltDrawingsUseCase {
+  constructor(private readonly drawings: DrawingStateReader) {}
+
+  execute(input: { projectId: string; scope: AsBuiltScope }): Promise<AsBuiltDrawingListResponse> {
+    return this.drawings.drawings(input.projectId, input.scope);
+  }
+}
+
+/** ADR-097: one published drawing with everything recorded on it. */
+export class GetDrawingStateUseCase {
+  constructor(
+    private readonly drawings: DrawingStateReader,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: {
+    projectId: string;
+    drawingId: string;
+    scope: AsBuiltScope;
+  }): Promise<DrawingStateSource> {
+    const { projectId, drawingId, scope } = input;
+    const source = await this.drawings.source(projectId, drawingId, scope, this.clock.now());
+    if (!source) throw new AppError('NOT_FOUND', 'No published drawing in your scope');
+    return source;
   }
 }

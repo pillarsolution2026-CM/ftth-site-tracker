@@ -288,6 +288,7 @@ export function MappingEditor({
         <BlockRulesTable
           view={view}
           state={form.state}
+          kind={drawingKind}
           disabled={!editable}
           onChange={form.setBlockChoice}
           onAttrsChange={form.setRuleAttrs}

@@ -6,7 +6,19 @@ import { I18nProvider } from '../../../shared/i18n/I18nProvider';
 import { InMemoryLocaleStorage } from '../../../shared/storage/locale-storage';
 import { ApiError } from '../../auth/api/api-client';
 import type { FinanceApi } from '../api/finance-api';
-import { C1, I1, I2, P1, S1, certificate, fakeFinanceApi } from '../model/test-fixtures';
+import {
+  BOX_A,
+  C1,
+  F1,
+  I1,
+  I2,
+  P1,
+  S1,
+  certificate,
+  fakeFinanceApi,
+  has,
+  numbersResponse,
+} from '../model/test-fixtures';
 import { ShareUnavailableError, type shareFile } from '../../../shared/device/share-file';
 import type { pickFile } from '../../../shared/device/pick-file';
 import { CertificateScreen } from './CertificateScreen';
@@ -40,6 +52,8 @@ const withPlanningMissing = (): Certificate =>
     checks: {
       planningMissing: [{ drawingId: I1, siteId: S1, kind: 'general' }],
       outsideZone: [],
+      unfinished: [],
+      numbers: [],
     },
   });
 
@@ -273,5 +287,104 @@ describe('CertificateScreen (ADR-074 part 2)', () => {
     await waitFor(() => expect(api.uploadEdited).toHaveBeenCalledWith(P1, C1, 'warranty', 3, word));
     expect(await screen.findByText(/w\.docx — Mo/)).toBeTruthy();
     expect(screen.queryByTestId('files-upload-error')).toBeNull();
+  });
+});
+
+const unfinishedPick = {
+  stage: 'installation' as const,
+  siteId: S1,
+  cabinetName: '1-4',
+  featureId: null,
+  holding: [
+    { featureId: F1, featureType: 'box', featureCode: '7', step: 'BOX' as const, left: null },
+  ],
+  holdingCount: 3,
+};
+
+describe('CertificateScreen finished picks and numbers (ADR-097)', () => {
+  it('shows an unfinished pick and wrong numbers as problems that stop the issue', async () => {
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () =>
+        certificate({
+          checks: {
+            planningMissing: [],
+            outsideZone: [],
+            unfinished: [unfinishedPick],
+            numbers: [{ featureId: BOX_A, problem: 'DUPLICATE' }],
+          },
+        }),
+      ),
+    });
+    await setup(api);
+    const unfinished = await screen.findByTestId('certificate-checks-unfinished');
+    expect(unfinished).toHaveTextContent(has(translate('ar', 'certificates.checks.unfinished')));
+    expect(unfinished).toHaveTextContent(has(translate('ar', 'builtDrawing.check.step.BOX')));
+    expect(unfinished).toHaveTextContent(
+      has(translate('ar', 'certificates.picker.leftMore', { count: '\u20662\u2069' })),
+    );
+    expect(screen.getByTestId('certificate-checks-numbers')).toHaveTextContent(
+      has(translate('ar', 'certificates.checks.numberProblem.DUPLICATE')),
+    );
+    expect(screen.getByTestId('certificate-issue')).toBeDisabled();
+  });
+
+  it('says the three refusals in words, with what is left or wrong', async () => {
+    const refuse = (details: object) =>
+      jest.fn(async () => Promise.reject(new ApiError('CONFLICT', 409, undefined, details)));
+    for (const [reason, extra, tid] of [
+      ['CABINET_NOT_FINISHED', { picks: [unfinishedPick] }, 'refusal-unfinished'],
+      [
+        'ELEMENT_NOT_FINISHED',
+        { picks: [{ ...unfinishedPick, cabinetName: null, featureId: F1 }] },
+        'refusal-unfinished',
+      ],
+      [
+        'NUMBERS_INVALID',
+        { problems: [{ featureId: BOX_A, problem: 'OUT_OF_SEQUENCE' }] },
+        'refusal-number-OUT_OF_SEQUENCE',
+      ],
+    ] as const) {
+      const api = fakeFinanceApi({
+        getCertificate: jest.fn(async () => certificate()),
+        issue: refuse({ reason, ...extra }),
+      });
+      await setup(api);
+      await pickDate('certificate-issue-date', '2026-12-03');
+      await fireEvent.press(await screen.findByTestId('certificate-issue'));
+      await fireEvent.press(screen.getByTestId('certificate-issue-yes'));
+      expect(
+        await screen.findByText(translate('ar', `certificates.reasons.${reason}`)),
+      ).toBeTruthy();
+      expect(screen.getByTestId(tid)).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+
+  it('holds the issue back while typed numbers are not saved, and reads the certificate after a save', async () => {
+    const getCertificate = jest.fn(async () => certificate());
+    const api = fakeFinanceApi({
+      getCertificate,
+      numbers: jest.fn(async () => numbersResponse()),
+      saveNumbers: jest.fn(async () => numbersResponse(4)),
+    });
+    await setup(api);
+    await fireEvent.press(await screen.findByTestId('number-up-1-4/1'));
+    expect(screen.getByTestId('certificate-issue')).toBeDisabled();
+    expect(screen.getByTestId('certificate-save-numbers-first')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('numbers-save'));
+    await waitFor(() => expect(getCertificate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('certificate-issue')).toBeEnabled());
+    expect(screen.queryByTestId('certificate-save-numbers-first')).toBeNull();
+  });
+
+  it("shows an issued certificate's numbers frozen and its drawings", async () => {
+    const api = fakeFinanceApi({
+      getCertificate: jest.fn(async () => certificate({ status: 'issued', number: 4 })),
+      numbers: jest.fn(async () => numbersResponse()),
+    });
+    await setup(api);
+    expect(await screen.findByTestId('number-row-1-4/1')).toBeTruthy();
+    expect(screen.queryByTestId('number-input-1-4/1')).toBeNull();
+    expect(await screen.findByTestId('drawings-none')).toBeTruthy();
   });
 });

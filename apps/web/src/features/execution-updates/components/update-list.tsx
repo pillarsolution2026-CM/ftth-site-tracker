@@ -47,6 +47,7 @@ import {
   type StatusFilter,
 } from '../model/update-list-model';
 import { LineDimensionsText } from './line-dimensions';
+import { LinePartText } from './line-part';
 import { LineActions, LineHistory, LineStatusBadge } from './line-review';
 import { UpdateElement, updateElementText } from './update-element';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
@@ -62,10 +63,12 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function LineRow({
+  projectId,
   update,
   line,
   review,
 }: {
+  projectId: string;
   update: UpdateListItem;
   line: UpdateListLine;
   review: LineReviewController;
@@ -123,6 +126,7 @@ function LineRow({
           {t('updatesList.review.quantityInForce')} <Ltr>{inForce}</Ltr> {line.unit}
         </span>
       ) : null}
+      <LinePartText projectId={projectId} update={update} line={line} />
       <CorrectedSign line={line} />
       {actions.mode !== 'correct' ? (
         <LineMaterials materials={line.materials} missing={line.materialsMissing} />
@@ -133,7 +137,13 @@ function LineRow({
         </span>
       ) : null}
       {line.review ? <LineHistory review={line.review} /> : null}
-      <LineActions review={review} update={update} line={line} actions={actions} />
+      <LineActions
+        projectId={projectId}
+        review={review}
+        update={update}
+        line={line}
+        actions={actions}
+      />
     </li>
   );
 }
@@ -307,7 +317,13 @@ export function UpdateCard({
         <h3 className="m-0 text-base font-semibold">{t('updatesList.field.lines')}</h3>
         <ul className="m-0 list-none p-0">
           {update.lines.map((line) => (
-            <LineRow key={line.lineNo} update={update} line={line} review={review} />
+            <LineRow
+              key={line.lineNo}
+              projectId={projectId}
+              update={update}
+              line={line}
+              review={review}
+            />
           ))}
         </ul>
       </section>

@@ -9,6 +9,7 @@ import {
   type UpdateListItem,
   type UpdateListLine,
 } from '@ftth/shared';
+import { partText } from '../../../shared/model/part-text';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { TabBar } from '../../../shared/ui/TabBar';
@@ -427,6 +428,11 @@ function LineRow({
         {t('items.quantity')}: {ltr(quantity)} · {t('items.unit')}: {unitText(line.unit)}
         {performerText(line.performer, t('field.update.performerSelf'))}
       </Text>
+      {line.part !== null ? (
+        <Text style={{ color: theme.text }} testID={`${testID}-part`}>
+          {t('executedPart.title')}: {partText(t, line.part)}
+        </Text>
+      ) : null}
       {sign ? (
         <View
           style={[styles.corrected, { backgroundColor: theme.warningSoft }]}

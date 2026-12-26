@@ -51,6 +51,9 @@ export const DRAWING_PROBLEM_CODES = [
   'CABINET_NAME_DUPLICATE',
   /** Secondary: a 1way bundle whose label has no duct size, so its connector / end-cap size is unknown. */
   'CONNECTOR_SIZE_MISSING',
+  // ---- ADR-097 ----
+  /** Secondary: a 1way route whose start the connector marks do not explain. */
+  'SINGLE_START_UNCLEAR',
 ] as const;
 export const DrawingProblemCodeSchema = z.enum(DRAWING_PROBLEM_CODES);
 export type DrawingProblemCode = z.infer<typeof DrawingProblemCodeSchema>;
@@ -80,6 +83,7 @@ export const DRAWING_PROBLEM_SEVERITY: Readonly<Record<DrawingProblemCode, Probl
   BOX_CABINET_UNKNOWN: 'error',
   CABINET_NAME_DUPLICATE: 'error',
   CONNECTOR_SIZE_MISSING: 'error',
+  SINGLE_START_UNCLEAR: 'error',
 };
 
 /**
@@ -107,6 +111,7 @@ export const DRAWING_PROBLEM_BLOCKS: Readonly<Record<DrawingProblemCode, boolean
   BOX_CABINET_UNKNOWN: true,
   CABINET_NAME_DUPLICATE: true,
   CONNECTOR_SIZE_MISSING: true,
+  SINGLE_START_UNCLEAR: true,
 };
 
 export const blocksPublishing = (code: DrawingProblemCode): boolean => DRAWING_PROBLEM_BLOCKS[code];
@@ -149,6 +154,7 @@ export const ProblemNearSchema = z.object({
  * - BOX_CABINET_UNKNOWN: `cabinet` the written name, `featureHandle` the box;
  * - CABINET_NAME_DUPLICATE: `cabinet` the name, `featureHandle` the cabinet;
  * - CONNECTOR_SIZE_MISSING: `featureHandle` the 1way route.
+ * - SINGLE_START_UNCLEAR (ADR-097): `featureHandle` the 1way route; the place is its start.
  * Absent on problems stored before ADR-041.
  */
 /** Technical bound on a written core count (largest cables are a few thousand cores). */

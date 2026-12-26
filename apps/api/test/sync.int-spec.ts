@@ -313,7 +313,8 @@ describe('POST /projects/:projectId/sync/push', () => {
         },
       ],
     });
-    expect(await applied(overrun)).toEqual(['ITEM_OVERRUN']);
+    // The works line is on a route and says no part of it (ADR-097).
+    expect(await applied(overrun)).toEqual(['ITEM_OVERRUN', 'PART_MISSING']);
   });
 
   it('answers 403 to roles without execution:write and to other projects, 401 without a token', async () => {
@@ -599,7 +600,8 @@ describe('newer revisions', () => {
       }),
     );
     if (onNew.outcome !== 'applied') throw new Error('not applied');
-    expect(await flagsOf(onNew.updateId)).toEqual(['GPS_MISSING']);
+    // Installations on a route whose digging is not finished: a warning, never a refusal (ADR-097).
+    expect(await flagsOf(onNew.updateId)).toEqual(['GPS_MISSING', 'CIVIL_NOT_FINISHED']);
   });
 });
 

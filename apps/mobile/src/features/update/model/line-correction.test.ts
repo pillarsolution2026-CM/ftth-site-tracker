@@ -35,6 +35,7 @@ const review = (over: Partial<UpdateLineReview> = {}): UpdateLineReview => ({
   reason: 'الكمية أكبر من الطبيعة',
   materials: [],
   odfPorts: [],
+  part: null,
   ...over,
 });
 
@@ -67,6 +68,7 @@ const line = (over: Partial<ExecutionUpdate['lines'][number]> = {}) => ({
   role: 'work' as const,
   performer: { kind: 'self' as const },
   dimensions: null,
+  part: null,
   review: review(),
   ...over,
 });
@@ -215,6 +217,7 @@ describe('the correction draft (ADR-071)', () => {
         ],
         // ADR-085: a line that records no ports keeps the ones in force.
         odfPorts: null,
+        part: null,
         expectedDecisionCount: 1,
       },
     });

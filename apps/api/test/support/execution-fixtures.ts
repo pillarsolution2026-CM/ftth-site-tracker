@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { MappingRule } from '@ftth/shared';
 import type pg from 'pg';
 import {
   createApprovedContract,
@@ -68,6 +69,9 @@ export async function publishRevision(
     isNew: boolean;
     /** ADR-082: the symbol's drawn rectangle (project CRS); none when omitted. */
     areaWkt?: string;
+    /** ADR-041: what the drawing was read as (`reading`, `zoneCabinet`, `kind`, `status`). */
+    attrs?: Record<string, unknown>;
+    layer?: string;
   }[],
   revNo: number,
   /** ADR-040: the General is what the mobile bundle and As-Built read; default as before. */
@@ -82,6 +86,14 @@ export async function publishRevision(
     publishedAgoSeconds?: number;
     /** A new drawing of the kind with this ordinal even when the site has one (ADR-049). */
     newDrawingOrdinal?: number;
+    /** The frozen mapping of the revision (ADR-097: the layers a new element may be put on). */
+    rules?: readonly MappingRule[];
+    /**
+     * The network is there already and the supervisor said what is added to it is finished, so a
+     * certificate may take it with whatever is recorded (ADR-097; the finish rules have their own
+     * tests).
+     */
+    existing?: boolean;
   } = {},
 ): Promise<string> {
   // A later revision of the same kind is a newer revision of the same drawing (ADR-049 part B):
@@ -122,8 +134,8 @@ export async function publishRevision(
     `INSERT INTO design_revisions (id, project_id, cad_file_id, status, current_job_id, rules,
                                    mapping_version, crs_epsg, drawing_unit, metres_per_unit,
                                    drawing_kind)
-     VALUES ($1, $2, $3, 'building', $4, '[]', 1, 32636, 'm', 1, $5)`,
-    [revisionId, projectId, fileId, randomUUID(), drawingKind],
+     VALUES ($1, $2, $3, 'building', $4, $6, 1, 32636, 'm', 1, $5)`,
+    [revisionId, projectId, fileId, randomUUID(), drawingKind, JSON.stringify(options.rules ?? [])],
   );
   for (const feature of features) {
     if (feature.isNew) {
@@ -134,20 +146,24 @@ export async function publishRevision(
     }
     await pool.query(
       `INSERT INTO design_features (revision_id, feature_id, project_id, feature_type, code, layer,
-                                    source_kind, source_handle, geom, drawn_area)
+                                    source_kind, source_handle, geom, drawn_area, attrs)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ST_GeomFromText($9, 32636),
-               ST_GeomFromText($10::text, 32636))`,
+               ST_GeomFromText($10::text, 32636), $11)`,
       [
         revisionId,
         feature.id,
         projectId,
         feature.type,
         feature.code ?? null,
-        feature.type === 'route' ? 'N_DUC_CBL' : 'sub',
+        feature.layer ?? (feature.type === 'route' ? 'N_DUC_CBL' : 'sub'),
         feature.type === 'route' ? 'curve' : 'insert',
         feature.id.slice(0, 8),
         feature.wkt,
         feature.areaWkt ?? null,
+        JSON.stringify({
+          ...(options.existing ? { status: 'existing' } : {}),
+          ...feature.attrs,
+        }),
       ],
     );
   }
@@ -161,7 +177,63 @@ export async function publishRevision(
      WHERE id = $1`,
     [revisionId, revNo, options.publishedAgoSeconds ?? 1],
   );
+  if (options.existing) {
+    for (const feature of features) {
+      if (feature.type !== 'cabinet' && feature.type !== 'route') continue;
+      await tickFinished(pool, projectId, revisionId, feature.id, 'installation');
+    }
+  }
   return revisionId;
+}
+
+/** `existing` of `publishRevision` for elements of a revision that is published already. */
+export async function makeExisting(
+  pool: pg.Pool,
+  projectId: string,
+  revisionId: string,
+  features: { box?: string; route: string },
+): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL session_replication_role = replica');
+    await client.query(
+      `UPDATE design_features SET attrs = attrs || '{"status":"existing"}'
+       WHERE revision_id = $1 AND feature_id = ANY($2)`,
+      [revisionId, Object.values(features)],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  await tickFinished(pool, projectId, revisionId, features.route, 'installation');
+}
+
+/** «خلصت» of a stage, as a phone would have sent it; the user is any one of the database. */
+export async function tickFinished(
+  pool: pg.Pool,
+  projectId: string,
+  revisionId: string,
+  featureId: string,
+  stage: 'civil' | 'installation',
+): Promise<void> {
+  const op = randomUUID();
+  await pool.query(
+    `INSERT INTO sync_operations (client_op_id, project_id, user_id, device_id, kind,
+                                  payload_sha256, result)
+     SELECT $1, $2, u.id, $3, 'element_state.set', repeat('a', 64), '{}' FROM users u LIMIT 1`,
+    [op, projectId, randomUUID()],
+  );
+  await pool.query(
+    `INSERT INTO element_stage_states (id, project_id, client_op_id, feature_id,
+                                       design_revision_id, stage, finished, user_id, device_id,
+                                       captured_at)
+     SELECT $1, $2, $3, $4, $5, $6, true, u.id, $7, now() FROM users u LIMIT 1`,
+    [randomUUID(), projectId, op, featureId, revisionId, stage, randomUUID()],
+  );
 }
 
 async function userId(pool: pg.Pool, email: string): Promise<string> {

@@ -1,5 +1,10 @@
 import type { Readable } from 'node:stream';
-import type { OfflineBundle, SyncChangesResponse } from '@ftth/shared';
+import {
+  UPDATE_FLAGS_BEFORE_097,
+  type AsBuiltSupport,
+  type OfflineBundle,
+  type SyncChangesResponse,
+} from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { Clock } from '../../../common/clock.js';
 import type { ObjectStorage } from '../../../common/object-storage.port.js';
@@ -22,7 +27,10 @@ export class GetOfflineBundleUseCase {
     scope: ExecutionScope;
     /** Reach of `asbuilt:read`; null when no assignment grants it (then no As-Built state). */
     asBuiltScope: ExecutionScope | null;
+    /** ADR-097: what the phone can read. */
+    asBuilt?: AsBuiltSupport;
   }): Promise<OfflineBundle> {
+    const support = input.asBuilt ?? '1';
     const project = await this.queries.projectInfo(input.projectId);
     if (!project) throw new AppError('NOT_FOUND', 'Project not found');
     // ADR-054: a supervisor gets only the drawings of his sites. A drawing of another site (or an
@@ -43,7 +51,12 @@ export class GetOfflineBundleUseCase {
             ?.revision ??
           null);
     const features = revision
-      ? await this.queries.featuresInScope(input.projectId, revision.id, input.scope)
+      ? await this.queries.featuresInScope(
+          input.projectId,
+          revision.id,
+          input.scope,
+          support === '2' ? 'standing' : 'design',
+        )
       : [];
     return {
       serverTime: this.clock.now().toISOString(),
@@ -83,7 +96,11 @@ export class GetOfflineBundleUseCase {
           ? []
           : await this.queries.materials(input.projectId),
       asBuilt: input.asBuiltScope
-        ? await this.asBuilt.stateInScope(input.projectId, input.asBuiltScope)
+        ? await this.asBuilt.stateInScope(
+            input.projectId,
+            input.asBuiltScope,
+            support === '2' ? 'all' : 'general',
+          )
         : [],
       settings: {
         gpsWarningDistanceM: this.capabilities.gpsWarningDistanceM(),
@@ -112,7 +129,10 @@ export class GetSyncChangesUseCase {
     asBuiltScope: ExecutionScope | null;
     cursor: string;
     limit: number;
+    /** ADR-097: what the phone can read. */
+    asBuilt?: AsBuiltSupport;
   }): Promise<SyncChangesResponse> {
+    const support = input.asBuilt ?? '1';
     // One extra row of each kind tells whether more remain after the merged page.
     const { updates, seqs } = await this.queries.changes(
       input.projectId,
@@ -126,6 +146,7 @@ export class GetSyncChangesUseCase {
           input.asBuiltScope,
           input.cursor,
           input.limit + 1,
+          support,
         )
       : [];
     const merged = [
@@ -142,7 +163,18 @@ export class GetSyncChangesUseCase {
       serverTime: this.clock.now().toISOString(),
       cursor: last ? last.seq.toString() : input.cursor,
       hasMore: merged.length > input.limit,
-      updates: page.flatMap((item) => (item.kind === 'update' ? [item.update] : [])),
+      updates: page.flatMap((item) =>
+        item.kind !== 'update'
+          ? []
+          : support === '2'
+            ? [item.update]
+            : [
+                {
+                  ...item.update,
+                  flags: item.update.flags.filter((flag) => UPDATE_FLAGS_BEFORE_097.includes(flag)),
+                },
+              ],
+      ),
       asBuiltEdits: page.flatMap((item) => (item.kind === 'edit' ? [item.edit] : [])),
     };
   }

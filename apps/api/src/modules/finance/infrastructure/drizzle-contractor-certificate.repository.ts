@@ -16,6 +16,8 @@ import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
+import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
+import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import { priceInForceSql } from '../../contractors/infrastructure/price-in-force-sql.js';
 import type {
@@ -219,8 +221,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
           JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
           JOIN site_drawings d
             ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-          LEFT JOIN design_features df
-            ON df.revision_id = u.design_revision_id AND df.feature_id = u.feature_id
+          ${JOIN_ELEMENT}
           LEFT JOIN LATERAL (
             SELECT sum(s.quantity) AS taken FROM contractor_certificate_sources_in_force s
             WHERE s.update_id = ls.update_id AND s.line_no = ls.line_no
@@ -299,7 +300,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
     return rowsOf<{ site_id: string; key: string; drawing_id: string; drawing_kind: DrawingKind }>(
       this.db,
       sql`SELECT DISTINCT d.site_id, k.key, d.id AS drawing_id, d.drawing_kind
-          FROM design_features df
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           CROSS JOIN LATERAL (VALUES (${cabinetKey(sql`df.code`)}),
@@ -319,7 +320,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
     return rowsOf<{ feature_id: string; site_id: string; drawing_id: string }>(
       this.db,
       sql`SELECT DISTINCT df.feature_id, d.site_id, d.id AS drawing_id
-          FROM design_features df
+          FROM revision_elements df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           WHERE df.project_id = ${projectId} AND r.status = 'published'
@@ -402,7 +403,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
       sql`SELECT DISTINCT ON (c.position, c.site_id, ${cabinetKey(sql`df.code`)})
                  c.site_id, btrim(df.code) AS name, ${cabinetKey(sql`df.code`)} AS key
           FROM (${current}) c
-          JOIN design_features df ON df.revision_id = c.revision_id
+          JOIN ${revisionElements(sql`c.revision_id`)} df ON NOT df.cancelled AND NOT df.pending_add
           WHERE c.drawing_kind = 'secondary' AND df.feature_type = 'cabinet'
             AND ${cabinetKey(sql`df.code`)} IS NOT NULL
           ORDER BY c.position, c.site_id, ${cabinetKey(sql`df.code`)}, df.code`,
@@ -421,7 +422,7 @@ export class DrizzleContractorCertificateTx implements ContractorCertificateTx {
                  df.length_m::text AS length_m,
                  ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
           FROM (${current}) c
-          JOIN design_features df ON df.revision_id = c.revision_id
+          JOIN ${revisionElements(sql`c.revision_id`)} df ON NOT df.cancelled AND NOT df.pending_add
           WHERE c.drawing_kind = 'general'
           ORDER BY c.position, c.site_id, df.feature_type, df.code NULLS LAST, df.feature_id`,
     );

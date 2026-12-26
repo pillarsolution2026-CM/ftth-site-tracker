@@ -143,7 +143,7 @@ describe('ExcelJsContractorCertificate', () => {
       ['العقد : عقد رقم (C-9) – (عقد تجريبي)', 'مستخلص مقاول رقم ( 7 )'],
       ['المقاول : =1+1', 'بتاريخ : 09/11/2026'],
       ['أمر تكليف : WO-1', 'سنترال : سنترال تجريبي – محافظة محافظة تجريبية'],
-      ['موقع : موقع أ', 'الكابينات : 1-4 ، 1-5'],
+      ['موقع : موقع أ', 'الكبائن : 1-4 ، 1-5'],
       ['المشرفين : أحمد ، على'],
       ['م', 'رقم البند', 'وصف الأعمال', 'الوحدة', 'الكمية', 'سعر المقاول', 'الإجمالي'],
       ['أولاً : الأعمال المدنية'],
@@ -277,7 +277,7 @@ describe('ExcelJsContractorCertificate', () => {
     const main = texts(book.worksheets[0]).flat();
     expect(main).toContain('العقد : عقد رقم (C-9)');
     expect(main).toContain('سنترال : ........ – محافظة ........');
-    expect(main).toContain('الكابينات : —');
+    expect(main).toContain('الكبائن : —');
     const detail = texts(book.worksheets[1]).flat();
     expect(detail).toContain('كابينة 1-4 – موقع أ');
     expect(detail).toContain('إجمالي كابينة 1-4 – موقع ب');
@@ -289,7 +289,7 @@ describe('ExcelJsContractorCertificate', () => {
     const cell = sheetOf(book, 0).getCell('D5');
     const lines = plain(String(cell.value)).split('\n');
     expect(lines.length).toBeGreaterThan(5);
-    expect(lines.join(' ')).toBe(`الكابينات : ${cabinetNames.join(' ، ')}`);
+    expect(lines.join(' ')).toBe(`الكبائن : ${cabinetNames.join(' ، ')}`);
     expect(sheetOf(book, 0).getRow(5).height).toBeGreaterThanOrEqual(lines.length * 22);
     expect(sheetOf(book, 0).getRow(9).height).toBe(22);
   });

@@ -20,6 +20,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CertificateListResponseSchema,
   CertificateMaterialsResponseSchema,
+  CertificateNumbersResponseSchema,
   CertificateOptionsResponseSchema,
   CertificateSchema,
   CreateCertificateRequestSchema,
@@ -33,15 +34,18 @@ import {
   IssueCertificateRequestSchema,
   RecordClientApprovalRequestSchema,
   ReviseCertificateRequestSchema,
+  SaveCertificateNumbersRequestSchema,
   UpdateCertificateDraftRequestSchema,
   type Certificate,
   type CertificateListResponse,
   type CertificateMaterialsResponse,
+  type CertificateNumbersResponse,
   type CertificateOptionsResponse,
   type CreateCertificateRequest,
   type IssueCertificateRequest,
   type RecordClientApprovalRequest,
   type ReviseCertificateRequest,
+  type SaveCertificateNumbersRequest,
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
 import { z } from 'zod';
@@ -55,6 +59,7 @@ import { ZodValidationPipe } from '../../../common/zod-validation.pipe.js';
 import type { AuthenticatedRequest } from '../../identity/interface/auth-request.js';
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
+import { CertificateRateLimitGuard } from './certificate-rate-limit.guard.js';
 import {
   GetCertificateMaterialsFileUseCase,
   GetCertificateMaterialsUseCase,
@@ -74,7 +79,7 @@ const canonical = (uuid: string): string => uuid.toLowerCase();
 @ApiTags('finance')
 @ApiBearerAuth()
 @Controller('projects/:projectId/certificates')
-@UseGuards(JwtAuthGuard, ProjectScopeGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, CertificateRateLimitGuard, ProjectScopeGuard, PermissionGuard)
 export class CertificatesController {
   constructor(
     @Inject(ClientCertificateUseCases) private readonly certificates: ClientCertificateUseCases,
@@ -229,6 +234,35 @@ export class CertificatesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<Certificate> {
     return this.certificates.updateScope({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
+      userId: actorIdOf(request),
+      request: body,
+    });
+  }
+
+  /** ADR-097: the As-Built numbers of the boxes and رينج of its cabinets. */
+  @Get(':certificateId/numbers')
+  @RequirePermission('certificates:read')
+  @ApiOkResponse({ schema: openApiSchema(CertificateNumbersResponseSchema) })
+  numbers(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+  ): Promise<CertificateNumbersResponse> {
+    return this.certificates.numbers(canonical(projectId), canonical(certificateId));
+  }
+
+  @Put(':certificateId/numbers')
+  @RequirePermission('certificates:write')
+  @ApiOkResponse({ schema: openApiSchema(CertificateNumbersResponseSchema) })
+  saveNumbers(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Body(new ZodValidationPipe(SaveCertificateNumbersRequestSchema))
+    body: SaveCertificateNumbersRequest,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CertificateNumbersResponse> {
+    return this.certificates.saveNumbers({
       projectId: canonical(projectId),
       certificateId: canonical(certificateId),
       userId: actorIdOf(request),

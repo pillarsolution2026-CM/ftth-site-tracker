@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ltr } from '@ftth/i18n';
-import type { ExecutionUpdate } from '@ftth/shared';
+import type { CatalogItem, ExecutionUpdate, LinePart, OfflineFeature } from '@ftth/shared';
 import { minTouchTarget, radius, spacing, statusTokens, typography } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -16,6 +16,7 @@ import { unitText } from '../../../shared/model/unit-text';
 import { useField } from '../../sync/hooks/FieldProvider';
 import {
   buildCorrectionOp,
+  correctionEditsPart,
   correctionNeedsBox,
   correctionProblems,
   correctionRecordsPorts,
@@ -27,7 +28,10 @@ import {
   type DimensionTexts,
   type ReviewedLine,
 } from '../model/line-correction';
+import { ExecutedPartPicker } from './ExecutedPartPicker';
 import { LineMaterials } from './LineMaterials';
+import { useRoutePicture } from '../hooks/useRoutePicture';
+import { offeredPartKinds } from '../model/part-picker';
 import { OdfPortsEditor } from './OdfPortsEditor';
 
 export interface CorrectLineDeps {
@@ -76,6 +80,7 @@ export function CorrectLineScreen({
     hasCabinet: feature?.hasCabinet ?? false,
     needsBox: correctionNeedsBox(update, reviewed.line, item, offered),
     recordsPorts: correctionRecordsPorts(update, reviewed.line, item),
+    editsPart: correctionEditsPart(update, reviewed.line),
   };
   const problems = correctionProblems(draft, ctx);
   const quantity = quantityOf(draft);
@@ -221,6 +226,15 @@ export function CorrectLineScreen({
             onChange={(odfPorts) => setDraft((d) => ({ ...d, odfPorts }))}
           />
         ) : null}
+        {ctx.editsPart && feature ? (
+          <CorrectPart
+            feature={feature}
+            itemId={reviewed.line.workOrderItemId}
+            item={item}
+            part={draft.part}
+            onChange={(part) => setDraft((d) => ({ ...d, part }))}
+          />
+        ) : null}
         <Text style={{ color: theme.text, fontSize: typography.size.sm }}>
           {t('field.correct.offlineHint')}
         </Text>
@@ -245,6 +259,40 @@ export function CorrectLineScreen({
           testID="correct-save"
         />
       </View>
+    </View>
+  );
+}
+
+/** ADR-097: the executed part of the returned line; leaving it as it is keeps it. */
+function CorrectPart({
+  feature,
+  itemId,
+  item,
+  part,
+  onChange,
+}: {
+  feature: OfflineFeature;
+  itemId: string;
+  item: CatalogItem | undefined;
+  part: LinePart | null;
+  onChange(part: LinePart | null): void;
+}) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const picture = useRoutePicture(feature);
+  return (
+    <View style={styles.field} testID="correct-part">
+      <Text style={[styles.label, { color: theme.text }]}>{t('executedPart.title')}</Text>
+      <ExecutedPartPicker
+        line={picture.line}
+        executed={picture.stretchesOf([itemId])}
+        kinds={offeredPartKinds(item ? [item] : [])}
+        part={part}
+        shown={picture.shownOf(part)}
+        onChange={onChange}
+        scene={picture.scene}
+        testIdPrefix="correct-part"
+      />
     </View>
   );
 }

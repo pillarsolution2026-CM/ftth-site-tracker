@@ -1,6 +1,13 @@
 import { z } from 'zod';
+import { DrawingKindSchema } from '../cad/drawing-kind.schemas.js';
 import { DecimalStringSchema } from '../common/decimal.js';
-import { FeatureTypeSchema, PointFeatureTypeSchema } from '../design/feature-types.js';
+import { MAX_ABS_COORDINATE_M, ProjectXYSchema, type ProjectXY } from '../common/project-xy.js';
+import {
+  FeatureKindSchema,
+  FeatureTypeSchema,
+  ItemStatusSchema,
+  PointFeatureTypeSchema,
+} from '../design/feature-types.js';
 import { GpsFixSchema } from '../execution/execution.schemas.js';
 
 /**
@@ -23,7 +30,7 @@ export const ASBUILT_LIMITS = {
   noteMaxLength: 2000,
   reviewReasonMaxLength: 2000,
   /** |x| and |y| in project-CRS metres (UTM eastings/northings are well below). */
-  maxAbsCoordinate: 100_000_000,
+  maxAbsCoordinate: MAX_ABS_COORDINATE_M,
   /** Edits returned by one page of the review list. */
   maxListPage: 200,
 } as const;
@@ -33,14 +40,6 @@ export const ASBUILT_DXF_LAYERS = {
   edits: 'ASBUILT_EDITS',
   added: 'ASBUILT_ADDED',
 } as const;
-
-const Coordinate = z
-  .number()
-  .refine(Number.isFinite, 'Coordinate must be finite')
-  .refine((v) => Math.abs(v) <= ASBUILT_LIMITS.maxAbsCoordinate, 'Coordinate out of range');
-/** One position in project-CRS metres. */
-export const ProjectXYSchema = z.tuple([Coordinate, Coordinate]);
-export type ProjectXY = z.infer<typeof ProjectXYSchema>;
 
 export const AsBuiltPointSchema = z.object({
   type: z.literal('Point'),
@@ -98,28 +97,71 @@ const NoteSchema = z
   .refine((value) => !TEXT_CONTROL_CHARS.test(value), 'Control characters');
 
 /**
- * The five mobile tools (roadmap Phase 4):
+ * The mobile tools. Phase 4 (roadmap):
  * - `move`: drag a point feature (box, hhi, joint, mh) to a new position.
  * - `reshape`: edit a route's vertices (grips: move, insert, remove).
  * - `add_route`: draw a new route (PLINE).
  * - `add_symbol`: insert a new point feature (INSERT) of an allowed point type.
  * - `label`: change the label text (DDEDIT).
- * There is no delete tool (not in the roadmap; ADR-030).
+ *
+ * ADR-097 (phone and web), the element's DATA; nothing is ever deleted:
+ * - `cancel` / `restore`: the element will not be built («ملغي»), and back.
+ * - `convert`: a box becomes a رينج (a single laid and ready, no box will be installed), and back.
+ * - `change`: number / name, type, new or existing. «As Built» shows the new value over the old.
  */
-export const ASBUILT_EDIT_KINDS = ['move', 'reshape', 'add_route', 'add_symbol', 'label'] as const;
+export const ASBUILT_SHAPE_KINDS = ['move', 'reshape', 'add_route', 'add_symbol', 'label'] as const;
+export const ASBUILT_DATA_KINDS = ['cancel', 'restore', 'convert', 'change'] as const;
+export const ASBUILT_EDIT_KINDS = [...ASBUILT_SHAPE_KINDS, ...ASBUILT_DATA_KINDS] as const;
 export const AsBuiltEditKindSchema = z.enum(ASBUILT_EDIT_KINDS);
 export type AsBuiltEditKind = z.infer<typeof AsBuiltEditKindSchema>;
+export type AsBuiltDataKind = (typeof ASBUILT_DATA_KINDS)[number];
 export const ASBUILT_ADD_KINDS = ['add_route', 'add_symbol'] as const;
 
 export function isAddKind(kind: AsBuiltEditKind): kind is 'add_route' | 'add_symbol' {
   return kind === 'add_route' || kind === 'add_symbol';
 }
+export function isDataKind(kind: AsBuiltEditKind): kind is AsBuiltDataKind {
+  return (ASBUILT_DATA_KINDS as readonly string[]).includes(kind);
+}
+
+/** What a box may become and back (ADR-033 `ring` = the owner's «رينج»). */
+export const ASBUILT_CONVERT_TYPES = ['box', 'ring'] as const;
+export const AsBuiltConvertTypeSchema = z.enum(ASBUILT_CONVERT_TYPES);
+export type AsBuiltConvertType = z.infer<typeof AsBuiltConvertTypeSchema>;
+
+const ElementCode = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine((value) => !CONTROL_CHARS.test(value), 'Control characters');
+const ElementKind = FeatureKindSchema.refine(
+  (value) => !CONTROL_CHARS.test(value),
+  'Control characters',
+);
+/** The data an element was really built with; only the fields that changed. */
+export const ElementChangesSchema = z
+  .strictObject({
+    /** Its number or name («1-4/14», «CH05»). */
+    code: ElementCode.optional(),
+    /** Its type as the drawing writes it (a room «HH-II», a joint «144»). */
+    kind: ElementKind.optional(),
+    status: ItemStatusSchema.optional(),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    message: 'Nothing changed',
+  });
+export type ElementChanges = z.infer<typeof ElementChangesSchema>;
 
 /**
- * The approved version the device drew on. Geometry and label have separate versions so a label
- * edit never makes a pending shape edit stale. 0 = the design as published (nothing approved yet).
+ * The approved version the device drew on. Geometry, label and data (ADR-097) have separate
+ * versions so one never makes a pending edit of another stale. 0 = the design as published (nothing
+ * approved yet).
  */
 const BaseVersionSchema = z.number().int().min(0).max(1_000_000);
+
+/** ADR-097: the drawing layer the new element is on: it gives its type, ways and colour. */
+const LayerSchema = z.string().trim().min(1).max(255).nullable().default(null);
 
 const Common = {
   /** Existing feature id, or a new client-generated UUID for `add_*`. */
@@ -149,6 +191,7 @@ export const AsBuiltEditPayloadSchema = z.discriminatedUnion('kind', [
     ...Common,
     geometry: AsBuiltLineStringSchema,
     label: AsBuiltLabelSchema.nullable(),
+    layer: LayerSchema,
   }),
   z.object({
     kind: z.literal('add_symbol'),
@@ -156,12 +199,27 @@ export const AsBuiltEditPayloadSchema = z.discriminatedUnion('kind', [
     featureType: PointFeatureTypeSchema,
     geometry: AsBuiltPointSchema,
     label: AsBuiltLabelSchema.nullable(),
+    layer: LayerSchema,
   }),
   z.object({
     kind: z.literal('label'),
     ...Common,
     baseVersion: BaseVersionSchema,
     label: AsBuiltLabelSchema,
+  }),
+  z.object({ kind: z.literal('cancel'), ...Common, baseVersion: BaseVersionSchema }),
+  z.object({ kind: z.literal('restore'), ...Common, baseVersion: BaseVersionSchema }),
+  z.object({
+    kind: z.literal('convert'),
+    ...Common,
+    baseVersion: BaseVersionSchema,
+    to: AsBuiltConvertTypeSchema,
+  }),
+  z.object({
+    kind: z.literal('change'),
+    ...Common,
+    baseVersion: BaseVersionSchema,
+    changes: ElementChangesSchema,
   }),
 ]);
 export type AsBuiltEditPayload = z.infer<typeof AsBuiltEditPayloadSchema>;
@@ -230,8 +288,19 @@ export const AsBuiltEditSchema = z.object({
   reviewReason: z.string().nullable(),
   reviewedBy: z.uuid().nullable(),
   reviewedAt: z.iso.datetime({ offset: true }).nullable(),
-  /** Version this edit created when approved (geometry or label version); null otherwise. */
+  /** Version this edit created when approved (of its own axis); null otherwise. */
   approvedVersion: z.number().int().min(1).nullable(),
+  /** ADR-097: `convert`. The rest of the new fields: null on every other kind. */
+  convertTo: AsBuiltConvertTypeSchema.nullable().default(null),
+  /** `change`. */
+  changes: ElementChangesSchema.nullable().default(null),
+  /** `add_*`: its drawing layer. */
+  layer: z.string().nullable().default(null),
+  /**
+   * `add_*` on a Secondary: the cabinet the server gave it, that of the nearest element that has
+   * one; the reviewer sees it.
+   */
+  cabinet: z.string().nullable().default(null),
 });
 export type AsBuiltEdit = z.infer<typeof AsBuiltEditSchema>;
 
@@ -250,6 +319,14 @@ export const AsBuiltFeatureStateSchema = z.object({
   label: z.string().nullable(),
   geometryVersion: z.number().int().min(0),
   labelVersion: z.number().int().min(0),
+  // ---- ADR-097: the element's data; absent from an older server ----
+  dataVersion: z.number().int().min(0).default(0),
+  cancelled: z.boolean().default(false),
+  convertedTo: AsBuiltConvertTypeSchema.nullable().default(null),
+  /** The values in force that differ from the design. */
+  changes: ElementChangesSchema.nullable().default(null),
+  layer: z.string().nullable().default(null),
+  cabinet: z.string().nullable().default(null),
 });
 export type AsBuiltFeatureState = z.infer<typeof AsBuiltFeatureStateSchema>;
 
@@ -306,8 +383,17 @@ export type RejectAsBuiltEditRequest = z.infer<typeof RejectAsBuiltEditRequestSc
  * - 409 CONFLICT `NOT_PENDING`: already approved or rejected (a review is final).
  * - 409 CONFLICT `STALE_BASE`: another edit of this feature was approved since this one was drawn.
  * - 403 FORBIDDEN `SELF_REVIEW`: the reviewer recorded the edit.
+ * - 409 CONFLICT `ELEMENT_HAS_WORK` (ADR-097): approving a cancel, or rejecting a new element, while
+ *   work that is not rejected is recorded on it.
+ * - 409 CONFLICT `BOX_HAS_INSTALLATIONS` (ADR-097): approving «رينج» on a box with installations.
  */
-export const ASBUILT_REVIEW_REFUSALS = ['NOT_PENDING', 'STALE_BASE', 'SELF_REVIEW'] as const;
+export const ASBUILT_REVIEW_REFUSALS = [
+  'NOT_PENDING',
+  'STALE_BASE',
+  'SELF_REVIEW',
+  'ELEMENT_HAS_WORK',
+  'BOX_HAS_INSTALLATIONS',
+] as const;
 export type AsBuiltReviewRefusal = (typeof ASBUILT_REVIEW_REFUSALS)[number];
 
 // ---------------------------------------------------------------------------------------------
@@ -351,13 +437,27 @@ export const ASBUILT_EXPORT_STATUSES = ['queued', 'processing', 'done', 'failed'
 export const AsBuiltExportStatusSchema = z.enum(ASBUILT_EXPORT_STATUSES);
 export type AsBuiltExportStatus = z.infer<typeof AsBuiltExportStatusSchema>;
 
-/** POST …/asbuilt/exports?siteId= (ADR-049 part B): exports the site's General; without it the General published last. */
-export const AsBuiltExportQuerySchema = z.object({ siteId: z.uuid().optional() });
+/**
+ * POST …/asbuilt/exports: the drawing to write (ADR-097), General or Secondary. Without `drawingId`
+ * the General of `siteId` (ADR-049 part B), else the General published last.
+ */
+export const AsBuiltExportQuerySchema = z.object({
+  siteId: z.uuid().optional(),
+  drawingId: z.uuid().optional(),
+});
 export type AsBuiltExportQuery = z.infer<typeof AsBuiltExportQuerySchema>;
 
 export const AsBuiltExportSchema = z.object({
   id: z.uuid(),
   revisionId: z.uuid(),
+  /** ADR-097: the drawing the file is of. */
+  drawing: z.object({
+    drawingId: z.uuid(),
+    siteName: z.string().nullable(),
+    kind: DrawingKindSchema,
+    ordinal: z.number().int().min(1),
+    revNo: z.number().int().min(1),
+  }),
   status: AsBuiltExportStatusSchema,
   requestedBy: z.uuid(),
   requestedAt: z.iso.datetime({ offset: true }),

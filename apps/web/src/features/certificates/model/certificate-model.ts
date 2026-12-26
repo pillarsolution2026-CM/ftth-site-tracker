@@ -21,6 +21,7 @@ import {
   type RecordClientApprovalRequest,
 } from '@ftth/shared';
 import type { MessageKey } from '@ftth/i18n';
+import { partPickable } from './readiness-model';
 import { ApiClientError, errorCodeOf, errorReasonOf } from '@/shared/api/bff-client';
 
 // ---------------------------------------------------------------------------------------------
@@ -67,6 +68,9 @@ export const REASON_MESSAGES: Readonly<Record<CertificateConflictReason, Message
   CLIENT_QUANTITY_ABOVE_CERTIFICATE: 'certificates.reasons.CLIENT_QUANTITY_ABOVE_CERTIFICATE',
   VAT_PERCENT_MISSING: 'certificates.reasons.VAT_PERCENT_MISSING',
   OVERLAPS_DRAFT: 'certificates.reasons.OVERLAPS_DRAFT',
+  CABINET_NOT_FINISHED: 'certificates.reasons.CABINET_NOT_FINISHED',
+  ELEMENT_NOT_FINISHED: 'certificates.reasons.ELEMENT_NOT_FINISHED',
+  NUMBERS_INVALID: 'certificates.reasons.NUMBERS_INVALID',
 };
 
 function knownReason(error: unknown): CertificateConflictReason | null {
@@ -154,12 +158,21 @@ export const isVersionChanged = (error: unknown): boolean =>
 
 export const hasOutsideZone = (certificate: Certificate): boolean =>
   certificate.checks.outsideZone.length > 0;
+export const hasUnfinished = (certificate: Certificate): boolean =>
+  certificate.checks.unfinished.length > 0;
+export const hasNumberProblems = (certificate: Certificate): boolean =>
+  certificate.checks.numbers.length > 0;
 export const hasPlanningMissing = (certificate: Certificate): boolean =>
   certificate.checks.planningMissing.length > 0;
 
-/** Issue (or a revision) is blocked by work outside every zone, or by a missing contract VAT %. */
+/** Issue (or a revision) is blocked by work outside every zone, an unfinished pick, wrong numbers, or a missing contract VAT %. */
 export function issueBlocked(certificate: Certificate): boolean {
-  return hasOutsideZone(certificate) || certificate.totals.vatPercent === null;
+  return (
+    hasOutsideZone(certificate) ||
+    hasUnfinished(certificate) ||
+    hasNumberProblems(certificate) ||
+    certificate.totals.vatPercent === null
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -183,15 +196,8 @@ export const EMPTY_SCOPE_DRAFT: ScopeDraft = { siteIds: [], cabinets: {}, elemen
 export const cabinetKey = (siteId: string, cabinetName: string): string =>
   `${siteId}::${cabinetName}`;
 
-/** A part can be picked only when something of it is open. «both» needs both parts open. */
-export function partAvailable(
-  open: { civilOpen: boolean; installationOpen: boolean },
-  part: CertificatePart,
-): boolean {
-  if (part === 'civil') return open.civilOpen;
-  if (part === 'installation') return open.installationOpen;
-  return open.civilOpen && open.installationOpen;
-}
+/** A part can be picked only when something of it is open and finished (ADR-097). */
+export const partAvailable = partPickable;
 
 export function scopeToDraft(scope: CertificateScope): ScopeDraft {
   return {

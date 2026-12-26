@@ -164,12 +164,18 @@ def project_state(
 
 
 def queue_export(
-    db: psycopg.Connection[Any], seeded: SeededProject, *, status: str = "queued"
+    db: psycopg.Connection[Any],
+    seeded: SeededProject,
+    *,
+    status: str = "queued",
+    model: object = None,
 ) -> QueuedExport:
+    """`model`: the drawing model of the API (ADR-097), fixed with the row."""
     export_id, job_id = uuid.uuid4(), uuid.uuid4()
     db.execute(
         "INSERT INTO asbuilt_exports (id, project_id, revision_id, status, current_job_id, "
-        "requested_by) VALUES (%s, %s, %s, %s, %s, %s)",
-        (export_id, seeded.project_id, seeded.revision_id, status, job_id, seeded.user_id),
-    )
+        "requested_by, model) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (export_id, seeded.project_id, seeded.revision_id, status, job_id, seeded.user_id,
+         None if model is None else json.dumps(model)),
+    )  # fmt: skip
     return QueuedExport(seeded.project_id, export_id, job_id)

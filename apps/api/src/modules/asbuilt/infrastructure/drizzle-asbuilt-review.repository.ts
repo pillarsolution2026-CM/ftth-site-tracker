@@ -1,4 +1,4 @@
-import type { AsBuiltEdit } from '@ftth/shared';
+import { isDataKind, type AsBuiltEdit, type DrawingStateSource } from '@ftth/shared';
 import { sql } from 'drizzle-orm';
 import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
@@ -12,7 +12,14 @@ import type {
   EditForReview,
 } from '../application/ports.js';
 import type { ApprovedVersions } from '../domain/review.js';
-import { EDIT_COLUMNS, editReadScope, mapEdit, type EditRow } from './asbuilt-sql.js';
+import {
+  approvedVersionsOf,
+  EDIT_COLUMNS,
+  editReadScope,
+  mapEdit,
+  type EditRow,
+} from './asbuilt-sql.js';
+import { DrizzleDrawingStateQueries } from './drizzle-drawing-state.queries.js';
 
 export class DrizzleAsBuiltReviewTx implements AsBuiltReviewTx {
   private readonly events: DrizzleEventLog;
@@ -46,10 +53,13 @@ export class DrizzleAsBuiltReviewTx implements AsBuiltReviewTx {
       label: string | null;
       has_geometry: boolean;
       length_m: string | null;
+      convert_to: EditForReview['convertTo'];
+      design_revision_id: string;
     }>(
       this.db,
       sql`SELECT e.id, e.kind, e.feature_id, e.feature_type, e.status, e.base_version, e.user_id,
-                 e.label, (e.geom IS NOT NULL) AS has_geometry, e.length_m::text AS length_m
+                 e.label, (e.geom IS NOT NULL) AS has_geometry, e.length_m::text AS length_m,
+                 e.convert_to, e.design_revision_id
           FROM asbuilt_edits e
           WHERE e.project_id = ${projectId} AND e.id = ${editId}
             AND ${editReadScope(projectId, scope)}
@@ -67,20 +77,33 @@ export class DrizzleAsBuiltReviewTx implements AsBuiltReviewTx {
           label: row.label,
           hasGeometry: row.has_geometry,
           lengthM: row.length_m,
+          convertTo: row.convert_to,
+          designRevisionId: row.design_revision_id,
         }
       : null;
   }
 
-  async currentVersions(projectId: string, featureId: string): Promise<ApprovedVersions> {
-    const [row] = await rowsOf<{ geometry_version: number; label_version: number }>(
+  currentVersions(projectId: string, featureId: string): Promise<ApprovedVersions> {
+    return approvedVersionsOf(this.db, projectId, featureId);
+  }
+
+  drawingSource(
+    projectId: string,
+    revisionId: string,
+    at: Date,
+  ): Promise<DrawingStateSource | null> {
+    return new DrizzleDrawingStateQueries(this.db).sourceOfRevision(projectId, revisionId, at);
+  }
+
+  async hasWork(projectId: string, featureId: string): Promise<boolean> {
+    const rows = await rowsOf(
       this.db,
-      sql`SELECT geometry_version, label_version FROM asbuilt_features
-          WHERE project_id = ${projectId} AND feature_id = ${featureId}`,
+      sql`SELECT 1 FROM execution_updates u
+          JOIN execution_line_state ls ON ls.project_id = u.project_id AND ls.update_id = u.id
+          WHERE u.project_id = ${projectId} AND u.feature_id = ${featureId}
+            AND ls.role = 'work' AND ls.status <> 'rejected' LIMIT 1`,
     );
-    return {
-      geometryVersion: row?.geometry_version ?? 0,
-      labelVersion: row?.label_version ?? 0,
-    };
+    return rows.length > 0;
   }
 
   async markApproved(input: {
@@ -148,6 +171,34 @@ export class DrizzleAsBuiltReviewTx implements AsBuiltReviewTx {
       sql`SELECT feature_id FROM asbuilt_features
           WHERE project_id = ${projectId} AND feature_id = ${edit.feature_id} FOR UPDATE`,
     );
+
+    if (isDataKind(edit.kind)) {
+      // ADR-097. The values in force: a change adds to the earlier ones; an element back to what it
+      // was drawn as has no `converted_to`.
+      if (existing) {
+        await this.db.execute(sql`
+          UPDATE asbuilt_features a
+          SET data_version = ${version}::int, data_edit_id = e.id,
+              cancelled = CASE e.kind WHEN 'cancel' THEN true WHEN 'restore' THEN false
+                                      ELSE a.cancelled END,
+              converted_to = CASE e.kind WHEN 'convert' THEN NULLIF(e.convert_to, a.feature_type)
+                                         ELSE a.converted_to END,
+              changes = CASE e.kind WHEN 'change' THEN COALESCE(a.changes, '{}'::jsonb) || e.changes
+                                    ELSE a.changes END
+          FROM asbuilt_edits e
+          WHERE e.project_id = ${projectId} AND e.id = ${editId}
+            AND a.project_id = e.project_id AND a.feature_id = e.feature_id`);
+      } else {
+        await this.db.execute(sql`
+          INSERT INTO asbuilt_features
+            (project_id, feature_id, feature_type, added, data_version, data_edit_id,
+             cancelled, converted_to, changes)
+          SELECT e.project_id, e.feature_id, e.feature_type, false, ${version}::int, e.id,
+                 e.kind = 'cancel', NULLIF(e.convert_to, e.feature_type), e.changes
+          FROM asbuilt_edits e WHERE e.project_id = ${projectId} AND e.id = ${editId}`);
+      }
+      return;
+    }
 
     if (edit.kind === 'label') {
       if (existing) {

@@ -52,6 +52,8 @@ SYMBOL_BLOCKS: dict[FeatureType, str] = {
     "hhi": "FTTH_HHI",
     "joint": "FTTH_JOINT",
     "mh": "FTTH_MH",
+    "cabinet": "FTTH_CABINET",
+    "ring": "FTTH_RING",
 }
 
 STATUS_ADDED = "AS-BUILT ADDED"
@@ -179,7 +181,7 @@ def _escape_percent(value: str) -> str:
     return value.replace("%%", "%%%%%%")
 
 
-def _mtext_part(value: str | None) -> str:
+def mtext_part(value: str | None) -> str:
     """One inert MTEXT paragraph: control characters flattened, MTEXT codes escaped."""
     if value is None:
         return ""
@@ -190,7 +192,7 @@ def _mtext_part(value: str | None) -> str:
 
 def box_type_mtext(code: str | None, label: str | None) -> str | None:
     """`code\\Plabel` (code first, LTR), or one part when the other is missing."""
-    parts = [p for p in (_mtext_part(code), _mtext_part(label)) if p]
+    parts = [p for p in (mtext_part(code), mtext_part(label)) if p]
     return "\\P".join(parts) if parts else None
 
 

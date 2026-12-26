@@ -52,6 +52,7 @@ ProblemCode = Literal[
     "BOX_CABINET_UNKNOWN",
     "CABINET_NAME_DUPLICATE",
     "CONNECTOR_SIZE_MISSING",
+    "SINGLE_START_UNCLEAR",
 ]
 PROBLEM_CODES: tuple[ProblemCode, ...] = (
     "ROUTE_SPLIT",
@@ -74,6 +75,8 @@ PROBLEM_CODES: tuple[ProblemCode, ...] = (
     "BOX_CABINET_UNKNOWN",
     "CABINET_NAME_DUPLICATE",
     "CONNECTOR_SIZE_MISSING",
+    # ADR-097: a 1way route whose start the connector marks do not explain.
+    "SINGLE_START_UNCLEAR",
 )
 # Display hint only (ADR-038); what blocks publishing is decided by the code (BLOCKS).
 SEVERITY: Mapping[ProblemCode, str] = {
@@ -96,6 +99,7 @@ SEVERITY: Mapping[ProblemCode, str] = {
     "BOX_CABINET_UNKNOWN": "error",
     "CABINET_NAME_DUPLICATE": "error",
     "CONNECTOR_SIZE_MISSING": "error",
+    "SINGLE_START_UNCLEAR": "error",
 }
 # `DRAWING_PROBLEM_BLOCKS`: every code blocks publishing except a cable longer than its bundle by
 # more than 30 m (ADR-040).

@@ -71,6 +71,14 @@ describe('mapping model (ADR-074 part 5-C1)', () => {
       key: 'mapping.role.required',
     });
     const zone = { ...form, layers: { ...form.layers, CAB: withTarget(cabLayer, 'zone') } };
+    const mark = {
+      ...form,
+      layers: { ...form.layers, CAB: withTarget(cabLayer, 'connector_mark') },
+    };
+    expect(buildInput(view, mark, 'general')).toMatchObject({
+      ok: false,
+      key: 'mapping.error.CONNECTOR_MARK_NOT_FOR_KIND',
+    });
     expect(buildInput(view, zone, 'general')).toMatchObject({
       ok: false,
       key: 'mapping.error.ZONE_NOT_FOR_KIND',
@@ -78,6 +86,8 @@ describe('mapping model (ADR-074 part 5-C1)', () => {
     const ok = buildInput(view, form, 'general');
     expect(ok.ok).toBe(true);
     expect(layerTargetsFor('general', 'route')).not.toContain('zone');
+    expect(layerTargetsFor('general', 'route')).not.toContain('connector_mark');
+    expect(layerTargetsFor('secondary', 'route')).toContain('connector_mark');
     expect(layerTargetsFor('secondary', 'route')).toContain('zone');
     expect(roleOptionsFor('general', 'hhi', [])).toEqual(['handhole_type', 'handhole_number']);
   });

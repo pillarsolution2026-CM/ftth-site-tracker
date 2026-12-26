@@ -80,7 +80,7 @@ export function createHttpTransport(options: HttpTransportOptions): SyncTranspor
       ),
     changes: (cursor: string, limit: number): Promise<SyncChangesResponse> =>
       call(
-        `/changes?cursor=${encodeURIComponent(cursor)}&limit=${limit}`,
+        `/changes?cursor=${encodeURIComponent(cursor)}&limit=${limit}&asBuilt=2`,
         { method: 'GET' },
         SyncChangesResponseSchema,
       ),

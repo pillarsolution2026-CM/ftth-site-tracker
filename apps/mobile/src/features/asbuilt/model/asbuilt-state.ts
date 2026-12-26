@@ -1,7 +1,9 @@
 import type {
+  AsBuiltConvertType,
   AsBuiltEdit,
   AsBuiltFeatureState,
   AsBuiltGeometry,
+  ElementChanges,
   FeatureType,
   OfflineBundle,
 } from '@ftth/shared';
@@ -26,7 +28,23 @@ export interface StateFeature {
   geometryVersion: number;
   labelVersion: number;
   added: boolean;
+  /** ADR-097: what the approved data changes say about the element (defaults when none). */
+  dataVersion: number;
+  cancelled: boolean;
+  convertedTo: AsBuiltFeatureState['convertedTo'];
+  changes: AsBuiltFeatureState['changes'];
+  layer: string | null;
+  cabinet: string | null;
 }
+
+const NO_DATA = {
+  dataVersion: 0,
+  cancelled: false,
+  convertedTo: null,
+  changes: null,
+  layer: null,
+  cabinet: null,
+} as const;
 
 export type OwnEditStatus = 'pending' | 'approved' | 'rejected';
 
@@ -46,6 +64,10 @@ export interface OwnEdit {
   capturedAt: string;
   geometry: AsBuiltGeometry | null;
   label: string | null;
+  /** ADR-097: `convert`, `change` and the layer of a new element; null on the other kinds. */
+  convertTo: AsBuiltConvertType | null;
+  changes: ElementChanges | null;
+  layer: string | null;
 }
 
 export interface PendingProposal {
@@ -81,6 +103,7 @@ function fromDesign(f: OfflineBundle['features'][number]): StateFeature {
     geometryVersion: 0,
     labelVersion: 0,
     added: false,
+    ...NO_DATA,
   };
 }
 
@@ -98,6 +121,12 @@ function applyBundleState(map: Map<string, StateFeature>, s: AsBuiltFeatureState
       geometryVersion: s.geometryVersion,
       labelVersion: s.labelVersion,
       added: true,
+      dataVersion: s.dataVersion,
+      cancelled: s.cancelled,
+      convertedTo: s.convertedTo,
+      changes: s.changes,
+      layer: s.layer,
+      cabinet: s.cabinet,
     });
     return;
   }
@@ -107,6 +136,12 @@ function applyBundleState(map: Map<string, StateFeature>, s: AsBuiltFeatureState
     geometryVersion: Math.max(base.geometryVersion, s.geometryVersion),
     label: s.labelVersion > base.labelVersion ? s.label : base.label,
     labelVersion: Math.max(base.labelVersion, s.labelVersion),
+    dataVersion: s.dataVersion,
+    cancelled: s.cancelled,
+    convertedTo: s.convertedTo,
+    changes: s.changes,
+    layer: s.layer ?? base.layer,
+    cabinet: s.cabinet ?? base.cabinet,
   });
 }
 
@@ -126,6 +161,7 @@ function applyApprovedEdit(map: Map<string, StateFeature>, e: AsBuiltEdit): void
       geometryVersion: 1,
       labelVersion: e.label === null ? 0 : 1,
       added: true,
+      ...NO_DATA,
     });
     return;
   }
@@ -152,8 +188,11 @@ function ownFromEntry(entry: OutboxEntry, remote: AsBuiltEdit | undefined): OwnE
     reason: remote?.reviewReason ?? null,
     syncRejection: remote ? null : entry.rejection,
     capturedAt: entry.op.capturedAt,
-    geometry: p.kind === 'label' ? null : p.geometry,
-    label: p.kind === 'move' || p.kind === 'reshape' ? null : p.label,
+    geometry: 'geometry' in p ? p.geometry : null,
+    label: 'label' in p ? p.label : null,
+    convertTo: p.kind === 'convert' ? p.to : null,
+    changes: p.kind === 'change' ? p.changes : null,
+    layer: 'layer' in p ? p.layer : null,
   };
 }
 
@@ -186,6 +225,9 @@ export function buildAsBuiltState(input: StateInput): AsBuiltState {
       capturedAt: e.capturedAt,
       geometry: e.geometry,
       label: e.label,
+      convertTo: e.convertTo,
+      changes: e.changes,
+      layer: e.layer,
     });
   }
   const ownEdits = [...own.values()].sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));

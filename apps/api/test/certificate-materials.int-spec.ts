@@ -125,7 +125,7 @@ async function newWorld(workOrderQuantity = '10000'): Promise<World> {
     ],
     1,
     'general',
-    { siteId: siteA },
+    { siteId: siteA, existing: true },
   );
   const secondary = await publishRevision(
     pool,
@@ -138,7 +138,7 @@ async function newWorld(workOrderQuantity = '10000'): Promise<World> {
     ],
     1,
     'secondary',
-    { siteId: siteA },
+    { siteId: siteA, existing: true },
   );
   const secondaryB = await publishRevision(
     pool,
@@ -149,7 +149,7 @@ async function newWorld(workOrderQuantity = '10000'): Promise<World> {
     ],
     1,
     'secondary',
-    { siteId: siteB },
+    { siteId: siteB, existing: true },
   );
   const client = await pool.connect();
   try {
@@ -161,7 +161,7 @@ async function newWorld(workOrderQuantity = '10000'): Promise<World> {
       [secondaryB, id.box21, '1-4'],
     ]) {
       await client.query(
-        'UPDATE design_features SET attrs = $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
+        'UPDATE design_features SET attrs = attrs || $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
         [
           revisionId,
           featureId,

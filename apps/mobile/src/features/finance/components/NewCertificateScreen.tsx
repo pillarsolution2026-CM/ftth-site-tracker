@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spacing, typography } from '@ftth/ui-tokens';
-import { CERTIFICATE_PARTS, type Certificate, type CertificateOptionsResponse } from '@ftth/shared';
+import type { Certificate, CertificateNumberEdit, CertificateOptionsResponse } from '@ftth/shared';
 import { ltr } from '@ftth/i18n';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
@@ -20,13 +20,13 @@ import {
   financeProblemOf,
   isIsoDate,
   optionsWithStored,
-  partAvailable,
   scopeToDraft,
   type CutError,
   type FinanceProblem,
-  type PartChoice,
   type ScopeDraft,
 } from '../model/finance';
+import { CertificateNumbers } from './CertificateNumbers';
+import { PartRow } from './PartRow';
 import { ProblemCard } from './ProblemCard';
 import { useGuardedLeave } from '../../../shared/ui/DiscardConfirm';
 
@@ -70,6 +70,8 @@ export function NewCertificateScreen({
   const [dateError, setDateError] = useState(false);
   const [confirmNoPlanning, setConfirmNoPlanning] = useState(false);
   const [askPlanning, setAskPlanning] = useState(false);
+  // ADR-097: the numbers changed by hand in a revision go with its request.
+  const [numberEdits, setNumberEdits] = useState<CertificateNumberEdit[]>([]);
 
   const mode: Mode =
     certificateId === undefined ? 'create' : stored?.status === 'draft' ? 'edit' : 'revise';
@@ -134,6 +136,7 @@ export function NewCertificateScreen({
           scope: result.scope,
           issueDate: issueDate.trim() === '' ? undefined : issueDate.trim(),
           confirmNoPlanning,
+          numbers: numberEdits,
           reason: reason.trim(),
           expectedVersion: stored.version,
         });
@@ -289,6 +292,17 @@ export function NewCertificateScreen({
             })}
           </Card>
 
+          {mode === 'revise' && stored ? (
+            <CertificateNumbers
+              projectId={projectId}
+              certificateId={stored.id}
+              version={stored.version}
+              api={api}
+              mode="revise"
+              siteNames={new Map(options.sites.map((site) => [site.id, site.name]))}
+              onEdits={setNumberEdits}
+            />
+          ) : null}
           {mode === 'revise' ? (
             <Card testID="picker-revise">
               <TextField
@@ -343,48 +357,10 @@ export function NewCertificateScreen({
   );
 }
 
-function PartRow({
-  name,
-  open,
-  value,
-  onChange,
-  testID,
-}: {
-  name: string;
-  open: { civilOpen: boolean; installationOpen: boolean };
-  value: PartChoice;
-  onChange: (part: PartChoice) => void;
-  testID: string;
-}) {
-  const { t } = useI18n();
-  const theme = useTheme();
-  const choices: PartChoice[] = ['', ...CERTIFICATE_PARTS];
-  return (
-    <View style={[styles.partRow, { borderColor: theme.border }]} testID={testID}>
-      <Text style={{ color: theme.text, fontWeight: '700' }}>{name}</Text>
-      <View style={styles.row}>
-        {choices.map((part) => (
-          <Button
-            key={part || 'none'}
-            variant={value === part ? 'secondary' : 'outline'}
-            label={
-              part === '' ? t('certificates.picker.partNone') : t(`certificates.parts.${part}`)
-            }
-            disabled={part !== '' && !partAvailable(open, part)}
-            onPress={() => onChange(part)}
-            testID={`${testID}-${part || 'none'}`}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },
   title: { fontSize: typography.size.xl, fontWeight: '800' },
   site: { fontSize: typography.size.lg, fontWeight: '800' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  partRow: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.xs },
 });

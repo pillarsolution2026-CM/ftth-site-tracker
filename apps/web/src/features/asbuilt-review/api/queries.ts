@@ -72,7 +72,7 @@ export function useAsBuiltExports(projectId: string, enabled: boolean) {
 export function useRequestAsBuiltExport(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => requestAsBuiltExport(projectId),
+    mutationFn: (drawingId: string | null) => requestAsBuiltExport(projectId, drawingId),
     onSuccess: () => client.invalidateQueries({ queryKey: exportsKey(projectId) }),
   });
 }

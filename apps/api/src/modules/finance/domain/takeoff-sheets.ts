@@ -2,6 +2,7 @@ import {
   addExact,
   cabinetNameKey,
   compareExact,
+  type CertificateNumberRow,
   type LineDimensions,
   type TakeoffSheetKind,
   volumeOf,
@@ -87,6 +88,27 @@ export function pointName(input: {
     default:
       return code ?? input.featureType;
   }
+}
+
+/** ADR-097: a version names its boxes and رينج as it numbered them, whatever came after it. */
+export function numberedNetworks(
+  networks: readonly DrawingNetwork[],
+  numbers: readonly CertificateNumberRow[],
+): DrawingNetwork[] {
+  const rows = new Map(numbers.map((row) => [row.featureId, row]));
+  const named = (point: NetworkPoint): NetworkPoint => {
+    const row = rows.get(point.featureId);
+    if (row === undefined) return point;
+    const name = pointName({
+      featureType: row.kind,
+      code: row.code,
+      readingNumber: row.kind === 'box' ? String(row.number) : null,
+      readingName: null,
+      readingType: null,
+    });
+    return { ...point, name };
+  };
+  return networks.map((network) => ({ ...network, points: network.points.map(named) }));
 }
 
 export interface NetworkRoute {

@@ -1,4 +1,8 @@
 import { screen } from '@testing-library/react';
+import { buildMapDrawing } from '@/features/built-drawing/model/map-drawing';
+import { pickableElements } from '@/features/built-drawing/model/pick';
+import { fakeContext, stubCanvas } from '@/features/built-drawing/testing/fake-canvas';
+import { id as fixtureId, secondary } from '@/features/built-drawing/testing/drawing-fixtures';
 import { describe, expect, it, vi } from 'vitest';
 import { DRAWING_VIEW_VERSION, type DrawingView } from '@ftth/shared';
 import { renderScreen } from '@/test-utils/render';
@@ -50,6 +54,50 @@ describe('the element map, as the CAD screen draws it (owner 2026-12-20)', () =>
     expect(screen.queryByTestId('element-map-drawing')).toBeNull();
     expect(drawn(ROUTE)).not.toBeNull();
     expect(drawn(CABINET)).not.toBeNull();
+  });
+});
+
+describe('the element map with the As-Built drawing (ADR-097)', () => {
+  it('draws the scene on a canvas and adds only the selection over it', () => {
+    const restore = stubCanvas(fakeContext());
+    try {
+      const drawing = buildMapDrawing(secondary(), null, { metre: 'm' });
+      const placed = { ...drawing, layers: { ...drawing.layers, hasBackground: true } };
+      const picks = pickableElements(placed.state);
+      renderScreen(
+        <ElementMap
+          features={picks}
+          selectedId={fixtureId('b1')}
+          onPick={vi.fn()}
+          drawing={placed}
+        />,
+      );
+      const map = document.querySelector('[data-element-map]') as HTMLElement;
+      expect(map.dataset.asBuilt).toBe('true');
+      expect(screen.getByTestId('element-map-drawing')).toBeInTheDocument();
+      expect(drawn(fixtureId('b1'))).not.toBeNull();
+      expect(drawn(fixtureId('b2'))).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps drawing every element itself while the drawing has no original under it', () => {
+    const restore = stubCanvas(fakeContext());
+    try {
+      const drawing = buildMapDrawing(secondary(), null, { metre: 'm' });
+      renderScreen(
+        <ElementMap
+          features={pickableElements(drawing.state)}
+          selectedId={null}
+          onPick={vi.fn()}
+          drawing={drawing}
+        />,
+      );
+      expect(drawn(fixtureId('b2'))).not.toBeNull();
+    } finally {
+      restore();
+    }
   });
 });
 

@@ -49,6 +49,7 @@ describe('financeProblemOf', () => {
     ).toEqual({ kind: 'failed' });
     expect(financeProblemOf(new ApiError('NETWORK', 0))).toEqual({ kind: 'offline' });
     expect(financeProblemOf(new Error('x'))).toEqual({ kind: 'failed' });
+    expect(financeProblemOf(new ApiError('RATE_LIMITED', 429))).toEqual({ kind: 'rateLimited' });
   });
 });
 
@@ -113,7 +114,25 @@ describe('issueBlocked', () => {
     const outsideZone = [
       { featureId: F1, featureType: 'box', featureCode: null, siteId: S1, accepted: '1' },
     ];
-    expect(issueBlocked(certificate({ checks: { planningMissing: [], outsideZone } }))).toBe(true);
+    const none = { planningMissing: [], outsideZone: [], unfinished: [], numbers: [] };
+    expect(issueBlocked(certificate({ checks: { ...none, outsideZone } }))).toBe(true);
+  });
+
+  it('blocks a pick that is not finished and numbers to put right (ADR-097)', () => {
+    const none = { planningMissing: [], outsideZone: [], unfinished: [], numbers: [] };
+    const unfinished = [
+      {
+        stage: 'civil' as const,
+        siteId: S1,
+        cabinetName: '1-4',
+        featureId: null,
+        holding: [],
+        holdingCount: 2,
+      },
+    ];
+    expect(issueBlocked(certificate({ checks: { ...none, unfinished } }))).toBe(true);
+    const numbers = [{ featureId: F1, problem: 'DUPLICATE' as const }];
+    expect(issueBlocked(certificate({ checks: { ...none, numbers } }))).toBe(true);
   });
 });
 
@@ -225,6 +244,18 @@ describe('buildScope', () => {
     expect(partAvailable({ civilOpen: true, installationOpen: false }, 'both')).toBe(false);
     expect(partAvailable({ civilOpen: true, installationOpen: false }, 'civil')).toBe(true);
     expect(partAvailable({ civilOpen: true, installationOpen: false }, 'installation')).toBe(false);
+  });
+
+  it('locks a stage the server says is not finished, and «both» with it (ADR-097)', () => {
+    const open = {
+      civilOpen: true,
+      installationOpen: true,
+      civil: { ready: true, holding: [], holdingCount: 0 },
+      installation: { ready: false, holding: [], holdingCount: 3 },
+    };
+    expect(partAvailable(open, 'civil')).toBe(true);
+    expect(partAvailable(open, 'installation')).toBe(false);
+    expect(partAvailable(open, 'both')).toBe(false);
   });
 });
 

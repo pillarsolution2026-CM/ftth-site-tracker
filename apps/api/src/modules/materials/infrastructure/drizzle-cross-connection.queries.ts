@@ -12,6 +12,7 @@ import type { DbHandle } from '../../../db/db.module.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { FROM_UPDATES, inScope, JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import { nearestEndElement } from '../../../db/route-ends.js';
+import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { ExecutionScope } from '../../execution/application/ports.js';
 import { pointName } from '../../finance/domain/takeoff-sheets.js';
@@ -172,7 +173,7 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
                       THEN ${cabinetKey(sql`df.attrs -> 'reading' ->> 'cabinet'`)} END AS read_key
           FROM latest l
           JOIN work_order_sites s ON s.project_id = ${projectId} AND s.id = l.site_id
-          JOIN design_features df ON df.revision_id = l.revision_id
+          JOIN ${revisionElements(sql`l.revision_id`)} df ON NOT df.cancelled AND NOT df.pending_add
           WHERE l.drawing_kind = 'secondary' AND df.feature_type IN ('cabinet', 'box')
           ORDER BY s.position, s.id, df.code, df.feature_id`,
     );
@@ -230,14 +231,13 @@ export class DrizzleCrossConnectionQueries implements CrossConnectionQueries {
           SELECT DISTINCT l.site_id, rt.feature_id::text AS route_id,
                  ${cabinetKey(sql`COALESCE(cab.code, cab.attrs -> 'reading' ->> 'name')`)} AS key
           FROM latest l
-          JOIN design_features rt ON rt.revision_id = l.revision_id AND rt.feature_type = 'route'
+          JOIN ${revisionElements(sql`l.revision_id`)} rt ON rt.feature_type = 'route'
           CROSS JOIN LATERAL (
             SELECT ${nearestEndElement(sql`ST_StartPoint(rt.geom)`)} AS end_id
             UNION ALL
             SELECT ${nearestEndElement(sql`ST_EndPoint(rt.geom)`)}) e
-          JOIN design_features cab
-            ON cab.revision_id = rt.revision_id AND cab.feature_id::text = e.end_id
-           AND cab.feature_type = 'cabinet'
+          JOIN ${revisionElements(sql`rt.revision_id`, sql`e.end_id::uuid`)} cab
+            ON cab.feature_type = 'cabinet'
           WHERE l.drawing_kind = 'general'
           ORDER BY l.site_id, key, route_id`,
     );

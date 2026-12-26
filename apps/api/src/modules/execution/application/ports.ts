@@ -4,12 +4,16 @@ import type {
   AsBuiltGeometry,
   CatalogItem,
   CoreRange,
+  DrawingLayer,
+  DrawingStateSource,
   ExecutionUpdate,
+  ElementChanges,
   ElementGroups,
   ElementKey,
   GpsProposalFeatureType,
   ItemGroup,
   LineDimensions,
+  LinePart,
   LinePerformer,
   OdfPortRange,
   OfferedMaterial,
@@ -17,6 +21,8 @@ import type {
   OpResult,
   PhotoRequirement,
   Placement,
+  ProjectXY,
+  SetElementStatePayload,
   UpdateFlag,
   UpdateLineRole,
   UpdateListItem,
@@ -40,8 +46,11 @@ export interface StoredOperation {
 }
 
 export interface FeatureInRevision {
+  /** What it is now: a box the As-Built made a رينج is a `ring` (ADR-097). */
   featureType: ExecutionUpdate['featureType'];
   revisionPublishedAt: Date;
+  /** «ملغي» in the approved As-Built (ADR-097). */
+  cancelled?: boolean;
 }
 
 /** A published drawing the device may pick (ADR-049 part B), with its latest revision. */
@@ -138,6 +147,8 @@ export interface NewUpdate {
     dimensions: LineDimensions | null;
     /** ADR-085: the box's ODF ports; absent or empty = none. */
     odfPorts?: readonly OdfPortRange[];
+    /** ADR-097: where on the route; absent or null = none marked. */
+    part?: LinePart | null;
   }[];
   photos: readonly {
     photoId: string;
@@ -244,6 +255,37 @@ export interface ExecutionTx {
   insertUpdate(update: NewUpdate): Promise<void>;
   appendEvent(event: DomainEventInput): Promise<void>;
 
+  // ---- The As-Built drawing from recorded work (ADR-097) ----------------------------------
+  /** The drawing of `revisionId` with everything recorded on it, as written so far here. */
+  drawingSource(
+    projectId: string,
+    revisionId: string,
+    at: Date,
+  ): Promise<DrawingStateSource | null>;
+  /**
+   * True when one of `points` is farther than `toleranceM` from every shape the route has: the
+   * drawn one, the approved As-Built one and those waiting for review.
+   */
+  pointsOffRoute(
+    projectId: string,
+    revisionId: string,
+    featureId: string,
+    points: readonly ProjectXY[],
+    toleranceM: number,
+  ): Promise<boolean>;
+  /** Where a new element would be: its drawing's kind and layers, and the nearest cabinet. */
+  newElementPlace(
+    projectId: string,
+    revisionId: string,
+    srid: number,
+    geometry: AsBuiltGeometry,
+  ): Promise<{
+    drawing: 'general' | 'secondary';
+    layers: readonly DrawingLayer[];
+    cabinet: string | null;
+  }>;
+  insertElementState(state: NewElementState): Promise<void>;
+
   // ---- As-Built edits (Phase 4, ADR-030) -------------------------------------------------
   /** The revision only if it is a published revision of the project. */
   publishedRevision(
@@ -256,7 +298,13 @@ export interface ExecutionTx {
   asBuiltTarget(
     projectId: string,
     featureId: string,
-  ): Promise<{ featureType: AsBuiltEdit['featureType']; origin: 'design' | 'added' } | null>;
+  ): Promise<{
+    /** What it was drawn as (the edit keeps it, whatever it became since). */
+    featureType: AsBuiltEdit['featureType'];
+    origin: 'design' | 'added';
+    /** «ملغي» in the approved state (ADR-097). */
+    cancelled?: boolean;
+  } | null>;
   /** PostGIS verdict on a proposed geometry in `srid`: `ST_IsValid` and `ST_Length` in metres. */
   geometryFacts(
     srid: number,
@@ -285,6 +333,7 @@ export interface ExecutionTx {
     toleranceM: number,
   ): Promise<boolean>;
   approvedVersions(projectId: string, featureId: string): Promise<ApprovedVersions>;
+  /** Writes the edit; a new element gets its identity with it, so work can be recorded on it. */
   insertAsBuiltEdit(edit: NewAsBuiltEdit): Promise<{ lengthM: string | null }>;
 
   // ---- GPS point proposals (ADR-037) -----------------------------------------------------
@@ -350,6 +399,23 @@ export interface NewAsBuiltEdit {
   receivedAt: Date;
   gps: { lon: number; lat: number; accuracyM: number | null; at: Date } | null;
   flags: readonly AsBuiltEditFlag[];
+  /** ADR-097: a new element: its layer, code and what the drawing would have read on it. */
+  added: { layer: string | null; code: string | null; attrs: Record<string, unknown> } | null;
+  /** `convert`: what it becomes. */
+  convertTo: AsBuiltEdit['convertTo'];
+  /** `change`: the values it was really built with. */
+  changes: ElementChanges | null;
+}
+
+/** «خلص» on an element (ADR-097); the last one received counts. */
+export interface NewElementState extends SetElementStatePayload {
+  id: string;
+  projectId: string;
+  clientOpId: string;
+  userId: string;
+  deviceId: string;
+  capturedAt: Date;
+  receivedAt: Date;
 }
 
 export interface ExecutionUnitOfWork {
@@ -369,6 +435,8 @@ export interface ExecutionReadQueries {
     projectId: string,
     revisionId: string,
     scope: ExecutionScope,
+    /** ADR-097: as designed (an older phone), or as they stand with the added ones. */
+    as: 'design' | 'standing',
   ): Promise<OfflineFeature[]>;
   /** The ready drawing view (ADR-039) of a published revision's CAD file, else null. */
   revisionView(

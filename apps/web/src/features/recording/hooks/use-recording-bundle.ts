@@ -53,6 +53,8 @@ export function useRecordingBundle(api: RecordingApi, projectId: string) {
     features,
     /** The drawing under the element map; null while missing (the map draws the features alone). */
     background,
+    /** The original drawing's view (ADR-039), for the As-Built map; null while missing. */
+    view: view.data ?? null,
     noSites: bundle ? bundleHasNoSites(bundle) : false,
     nothingPublished: bundle ? bundle.drawings.length === 0 && bundle.revision === null : false,
     selectDrawing: (drawingId: string) => setPicked(drawingId),

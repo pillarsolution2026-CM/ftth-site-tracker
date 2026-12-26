@@ -12,9 +12,12 @@ import { PageHeader } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import { useEditReview } from '../hooks/use-edit-review';
+import { isDataKind } from '@ftth/shared';
 import { formatLengthDifference, formatLengthM, lengthDifference } from '../model/length';
+import { elementShape } from '../model/data-edit';
 import { APPROVE_BLOCK_KEY, FEATURE_TYPE_LABEL, KIND_LABEL } from '../model/review-model';
 import { ComparisonDrawing, DrawingLegend } from './comparison-drawing';
+import { DataEditSection } from './data-edit-section';
 import { EditStatusBadge } from './edit-status-badge';
 import { FlagList } from './flag-list';
 import { RejectDialog } from './reject-dialog';
@@ -85,11 +88,12 @@ export function EditDetailView({
   const { t, locale } = useI18n();
   const { edit } = detail;
   const blocked = review.blocked;
+  const shape = elementShape(detail);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader className="mb-0">
         <h1 className="text-xl font-semibold">{t('asbuiltReview.detailTitle')}</h1>
-        <Link href={listPath} className={LINK_CLASS}>
+        <Link href={`${listPath}?tab=edits`} className={LINK_CLASS}>
           {t('asbuiltReview.backToList')}
         </Link>
       </PageHeader>
@@ -155,6 +159,16 @@ export function EditDetailView({
           <Row label={t('asbuiltReview.detail.captured')}>
             <Ltr>{formatDateTime(edit.capturedAt, locale)}</Ltr>
           </Row>
+          {edit.layer !== null ? (
+            <Row label={t('asbuiltReview.detail.layer')}>
+              <Ltr data-testid="added-layer">{edit.layer}</Ltr>
+            </Row>
+          ) : null}
+          {edit.cabinet !== null ? (
+            <Row label={t('asbuiltReview.detail.cabinet')}>
+              <Ltr data-testid="added-cabinet">{edit.cabinet}</Ltr>
+            </Row>
+          ) : null}
           {edit.label !== null ? (
             <Row label={t('asbuiltReview.detail.label')}>
               <bdi>{edit.label}</bdi>
@@ -183,22 +197,29 @@ export function EditDetailView({
         </dl>
       </Card>
 
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">{t('asbuiltReview.detail.lengths')}</h2>
-        <Lengths detail={detail} />
-      </Card>
+      {isDataKind(edit.kind) ? (
+        <Card>
+          <DataEditSection detail={detail} />
+        </Card>
+      ) : (
+        <Card>
+          <h2 className="mb-3 text-lg font-semibold">{t('asbuiltReview.detail.lengths')}</h2>
+          <Lengths detail={detail} />
+        </Card>
+      )}
 
       <Card>
         <div className="flex flex-col gap-4">
           <ComparisonDrawing
             design={detail.design?.geometry ?? null}
             current={detail.current?.geometry ?? null}
-            proposed={edit.geometry}
+            proposed={shape}
+            {...(edit.kind === 'cancel' ? { cancelled: true } : {})}
             designCode={detail.design?.code ?? null}
             proposedLabel={edit.label}
             crsEpsg={detail.crsEpsg}
           />
-          {edit.geometry === null ? <p>{t('asbuiltReview.detail.noGeometry')}</p> : null}
+          {shape === null ? <p>{t('asbuiltReview.detail.noGeometry')}</p> : null}
           <DrawingLegend />
         </div>
       </Card>

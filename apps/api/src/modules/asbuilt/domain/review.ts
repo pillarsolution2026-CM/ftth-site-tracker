@@ -1,16 +1,39 @@
-import type { AsBuiltEditKind, AsBuiltEditStatus, AsBuiltReviewRefusal } from '@ftth/shared';
+import {
+  buildDrawingState,
+  dataEditProblem,
+  isDataKind,
+  type AsBuiltEdit,
+  type AsBuiltEditKind,
+  type AsBuiltEditStatus,
+  type AsBuiltReviewRefusal,
+  type DrawingStateSource,
+} from '@ftth/shared';
 
 /** Which approved version an edit of this kind is drawn on (adds have none). */
-export function versionAxisOf(kind: AsBuiltEditKind): 'geometry' | 'label' | null {
+export function versionAxisOf(kind: AsBuiltEditKind): 'geometry' | 'label' | 'data' | null {
   if (kind === 'move' || kind === 'reshape') return 'geometry';
   if (kind === 'label') return 'label';
-  return null;
+  // ADR-097: cancel, restore, رينج and changed values share one version.
+  return isDataKind(kind) ? 'data' : null;
 }
 
 export interface ApprovedVersions {
   geometryVersion: number;
   labelVersion: number;
+  dataVersion: number;
 }
+export const NOTHING_APPROVED: ApprovedVersions = {
+  geometryVersion: 0,
+  labelVersion: 0,
+  dataVersion: 0,
+};
+
+const versionOn = (axis: 'geometry' | 'label' | 'data', current: ApprovedVersions): number =>
+  axis === 'geometry'
+    ? current.geometryVersion
+    : axis === 'label'
+      ? current.labelVersion
+      : current.dataVersion;
 
 export interface ReviewFacts {
   status: AsBuiltEditStatus;
@@ -32,16 +55,13 @@ export function isBaseCurrent(
   current: ApprovedVersions,
 ): boolean {
   const axis = versionAxisOf(kind);
-  if (axis === null) return true;
-  const now = axis === 'geometry' ? current.geometryVersion : current.labelVersion;
-  return baseVersion === now;
+  return axis === null || baseVersion === versionOn(axis, current);
 }
 
 /** The version recorded by `base_version`'s axis after approval: current + 1 (1 for an add). */
 export function nextVersion(kind: AsBuiltEditKind, current: ApprovedVersions): number {
   const axis = versionAxisOf(kind);
-  if (axis === null) return 1;
-  return (axis === 'geometry' ? current.geometryVersion : current.labelVersion) + 1;
+  return axis === null ? 1 : versionOn(axis, current) + 1;
 }
 
 /**
@@ -76,4 +96,25 @@ export function decideRejection(
   if (facts.editorId === facts.reviewerId) return { ok: false, refusal: 'SELF_REVIEW' };
   if (facts.status !== 'pending') return { ok: false, refusal: 'NOT_PENDING' };
   return { ok: true };
+}
+
+/**
+ * ADR-097: a cancel or a «رينج» is judged again when it is approved, on the approved drawing and
+ * everything recorded since: work may have arrived from another phone. What only another approved
+ * change can explain (already cancelled, already a رينج) is the stale base it is.
+ */
+export function dataEditRefusal(
+  source: DrawingStateSource,
+  edit: Pick<AsBuiltEdit, 'featureId' | 'kind' | 'convertTo'>,
+): AsBuiltReviewRefusal | null {
+  if (!isDataKind(edit.kind)) return null;
+  const state = buildDrawingState({ ...source, pending: [] });
+  const problem = dataEditProblem(state, edit.featureId, {
+    kind: edit.kind,
+    convertTo: edit.convertTo,
+  });
+  if (problem === null) return null;
+  return problem === 'ELEMENT_HAS_WORK' || problem === 'BOX_HAS_INSTALLATIONS'
+    ? problem
+    : 'STALE_BASE';
 }

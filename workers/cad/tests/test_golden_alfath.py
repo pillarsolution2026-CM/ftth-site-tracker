@@ -231,6 +231,29 @@ def test_secondary_owner_facts(drawings: dict[str, DrawingData]) -> None:
     _pin(SECONDARY, "as_drawn", _summary(build))
 
 
+def test_secondary_starts_from_the_connector_marks(drawings: dict[str, DrawingData]) -> None:
+    """ADR-097: the same drawing with the layers of its connector and bundle-end marks mapped. 183
+    singles start on a bundle (150 at a connector mark, 33 at its end), 9 on another single; 8 are
+    unclear (3 on a bundle with no mark, 5 drawn 1.04-1.05 m short of it)."""
+    mapping = _load(SECONDARY)
+    marks = mapping["connectorMarkLayers"]
+    rules = [
+        {**r, "target": "connector_mark"} if r.get("layer") in marks else r
+        for r in mapping["rules"]
+    ]
+    build = _build(drawings["secondary"], "secondary", rules)
+    routes = _readings(build, "route")
+    starts = Counter(r["start"] for r in routes if r["ways"] == 1)
+    assert starts == {"mark": 150, "bundle_end": 33, "single": 9, None: 8}
+    assert sum(1 for r in routes if r["ways"] != 1) == 37
+    assert not any("start" in r for r in routes if r["ways"] != 1)
+    assert len(_problems(build)["SINGLE_START_UNCLEAR"]) == 8
+    totals = build.reading_totals
+    assert totals is not None
+    assert sum(c["count"] for c in totals["connectors"]) == 183  # type: ignore[attr-defined]
+    _pin(SECONDARY, "connector_marks", _summary(build))
+
+
 def test_general_as_drawn(drawings: dict[str, DrawingData]) -> None:
     mapping = _load(GENERAL)
     build = _build(drawings["general"], "general", mapping["rules"])

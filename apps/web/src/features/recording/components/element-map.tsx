@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import { Button } from '@/shared/ui/button';
+import { BuiltSurface } from '@/features/built-drawing/components/built-surface';
+import type { MapDrawing } from '@/features/built-drawing/model/map-drawing';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useMapViewport } from '../hooks/use-map-viewport';
 import {
@@ -25,6 +27,11 @@ interface Props {
   onPick: (feature: MapFeature) => void;
   /** The drawing itself under the elements; null: the elements alone, on the same black. */
   background?: DrawingBackground | null;
+  /**
+   * The drawing as it stands (ADR-097): executed parts strong, the rest faint, moved, cancelled and
+   * new elements and what waits for review marked. Null: the map draws as before.
+   */
+  drawing?: MapDrawing | null;
   /**
    * A pick from the list (user test item 37): the map zooms to it once it is the selected element
    * (not when the pick was cancelled). A click on the map keeps the map where it is.
@@ -83,16 +90,19 @@ function Feature({
   vp,
   selected,
   overDrawing,
+  onlySelected,
 }: {
   feature: MapFeature;
   vp: Viewport;
   selected: boolean;
   /** The drawing shows the element already: only the selection and As-Built moves are drawn. */
   overDrawing: boolean;
+  /** The scene draws every element (and the moved ones in both places): only the selection is added. */
+  onlySelected: boolean;
 }) {
   const route = feature.geometry.type === 'LineString';
   const moved = feature.design !== null;
-  if (overDrawing && !selected && !moved) return null;
+  if (overDrawing && !selected && (!moved || onlySelected)) return null;
   const color = selected ? SELECTED : moved ? AS_BUILT : ELEMENT;
   return (
     <g data-feature={feature.id} data-selected={selected ? 'true' : undefined}>
@@ -139,7 +149,15 @@ function SelectionRing({
 }
 
 /** The drawing on a canvas under the SVG, redrawn at most once a frame. */
-function DrawingCanvas({ background, vp }: { background: DrawingBackground; vp: Viewport }) {
+export function DrawingCanvas({
+  background,
+  vp,
+  testId = 'element-map-drawing',
+}: {
+  background: DrawingBackground;
+  vp: Viewport;
+  testId?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const node = canvas.current;
@@ -187,7 +205,7 @@ function DrawingCanvas({ background, vp }: { background: DrawingBackground; vp: 
       className="absolute inset-0 block"
       style={{ width: vp.widthPx, height: vp.heightPx, direction: 'ltr' }}
       aria-hidden="true"
-      data-testid="element-map-drawing"
+      data-testid={testId}
     />
   );
 }
@@ -202,6 +220,7 @@ export function ElementMap({
   selectedId,
   onPick,
   background = null,
+  drawing = null,
   focus = null,
 }: Props) {
   const { t } = useI18n();
@@ -222,6 +241,9 @@ export function ElementMap({
     zoomTo(feature);
   }, [focus, selectedId, features, zoomTo]);
 
+  // With the As-Built drawing the original is under the scene; without its view only the scene is.
+  const sceneDrawn = drawing?.layers.hasBackground ?? false;
+  const drawn = sceneDrawn || (drawing === null && background !== null);
   const shown = visibleFeatures(features, map.viewport);
   // The selected element is drawn last so it is never hidden under another.
   const ordered = [...shown].sort(
@@ -238,10 +260,24 @@ export function ElementMap({
         className="relative h-80 w-full touch-none overflow-hidden rounded-md border border-(--color-border) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) sm:h-96"
         style={{ backgroundColor: MAP_BG }}
         data-element-map
-        data-drawing={background ? 'true' : undefined}
+        data-drawing={background || drawing?.layers.hasBackground ? 'true' : undefined}
+        data-as-built={drawing ? 'true' : undefined}
         {...map.handlers}
       >
-        {background ? <DrawingCanvas background={background} vp={map.viewport} /> : null}
+        {drawing ? (
+          <BuiltSurface
+            layers={drawing.layers}
+            scene={drawing.scene}
+            state={drawing.state}
+            vp={map.viewport}
+            showTexts
+            showOriginal
+            selectedId={selectedId}
+            canvasTestId="element-map-drawing"
+          />
+        ) : background ? (
+          <DrawingCanvas background={background} vp={map.viewport} />
+        ) : null}
         <svg
           width={map.size.width}
           height={map.size.height}
@@ -256,7 +292,8 @@ export function ElementMap({
               feature={feature}
               vp={map.viewport}
               selected={feature.id === selectedId}
-              overDrawing={background !== null}
+              overDrawing={drawn}
+              onlySelected={sceneDrawn}
             />
           ))}
           {selected ? (

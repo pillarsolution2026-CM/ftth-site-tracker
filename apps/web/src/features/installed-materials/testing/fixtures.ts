@@ -96,6 +96,7 @@ export function workLine(patch: Partial<UpdateListLine> = {}): UpdateListLine {
     offeredMaterials: [],
     odfPorts: [],
     recordsOdfPorts: false,
+    part: null,
     ...patch,
   };
 }

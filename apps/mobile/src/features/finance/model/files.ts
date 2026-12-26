@@ -1,5 +1,6 @@
 import {
   CERTIFICATE_DOCUMENT_CONFLICT_REASONS,
+  CERTIFICATE_DRAWING_CONFLICT_REASONS,
   CERTIFICATE_MATERIALS_CONFLICT_REASONS,
   CONTRACTOR_CERTIFICATE_CONFLICT_REASONS,
   INVOICE_FILE_CONFLICT_REASONS,
@@ -58,7 +59,10 @@ const reasonOf = (error: unknown): string | null => {
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value);
 
-export type FileFamily = CertificateFile['kind'] | 'contractor';
+const isRateLimited = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 429 || error.code === 'RATE_LIMITED');
+
+export type FileFamily = CertificateFile['kind'] | 'contractor' | 'drawing';
 
 /**
  * The message of a failed download or share: the file's 409 reason (as on the web), the PDF
@@ -67,6 +71,7 @@ export type FileFamily = CertificateFile['kind'] | 'contractor';
 export function fileErrorKey(error: unknown, family: FileFamily): MessageKey {
   if (error instanceof ShareUnavailableError) return 'mobileFinance.updateApp';
   if (error instanceof ApiError && error.code === 'NETWORK') return 'mobileFinance.offline';
+  if (isRateLimited(error)) return 'errors.RATE_LIMITED';
   // 503 with `details.reason` CONVERTER_UNAVAILABLE: the server cannot make PDFs right now.
   const converterDown =
     error instanceof ApiError &&
@@ -96,6 +101,11 @@ export function fileErrorKey(error: unknown, family: FileFamily): MessageKey {
         return `certificates.documents.reasons.${reason}`;
       }
       break;
+    case 'drawing':
+      if (isOneOf(CERTIFICATE_DRAWING_CONFLICT_REASONS, reason)) {
+        return `certificates.drawings.reasons.${reason}`;
+      }
+      break;
     case 'contractor':
       if (converterDown) return 'contractorCertificates.reasons.CONVERTER_UNAVAILABLE';
       if (isOneOf(CONTRACTOR_CERTIFICATE_CONFLICT_REASONS, reason)) {
@@ -109,6 +119,7 @@ export function fileErrorKey(error: unknown, family: FileFamily): MessageKey {
 /** The message of a failed contractor-certificate write: its 409 reason, else the general one. */
 export function contractorErrorKey(error: unknown): MessageKey {
   if (error instanceof ApiError && error.code === 'NETWORK') return 'mobileFinance.offline';
+  if (isRateLimited(error)) return 'errors.RATE_LIMITED';
   const reason = reasonOf(error);
   return isOneOf(CONTRACTOR_CERTIFICATE_CONFLICT_REASONS, reason)
     ? `contractorCertificates.reasons.${reason}`

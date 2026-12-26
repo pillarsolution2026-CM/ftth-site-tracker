@@ -6,6 +6,8 @@ import { backToProject } from '../../../../../src/shared/navigation/back-to-proj
 import { useAuth } from '../../../../../src/features/auth/hooks/AuthProvider';
 import { usePhotoCapture } from '../../../../../src/features/camera/hooks/usePhotoCapture';
 import { useField } from '../../../../../src/features/sync/hooks/FieldProvider';
+import { useBuiltState } from '../../../../../src/features/sync/hooks/useBuiltState';
+import { withAddedFeatures } from '../../../../../src/features/sync/model/built-state';
 import { UpdateWizardScreen } from '../../../../../src/features/update/components/UpdateWizardScreen';
 import { currentGpsFix } from '../../../../../src/shared/device/location';
 
@@ -15,7 +17,11 @@ export default function UpdateFeature() {
   const { bundle } = useField();
   const { me } = useAuth();
   const { composer, capture } = usePhotoCapture();
-  const feature = bundle?.features.find((candidate) => candidate.id === featureId);
+  // An element the supervisor added is recorded on at once, before the next refresh (ADR-097).
+  const built = useBuiltState(bundle?.revision?.drawingId ?? null);
+  const feature = withAddedFeatures(bundle?.features ?? [], built?.own ?? null).find(
+    (candidate) => candidate.id === featureId,
+  );
   const deps = useMemo(
     () => ({
       capturePhoto: capture,

@@ -1,9 +1,11 @@
 import type {
   LineDecisionInput,
   LineDimensions,
+  LinePart,
   OdfPortRange,
   LineReviewState,
   UpdateLineRef,
+  UpdateLineRole,
   UpdateStatus,
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
@@ -15,6 +17,7 @@ import type { ExecutionScope } from './ports.js';
 export interface LineFacts extends LineSnapshot {
   updateId: string;
   lineNo: number;
+  role: UpdateLineRole;
   recordedBy: string;
   /** Dimensions the line was recorded with (null: not a dimensioned line). */
   dimensions: LineDimensions | null;
@@ -60,6 +63,14 @@ export interface LineReviewTx {
     revisionId: string,
     featureId: string,
   ): Promise<boolean>;
+  /**
+   * ADR-097: those of `featureIds` that work cannot count on yet: a new element whose edit waits
+   * for review (`waiting`), or one that was rejected or cancelled (`gone`). The rest are absent.
+   */
+  elementsNotStanding(
+    projectId: string,
+    featureIds: readonly string[],
+  ): Promise<Map<string, 'waiting' | 'gone'>>;
   insertDecision(input: {
     projectId: string;
     line: LineFacts;
@@ -75,6 +86,8 @@ export interface LineReviewTx {
     note: string | null;
     /** ADR-085: the box's ports as they should be; null keeps the ones in force. */
     odfPorts: readonly OdfPortRange[] | null;
+    /** ADR-097: the part as it should be; null keeps the one in force. */
+    part: LinePart | null;
     correctorId: string;
     at: Date;
   }): Promise<void>;

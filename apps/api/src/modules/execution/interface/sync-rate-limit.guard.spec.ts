@@ -1,8 +1,13 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Response } from 'express';
 import { describe, expect, it } from 'vitest';
 import { FixedWindowRateLimiter } from '../../identity/application/fixed-window-rate-limiter.js';
-import { SyncRateLimit, SyncRateLimitGuard } from './sync-rate-limit.guard.js';
+import {
+  DRAWING_OPS_PER_MINUTE,
+  SyncRateLimit,
+  SyncRateLimitGuard,
+} from './sync-rate-limit.guard.js';
 
 class Handlers {
   @SyncRateLimit('upload')
@@ -45,6 +50,23 @@ describe('SyncRateLimitGuard', () => {
     );
     expect(third.headers['Retry-After']).toBe('60');
     expect(g.canActivate(contextFor(proto.limited, { sub: 'u2' }).context)).toBe(true);
+  });
+
+  it('gives operations judged on the whole drawing a budget of their own', () => {
+    const g = guard();
+    const headers: Record<string, string> = {};
+    const response = {
+      setHeader: (name: string, value: string) => (headers[name] = value),
+    } as unknown as Response;
+    for (let push = 0; push < DRAWING_OPS_PER_MINUTE / 50; push += 1) {
+      g.countDrawingOps('u1', 50, response);
+    }
+    g.countDrawingOps('u1', 0, response);
+    expect(() => g.countDrawingOps('u1', 1, response)).toThrow(
+      expect.objectContaining({ code: 'RATE_LIMITED' }),
+    );
+    expect(headers['Retry-After']).toBe('60');
+    g.countDrawingOps('u2', 50, response);
   });
 
   it('fails closed without a declared bucket or an authenticated user', () => {

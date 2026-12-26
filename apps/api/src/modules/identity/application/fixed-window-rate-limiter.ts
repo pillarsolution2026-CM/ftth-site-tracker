@@ -20,8 +20,8 @@ export class FixedWindowRateLimiter {
     private readonly windowMs: number,
   ) {}
 
-  /** Counts one attempt for `key` against `limit` per window. */
-  hit(key: string, limit: number): RateLimitDecision {
+  /** Counts one attempt (or `cost` of them) for `key` against `limit` per window. */
+  hit(key: string, limit: number, cost = 1): RateLimitDecision {
     const nowMs = this.clock.now().getTime();
     this.prune(nowMs);
     let window = this.windows.get(key);
@@ -29,7 +29,7 @@ export class FixedWindowRateLimiter {
       window = { startedAtMs: nowMs, count: 0 };
       this.windows.set(key, window);
     }
-    window.count += 1;
+    window.count += cost;
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil((window.startedAtMs + this.windowMs - nowMs) / 1000),

@@ -10,6 +10,7 @@ import {
   RecordedMaterialsSchema,
 } from '../materials/installed-materials.js';
 import { OdfPortsSchema } from '../materials/odf-ports.js';
+import { LinePartSchema } from './line-part.schemas.js';
 import { LineReviewStatusSchema } from './line-review.schemas.js';
 import { LineDimensionsSchema, sameQuantity, volumeOf } from './element-groups.js';
 
@@ -101,6 +102,11 @@ export const UpdateLineInputSchema = z.object({
    * absent or empty = none. Only on a box line that records them (`recordsOdfPorts`).
    */
   odfPorts: OdfPortsSchema.optional(),
+  /**
+   * ADR-097: which part of the route the work was done on. Only on a route's works line; absent
+   * from an older phone (the update then carries PART_MISSING).
+   */
+  part: LinePartSchema.nullable().optional(),
 });
 export type UpdateLineInput = z.infer<typeof UpdateLineInputSchema>;
 
@@ -213,6 +219,13 @@ export const RecordUpdatePayloadSchema = z
           message: 'Only a work line carries ODF ports',
         });
       }
+      if (line.part && (line.role !== 'work' || payload.featureId === null)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', index, 'part'],
+          message: 'Only a work line of an element carries a part',
+        });
+      }
       if (line.role === 'work' && line.performer === null) {
         ctx.addIssue({
           code: 'custom',
@@ -255,6 +268,9 @@ export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
  * - ITEM_OVERRUN: recorded quantity (all non-rejected updates) now exceeds the work-order quantity.
  * - REVISION_OUTDATED: a newer revision was published before the update was received.
  * - FEATURE_REMOVED: the feature is not in the latest published revision.
+ * - PART_MISSING (ADR-097): work on a route with no part marked (an older phone).
+ * - PART_OFF_ROUTE (ADR-097): a marked point is off every shape the route has had.
+ * - CIVIL_NOT_FINISHED (ADR-097): installations on a way or element whose civil is not finished.
  */
 export const UPDATE_FLAGS = [
   'CLOCK_AHEAD',
@@ -264,7 +280,12 @@ export const UPDATE_FLAGS = [
   'ITEM_OVERRUN',
   'REVISION_OUTDATED',
   'FEATURE_REMOVED',
+  'PART_MISSING',
+  'PART_OFF_ROUTE',
+  'CIVIL_NOT_FINISHED',
 ] as const;
+/** The flags phones built before ADR-097 know: the pull sends them no other (see `asBuilt=2`). */
+export const UPDATE_FLAGS_BEFORE_097: readonly string[] = UPDATE_FLAGS.slice(0, 7);
 export const UpdateFlagSchema = z.enum(UPDATE_FLAGS);
 export type UpdateFlag = z.infer<typeof UpdateFlagSchema>;
 
@@ -302,6 +323,8 @@ export const UpdateLineReviewSchema = z.object({
   materials: z.array(SyncLineMaterialSchema),
   /** ADR-085: the ODF ports in force of a box line; absent from an older server. */
   odfPorts: OdfPortsSchema.default([]),
+  /** ADR-097: the part in force (a correction may change it); null = none marked. */
+  part: LinePartSchema.nullable().default(null),
 });
 export type UpdateLineReview = z.infer<typeof UpdateLineReviewSchema>;
 
@@ -313,6 +336,8 @@ export const UpdateLineSchema = z.object({
   performer: LinePerformerSchema.nullable().default(null),
   /** ADR-056: the typed dimensions of a digging m3 line; null elsewhere. */
   dimensions: LineDimensionsSchema.nullable().default(null),
+  /** ADR-097: the part recorded with the line; null = none marked. */
+  part: LinePartSchema.nullable().default(null),
   /** ADR-071: the line's review; absent from older servers and in a phone's older copies. */
   review: UpdateLineReviewSchema.optional(),
 });

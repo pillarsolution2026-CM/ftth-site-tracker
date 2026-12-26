@@ -11,6 +11,7 @@ import psycopg
 import pytest
 import redis
 
+from cad_worker.adapters.export_process import EzdxfModelWriter
 from cad_worker.adapters.ezdxf_reader import EzdxfReader
 from cad_worker.adapters.ezdxf_view import EzdxfViewRenderer
 from cad_worker.adapters.ezdxf_writer import EzdxfDxfWriter
@@ -59,7 +60,10 @@ def consumer(database_url: str, redis_client: redis.Redis, tmp_path: Path) -> Co
     )
     build = BuildDeps(PostgresRevisionRepository(database_url), FsStorage(tmp_path / "storage"))
     export = ExportDeps(
-        PostgresExportRepository(database_url), FsStorage(tmp_path / "storage"), EzdxfDxfWriter()
+        PostgresExportRepository(database_url),
+        FsStorage(tmp_path / "storage"),
+        EzdxfDxfWriter(),
+        EzdxfModelWriter(),
     )
     view = ViewDeps(
         PostgresViewRepository(database_url), FsStorage(tmp_path / "storage"), EzdxfViewRenderer()

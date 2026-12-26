@@ -6,6 +6,7 @@ import { FeatureTypeSchema } from '../design/feature-types.js';
 import { WorkTypeSchema } from '../work-orders/work-order.schemas.js';
 import { LineDimensionsSchema } from './element-groups.js';
 import { UpdateFlagSchema, UpdateLineRoleSchema, UpdateStatusSchema } from './execution.schemas.js';
+import { LinePartSchema } from './line-part.schemas.js';
 import { LineReviewStateSchema, LineReviewStatusSchema } from './line-review.schemas.js';
 import { OdfPortsSchema } from '../materials/odf-ports.js';
 import {
@@ -81,6 +82,8 @@ export const UpdateListLineSchema = z.object({
   odfPorts: OdfPortsSchema.default([]),
   /** ADR-085: the line records the box's ODF ports (a correction shows the editor). */
   recordsOdfPorts: z.boolean().default(false),
+  /** ADR-097: the part of the route in force; null = none marked, or not a route. */
+  part: LinePartSchema.nullable().default(null),
 });
 export type UpdateListLine = z.infer<typeof UpdateListLineSchema>;
 
@@ -114,6 +117,8 @@ export const UpdateListItemSchema = z.object({
   routeEnds: RouteEndsSchema.optional(),
   siteId: z.uuid().nullable(),
   siteName: z.string().nullable(),
+  /** ADR-097: the drawing it is recorded on, for the page that draws it; absent: older server. */
+  drawingId: z.uuid().optional(),
   drawingKind: DrawingKindSchema,
   drawingOrdinal: z.number().int(),
   revNo: z.number().int(),

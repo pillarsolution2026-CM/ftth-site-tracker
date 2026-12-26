@@ -13,7 +13,7 @@ const DRAWN = sql`COALESCE(p.drawn_area, p.geom)`;
 
 /** The nearest end element of `point` in revision `revisionId` (see below), as `column` of it. */
 const nearestEnd = (column: SQL, point: SQL, revisionId: SQL): SQL =>
-  sql`(SELECT ${column} FROM design_features p
+  sql`(SELECT ${column} FROM revision_elements p
        WHERE p.revision_id = ${revisionId}
          AND p.feature_type IN ('cabinet', 'box', 'joint', 'hhi', 'mh')
          AND ST_DWithin(${DRAWN}, ${point}, ${END_ELEMENT_M})

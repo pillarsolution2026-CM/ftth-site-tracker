@@ -118,6 +118,7 @@ const issued: CertificateRecord = {
   number: 4,
   version: 2,
   scope: frozen(2).scope,
+  numbers: [],
   currency: 'EGP',
   createdAt: new Date('2026-11-20T00:00:00Z'),
   issuedAt: new Date('2026-11-21T00:00:00Z'),

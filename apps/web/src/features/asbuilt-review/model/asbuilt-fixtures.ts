@@ -37,6 +37,10 @@ export function makeEdit(overrides: Partial<AsBuiltEdit> = {}): AsBuiltEdit {
     reviewedBy: null,
     reviewedAt: null,
     approvedVersion: null,
+    convertTo: null,
+    changes: null,
+    layer: null,
+    cabinet: null,
     ...overrides,
   };
 }

@@ -22,6 +22,7 @@ import {
   projectMaterials,
   type MaterialJson,
 } from '../../materials/infrastructure/line-materials-sql.js';
+import { linePartOf } from '../../asbuilt/infrastructure/drizzle-drawing-state.queries.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
 import type { DbHandle } from '../../../db/db.module.js';
 import { ELEMENT_CABINET } from '../../../db/element-cabinet.js';
@@ -163,7 +164,9 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
     projectId: string,
     revisionId: string,
     scope: ExecutionScope,
+    as: 'design' | 'standing',
   ): Promise<OfflineFeature[]> {
+    const source = as === 'design' ? sql`design_features` : sql`revision_elements`;
     // Coordinates leave the database in the revision CRS (metres), 3 decimals = millimetres.
     const rows = await rowsOf<{
       feature_id: string;
@@ -182,7 +185,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                  ST_AsGeoJSON(df.geom, 3) AS geojson, df.length_m::text AS length_m,
                  ${ELEMENT_CABINET} IS NOT NULL AS has_cabinet,
                  ${ROUTE_FROM_CODE} AS route_from, ${ROUTE_TO_CODE} AS route_to
-          FROM design_features df
+          FROM ${source} df
           JOIN design_revisions r ON r.project_id = df.project_id AND r.id = df.revision_id
           JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
           WHERE df.project_id = ${projectId} AND df.revision_id = ${revisionId}
@@ -374,6 +377,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         role: 'work' | 'material';
         performer: LinePerformer | null;
         dimensions: LineDimensions | null;
+        part: unknown;
         review: {
           lineNo: number;
           status: LineReviewStatus;
@@ -383,6 +387,7 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
           reason: string | null;
           materials: MaterialJson[];
           odfPorts: unknown;
+          part: unknown;
         };
       }[];
       photos: { photoId: string; requirementKey: string; sizeBytes: number; stored: boolean }[];
@@ -420,7 +425,10 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
                                   ORDER BY x.decision_no DESC LIMIT 1),
                        'materials', ${LINE_MATERIALS_JSON},
                        -- ADR-085: the box's ODF ports in force.
-                       'odfPorts', ls.odf_ports)) ORDER BY l.line_no), '[]')
+                       'odfPorts', ls.odf_ports,
+                       'part', ls.part),
+                     -- ADR-097: where on the route, as recorded.
+                     'part', l.part) ORDER BY l.line_no), '[]')
                   FROM execution_update_lines l
                   JOIN execution_line_state ls
                     ON ls.update_id = l.update_id AND ls.line_no = l.line_no
@@ -452,10 +460,12 @@ export class DrizzleExecutionReadQueries implements ExecutionReadQueries {
         status: row.status,
         lines: row.lines.map(({ review, ...line }) => ({
           ...line,
+          part: linePartOf(line.part),
           review: {
             ...review,
             quantity: toDecimalText(review.quantity),
             odfPorts: OdfPortsSchema.catch([]).parse(review.odfPorts ?? []),
+            part: linePartOf(review.part),
             materials: installedMaterials(review.materials).map(
               ({ id, name, unit, kind, main, quantity, details }) => ({
                 id,

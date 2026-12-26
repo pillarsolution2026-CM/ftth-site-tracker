@@ -49,6 +49,7 @@ export function draftOfEntry(
         quantity: line.quantity,
         dimensions: line.dimensions ?? NO_DIMENSIONS,
         materials: (line.materials ?? []).map((m, i) => materialDraft(m, i, bundle.materials)),
+        ...(line.part ? { ownPart: true, part: line.part } : {}),
       };
     });
   return {

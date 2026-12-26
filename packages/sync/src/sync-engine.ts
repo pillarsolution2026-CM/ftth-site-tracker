@@ -138,6 +138,8 @@ export class SyncEngine {
     try {
       const response = await this.options.transport.push({
         deviceId: this.options.deviceId,
+        // ADR-097: this build reads the new refusals, edit kinds and flags.
+        asBuilt: '2',
         ops: batch.map((entry) => entry.op),
       });
       results = response.results;

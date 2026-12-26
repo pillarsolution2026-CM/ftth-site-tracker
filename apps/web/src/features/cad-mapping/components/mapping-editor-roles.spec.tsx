@@ -112,6 +112,40 @@ describe('MappingEditor text roles and ways (ADR-041)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers the connector mark for a layer and a block in a Secondary only, and saves it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(1);
+    const marks = mappingView({
+      layers: [layer('CONN-MARK', 'route')],
+      blocks: [{ name: 'CONN-BLOCK', count: 3, layers: ['CONN-MARK'], suggestedTarget: null }],
+      texts: [],
+    });
+    const { unmount } = renderScreen(
+      <MappingEditor {...props({ view: marks, drawingKind: 'secondary', onSave })} />,
+    );
+    rowOf('CONN-MARK');
+    const mark = 'Connector and bundle-end mark';
+    const layerSelect = screen.getByLabelText('Becomes: CONN-MARK');
+    expect(within(layerSelect).getByRole('option', { name: mark })).toBeInTheDocument();
+    const blockSelect = screen.getByLabelText(/CONN-BLOCK/);
+    await user.selectOptions(blockSelect, mark);
+    await user.click(screen.getByRole('button', { name: 'Save mapping' }));
+    expect(onSave.mock.calls[0]?.[0].rules).toContainEqual({
+      source: 'block',
+      block: 'CONN-BLOCK',
+      target: 'connector_mark',
+    });
+    unmount();
+    renderScreen(<MappingEditor {...props({ view: marks, drawingKind: 'general' })} />);
+    rowOf('CONN-MARK');
+    expect(
+      within(screen.getByLabelText('Becomes: CONN-MARK')).queryByRole('option', { name: mark }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText(/CONN-BLOCK/)).queryByRole('option', { name: mark }),
+    ).not.toBeInTheDocument();
+  });
+
   it('saves the ticked roles and the ways with the layer rules', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(1);

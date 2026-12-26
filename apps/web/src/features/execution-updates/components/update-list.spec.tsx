@@ -50,6 +50,7 @@ const digging: UpdateListLine = {
   offeredMaterials: [],
   odfPorts: [],
   recordsOdfPorts: false,
+  part: null,
 };
 
 const pipe: UpdateListLine = {
@@ -71,6 +72,7 @@ const pipe: UpdateListLine = {
   offeredMaterials: [],
   odfPorts: [],
   recordsOdfPorts: false,
+  part: null,
 };
 
 const update: UpdateListItem = {
@@ -680,6 +682,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
         note: 'Re-measured',
         materials: null,
         odfPorts: null,
+        part: null,
         expectedDecisionCount: 1,
       },
     });
@@ -713,6 +716,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
       note: null,
       materials: null,
       odfPorts: null,
+      part: null,
       expectedDecisionCount: 2,
     });
   });

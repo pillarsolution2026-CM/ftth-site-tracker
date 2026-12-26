@@ -1052,6 +1052,7 @@ describe('supervisor field flow', () => {
               // The part it was recorded on (ADR-083); «حفر» does not install the box (ADR-084).
               performer: { kind: 'self', scope: 'حفر' },
               dimensions: null,
+              part: null,
               review: {
                 lineNo: 1,
                 status: 'returned',
@@ -1061,6 +1062,7 @@ describe('supervisor field flow', () => {
                 reason: 'المنفذ صندوق واحد',
                 materials: [],
                 odfPorts: [],
+                part: null,
               },
             },
           ],
@@ -1133,6 +1135,7 @@ describe('supervisor field flow', () => {
             materials: [],
             // ADR-085: the «حفر» part records no ports, so the ones in force are kept.
             odfPorts: null,
+            part: null,
             expectedDecisionCount: 1,
           },
         },

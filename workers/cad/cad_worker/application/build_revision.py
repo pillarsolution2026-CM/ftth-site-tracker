@@ -273,6 +273,7 @@ def compose_design(
             place,
             drawing_kind,
             built.text_feature_handles,
+            built.connector_marks,
         )
         codes = {k: c for k, c in reading.codes.items() if c is not None}
         features = [

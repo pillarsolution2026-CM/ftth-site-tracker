@@ -347,6 +347,14 @@ class RevisionRepository(Protocol):
 ExportFailureCode = Literal[
     "REVISION_NOT_PUBLISHED",
     "GEOMETRY_INVALID",
+    # ADR-097, the drawing model written into the original: the model (or the corrections or
+    # placement frozen with its revision) is not as the contract says; the original is not in the
+    # storage; it cannot be read; the time or memory limit.
+    "MODEL_INVALID",
+    "FILE_MISSING",
+    "READ_FAILED",
+    "TIMEOUT",
+    "TOO_LARGE",
     "STORAGE_FAILED",
     "MAX_ATTEMPTS_EXCEEDED",
     "INTERNAL",
@@ -371,6 +379,35 @@ class ExportInputs:
     revision_id: UUID
     revision_status: str
     crs_epsg: int
+    # ADR-097: the drawing model to write into the revision's own drawing; None: an older job,
+    # drawn from the design and the approved As-Built rows.
+    model_export: ModelExportInputs | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ModelExportInputs:
+    """The model and what its revision froze (JSON as stored); none of it changes any more."""
+
+    model: object
+    crs_epsg: int
+    metres_per_unit: float
+    placement: object
+    rules: object
+    corrections: object
+    dxf_key: str | None  # the converted original, else the original when it is a DXF
+
+
+@dataclass(frozen=True, slots=True)
+class ModelExportOutput:
+    stats: ExportStats
+    warnings: tuple[dict[str, object], ...]
+
+
+class ModelExportWriter(Protocol):
+    def write_to(self, dxf: Path, out: Path, inputs: ModelExportInputs) -> ModelExportOutput:
+        """Write a copy of `dxf` with the model in it to `out`. Raises ExportFailure
+        (MODEL_INVALID | READ_FAILED | TIMEOUT | TOO_LARGE | INTERNAL)."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)

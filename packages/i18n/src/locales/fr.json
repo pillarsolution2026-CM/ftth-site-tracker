@@ -827,7 +827,8 @@
       "label": "Étiquette (liaison des textes)",
       "background": "Fond de plan",
       "ignore": "Ignorer",
-      "zone": "Zone de l’armoire"
+      "zone": "Zone de l’armoire",
+      "connector_mark": "Marque de connecteur et de fin de faisceau"
     },
     "crs": {
       "title": "Système de coordonnées",
@@ -941,7 +942,8 @@
       "reload": "Recharger",
       "NOT_CURRENT_VERSION": "Ce fichier est une ancienne version : rien ne peut en être construit. Construisez à partir de la version plus récente du même type.",
       "ROLE_NOT_FOR_KIND": "Un calque a une signification de texte que ce type de plan (Général ou Secondaire) ne lit pas. Décochez celle marquée d’un avertissement et enregistrez à nouveau.",
-      "ZONE_NOT_FOR_KIND": "Le calque de zone d’armoire n’existe que dans le plan Secondaire. Changez la cible du calque et enregistrez à nouveau."
+      "ZONE_NOT_FOR_KIND": "Le calque de zone d’armoire n’existe que dans le plan Secondaire. Changez la cible du calque et enregistrez à nouveau.",
+      "CONNECTOR_MARK_NOT_FOR_KIND": "La marque de connecteur et de fin de faisceau n’existe que dans le plan Secondaire. Changez la cible et enregistrez à nouveau."
     },
     "role": {
       "label": "Rôle de l’armoire",
@@ -1445,7 +1447,8 @@
         "CABLE_SLACK_TOO_LONG": "Réserve de câble supérieure à 30 m",
         "BOX_CABINET_UNKNOWN": "Boîtier d’une armoire inconnue",
         "CABINET_NAME_DUPLICATE": "Deux armoires de même nom",
-        "CONNECTOR_SIZE_MISSING": "Faisceau 1way sans taille de conduit"
+        "CONNECTOR_SIZE_MISSING": "Faisceau 1way sans taille de conduit",
+        "SINGLE_START_UNCLEAR": "Monoconduit au départ incertain"
       },
       "ROUTE_SPLIT": {
         "description": "Un câble est dessiné en morceaux séparés qui se rejoignent bout à bout loin de tout élément ; le système ne peut pas le lire comme un seul tracé.",
@@ -1558,6 +1561,10 @@
         "details": "Détails (coordonnées et identifiant)",
         "prev": "Précédente",
         "next": "Erreur suivante"
+      },
+      "SINGLE_START_UNCLEAR": {
+        "description": "Le 1way ne part ni d’une marque de connecteur, ni d’une fin de faisceau, ni d’un autre 1way, ni de l’armoire : son chemin vers l’armoire est inconnu.",
+        "fix": "Corrigez le plan dans AutoCAD : dessinez la marque de connecteur au départ du 1way, ou raccordez-le au bon endroit."
       }
     },
     "viewer": {
@@ -3295,7 +3302,11 @@
         "reshape": "Modifier un tracé",
         "add_route": "Dessiner un tracé",
         "add_symbol": "Insérer un symbole",
-        "label": "Modifier le texte"
+        "label": "Modifier le texte",
+        "cancel": "Annuler un élément",
+        "restore": "Rétablir un élément",
+        "convert": "Boîtier / ring",
+        "change": "Modifier les données"
       },
       "status": {
         "queued": "Enregistré sur l'appareil (non envoyé)",
@@ -3505,7 +3516,14 @@
         "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
         "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau",
         "ODF_PORTS_TAKEN": "Un port est enregistré sur un autre boîtier de la même armoire — enregistrez à nouveau avec d’autres ports",
-        "ODF_PORTS_NOT_ALLOWED": "Des ports sur une ligne qui n’en prend pas — enregistrez à nouveau sans eux"
+        "ODF_PORTS_NOT_ALLOWED": "Des ports sur une ligne qui n’en prend pas — enregistrez à nouveau sans eux",
+        "PART_INVALID": "La partie exécutée ne se marque que sur les lignes de travaux d’un tracé",
+        "ELEMENT_CANCELLED": "L’élément est annulé : rétablissez-le d’abord",
+        "ELEMENT_HAS_WORK": "L’élément ne peut pas être annulé : des travaux y sont enregistrés",
+        "BOX_HAS_INSTALLATIONS": "Le boîtier ne peut pas devenir un ring : des installations y sont enregistrées",
+        "CONVERT_NOT_ALLOWED": "Seuls un boîtier et un ring se convertissent l’un en l’autre",
+        "LAYER_NOT_FOUND": "Le calque choisi n’existe pas dans ce plan pour ce type",
+        "STAGE_NOT_READY": "Des travaux manquent encore avant « terminé »"
       },
       "portsTaken": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire — enregistrez à nouveau avec d’autres ports",
       "updateStatus": {
@@ -3595,7 +3613,11 @@
       "reshape": "Modifier le tracé",
       "add_route": "Ajouter un tracé",
       "add_symbol": "Ajouter un symbole",
-      "label": "Changer l'étiquette"
+      "label": "Changer l'étiquette",
+      "cancel": "Annuler un élément",
+      "restore": "Rétablir un élément",
+      "convert": "Boîtier / ring",
+      "change": "Modifier les données"
     },
     "flag": {
       "BASE_OUTDATED": "Base obsolète",
@@ -3633,6 +3655,10 @@
       "noLength": "Pas un tracé",
       "noDesign": "Élément ajouté : pas de conception",
       "noGeometry": "Cette modification ne change que l'étiquette, il n'y a rien à dessiner.",
+      "layer": "Calque du dessin",
+      "cabinet": "Armoire (donnée par le serveur)",
+      "changes": "Ce qui change",
+      "notRecorded": "Non enregistré",
       "crs": "Coordonnées dans le CRS du projet EPSG:{epsg}, en mètres"
     },
     "legend": {
@@ -3668,7 +3694,9 @@
     "error": {
       "SELF_REVIEW": "Vous ne pouvez pas examiner une modification que vous avez enregistrée.",
       "NOT_PENDING": "Cette modification a déjà été examinée par quelqu'un d'autre. L'état le plus récent est affiché.",
-      "STALE_BASE": "Une autre modification de cet élément a été approuvée entre-temps, celle-ci ne peut plus l'être. Rejetez-la."
+      "STALE_BASE": "Une autre modification de cet élément a été approuvée entre-temps, celle-ci ne peut plus l'être. Rejetez-la.",
+      "ELEMENT_HAS_WORK": "Des travaux non rejetés sont enregistrés sur l’élément : rejetez-les d’abord, ou rejetez cette modification.",
+      "BOX_HAS_INSTALLATIONS": "Des installations sont enregistrées sur le boîtier : il ne peut pas être approuvé comme ring."
     },
     "exports": {
       "title": "Exports DXF As-Built",
@@ -3688,6 +3716,10 @@
       "download": "Télécharger le DXF",
       "errorCode": "Code d'erreur",
       "autoRefresh": "Cette liste se met à jour seule pendant un export",
+      "pickDrawing": "Plan à exporter",
+      "drawingColumn": "Plan",
+      "onlyAccepted": "Seul le travail accepté est écrit dans le fichier.",
+      "noSite": "Site sans nom",
       "error": {
         "NO_PUBLISHED_REVISION": "Le projet n'a aucune révision de conception publiée à exporter."
       }
@@ -4278,7 +4310,10 @@
       "GPS_MISSING": "Pas de GPS",
       "ITEM_OVERRUN": "Quantité au-delà du bon de travaux",
       "REVISION_OUTDATED": "Sur une ancienne révision",
-      "FEATURE_REMOVED": "Élément retiré du plan"
+      "FEATURE_REMOVED": "Élément retiré du plan",
+      "PART_MISSING": "Partie exécutée non indiquée",
+      "PART_OFF_ROUTE": "Un point indiqué est hors du tracé",
+      "CIVIL_NOT_FINISHED": "Installations avant la fin du génie civil"
     },
     "none": "Aucune",
     "review": {
@@ -4339,7 +4374,9 @@
         "CONTRACTOR_QUANTITY_EXCEEDED": "Renvoyer cette ligne laisserait au sous-traitant moins que ce qui est enregistré à son nom. Demandez d'abord au responsable d'augmenter sa quantité.",
         "CABINET_RECORDED_IN_OTHER_DRAWING": "Cette armoire a du travail enregistré sur son autre plan : cette ligne ne peut pas être rétablie.",
         "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire. Changez les ports.",
-        "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports."
+        "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports.",
+        "PART_INVALID": "La partie exécutée ne se marque que sur les lignes de travaux d’un tracé.",
+        "ELEMENT_NOT_ACCEPTED": "Le nouvel élément n’est pas encore approuvé : approuvez-le dans les modifications, puis acceptez la ligne."
       },
       "confirmApprove": "Approuver la ligne {code}, quantité {quantity} {unit} ?",
       "confirmApproveMany": "Approuver les lignes sélectionnées ({count}) ?",
@@ -4465,7 +4502,13 @@
       "cutAdd": "Quantité à réintégrer",
       "partNone": "Aucun",
       "cutInvalid": "Saisissez une quantité supérieure à zéro (4 décimales au plus).",
-      "cutAboveOpen": "La quantité dépasse la retenue ouverte."
+      "cutAboveOpen": "La quantité dépasse la retenue ouverte.",
+      "stageNotFinished": "{stage} : pas encore terminé",
+      "leftMore": "et {count} de plus",
+      "leftWaiting": "en attente de revue",
+      "noLongerFinished": "N’est plus terminé. Retirez-le du certificat.",
+      "takeOut": "Retirer",
+      "notInDrawing": "Cet élément n’est plus dans aucun plan publié du site : il ne peut pas être terminé."
     },
     "checks": {
       "outsideZone": "Travaux hors de toute zone : à corriger avant l’émission",
@@ -4477,7 +4520,18 @@
         "secondary": "Plan secondaire"
       },
       "confirmNoPlanning": "Je sais qu’il n’y a pas de planification acceptée et je continue",
-      "vatMissing": "Le contrat n'a pas de taux de TVA. L'administrateur doit le saisir dans le contrat avant l'émission."
+      "vatMissing": "Le contrat n'a pas de taux de TVA. L'administrateur doit le saisir dans le contrat avant l'émission.",
+      "unfinished": "Des éléments choisis ne sont pas terminés : corrigez avant l’émission",
+      "unfinishedList": "Choix non terminés",
+      "unfinishedCabinet": "Armoire {name} · {stage}",
+      "unfinishedElement": "{name} · {stage}",
+      "numbers": "Les numéros des boîtiers doivent être corrigés avant l’émission",
+      "numbersList": "Numéros à corriger",
+      "numberProblem": {
+        "DUPLICATE": "Deux éléments portent le même numéro",
+        "OUT_OF_SEQUENCE": "Les numéros doivent se suivre 1, 2, 3… sans trou"
+      },
+      "unfinishedGeneral": "Un élément du plan général"
     },
     "revise": {
       "open": "Réviser",
@@ -4514,7 +4568,10 @@
       "CUT_NOT_AVAILABLE": "La retenue réintégrée dépasse ce qui est ouvert pour la ligne.",
       "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "La quantité client dépasse la quantité du décompte.",
       "VAT_PERCENT_MISSING": "Le contrat n'a pas encore de taux de TVA. L'administrateur doit le saisir d'abord.",
-      "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord."
+      "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord.",
+      "CABINET_NOT_FINISHED": "Une armoire choisie n’est pas terminée pour l’étape choisie. Voyez le reste à faire sur la page.",
+      "ELEMENT_NOT_FINISHED": "Un élément choisi n’est pas terminé pour l’étape choisie. Voyez le reste à faire sur la page.",
+      "NUMBERS_INVALID": "Les numéros des boîtiers sont invalides : deux éléments portent un même numéro, ou les numéros ne suivent pas 1, 2, 3… Corrigez-les dans la numérotation."
     },
     "sheets": {
       "civil": "Métré des travaux de génie civil (Excel)",
@@ -4594,7 +4651,51 @@
     },
     "issueConfirm": "Émettre le décompte daté du {date} ? Une fois émis, il prend son numéro et est figé : il ne peut plus être supprimé, et toute modification ultérieure est une nouvelle version avec un motif.",
     "issueYes": "Oui, émettre",
-    "issuedDone": "Décompte {number} émis"
+    "issuedDone": "Décompte {number} émis",
+    "numbers": {
+      "title": "Numérotation des boîtiers As-Built",
+      "hint": "Dans chaque armoire, les boîtiers se suivent 1, 2, 3… et les anneaux ont leurs propres numéros. Saisir un numéro tenu par un autre élément échange les deux.",
+      "frozen": "Les numéros sont figés dans cette version.",
+      "empty": "Aucun boîtier ni anneau dans ce certificat.",
+      "saveFirst": "Enregistrez la numérotation avant l'émission : l'émission ne reprend pas les numéros non enregistrés.",
+      "cabinet": "Armoire",
+      "plan": "Numéro du plan",
+      "noPlan": "Nouvel élément",
+      "type": "Type",
+      "kind": {
+        "box": "Boîtier",
+        "ring": "Anneau"
+      },
+      "number": "Nouveau numéro",
+      "code": "Écrit comme",
+      "swapped": "Le numéro a été échangé avec {code}.",
+      "reset": "Revenir à l’ordre proposé",
+      "save": "Enregistrer la numérotation",
+      "saved": "La numérotation est enregistrée.",
+      "loading": "Chargement de la numérotation…",
+      "revise": "Les numéros de la version précédente restent, sauf si vous les changez ici.",
+      "invalidNumber": "Saisissez un entier de 1 à 9999."
+    },
+    "drawings": {
+      "title": "Plans du certificat",
+      "draft": "Les plans sont créés à l’émission du certificat.",
+      "none": "Cette version n’a pas de plans : elle a été émise avant leur ajout.",
+      "loading": "Chargement des plans…",
+      "drawing": "Plan",
+      "revision": "Révision du plan {revNo}",
+      "status": "État",
+      "size": "Taille",
+      "download": "Télécharger le DXF",
+      "retry": "Réessayer",
+      "retrying": "Nouvel essai…",
+      "autoRefresh": "Cette liste se met à jour seule pendant l’écriture d’un plan.",
+      "noSite": "Site sans nom",
+      "reasons": {
+        "NOT_READY": "Le fichier n’est pas encore prêt.",
+        "NOT_FAILED": "Seul un plan en échec est réécrit.",
+        "VERSION_NOT_FOUND": "Cette version du certificat n’existe pas."
+      }
+    }
   },
   "contractorCertificates": {
     "title": "Décomptes des sous-traitants",
@@ -4995,7 +5096,14 @@
       "QUANTITY_NOT_VOLUME": "La quantité doit être égale à longueur × largeur × profondeur",
       "MATERIAL_NOT_FOUND": "Un matériel n'est pas de cette ligne — synchronisez et corrigez à nouveau",
       "ODF_PORTS_TAKEN": "Le port {port} de l’ODF{odf} cassette {cassette} est enregistré sur {box} dans la même armoire : changez les ports.",
-      "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports : videz-les."
+      "ODF_PORTS_NOT_ALLOWED": "Cette ligne ne prend pas de ports : videz-les.",
+      "PART_INVALID": "La partie exécutée ne se marque que sur les lignes de travaux d’un tracé.",
+      "ELEMENT_CANCELLED": "L’élément est annulé : rétablissez-le d’abord.",
+      "ELEMENT_HAS_WORK": "L’élément ne peut pas être annulé : des travaux y sont enregistrés.",
+      "BOX_HAS_INSTALLATIONS": "Le boîtier ne peut pas devenir un ring : des installations y sont enregistrées.",
+      "CONVERT_NOT_ALLOWED": "Seuls un boîtier et un ring se convertissent l’un en l’autre.",
+      "LAYER_NOT_FOUND": "Le calque choisi n’existe pas dans ce plan pour ce type.",
+      "STAGE_NOT_READY": "Des travaux manquent encore avant « terminé »."
     },
     "outbox": {
       "title": "Enregistrements inachevés",
@@ -5180,7 +5288,9 @@
     "updateApp": "Le partage demande une version plus récente de l'application. Installez le dernier APK et réessayez.",
     "reasonRequired": "Indiquez le motif de la modification.",
     "reviseIssueDate": "Date d'émission (facultative)",
-    "saveRevision": "Enregistrer une nouvelle version"
+    "saveRevision": "Enregistrer une nouvelle version",
+    "numberDown": "Diminuer le numéro",
+    "numberUp": "Augmenter le numéro"
   },
   "mobilePeople": {
     "teamTitle": "Équipe du projet",
@@ -5452,5 +5562,176 @@
       "notBuilt": "Les problèmes apparaissent une fois la construction terminée"
     },
     "details": "Détails de la révision"
+  },
+  "builtDrawing": {
+    "metre": "m",
+    "title": "Plan As-Built",
+    "intro": "Le projet est estompé ; chaque travail enregistré s’y affiche dans sa couleur avec ses données.",
+    "tabs": {
+      "label": "Sections As-Built",
+      "drawing": "Plan As-Built",
+      "edits": "Modifications"
+    },
+    "empty": "Aucun plan publié pour le moment.",
+    "loadFailed": "Le plan n’a pas pu être chargé. Réessayez.",
+    "retry": "Réessayer",
+    "noBackground": "Le plan d’origine n’est pas disponible : seuls les éléments sont affichés.",
+    "picker": {
+      "site": "Site",
+      "noSite": "Sans site",
+      "drawing": "Plan",
+      "revision": "Révision {revNo}"
+    },
+    "canvas": "Plan As-Built : glissez pour déplacer, molette pour zoomer, cliquez sur un élément pour ses données",
+    "showOriginal": "Plan d’origine",
+    "showTexts": "Textes sur les éléments",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "fit": "Plan entier",
+    "legend": {
+      "title": "Légende",
+      "faint": "Estompé : prévu, pas encore exécuté",
+      "strong": "Épais : exécuté",
+      "waiting": "Épais tireté ⏳ : en attente de vérification",
+      "dug": "Deux marques sur un tracé : creusé, rien de posé",
+      "connector": "Point sur le faisceau : connecteur",
+      "ring": "T au bout du monoconduit : ring",
+      "cancelled": "✕ sur un tireté estompé : annulé",
+      "plan": "Tireté estompé : sa place dans le projet",
+      "removed": "! sur un tireté : absent du nouveau projet"
+    },
+    "badge": {
+      "complete": "Complet",
+      "civil": "Génie civil fait",
+      "open": "Génie civil en cours",
+      "waiting": "En attente de vérification",
+      "unsent": "Pas encore envoyé",
+      "cancelled": "Annulé",
+      "cancelWaiting": "Annulation en attente",
+      "removed": "Absent du nouveau projet",
+      "added": "Ajouté",
+      "moved": "Déplacé",
+      "offRoute": "Un point indiqué est hors du tracé"
+    },
+    "panel": {
+      "title": "Élément",
+      "none": "Cliquez sur un élément du plan pour voir ses données.",
+      "close": "Fermer",
+      "planValue": "Dans le projet : {value}",
+      "kind": "Type : {value}",
+      "cabinet": "Armoire : {value}",
+      "asBuilt": "Exécuté",
+      "asPlan": "Projet",
+      "items": "Travaux enregistrés sur l’élément",
+      "nothing": "Aucun travail enregistré sur l’élément.",
+      "record": "Enregistrer des travaux"
+    },
+    "check": {
+      "title": "Ce qui reste",
+      "path": "De l’armoire à {name}",
+      "civil": "Génie civil",
+      "installation": "Installations",
+      "done": "Terminé",
+      "doneWaiting": "Terminé, en attente de vérification",
+      "open": "En cours",
+      "afterCivil": "Les installations ne se terminent pas avant le génie civil.",
+      "leftMetres": "reste {value} m",
+      "leftCount": "reste {value}",
+      "step": {
+        "PATH_UNCLEAR": "Le chemin depuis l’armoire n’est pas clair sur le plan",
+        "BUNDLE_LAYING": "Pose du faisceau",
+        "BUNDLE_DIG": "Tranchée du faisceau",
+        "SHARED_DIG": "Tranchée de la partie commune",
+        "CONNECTOR": "Connecteur",
+        "END_CAPS": "Bouchons des réserves",
+        "SINGLE_LAYING": "Pose du monoconduit",
+        "SINGLE_DIG": "Tranchée du monoconduit",
+        "CIVIL": "Génie civil d’abord",
+        "CABLE": "Soufflage de la fibre",
+        "BOX": "Installation du boîtier",
+        "CABINET_BASE": "Socle de l’armoire",
+        "CABINET_BODY": "Corps de l’armoire",
+        "CABINET_ODF": "ODF",
+        "CABINET_SPLITTER": "Splitters",
+        "LAYING": "Pose",
+        "WORK": "Travaux enregistrés",
+        "TICK_CIVIL": "Coche « génie civil terminé »",
+        "TICK_INSTALLATION": "Coche « installations terminées »",
+        "REMOVED_ELEMENT": "Il a des travaux mais n’est plus dans le nouveau projet"
+      }
+    },
+    "cabinets": {
+      "title": "Armoires du plan",
+      "none": "Ce plan n’a pas d’armoires.",
+      "ready": "Prête",
+      "waiting": "Terminée, en attente de vérification",
+      "left": "{count} restant(s)",
+      "show": "Voir ce qui reste",
+      "reviewLeft": "En attente de vérification"
+    }
+  },
+  "executedPart": {
+    "title": "Partie exécutée",
+    "hint": "Marquez sur le tracé le premier et le dernier point de votre travail, ou choisissez tout le tracé. La quantité est celle que vous saisissez, pas la longueur de la partie.",
+    "whole": "Tout le tracé",
+    "between": "Une partie",
+    "point": "Un seul endroit",
+    "pickFirst": "Touchez le premier point du tracé",
+    "pickLast": "Touchez le dernier point du tracé",
+    "pickPlace": "Touchez l’endroit sur le tracé",
+    "first": "Premier point",
+    "last": "Dernier point",
+    "lengthOnDrawing": "{length} m sur le plan",
+    "again": "Marquer à nouveau",
+    "sameForAll": "La même partie pour toutes les lignes",
+    "otherForLine": "Une autre partie pour cette ligne",
+    "asAll": "Reprendre la partie commune",
+    "required": "Marquez la partie exécutée sur le tracé",
+    "tooFar": "Ce point est hors du tracé. Touchez le tracé lui-même.",
+    "samePoint": "Choisissez deux points différents.",
+    "none": "Non indiquée",
+    "done": "Déjà exécuté",
+    "map": "Le tracé : cliquez dessus pour marquer le premier et le dernier point",
+    "civilOpen": "Le génie civil n’est pas terminé ici. Vous pouvez enregistrer ; le vérificateur verra un avertissement."
+  },
+  "elementFinish": {
+    "title": "Terminé ?",
+    "civil": "Génie civil terminé",
+    "installation": "Installations terminées",
+    "undo": "Annuler « terminé »",
+    "sharedDig": "La tranchée est commune avec un autre tracé",
+    "sharedDigHint": "Le tracé est posé dans une tranchée enregistrée sur un autre : il n’a pas besoin de la sienne.",
+    "notReady": "Enregistrez d’abord ce qui reste.",
+    "by": "{name} · {time}",
+    "saved": "Enregistré",
+    "queued": "Enregistré sur l’appareil ; envoyé dès la connexion"
+  },
+  "elementChange": {
+    "title": "Modifier l’élément",
+    "hint": "Rien n’est supprimé : chaque modification est vérifiée et la valeur du projet reste visible.",
+    "cancel": "Annuler l’élément",
+    "cancelConfirm": "L’élément ne sera pas construit. Après vérification il s’affiche estompé avec ✕.",
+    "restore": "Rétablir l’élément",
+    "toRing": "Convertir en ring",
+    "toRingHint": "Le monoconduit est posé et prêt ; aucun boîtier ne sera installé.",
+    "toBox": "Reconvertir en boîtier",
+    "data": "Données de l’élément",
+    "code": "Numéro ou nom",
+    "kind": "Type",
+    "status": "Neuf ou existant",
+    "statusNew": "Neuf",
+    "statusExisting": "Existant",
+    "note": "Note (facultatif)",
+    "send": "Envoyer pour vérification",
+    "sent": "Envoyé pour vérification",
+    "queued": "Enregistré sur l’appareil ; envoyé dès la connexion",
+    "keep": "Laisser tel quel",
+    "nothing": "Rien n’a changé.",
+    "pending": "Une modification de l’élément attend la vérification.",
+    "layer": "Type de l’élément, d’après les calques du plan",
+    "layerRoute": "{layer} · {ways} Way",
+    "chooseLayer": "Choisissez le calque",
+    "from": "Avant : {value}",
+    "to": "Maintenant : {value}"
   }
 }

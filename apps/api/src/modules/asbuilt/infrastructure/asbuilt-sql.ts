@@ -1,5 +1,6 @@
 import {
   AsBuiltGeometrySchema,
+  ElementChangesSchema,
   type AsBuiltEdit,
   type AsBuiltEditFlag,
   type AsBuiltFeatureState,
@@ -7,8 +8,10 @@ import {
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { toDecimalText, toDecimalTextOrNull } from '../../../common/decimal-text.js';
-import { uuidArray } from '../../../db/sql.js';
+import type { DbHandle } from '../../../db/db.module.js';
+import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { AsBuiltScope } from '../application/ports.js';
+import type { ApprovedVersions } from '../domain/review.js';
 
 export const iso = (value: Date | string): string => new Date(value).toISOString();
 
@@ -31,16 +34,30 @@ export function parseGeometry(geojson: string): AsBuiltGeometry {
   };
 }
 
-/**
- * The latest published revision of EACH General drawing of the project (ADR-049 part B), as a
- * subquery of ids to use after `IN (…)` (project id bound). Feature ids are stable within a
- * drawing, so a feature is found in exactly one of them.
- */
-export const latestRevisionIdsSql = (projectId: string): SQL =>
-  sql`SELECT DISTINCT ON (r.drawing_id) r.id FROM design_revisions r
-        WHERE r.project_id = ${projectId} AND r.status = 'published'
-          AND r.drawing_kind = 'general'
-        ORDER BY r.drawing_id, r.rev_no DESC`;
+/** The approved versions of an element; zeros while nothing of it is approved. */
+export async function approvedVersionsOf(
+  db: DbHandle,
+  projectId: string,
+  featureId: string,
+): Promise<ApprovedVersions> {
+  const [row] = await rowsOf<{
+    geometry_version: number;
+    label_version: number;
+    data_version: number;
+  }>(
+    db,
+    sql`SELECT geometry_version, label_version, data_version FROM asbuilt_features
+        WHERE project_id = ${projectId} AND feature_id = ${featureId}`,
+  );
+  return {
+    geometryVersion: row?.geometry_version ?? 0,
+    labelVersion: row?.label_version ?? 0,
+    dataVersion: row?.data_version ?? 0,
+  };
+}
+
+/** The cabinet an added element was given, from the attrs of its add edit `e` (ADR-097). */
+const ADDED_CABINET = sql`COALESCE(e.attrs -> 'reading' ->> 'cabinet', e.attrs ->> 'zoneCabinet')`;
 
 /**
  * True when the feature of row `alias` (asbuilt_edits `e` or asbuilt_features `a`) belongs to one
@@ -92,7 +109,8 @@ export const EDIT_COLUMNS = sql`
   CASE WHEN e.geom IS NULL THEN NULL ELSE ST_AsGeoJSON(e.geom, 3) END AS geojson,
   e.label, e.length_m::text AS length_m, e.note, e.user_id, u.display_name AS user_name,
   e.device_id, e.captured_at, e.received_at, e.flags, e.status, e.review_reason,
-  e.reviewed_by, e.reviewed_at, e.approved_version, e.sync_seq::text AS sync_seq`;
+  e.reviewed_by, e.reviewed_at, e.approved_version, e.sync_seq::text AS sync_seq,
+  e.convert_to, e.changes, e.layer, ${ADDED_CABINET} AS cabinet`;
 
 export interface EditRow {
   id: string;
@@ -118,7 +136,15 @@ export interface EditRow {
   reviewed_at: Date | null;
   approved_version: number | null;
   sync_seq: string;
+  convert_to: AsBuiltEdit['convertTo'];
+  changes: unknown;
+  layer: string | null;
+  cabinet: string | null;
 }
+
+/** Values written by this API; a row it cannot read shows no change rather than failing the list. */
+const changesOf = (value: unknown): AsBuiltEdit['changes'] =>
+  ElementChangesSchema.nullable().catch(null).parse(value);
 
 export function mapEdit(row: EditRow): AsBuiltEdit {
   return {
@@ -144,6 +170,10 @@ export function mapEdit(row: EditRow): AsBuiltEdit {
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at ? iso(row.reviewed_at) : null,
     approvedVersion: row.approved_version,
+    convertTo: row.convert_to,
+    changes: changesOf(row.changes),
+    layer: row.layer,
+    cabinet: row.cabinet,
   };
 }
 
@@ -156,31 +186,62 @@ export interface StateRow {
   label: string | null;
   geometry_version: number;
   label_version: number;
+  data_version: number;
+  cancelled: boolean;
+  converted_to: AsBuiltFeatureState['convertedTo'];
+  changes: unknown;
+  layer: string | null;
+  cabinet: string | null;
 }
+
+/** The columns of a state row after its geometry; `a`, with its add edit joined as `e`. */
+export const STATE_DATA_COLUMNS = sql`
+  a.label, a.geometry_version, a.label_version, a.data_version, a.cancelled, a.converted_to,
+  a.changes, e.layer, ${ADDED_CABINET} AS cabinet`;
+export const JOIN_ADD_EDIT = sql`LEFT JOIN asbuilt_edits e
+  ON a.added AND e.project_id = a.project_id AND e.feature_id = a.feature_id
+ AND e.kind IN ('add_route', 'add_symbol')`;
+
+/** Drawings an answer covers. Phones built before ADR-097 know As-Built on General drawings only. */
+export type DrawingReach = 'general' | 'all';
+
+/** The element of row `alias` was first drawn (or added) on a drawing within `reach`. */
+export const inReach = (alias: 'a' | 'e', reach: DrawingReach): SQL =>
+  reach === 'all'
+    ? sql`true`
+    : sql`EXISTS (
+        SELECT 1 FROM features rf
+        JOIN design_revisions rr ON rr.project_id = rf.project_id AND rr.id = rf.first_revision_id
+        WHERE rf.project_id = ${sql.raw(alias)}.project_id AND rf.id = ${sql.raw(alias)}.feature_id
+          AND rr.drawing_kind = 'general')`;
 
 /**
  * Approved state rows of a project: the approved geometry, or the design geometry of the latest
- * published revisions (one per General drawing) when only a label was approved (a feature missing from that revision has no
- * geometry to show and is left out). Optional `featureId` narrows to one feature.
+ * published revisions (one per drawing) when only a label or the data was approved (a feature
+ * missing from that revision has no geometry to show and is left out). Optional `featureId` narrows
+ * to one feature.
  */
 export function stateQuery(
   projectId: string,
   latestRevisionIds: readonly string[],
   scope: AsBuiltScope,
-  featureId?: string,
+  narrow: { featureId?: string; reach?: DrawingReach } = {},
 ): SQL {
+  const { featureId, reach = 'all' } = narrow;
   return sql`
     SELECT a.feature_id, a.feature_type, a.added,
            ST_AsGeoJSON(COALESCE(a.geom, df.geom), 3) AS geojson,
            CASE WHEN a.feature_type = 'route' THEN COALESCE(a.length_m, df.length_m)::text END AS length_m,
-           a.label, a.geometry_version, a.label_version
+           ${STATE_DATA_COLUMNS}
     FROM asbuilt_features a
+    ${JOIN_ADD_EDIT}
     LEFT JOIN design_features df
       ON df.project_id = a.project_id AND df.feature_id = a.feature_id
      AND df.revision_id = ANY(${uuidArray(latestRevisionIds)})
     WHERE a.project_id = ${projectId}
       AND COALESCE(a.geom, df.geom) IS NOT NULL
       AND ${featureId ? sql`a.feature_id = ${featureId}` : sql`true`}
+      AND ${inReach('a', reach)}
       AND ${stateScope(scope)}
     ORDER BY a.feature_id`;
 }
@@ -195,5 +256,11 @@ export function mapState(row: StateRow): AsBuiltFeatureState {
     label: row.label,
     geometryVersion: row.geometry_version,
     labelVersion: row.label_version,
+    dataVersion: row.data_version,
+    cancelled: row.cancelled,
+    convertedTo: row.converted_to,
+    changes: changesOf(row.changes),
+    layer: row.layer,
+    cabinet: row.cabinet,
   };
 }

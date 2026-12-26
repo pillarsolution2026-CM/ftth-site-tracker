@@ -101,7 +101,7 @@ export class GetCadMappingUseCase {
       projectEpsg,
       mapping,
       layers: layers.map((layer) => {
-        const suggestion = suggestLayerTarget(layer.name);
+        const suggestion = suggestLayerTarget(layer.name, file.drawingKind);
         return {
           name: layer.name,
           aciColor: layer.aciColor,

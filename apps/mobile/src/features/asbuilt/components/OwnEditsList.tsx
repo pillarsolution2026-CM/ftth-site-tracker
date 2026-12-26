@@ -52,6 +52,32 @@ export function OwnEditsList() {
               {token.icon === 'circle-x' ? '✕' : row.status === 'approved' ? '✓' : '⏳'}{' '}
               {t(`asbuilt.own.status.${row.status}`)}
             </Text>
+            {row.convertTo !== null ? (
+              <Text style={{ color: theme.text }} testID={`own-convert-${row.clientOpId}`}>
+                {t('elementChange.to', { value: t(`featureType.${row.convertTo}`) })}
+              </Text>
+            ) : null}
+            {row.changes !== null ? (
+              <Text style={{ color: theme.text }} testID={`own-change-${row.clientOpId}`}>
+                {[
+                  row.changes.code !== undefined
+                    ? `${t('elementChange.code')}: ${ltr(row.changes.code)}`
+                    : null,
+                  row.changes.kind !== undefined
+                    ? `${t('elementChange.kind')}: ${ltr(row.changes.kind)}`
+                    : null,
+                  row.changes.status !== undefined
+                    ? `${t('elementChange.status')}: ${
+                        row.changes.status === 'new'
+                          ? t('elementChange.statusNew')
+                          : t('elementChange.statusExisting')
+                      }`
+                    : null,
+                ]
+                  .filter((text) => text !== null)
+                  .join(' · ')}
+              </Text>
+            ) : null}
             {row.reason ? (
               <Text style={{ color: theme.danger }}>
                 {t('asbuilt.own.reason', { reason: row.reason })}

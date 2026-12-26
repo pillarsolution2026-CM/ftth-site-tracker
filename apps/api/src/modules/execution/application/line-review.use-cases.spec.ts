@@ -25,6 +25,7 @@ function facts(over: Partial<LineFacts> = {}): LineFacts {
   return {
     updateId: UPDATE,
     lineNo: 1,
+    role: 'work',
     status: 'pending',
     decisionCount: 0,
     correctionCount: 0,
@@ -47,6 +48,7 @@ function fake(
     exceededLines?: string[];
     cabinetTaken?: boolean;
     materials?: Parameters<typeof fakeStore>[0];
+    notStanding?: Record<string, 'waiting' | 'gone'>;
   } = {},
 ) {
   const store = fakeStore(opts.materials);
@@ -70,6 +72,7 @@ function fake(
       checks.push(`contractors:${ids.join(',')}:after ${written.length}`);
       return new Set(opts.exceededLines ?? []);
     },
+    elementsNotStanding: async () => new Map(Object.entries(opts.notStanding ?? {})),
     cabinetTakenByOtherDrawing: async (_p, revisionId, featureId) => {
       checks.push(`cabinet:${revisionId}:${featureId}`);
       return opts.cabinetTaken === true;
@@ -77,7 +80,7 @@ function fake(
     insertDecision: async (input) => void written.push(`decision:${input.input.decision}`),
     insertCorrection: async (input) =>
       void written.push(
-        `correction:${input.quantityAfter}${input.odfPorts === null ? '' : `:${JSON.stringify(input.odfPorts)}`}`,
+        `correction:${input.quantityAfter}${input.odfPorts === null ? '' : `:${JSON.stringify(input.odfPorts)}`}${input.part === null ? '' : ` at ${JSON.stringify(input.part)}`}`,
       ),
     refreshUpdateStatus: async () => void written.push('refresh'),
     readStates: async (_p, refs) => refs.map((ref) => ({ ...ref }) as unknown as LineReviewState),
@@ -209,6 +212,22 @@ describe('ReviewLinesUseCase', () => {
     expect([counting.checks, box.checks]).toEqual([[], []]);
   });
 
+  it('counts work of a new element only once the element is accepted (ADR-097)', async () => {
+    const waiting = { notStanding: { f: 'waiting' as const } };
+    expect(await reasonOf(run(fake([facts()], waiting), request()))).toBe('ELEMENT_NOT_ACCEPTED');
+    const back = fake([facts()], waiting);
+    await run(back, request({ decision: 'return', reason: 'r' }));
+    expect(back.written[0]).toBe('decision:return');
+    // Rejected or cancelled: nothing of it comes back, and rejecting stays open.
+    const gone = { notStanding: { f: 'gone' as const } };
+    expect(await reasonOf(run(fake([rejected()], gone), again('return')))).toBe(
+      'ELEMENT_NOT_ACCEPTED',
+    );
+    const out = fake([facts()], gone);
+    await run(out, request({ decision: 'reject', reason: 'r' }));
+    expect(out.written[0]).toBe('decision:reject');
+  });
+
   it('refuses one line sent twice in two cases', async () => {
     const f = fake([facts()]);
     const req = request();
@@ -256,6 +275,7 @@ describe('CorrectReturnedLineUseCase', () => {
         note: null,
         materials: null,
         odfPorts: null,
+        part: null,
         expectedDecisionCount: 1,
         ...over.body,
       },
@@ -266,6 +286,17 @@ describe('CorrectReturnedLineUseCase', () => {
     const g = fake([returned()]);
     await run(g);
     expect(g.written).toEqual(['correction:3', 'event:execution_update_line.corrected', 'refresh']);
+  });
+
+  it('moves the part of a route line, and of nothing else (ADR-097)', async () => {
+    const part = { kind: 'point', at: [1, 2] };
+    expect(await reasonOf(run(fake([returned()]), { body: { part } }))).toBe('PART_INVALID');
+    const route = { ...returned().update, featureType: 'route' };
+    const material = fake([{ ...returned(), role: 'material', update: route }]);
+    expect(await reasonOf(run(material, { body: { part } }))).toBe('PART_INVALID');
+    const f = fake([{ ...returned(), update: route }]);
+    await run(f, { body: { part } });
+    expect(f.written[0]).toBe('correction:3 at {"kind":"point","at":[1,2]}');
   });
 
   it('writes the line and its materials together, each with its event', async () => {

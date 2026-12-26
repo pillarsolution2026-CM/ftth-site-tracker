@@ -47,8 +47,7 @@ def brief(items: list[dict[str, object]]) -> list[tuple[object, ...]]:
 
 
 def test_three_new_blocking_error_codes_mirror_the_contract() -> None:
-    assert len(PROBLEM_CODES) == 19
-    assert PROBLEM_CODES[-3:] == NEW_CODES
+    assert PROBLEM_CODES[16:19] == NEW_CODES
     for code in NEW_CODES:
         assert SEVERITY[code] == "error" and BLOCKS[code]
 

@@ -27,7 +27,7 @@ describe('createHttpTransport', () => {
     const { client, calls } = transport(async () =>
       json(200, { serverTime: '2026-10-30T10:00:00Z', results: [] }),
     );
-    const response = await client.push({ deviceId: PHOTO, ops: [] });
+    const response = await client.push({ deviceId: PHOTO, asBuilt: '2', ops: [] });
     expect(response.results).toEqual([]);
     expect(calls[0]?.url).toBe(`https://api.example/projects/${PROJECT}/sync/push`);
     expect(new Headers(calls[0]?.init.headers).get('Authorization')).toBe('Bearer t');
@@ -45,12 +45,12 @@ describe('createHttpTransport', () => {
     expect(await client.photoStatus(PHOTO)).toEqual(status);
   });
 
-  it('encodes the pull cursor and parses pages', async () => {
+  it('encodes the pull cursor, asks for the As-Built data changes (ADR-097) and parses pages', async () => {
     const { client, calls } = transport(async () =>
       json(200, { serverTime: '2026-10-30T10:00:00Z', cursor: '5', hasMore: false, updates: [] }),
     );
     expect((await client.changes('3', 100)).cursor).toBe('5');
-    expect(calls[0]?.url).toMatch(/changes\?cursor=3&limit=100$/);
+    expect(calls[0]?.url).toMatch(/changes\?cursor=3&limit=100&asBuilt=2$/);
   });
 
   it('maps API errors to http TransportErrors with code and details', async () => {
@@ -90,7 +90,7 @@ describe('createHttpTransport', () => {
       async () => json(200, { serverTime: '2026-10-30T10:00:00Z', results: [] }),
       '',
     );
-    await client.push({ deviceId: PHOTO, ops: [] });
+    await client.push({ deviceId: PHOTO, asBuilt: '2', ops: [] });
     expect(new Headers(calls[0]?.init.headers).has('Authorization')).toBe(false);
   });
 });

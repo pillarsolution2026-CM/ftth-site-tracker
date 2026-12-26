@@ -83,6 +83,27 @@ def test_refuses_roles_on_the_wrong_target_duplicates_ways_off_routes_attrs_on_z
         parse_rules([rule])
 
 
+def test_connector_marks_are_a_layer_or_a_block_and_carry_nothing_else() -> None:
+    layer: dict[str, object] = {"source": "layer", "layer": "CONN", "target": "connector_mark"}
+    block: dict[str, object] = {"source": "block", "block": "END", "target": "connector_mark"}
+    rules = parse_rules([layer, block])
+    assert rules.marks_connectors and rules.curve_layers() == {"CONN"}
+    assert rules.insert_target("anywhere", "END") == "connector_mark"
+    # Marks alone do not switch the reading by meaning on (`readingModeOf`).
+    assert rules.reading_mode == "legacy"
+    assert parse_rules([block]).marks_connectors and parse_rules([layer]).marks_connectors
+    assert not parse_rules([{**layer, "target": "ignore"}]).marks_connectors
+    for wrong in (
+        {**layer, "kind": "x"},
+        {**block, "status": "new"},
+        {**layer, "ways": 1},
+        {**layer, "textRoles": ["bundle_label"]},
+        {"source": "text", "layer": "L", "text": "X", "target": "connector_mark"},
+    ):
+        with pytest.raises(MappingInvalidError):
+            parse_rules([wrong])
+
+
 def test_block_and_text_rules_carry_no_meaning() -> None:
     # zod strips unknown keys of block / text rules: they parse and carry no roles.
     rules = parse_rules(

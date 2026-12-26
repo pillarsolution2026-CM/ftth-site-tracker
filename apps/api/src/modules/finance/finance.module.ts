@@ -5,7 +5,10 @@ import { OBJECT_STORAGE, type ObjectStorage } from '../../common/object-storage.
 import { PermissionGuard } from '../../common/permission.guard.js';
 import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
+import { CertificateDrawingFiles } from '../asbuilt/application/export.use-cases.js';
+import { AsBuiltModule } from '../asbuilt/asbuilt.module.js';
 import { ContractorsModule } from '../contractors/contractors.module.js';
+import { FixedWindowRateLimiter } from '../identity/application/fixed-window-rate-limiter.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import type {
   CertificateDocumentRepository,
@@ -18,7 +21,11 @@ import {
   GetDocumentTemplatesUseCase,
   UploadDocumentTemplateUseCase,
 } from './application/certificate-document.use-cases.js';
-import type { CertificateUnitOfWork } from './application/certificate.ports.js';
+import { CertificateDrawingUseCases } from './application/certificate-drawings.use-case.js';
+import type {
+  CertificateDrawings,
+  CertificateUnitOfWork,
+} from './application/certificate.ports.js';
 import { ClientCertificateUseCases } from './application/certificate.use-cases.js';
 import { ContractorCertificateFileUseCase } from './application/contractor-certificate-file.use-case.js';
 import type { ContractorCertificateUnitOfWork } from './application/contractor-certificate.ports.js';
@@ -39,6 +46,8 @@ import {
 import type { InvoicedQuantitiesPort, TakeoffQueries } from './application/ports.js';
 import {
   CERTIFICATE_DOCUMENT_REPOSITORY,
+  CERTIFICATE_RATE_LIMIT,
+  CERTIFICATE_RATE_LIMITER,
   CERTIFICATE_UNIT_OF_WORK,
   CONTRACTOR_CERTIFICATE_UNIT_OF_WORK,
   DOCUMENT_PDF_CONVERTER,
@@ -76,6 +85,8 @@ import { GetTakeoffSheetsUseCase } from './application/takeoff-sheets.use-case.j
 import { AdminDocumentTemplateController } from './interface/admin-document-template.controller.js';
 import { CertificateDocumentsController } from './interface/certificate-documents.controller.js';
 import { AdminInvoiceTemplateController } from './interface/admin-invoice-template.controller.js';
+import { CertificateDrawingsController } from './interface/certificate-drawings.controller.js';
+import { CertificateRateLimitGuard } from './interface/certificate-rate-limit.guard.js';
 import { CertificatesController } from './interface/certificates.controller.js';
 import { ContractorCertificatesController } from './interface/contractor-certificates.controller.js';
 import { ContractorOwnCertificatesController } from './interface/contractor-own-certificates.controller.js';
@@ -83,6 +94,16 @@ import { TakeoffController } from './interface/takeoff.controller.js';
 
 const providers: Provider[] = [
   PermissionGuard,
+  CertificateRateLimitGuard,
+  {
+    provide: CERTIFICATE_RATE_LIMITER,
+    useFactory: () => new FixedWindowRateLimiter(systemClock, 60_000),
+  },
+  {
+    provide: CERTIFICATE_RATE_LIMIT,
+    inject: [APP_ENV],
+    useFactory: (env: ApiEnv) => env.SYNC_RATE_LIMIT,
+  },
   {
     provide: TAKEOFF_QUERIES,
     inject: [DB],
@@ -109,9 +130,16 @@ const providers: Provider[] = [
   },
   {
     provide: ClientCertificateUseCases,
-    inject: [CERTIFICATE_UNIT_OF_WORK],
-    useFactory: (uow: CertificateUnitOfWork) =>
-      new ClientCertificateUseCases(uow, systemClock, uuidGenerator),
+    inject: [CERTIFICATE_UNIT_OF_WORK, CertificateDrawingFiles],
+    useFactory: (uow: CertificateUnitOfWork, drawings: CertificateDrawings) =>
+      new ClientCertificateUseCases(uow, systemClock, uuidGenerator, drawings),
+  },
+  // ADR-097: the DXF drawings an issued version froze.
+  {
+    provide: CertificateDrawingUseCases,
+    inject: [CERTIFICATE_UNIT_OF_WORK, CertificateDrawingFiles],
+    useFactory: (uow: CertificateUnitOfWork, drawings: CertificateDrawings) =>
+      new CertificateDrawingUseCases(uow, drawings),
   },
   // ADR-063 part 5-A: the client's invoice template and the invoice file.
   {
@@ -275,11 +303,12 @@ const providers: Provider[] = [
 
 /** Phase 5: takeoff, client and contractor certificates, and invoices (ADR-063). */
 @Module({
-  imports: [IdentityModule, ContractorsModule],
+  imports: [IdentityModule, ContractorsModule, AsBuiltModule],
   controllers: [
     TakeoffController,
     CertificatesController,
     CertificateDocumentsController,
+    CertificateDrawingsController,
     ContractorCertificatesController,
     ContractorOwnCertificatesController,
     AdminInvoiceTemplateController,

@@ -20,6 +20,7 @@ import {
 } from '@ftth/shared';
 import { elementName as nameOf, ltr, type Locale } from '@ftth/i18n';
 import { ApiError } from '../../auth/api/api-client';
+import { partPickable, type StageOpen } from './readiness';
 
 /**
  * Who sees «المستخلصات والحصر» on a project (ADR-074 part 2): a platform admin, or an admin / PM
@@ -111,21 +112,32 @@ export const byElementOrder = (a: FinanceElement, b: FinanceElement): number =>
 export type FinanceProblem =
   | { kind: 'offline' }
   | { kind: 'failed' }
+  /** 429: the certificate routes allow so many calls a minute. */
+  | { kind: 'rateLimited' }
   /** The project has no work order under a contract yet: nothing to list, not a failure. */
   | { kind: 'noContract' }
-  | { kind: 'conflict'; reason: CertificateConflictReason };
+  /** `details` is what the server adds to the refusal (the unfinished picks, the numbers). */
+  | { kind: 'conflict'; reason: CertificateConflictReason; details?: unknown };
 
 /** A failed call: the 409 `details.reason` of the certificate rules, offline, or anything else. */
 export function financeProblemOf(error: unknown): FinanceProblem {
   if (error instanceof ApiError) {
     if (error.code === 'NETWORK') return { kind: 'offline' };
+    if (error.status === 429 || error.code === 'RATE_LIMITED') return { kind: 'rateLimited' };
     const reason = (error.details as { reason?: unknown } | undefined)?.reason;
     if (
       error.status === 409 &&
       typeof reason === 'string' &&
       (CERTIFICATE_CONFLICT_REASONS as readonly string[]).includes(reason)
     ) {
-      return { kind: 'conflict', reason: reason as CertificateConflictReason };
+      const details = (error.details as { picks?: unknown; problems?: unknown } | undefined) ?? {};
+      return {
+        kind: 'conflict',
+        reason: reason as CertificateConflictReason,
+        ...(details.picks !== undefined || details.problems !== undefined
+          ? { details: details.picks ?? details.problems }
+          : {}),
+      };
     }
   }
   return { kind: 'failed' };
@@ -145,9 +157,18 @@ export function financeListProblemOf(error: unknown): FinanceProblem {
 
 // ---------- checks before issue ----------
 
-/** Issue is blocked by work outside every zone, or by a contract with no VAT % yet. */
+/**
+ * Issue is blocked by work outside every zone, a pick that is not finished (ADR-097), numbers to
+ * put right, or a contract with no VAT % yet.
+ */
 export function issueBlocked(certificate: Certificate): boolean {
-  return certificate.checks.outsideZone.length > 0 || certificate.totals.vatPercent === null;
+  const { outsideZone, unfinished, numbers } = certificate.checks;
+  return (
+    outsideZone.length > 0 ||
+    unfinished.length > 0 ||
+    numbers.length > 0 ||
+    certificate.totals.vatPercent === null
+  );
 }
 
 // ---------- the scope of a certificate (new, draft edit, revision) ----------
@@ -169,14 +190,12 @@ export const EMPTY_SCOPE_DRAFT: ScopeDraft = { siteIds: [], cabinets: {}, elemen
 export const cabinetKey = (siteId: string, cabinetName: string): string =>
   `${siteId}::${cabinetName}`;
 
-/** A part can be picked only when something of it is open; «both» needs both parts open. */
-export function partAvailable(
-  open: { civilOpen: boolean; installationOpen: boolean },
-  part: CertificatePart,
-): boolean {
-  if (part === 'civil') return open.civilOpen;
-  if (part === 'installation') return open.installationOpen;
-  return open.civilOpen && open.installationOpen;
+/**
+ * A part can be picked only when something of it is open and, if the server says so (ADR-097),
+ * finished; «both» needs both parts so.
+ */
+export function partAvailable(open: StageOpen, part: CertificatePart): boolean {
+  return partPickable(open, part);
 }
 
 export function scopeToDraft(scope: CertificateScope): ScopeDraft {

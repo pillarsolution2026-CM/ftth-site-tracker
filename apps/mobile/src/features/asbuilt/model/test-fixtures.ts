@@ -100,6 +100,10 @@ export function remoteEdit(
     reviewedBy: null,
     reviewedAt: null,
     approvedVersion: null,
+    convertTo: null,
+    changes: null,
+    layer: null,
+    cabinet: null,
     ...partial,
   };
 }

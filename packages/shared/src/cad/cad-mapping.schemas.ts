@@ -33,10 +33,19 @@ import {
  * - `label`: texts on the layer are candidates for text-to-feature linking;
  * - `zone` (ADR-041, Secondary only): lines around a cabinet and its boxes; open lines allowed;
  *   display only, never a feature; used by the «cabinet without a zone» check;
+ * - `connector_mark` (ADR-097, Secondary only): what is drawn on this layer or block marks a duct
+ *   connector or a bundle's end. Never a feature: it says where a single starts;
  * - `background`: drawn in the background tiles only (buildings, roads, street names);
  * - `ignore`: not used at all. Layers without a rule are ignored.
  */
-export const MAPPING_TARGETS = [...FEATURE_TYPES, 'label', 'zone', 'background', 'ignore'] as const;
+export const MAPPING_TARGETS = [
+  ...FEATURE_TYPES,
+  'label',
+  'zone',
+  'connector_mark',
+  'background',
+  'ignore',
+] as const;
 export const MappingTargetSchema = z.enum(MAPPING_TARGETS);
 export type MappingTarget = z.infer<typeof MappingTargetSchema>;
 
@@ -49,7 +58,8 @@ const Name = z.string().min(1).max(255);
  *   and so is every group of closed shapes (circle, hatch, closed polyline) touching each other on
  *   the layer (ADR-033). A point's position is the centre of what is drawn (ADR-032).
  * - `layer` → feature type, `label`: its texts are link candidates.
- * - `block` (by block name, any layer) → point type | `background` | `ignore`; wins over the layer rule.
+ * - `block` (by block name, any layer) → point type | `connector_mark` | `background` | `ignore`; wins
+ *   over the layer rule.
  * - `text` (exact text, trimmed and case-insensitive, on one layer) → point type: one feature at the
  *   text's insertion point (e.g. "NEW-HHI" on layer RRR = handhole). Such texts are not linked.
  *
@@ -102,7 +112,7 @@ export const MappingRuleSchema = z
     z.object({
       source: z.literal('block'),
       block: Name,
-      target: z.enum([...POINT_FEATURE_TYPES, 'background', 'ignore']),
+      target: z.enum([...POINT_FEATURE_TYPES, 'connector_mark', 'background', 'ignore']),
       ...FeatureAttrs,
     }),
     z.object({
@@ -165,7 +175,11 @@ export function readingModeOf(rules: readonly MappingRule[]): ReadingMode {
 }
 
 /** Why the API refuses a saved mapping for the file's drawing kind (422, `details.reason`). */
-export const MAPPING_KIND_ISSUES = ['ROLE_NOT_FOR_KIND', 'ZONE_NOT_FOR_KIND'] as const;
+export const MAPPING_KIND_ISSUES = [
+  'ROLE_NOT_FOR_KIND',
+  'ZONE_NOT_FOR_KIND',
+  'CONNECTOR_MARK_NOT_FOR_KIND',
+] as const;
 export type MappingKindIssue = (typeof MAPPING_KIND_ISSUES)[number];
 
 export interface MappingKindProblem {
@@ -176,7 +190,7 @@ export interface MappingKindProblem {
 
 /**
  * Rules that do not belong to the file's drawing kind: a text role outside TEXT_ROLES_BY_KIND, or
- * a `zone` layer in a General. Checked by the API on PUT …/mapping (the schema has no kind).
+ * a `zone` or `connector_mark` rule in a General. Checked by the API on PUT …/mapping (the schema has no kind).
  */
 export function mappingKindProblems(
   rules: readonly MappingRule[],
@@ -185,6 +199,9 @@ export function mappingKindProblems(
   const allowed = TEXT_ROLES_BY_KIND[kind];
   const out: MappingKindProblem[] = [];
   rules.forEach((rule, index) => {
+    if (rule.target === 'connector_mark' && kind !== 'secondary') {
+      out.push({ index, reason: 'CONNECTOR_MARK_NOT_FOR_KIND', role: null });
+    }
     if (rule.source !== 'layer') return;
     if (rule.target === 'zone' && kind !== 'secondary') {
       out.push({ index, reason: 'ZONE_NOT_FOR_KIND', role: null });
@@ -311,6 +328,8 @@ const LAYER_PATTERNS: readonly (readonly [RegExp, MappingTarget])[] = [
   [/^jo?i?nt\b/i, 'joint'],
   [/(^|[_\s-])(TXT|TEXT)([_\s-]|$)|^CAP\b/i, 'label'],
 ];
+/** ADR-097, a Secondary only: what the marks of the duct connectors and bundle ends are named. */
+const CONNECTOR_MARK_PATTERN = /connector|bundle[\s_-]*end/i;
 const BLOCK_PATTERNS: readonly (readonly [RegExp, FeatureType])[] = [
   [/^sub$/i, 'box'],
   [/HHI/i, 'hhi'],
@@ -318,10 +337,16 @@ const BLOCK_PATTERNS: readonly (readonly [RegExp, FeatureType])[] = [
 ];
 const TEXT_PATTERNS: readonly (readonly [RegExp, FeatureType])[] = [[/^NEW[-_ ]?HHI$/i, 'hhi']];
 
-export function suggestLayerTarget(name: string): {
+export function suggestLayerTarget(
+  name: string,
+  kind: DrawingKind | null = null,
+): {
   target: MappingTarget;
   source: (typeof SUGGESTION_SOURCES)[number];
 } {
+  if (kind === 'secondary' && CONNECTOR_MARK_PATTERN.test(name)) {
+    return { target: 'connector_mark', source: 'name_pattern' };
+  }
   const hit = LAYER_PATTERNS.find(([re]) => re.test(name.trim()));
   return hit
     ? { target: hit[1], source: 'name_pattern' }

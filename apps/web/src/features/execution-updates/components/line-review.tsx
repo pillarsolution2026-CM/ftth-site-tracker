@@ -18,6 +18,7 @@ import {
   lineQuantityOf,
   renderMessage,
 } from '@/features/installed-materials/model/installed-materials-model';
+import { CorrectionPart } from './line-part';
 import {
   availableDecisions,
   DECISION_LABEL,
@@ -115,6 +116,7 @@ function DimensionField({
 }
 
 interface LineActionsProps {
+  projectId: string;
   review: LineReviewController;
   update: UpdateListItem;
   line: UpdateListLine;
@@ -132,7 +134,7 @@ const FIELD_MESSAGES: ReadonlySet<string> = new Set([
  * Approve / reject / return (QC) and «صحّح الكمية» (the supervisor of a returned line): the
  * correction edits the quantity and the line's materials together (ADR-066).
  */
-export function LineActions({ review, update, line, actions }: LineActionsProps) {
+export function LineActions({ projectId, review, update, line, actions }: LineActionsProps) {
   const { t } = useI18n();
   const key = lineKey(update.id, line.lineNo);
   const state = line.review;
@@ -311,6 +313,13 @@ export function LineActions({ review, update, line, actions }: LineActionsProps)
               failure={actions.materialFailure}
             />
           ) : null}
+          <CorrectionPart
+            projectId={projectId}
+            update={update}
+            line={line}
+            value={actions.form.part}
+            onChange={(part) => actions.setForm({ ...actions.form, part })}
+          />
           {line.recordsOdfPorts ? (
             <OdfPortsEditor
               idBase={key}

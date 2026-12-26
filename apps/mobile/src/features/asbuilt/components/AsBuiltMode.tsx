@@ -25,9 +25,16 @@ import { useTheme } from '../../../shared/ui/theme';
 import type { Viewport } from '../../cad/model/viewport';
 import { useAsBuiltEditor, type AsBuiltDeps } from '../hooks/useAsBuiltEditor';
 import { useAsBuiltTouch } from '../hooks/useAsBuiltTouch';
-import { ALLOWED_SYMBOL_TYPES, ASBUILT_TOOLS, type AsBuiltTool } from '../model/editor';
+import {
+  ALLOWED_SYMBOL_TYPES,
+  ASBUILT_TOOLS,
+  layerOfAdded,
+  layersForType,
+  type AsBuiltTool,
+} from '../model/editor';
 import { buildRenderModel } from '../model/render-model';
 import { AsBuiltCanvas } from './AsBuiltCanvas';
+import { LayerPicker } from './LayerPicker';
 
 interface Props {
   deps: AsBuiltDeps;
@@ -236,6 +243,26 @@ export function AsBuiltMode({
           </View>
         ) : null}
 
+        {ctx
+          ? ui.session.addedOrder.map((id) => {
+              const info = ui.session.added[id];
+              const layers = info ? layersForType(ctx, info.featureType) : [];
+              if (!info || layers.length < 2) return null;
+              const chosen = layerOfAdded(ctx, info.featureType, editor.layerChoice[id]);
+              return (
+                <LayerPicker
+                  key={id}
+                  elementId={id}
+                  featureType={info.featureType}
+                  layers={layers}
+                  chosen={chosen}
+                  accent={palette.asbuilt}
+                  onAccent={palette.background}
+                  onChoose={(layer) => editor.chooseLayer(id, layer)}
+                />
+              );
+            })
+          : null}
         {editor.stale.length > 0 ? (
           <Text accessibilityRole="alert" style={{ color: theme.danger }} testID="asbuilt-stale">
             {'⚠'} {t('asbuilt.errors.STALE_BASE')}

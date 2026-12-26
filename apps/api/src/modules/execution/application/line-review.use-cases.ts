@@ -3,8 +3,10 @@ import {
   EVENT_TYPES,
   recordsOdfPorts,
   sameQuantity,
+  takesPart,
   volumeOf,
   type CorrectReturnedLineRequest,
+  type FeatureType,
   type LineDecisionInput,
   type LineReviewConflictReason,
   type LineReviewState,
@@ -42,6 +44,8 @@ const MESSAGES: Record<LineReviewConflictReason, string> = {
   BOX_MATERIAL_REQUIRED: 'A line that installs the box needs its box material',
   ODF_PORTS_NOT_ALLOWED: 'This line does not record the ODF ports of a box',
   ODF_PORTS_TAKEN: 'Another box of the cabinet holds one of these ODF ports',
+  PART_INVALID: 'Only a works line of a route says which part was done',
+  ELEMENT_NOT_ACCEPTED: 'The element itself is not accepted in the As-Built',
 };
 
 function conflict(
@@ -93,6 +97,7 @@ export class ReviewLinesUseCase {
         }
       }
 
+      await refuseWithoutElement(tx, projectId, pairs);
       const mismatch = await approvalProblem(
         tx.materials,
         projectId,
@@ -154,6 +159,27 @@ export class ReviewLinesUseCase {
       await refuseRevived(tx, projectId, pairs);
       return { lines: await tx.readStates(projectId, refs) };
     });
+  }
+}
+
+/**
+ * ADR-097: work counts on an element that is part of the As-Built. A line of a new element is
+ * approved after the element; on one that was rejected or cancelled nothing is taken back.
+ */
+async function refuseWithoutElement(
+  tx: LineReviewTx,
+  projectId: string,
+  pairs: readonly { decision: LineDecisionInput; line: LineFacts }[],
+): Promise<void> {
+  const counting = pairs.filter((p) => p.decision.decision !== 'reject');
+  const ids = [...new Set(counting.flatMap((p) => p.line.update.featureId ?? []))];
+  if (ids.length === 0) return;
+  const standing = await tx.elementsNotStanding(projectId, ids);
+  for (const { decision, line } of counting) {
+    const problem = line.update.featureId && standing.get(line.update.featureId);
+    if (problem === 'gone' || (problem === 'waiting' && decision.decision === 'approve')) {
+      throw conflict('ELEMENT_NOT_ACCEPTED', refOf(line));
+    }
   }
 }
 
@@ -279,6 +305,15 @@ export async function correctReturnedLine(
     }
   }
 
+  // ADR-097: the part stays a works line's place on a route.
+  const { part } = request;
+  if (
+    part !== null &&
+    (line.role !== 'work' || !takesPart(line.update.featureType as FeatureType | null))
+  ) {
+    throw conflict('PART_INVALID');
+  }
+
   const at = deps.clock.now();
   await tx.insertCorrection({
     projectId,
@@ -287,6 +322,7 @@ export async function correctReturnedLine(
     dimensions: request.dimensions,
     note: request.note,
     odfPorts,
+    part,
     correctorId: input.userId,
     at,
   });
@@ -305,6 +341,7 @@ export async function correctReturnedLine(
       dimensions: request.dimensions,
       note: request.note,
       ...(odfPorts === null ? {} : { odfPorts }),
+      ...(part === null ? {} : { part }),
     },
   });
   const refusal = await storeCorrection(

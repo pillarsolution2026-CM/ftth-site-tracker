@@ -240,6 +240,7 @@ describe('the correction of a returned line edits the quantity and the materials
       materials: [{ id: MATERIAL_A, name: 'Blown cable 48', quantity: '120', details: NO_DETAILS }],
       // ADR-085: a line that records no ports keeps the ones in force (none).
       odfPorts: null,
+      part: null,
       expectedDecisionCount: 1,
     });
   });

@@ -7,7 +7,12 @@ import {
   sourceToProject,
   type Point,
 } from '@ftth/geo';
-import type { DrawingView, DrawingViewEntity, SyncDrawingBackground } from '@ftth/shared';
+import type {
+  DrawingView,
+  DrawingViewEntity,
+  HandleLook,
+  SyncDrawingBackground,
+} from '@ftth/shared';
 import type { CadMode } from '@ftth/ui-tokens';
 import {
   frameOf,
@@ -169,9 +174,14 @@ export function dayColor(hex: string): string {
   return 0.299 * r + 0.587 * g + 0.114 * b > 230 ? '#000000' : hex;
 }
 
-export function buildPlacedFrame(scene: DrawingScene, vp: Viewport, mode: CadMode): PlacedFrame {
+export function buildPlacedFrame(
+  scene: DrawingScene,
+  vp: Viewport,
+  mode: CadMode,
+  looks?: ReadonlyMap<string, HandleLook>,
+): PlacedFrame {
   const size: Size = { width: vp.widthPx * FRAME_MARGIN, height: vp.heightPx * FRAME_MARGIN };
-  const frame = frameOf(scene, transformOf(vp), size, new Set(), []);
+  const frame = frameOf(scene, transformOf(vp), size, new Set(), [], looks);
   const color = mode === 'day' ? dayColor : (hex: string) => hex;
   return {
     at: vp,

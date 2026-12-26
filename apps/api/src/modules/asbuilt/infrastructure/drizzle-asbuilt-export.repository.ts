@@ -1,5 +1,5 @@
-import type { AsBuiltExport } from '@ftth/shared';
-import { sql } from 'drizzle-orm';
+import type { AsBuiltExport, DrawingKind } from '@ftth/shared';
+import { sql, type SQL } from 'drizzle-orm';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
@@ -8,14 +8,24 @@ import type {
   AsBuiltExportQueries,
   AsBuiltExportTx,
   AsBuiltExportUnitOfWork,
+  CertificateExport,
+  DrawingToWrite,
+  ExportCopy,
   ExportRecord,
+  ExportTarget,
+  NewExport,
 } from '../application/ports.js';
 import { iso } from './asbuilt-sql.js';
+import { DrizzleDrawingStateQueries } from './drizzle-drawing-state.queries.js';
 
 interface ExportRow {
   id: string;
   revision_id: string;
   rev_no: number;
+  drawing_id: string;
+  site_name: string | null;
+  kind: DrawingKind;
+  ordinal: number;
   status: AsBuiltExport['status'];
   requested_by: string;
   requested_at: Date;
@@ -26,14 +36,26 @@ interface ExportRow {
   storage_key: string | null;
 }
 
-const COLUMNS = sql`x.id, x.revision_id, r.rev_no, x.status, x.requested_by, x.requested_at,
-  x.finished_at, x.stats, x.size_bytes, x.error_code, x.storage_key`;
+const COLUMNS = sql`x.id, x.revision_id, r.rev_no, d.id AS drawing_id, s.name AS site_name,
+  d.drawing_kind AS kind, d.ordinal, x.status, x.requested_by, x.requested_at, x.finished_at,
+  x.stats, x.size_bytes, x.error_code, x.storage_key`;
+
+const FROM = sql`asbuilt_exports x
+  JOIN design_revisions r ON r.project_id = x.project_id AND r.id = x.revision_id
+  JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
+  LEFT JOIN work_order_sites s ON s.project_id = d.project_id AND s.id = d.site_id`;
 
 function toRecord(row: ExportRow): ExportRecord {
   return {
     id: row.id,
     revisionId: row.revision_id,
-    revNo: row.rev_no,
+    drawing: {
+      drawingId: row.drawing_id,
+      siteName: row.site_name,
+      kind: row.kind,
+      ordinal: row.ordinal,
+      revNo: row.rev_no,
+    },
     status: row.status,
     requestedBy: row.requested_by,
     requestedAt: iso(row.requested_at),
@@ -45,52 +67,71 @@ function toRecord(row: ExportRow): ExportRecord {
   };
 }
 
+/** A file of the As-Built page; a certificate's is read through its certificate. */
 async function findExport(
   db: DbHandle,
   projectId: string,
   exportId: string,
+  whose: SQL = sql`x.certificate_id IS NULL`,
 ): Promise<ExportRecord | null> {
   const [row] = await rowsOf<ExportRow>(
     db,
-    sql`SELECT ${COLUMNS}
-        FROM asbuilt_exports x
-        JOIN design_revisions r ON r.project_id = x.project_id AND r.id = x.revision_id
-        WHERE x.project_id = ${projectId} AND x.id = ${exportId}`,
+    sql`SELECT ${COLUMNS} FROM ${FROM}
+        WHERE x.project_id = ${projectId} AND x.id = ${exportId} AND ${whose}`,
   );
   return row ? toRecord(row) : null;
+}
+
+/** The same drawing of the same version was asked for again after `x`. */
+const LATER_OF_SAME = sql`EXISTS (
+  SELECT 1 FROM asbuilt_exports later
+  WHERE later.certificate_id = x.certificate_id
+    AND later.certificate_version = x.certificate_version
+    AND later.revision_id = x.revision_id
+    AND (later.requested_at, later.id) > (x.requested_at, x.id))`;
+
+/** Also for the certificate's own transaction, which freezes its drawings with the version. */
+export async function insertExport(db: DbHandle, row: NewExport): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO asbuilt_exports (id, project_id, revision_id, status, current_job_id, requested_by,
+                                 requested_at, model, certificate_id, certificate_version)
+    VALUES (${row.id}, ${row.projectId}, ${row.revisionId}, 'queued', ${row.jobId},
+            ${row.requestedBy}, ${row.at.toISOString()}, ${JSON.stringify(row.model)}::jsonb,
+            ${row.certificate?.id ?? null}, ${row.certificate?.version ?? null})`);
 }
 
 export class DrizzleAsBuiltExportQueries implements AsBuiltExportQueries {
   constructor(private readonly db: DbHandle) {}
 
-  async list(projectId: string, limit: number): Promise<AsBuiltExport[]> {
+  async list(projectId: string, limit: number): Promise<ExportRecord[]> {
     const rows = await rowsOf<ExportRow>(
       this.db,
-      sql`SELECT ${COLUMNS}
-          FROM asbuilt_exports x
-          JOIN design_revisions r ON r.project_id = x.project_id AND r.id = x.revision_id
-          WHERE x.project_id = ${projectId}
+      sql`SELECT ${COLUMNS} FROM ${FROM}
+          WHERE x.project_id = ${projectId} AND x.certificate_id IS NULL
           ORDER BY x.requested_at DESC, x.id DESC
           LIMIT ${limit}`,
     );
-    return rows.map((row) => {
-      const record = toRecord(row);
-      return {
-        id: record.id,
-        revisionId: record.revisionId,
-        status: record.status,
-        requestedBy: record.requestedBy,
-        requestedAt: record.requestedAt,
-        finishedAt: record.finishedAt,
-        stats: record.stats,
-        sizeBytes: record.sizeBytes,
-        error: record.error,
-      };
-    });
+    return rows.map(toRecord);
   }
 
   find(projectId: string, exportId: string): Promise<ExportRecord | null> {
     return findExport(this.db, projectId, exportId);
+  }
+
+  async ofCertificate(
+    projectId: string,
+    certificateId: string,
+    version: number,
+  ): Promise<ExportRecord[]> {
+    const rows = await rowsOf<ExportRow>(
+      this.db,
+      sql`SELECT ${COLUMNS} FROM ${FROM}
+          WHERE x.project_id = ${projectId} AND x.certificate_id = ${certificateId}
+            AND x.certificate_version = ${version}
+            AND NOT ${LATER_OF_SAME}
+          ORDER BY s.position NULLS LAST, d.site_id, d.drawing_kind, d.ordinal`,
+    );
+    return rows.map(toRecord);
   }
 }
 
@@ -101,38 +142,26 @@ class DrizzleAsBuiltExportTx implements AsBuiltExportTx {
     this.events = new DrizzleEventLog(db);
   }
 
-  async latestPublishedRevision(
+  drawingToWrite(
     projectId: string,
-    siteId?: string,
-  ): Promise<{ id: string; revNo: number } | null> {
-    const [row] = await rowsOf<{ id: string; rev_no: number }>(
-      this.db,
-      siteId
-        ? sql`SELECT r.id, r.rev_no FROM design_revisions r
-              JOIN site_drawings d ON d.project_id = r.project_id AND d.id = r.drawing_id
-              WHERE r.project_id = ${projectId} AND r.status = 'published'
-                AND r.drawing_kind = 'general' AND d.site_id = ${siteId}
-              ORDER BY r.rev_no DESC LIMIT 1`
-        : sql`SELECT id, rev_no FROM design_revisions
-              WHERE project_id = ${projectId} AND status = 'published'
-                AND drawing_kind = 'general'
-              ORDER BY published_at DESC, rev_no DESC LIMIT 1`,
-    );
-    return row ? { id: row.id, revNo: row.rev_no } : null;
+    target: ExportTarget,
+    at: Date,
+  ): Promise<DrawingToWrite | null> {
+    return new DrizzleDrawingStateQueries(this.db).toWrite(projectId, target, at);
   }
 
-  async insert(input: {
-    id: string;
-    projectId: string;
-    revisionId: string;
-    jobId: string;
-    requestedBy: string;
-    at: Date;
-  }): Promise<void> {
+  insert(input: NewExport): Promise<void> {
+    return insertExport(this.db, input);
+  }
+
+  async insertCopy(row: ExportCopy): Promise<void> {
     await this.db.execute(sql`
-      INSERT INTO asbuilt_exports (id, project_id, revision_id, status, current_job_id, requested_by, requested_at)
-      VALUES (${input.id}, ${input.projectId}, ${input.revisionId}, 'queued', ${input.jobId},
-              ${input.requestedBy}, ${input.at.toISOString()})`);
+      INSERT INTO asbuilt_exports (id, project_id, revision_id, status, current_job_id,
+                                   requested_by, requested_at, model, certificate_id,
+                                   certificate_version)
+      SELECT ${row.id}, x.project_id, x.revision_id, 'queued', ${row.jobId}, ${row.requestedBy},
+             ${row.at.toISOString()}, x.model, x.certificate_id, x.certificate_version
+      FROM asbuilt_exports x WHERE x.project_id = ${row.projectId} AND x.id = ${row.copyOf}`);
   }
 
   async markEnqueueFailed(
@@ -153,7 +182,24 @@ class DrizzleAsBuiltExportTx implements AsBuiltExportTx {
   }
 
   find(projectId: string, exportId: string): Promise<ExportRecord | null> {
-    return findExport(this.db, projectId, exportId);
+    return findExport(this.db, projectId, exportId, sql`true`);
+  }
+
+  async findOfCertificate(
+    projectId: string,
+    certificateId: string,
+    exportId: string,
+  ): Promise<CertificateExport | null> {
+    const whose = sql`x.certificate_id = ${certificateId}`;
+    const record = await findExport(this.db, projectId, exportId, whose);
+    if (!record) return null;
+    const [row] = await rowsOf<{ version: number; job_id: string; latest: boolean }>(
+      this.db,
+      sql`SELECT x.certificate_version AS version, x.current_job_id AS job_id,
+                 NOT ${LATER_OF_SAME} AS latest
+          FROM asbuilt_exports x WHERE x.project_id = ${projectId} AND x.id = ${exportId}`,
+    );
+    return row ? { record, version: row.version, jobId: row.job_id, latest: row.latest } : null;
   }
 
   appendEvent(event: DomainEventInput): Promise<void> {

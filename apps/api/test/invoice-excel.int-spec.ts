@@ -100,14 +100,14 @@ async function newWorld(): Promise<World> {
     ],
     1,
     'secondary',
-    { siteId },
+    { siteId, existing: true },
   );
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL session_replication_role = replica');
     await client.query(
-      'UPDATE design_features SET attrs = $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
+      'UPDATE design_features SET attrs = attrs || $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
       [revisionId, box, JSON.stringify({ reading: { of: 'box', cabinet: 'K-1', number: '1' } })],
     );
     await client.query('COMMIT');

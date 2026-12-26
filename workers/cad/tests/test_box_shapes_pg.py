@@ -14,6 +14,7 @@ import pytest
 from ezdxf import recover
 from ezdxf.filemanagement import new as new_dxf
 
+from cad_worker.adapters.export_process import EzdxfModelWriter
 from cad_worker.adapters.ezdxf_reader import EzdxfReader
 from cad_worker.adapters.ezdxf_writer import TEXT_STYLE, EzdxfDxfWriter
 from cad_worker.adapters.postgres_export_repo import PostgresExportRepository
@@ -263,7 +264,10 @@ def test_asbuilt_dxf_writes_one_box_type_mtext_per_typed_box(
     )
     q = queue_export(db, seeded)
     deps = ExportDeps(
-        PostgresExportRepository(database_url), FsStorage(storage_root), EzdxfDxfWriter()
+        PostgresExportRepository(database_url),
+        FsStorage(storage_root),
+        EzdxfDxfWriter(),
+        EzdxfModelWriter(),
     )
     assert run_export(q.job(), deps, "w1") == "done"
     data = (storage_root / f"projects/{seeded.project_id}/asbuilt/{q.export_id}.dxf").read_bytes()

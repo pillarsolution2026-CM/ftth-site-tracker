@@ -27,3 +27,6 @@ class Settings(BaseSettings):
     # Drawing view render (ADR-039): child process wall clock and address-space limit (Linux).
     view_timeout_s: int = 300
     view_max_memory_mb: int = 3072
+    # As-Built DXF written into the original drawing (ADR-097): the same limits.
+    export_timeout_s: int = 300
+    export_max_memory_mb: int = 3072

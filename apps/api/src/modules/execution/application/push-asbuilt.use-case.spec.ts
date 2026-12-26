@@ -1,5 +1,11 @@
-import type { OpRejectionCode, RecordAsBuiltEditOp, SyncOp } from '@ftth/shared';
+import type {
+  DrawingStateSource,
+  OpRejectionCode,
+  RecordAsBuiltEditOp,
+  SyncOp,
+} from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
+import { NOTHING_APPROVED, type ApprovedVersions } from '../../asbuilt/domain/review.js';
 import { Phase2UnavailableCapabilities } from './phase2-capabilities.js';
 import type { ExecutionScope, ExecutionTx, NewAsBuiltEdit } from './ports.js';
 import { PushSyncUseCase } from './push-sync.use-case.js';
@@ -49,6 +55,7 @@ const addRoute: RecordAsBuiltEditOp = {
     designRevisionId: REVISION,
     geometry: reshape.payload.kind === 'reshape' ? reshape.payload.geometry : (undefined as never),
     label: null,
+    layer: null,
     note: null,
     gps: null,
   },
@@ -65,8 +72,10 @@ interface World {
   addedInScope: boolean;
   outside: boolean;
   featureInScope: boolean;
-  versions: { geometryVersion: number; labelVersion: number };
+  versions: ApprovedVersions;
   latestId: string;
+  place: Awaited<ReturnType<ExecutionTx['newElementPlace']>>;
+  source: DrawingStateSource | null;
 }
 
 function setup(partial: Partial<World> = {}) {
@@ -81,7 +90,9 @@ function setup(partial: Partial<World> = {}) {
     addedInScope: true,
     outside: false,
     featureInScope: true,
-    versions: { geometryVersion: 0, labelVersion: 0 },
+    versions: NOTHING_APPROVED,
+    place: { drawing: 'general', layers: [], cabinet: null },
+    source: null,
     latestId: REVISION,
     ...partial,
   };
@@ -120,6 +131,8 @@ function setup(partial: Partial<World> = {}) {
     revisionInScope: note('revisionInScope', world.revisionInScope),
     geometryOutsideDrawing: note('geometryOutsideDrawing', world.outside),
     approvedVersions: note('approvedVersions', world.versions),
+    newElementPlace: note('newElementPlace', world.place),
+    drawingSource: note('drawingSource', world.source),
     insertAsBuiltEdit: async (edit: NewAsBuiltEdit) => {
       calls.push('insertAsBuiltEdit');
       inserted.push(edit);
@@ -298,7 +311,7 @@ describe('As-Built edit flags and writes', () => {
 
   it('flags BASE_OUTDATED, REVISION_OUTDATED and FEATURE_REMOVED without rejecting', async () => {
     const { push, inserted } = setup({
-      versions: { geometryVersion: 2, labelVersion: 0 },
+      versions: { ...NOTHING_APPROVED, geometryVersion: 2 },
       latestId: id(77),
       featureInRevision: true,
     });
@@ -314,7 +327,9 @@ describe('As-Built edit flags and writes', () => {
   });
 
   it('an add has no base and never BASE_OUTDATED; type route', async () => {
-    const { push, inserted } = setup({ versions: { geometryVersion: 5, labelVersion: 5 } });
+    const { push, inserted } = setup({
+      versions: { geometryVersion: 5, labelVersion: 5, dataVersion: 5 },
+    });
     expect((await push(addRoute))?.outcome).toBe('applied');
     expect(inserted[0]).toMatchObject({ featureType: 'route', baseVersion: null, flags: [] });
   });

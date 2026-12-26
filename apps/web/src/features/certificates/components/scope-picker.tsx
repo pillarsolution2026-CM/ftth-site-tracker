@@ -1,7 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import type { CertificateOptionsResponse, CertificatePart } from '@ftth/shared';
+import type {
+  CertificateNumberRow,
+  CertificateOptionsResponse,
+  CertificatePart,
+} from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { DiscardConfirm, useDiscardGuard } from '@/shared/ui/discard-confirm';
 import { ErrorNotice } from '@/shared/ui/error-notice';
@@ -21,6 +25,9 @@ import {
   type ScopeDraft,
   type ScopeErrors,
 } from '../model/certificate-model';
+import { LeftList } from './left-list';
+import { NumbersTable } from './numbers-table';
+import { lockedStages, STAGE_LABEL, staleStages, type StageOpen } from '../model/readiness-model';
 import { LoadingState } from '@/shared/ui/list-state';
 import { byOptionElementOrder, optionElementName } from '@/shared/lib/element-name';
 
@@ -38,24 +45,61 @@ function PartSelect({
   id: string;
   label: string;
   value: PartChoice;
-  open: { civilOpen: boolean; installationOpen: boolean };
+  open: StageOpen;
   onChange: (part: PartChoice) => void;
 }) {
   const { t } = useI18n();
+  // A stage that has something to invoice but is not finished is locked, with what is left (ADR-097).
+  const locked = lockedStages(open);
+  const stale = staleStages(open, value);
+  const hint =
+    locked.length === 0
+      ? undefined
+      : locked
+          .map((stage) =>
+            t('certificates.picker.stageNotFinished', { stage: t(STAGE_LABEL[stage]) }),
+          )
+          .join(' · ');
   return (
-    <Select
-      id={id}
-      label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value as PartChoice)}
-    >
-      <option value="">{t('certificates.picker.partNone')}</option>
-      {PARTS.map((part) => (
-        <option key={part} value={part} disabled={!partAvailable(open, part)}>
-          {t(`certificates.parts.${part}`)}
-        </option>
-      ))}
-    </Select>
+    <div className="flex flex-col gap-1">
+      <Select
+        id={id}
+        label={label}
+        value={value}
+        hint={hint}
+        onChange={(event) => onChange(event.target.value as PartChoice)}
+      >
+        <option value="">{t('certificates.picker.partNone')}</option>
+        {PARTS.map((part) => (
+          <option key={part} value={part} disabled={!partAvailable(open, part)}>
+            {t(`certificates.parts.${part}`)}
+          </option>
+        ))}
+      </Select>
+      {locked.map((stage) => {
+        const readiness = open[stage];
+        return readiness ? (
+          <LeftList
+            key={stage}
+            id={`${id}-left-${stage}`}
+            label={`${label}: ${t(STAGE_LABEL[stage])}`}
+            readiness={readiness}
+          />
+        ) : null;
+      })}
+      {stale.length > 0 ? (
+        <p
+          className="m-0 flex flex-wrap items-center gap-2 text-sm text-(--status-rejected)"
+          data-stale-pick
+        >
+          <span aria-hidden="true">⚠</span>
+          <span>{t('certificates.picker.noLongerFinished')}</span>
+          <Button variant="outline" onClick={() => onChange('')}>
+            {t('certificates.picker.takeOut')}
+          </Button>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -82,6 +126,17 @@ interface ScopePickerViewProps {
   onElementPart: (featureId: string, part: PartChoice) => void;
   onCut: (itemId: string, text: string) => void;
   onSubmit: () => void;
+  /** A revision: the numbers of the issued version, editable (ADR-097). */
+  numbering?:
+    | {
+        rows: readonly CertificateNumberRow[];
+        typed: Readonly<Record<string, string>>;
+        swapped: { code: string } | null;
+        onType: (featureId: string, text: string) => void;
+        onSettle: (featureId: string) => void;
+        onReset: () => void;
+      }
+    | undefined;
 }
 
 export function ScopePickerView(props: ScopePickerViewProps) {
@@ -248,6 +303,37 @@ export function ScopePickerView(props: ScopePickerViewProps) {
         </div>
       ) : null}
 
+      {mode === 'revise' && props.numbering && props.numbering.rows.length > 0 ? (
+        <section
+          aria-label={t('certificates.numbers.title')}
+          className="flex flex-col gap-3"
+          data-revise-numbers
+        >
+          <h2 className="text-lg font-semibold">{t('certificates.numbers.title')}</h2>
+          <p className="m-0 text-sm">{t('certificates.numbers.revise')}</p>
+          {props.numbering.swapped ? (
+            <Notice kind="info">
+              <p className="m-0" data-number-swapped>
+                {t('certificates.numbers.swapped', { code: props.numbering.swapped.code })}
+              </p>
+            </Notice>
+          ) : null}
+          <NumbersTable
+            rows={props.numbering.rows}
+            typed={props.numbering.typed}
+            editable
+            siteName={(siteId) => options.sites.find((site) => site.id === siteId)?.name ?? siteId}
+            onType={props.numbering.onType}
+            onSettle={props.numbering.onSettle}
+          />
+          <div>
+            <Button variant="outline" onClick={props.numbering.onReset}>
+              {t('certificates.numbers.reset')}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       <div>
         <Button type="submit" disabled={props.pending}>
           {props.pending ? t('common.saving') : t('common.save')}
@@ -295,6 +381,14 @@ export function ScopePickerPage({
       onElementPart={state.setElementPart}
       onCut={state.setCut}
       onSubmit={state.submit}
+      numbering={{
+        rows: state.numberRows.rows,
+        typed: state.numberRows.typed,
+        swapped: state.numberRows.swapped,
+        onType: state.numberRows.type,
+        onSettle: state.numberRows.settle,
+        onReset: state.numberRows.reset,
+      }}
     />
   );
 }

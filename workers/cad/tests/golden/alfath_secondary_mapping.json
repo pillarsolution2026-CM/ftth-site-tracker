@@ -166,6 +166,11 @@
       "target": "background"
     }
   ],
+  "connectorMarkLayers": [
+    "Duct Connector",
+    "Bundle End",
+    "sbir"
+  ],
   "expected": {
     "as_drawn": {
       "features": {
@@ -225,6 +230,79 @@
           {
             "ductSize": null,
             "count": 3
+          }
+        ],
+        "spares": [
+          {
+            "ductSize": "7/3.5",
+            "singles": 187,
+            "endCaps": 374
+          }
+        ],
+        "cables": [],
+        "handholes": []
+      },
+      "log": "roles (secondary), 1325 role texts read, 1323 linked, 0 unread"
+    },
+    "connector_marks": {
+      "features": {
+        "route": 237,
+        "box": 197,
+        "cabinet": 8
+      },
+      "problems": {
+        "ROUTE_SPLIT": 2,
+        "LABEL_MISSING": 4,
+        "LABEL_TYPE_MISMATCH": 13,
+        "SINGLE_START_UNCLEAR": 8
+      },
+      "reading": {
+        "drawingKind": "secondary",
+        "bundles": [
+          {
+            "ways": 1,
+            "ductSize": "7/3.5",
+            "count": 196,
+            "writtenLengthM": "4673.000",
+            "withoutLength": 0
+          },
+          {
+            "ways": 1,
+            "ductSize": null,
+            "count": 4,
+            "writtenLengthM": "0.000",
+            "withoutLength": 4
+          },
+          {
+            "ways": 7,
+            "ductSize": "7/3.5",
+            "count": 8,
+            "writtenLengthM": "1810.000",
+            "withoutLength": 0
+          },
+          {
+            "ways": 12,
+            "ductSize": "7/3.5",
+            "count": 23,
+            "writtenLengthM": "9195.000",
+            "withoutLength": 0
+          },
+          {
+            "ways": 24,
+            "ductSize": "7/3.5",
+            "count": 6,
+            "writtenLengthM": "2875.000",
+            "withoutLength": 0
+          }
+        ],
+        "connectors": [
+          {
+            "ductSize": "7/3.5",
+            "count": 181
+          },
+          {
+            "ductSize": null,
+            "count": 2
           }
         ],
         "spares": [

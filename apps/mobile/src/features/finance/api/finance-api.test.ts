@@ -1,6 +1,6 @@
 import type { AuthApi } from '../../auth/api/api-client';
 import { createFinanceApi } from './finance-api';
-import { C1, CC1, P1, R1, S1, W1 } from '../model/test-fixtures';
+import { C1, CC1, F1, P1, R1, S1, W1 } from '../model/test-fixtures';
 
 /** A fake `call` that answers `result` and records its arguments. */
 function fakeCall(result: unknown) {
@@ -66,7 +66,13 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
     const api = createFinanceApi({ call, download, upload });
     const scope = { siteIds: [S1], cabinets: [], mainElements: [], addClientCuts: [] };
     await api.updateScope(P1, C1, scope, 3);
-    const revision = { scope, confirmNoPlanning: false, reason: 'x', expectedVersion: 4 };
+    const revision = {
+      scope,
+      confirmNoPlanning: false,
+      numbers: [],
+      reason: 'x',
+      expectedVersion: 4,
+    };
     await api.revise(P1, C1, revision);
     await api.documents(P1, C1, 4);
     await api.makePdf(P1, C1, 'warranty', 4);
@@ -141,5 +147,26 @@ describe('createFinanceApi (ADR-074 part 2)', () => {
       `/projects/${P1}/certificates/${C1}/documents/warranty.docx?version=2`,
     );
     expect(uploadFn.mock.calls[0]?.[3]).toBe('PUT');
+  });
+
+  it('reads and saves the numbers, lists, retries and downloads the drawings (ADR-097)', async () => {
+    const { fn, call, download, upload } = fakeCall({});
+    const api = createFinanceApi({ call, download, upload });
+    const edits = [{ featureId: F1, number: 2 }];
+    await api.numbers(P1, C1);
+    await api.saveNumbers(P1, C1, edits, 5);
+    await api.drawings(P1, C1, 2);
+    await api.retryDrawing(P1, C1, W1);
+    await api.drawingFile(P1, C1, W1);
+    const one = `/projects/${P1}/certificates/${C1}`;
+    expect(fn.mock.calls.map((args) => [args[0], args[2]])).toEqual([
+      [`${one}/numbers`, undefined],
+      [`${one}/numbers`, { method: 'PUT', body: { numbers: edits, expectedVersion: 5 } }],
+      [`${one}/drawings?version=2`, undefined],
+      [`${one}/drawings/${W1}/retry`, { method: 'POST' }],
+    ]);
+    expect(download.mock.calls.map((args: unknown[]) => args[0])).toEqual([
+      `${one}/drawings/${W1}/file`,
+    ]);
   });
 });

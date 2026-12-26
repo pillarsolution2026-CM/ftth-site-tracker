@@ -17,6 +17,7 @@ problems fixed by editing a text, else the symbol; `params.featureHandle` names 
 | CABINET_BOX_COUNT_MISMATCH / CABINET_ZONE_MISSING | secondary | «nB» text / symbol |
 | CABINET_NAME_DUPLICATE | both | name text of each cabinet sharing a `cabinetNameKey` |
 | CONNECTOR_SIZE_MISSING | secondary | 1way bundle type text with no duct size |
+| SINGLE_START_UNCLEAR | secondary | 1way route, at its start (connector marks mapped, ADR-097) |
 | SPARE_CORES_MISMATCH / CABLE_SLACK_TOO_SHORT / _TOO_LONG | general | SP text / cable text |
 
 A required role text is only asked for when the drawing kind reads that role
@@ -52,14 +53,13 @@ from cad_worker.domain.design import DesignFeatureDraft, Xy
 from cad_worker.domain.design_build import MappingRules
 from cad_worker.domain.drawing_checks import PROBLEM_CODES, ProblemCode, ProblemItem
 from cad_worker.domain.role_reading import (
-    BOX_REACH_M,
-    CONNECTOR_TOUCH_M,
     ROLE_LINK_MAX_CANDIDATES,
     FeatureTexts,
     Reading,
     RoleText,
     role_text_layers,
 )
+from cad_worker.domain.singles import BOX_REACH_M, CONNECTOR_TOUCH_M
 from cad_worker.domain.text_roles import (
     TEXT_ROLES_BY_KIND,
     CabinetInfoField,
@@ -155,6 +155,7 @@ def check_kind(
     else:
         _boxes(features, reading, problems)
         _cabinets(features, reading, problems)
+        _single_starts(features, reading, problems)
     return problems
 
 
@@ -648,4 +649,21 @@ def _cabinets(features: Sequence[DesignFeatureDraft], reading: Reading, problems
         if r.get("zoneHandle") is None:
             problems["CABINET_ZONE_MISSING"].append(
                 ProblemItem(f.coords[0], f.layer, f.source_handle)
+            )
+
+
+def _single_starts(
+    features: Sequence[DesignFeatureDraft], reading: Reading, problems: Problems
+) -> None:
+    """ADR-097: a single whose start the connector marks do not explain."""
+    for f in features:
+        read = reading.single_starts.get(f.key)
+        if read is not None and read.start is None:
+            problems["SINGLE_START_UNCLEAR"].append(
+                ProblemItem(
+                    read.place,
+                    f.layer,
+                    f.source_handle,
+                    params={"featureHandle": f.source_handle},
+                )
             )
