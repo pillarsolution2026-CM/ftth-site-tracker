@@ -6,7 +6,8 @@ Mirror of `MappingRuleSchema` (`packages/shared/src/cad/cad-mapping.schemas.ts`)
   and every group of closed shapes touching each other on the layer is one feature at the centre
   of the group (ADR-033);
 - `layer` -> feature type or `label`: its texts are link candidates;
-- `block` (any layer) -> point type | `background` | `ignore`; wins over the layer rule;
+- `block` (any layer) -> point type | `connector_mark` | `background` | `ignore`; wins over the
+  layer rule;
 - `text` (exact text, trimmed, case-insensitive, on one layer) -> point type: one feature at the
   text's insertion point; such texts are not linked.
 Items added by a drawing correction (block `FIX_BLOCK`, ADR-038) follow their layer's rule only.
@@ -21,6 +22,10 @@ way in this drawing (owner 2026-11-11, «HH2» -> HH-II); keys trimmed, compared
 Reading mode
 `legacy` (no rule with `textRoles`, none to `zone`) builds exactly as Phase 1; `roles` adds the
 reading of `role_reading.py` (mirror of `readingModeOf`).
+
+ADR-097 (Secondary only): what is drawn on a layer or block mapped `connector_mark` marks a duct
+connector or a bundle's end. It is never a feature and never in the background: only its places are
+kept (`BuiltFeatures.connector_marks`), and `singles.py` reads from them where each single starts.
 
 Every coordinate is multiplied by the revision's `metres_per_unit` (ADR-018): no unit is assumed.
 """
@@ -63,14 +68,17 @@ Target = Literal[
     "ring",
     "label",
     "zone",
+    "connector_mark",
     "background",
     "ignore",
 ]
 MAPPING_TARGETS: frozenset[str] = frozenset(
-    {*FEATURE_TYPES, "label", "zone", "background", "ignore"}
+    {*FEATURE_TYPES, "label", "zone", "connector_mark", "background", "ignore"}
 )
 ReadingMode = Literal["legacy", "roles"]
-BLOCK_TARGETS: frozenset[str] = frozenset({*POINT_FEATURE_TYPES, "background", "ignore"})
+BLOCK_TARGETS: frozenset[str] = frozenset(
+    {*POINT_FEATURE_TYPES, "connector_mark", "background", "ignore"}
+)
 MAX_NAME_LENGTH = 255
 MAX_RULES = 2000
 # Closed shapes on one point layer closer than this (metres) are one symbol (ADR-033). Technical
@@ -134,8 +142,14 @@ class MappingRules:
         return "legacy"
 
     def curve_layers(self) -> frozenset[str]:
-        """Layers whose curves the build reads: feature layers, and zone layers (ADR-041)."""
-        return self.layers_with(*FEATURE_TYPES, "zone")
+        """Layers whose curves the build reads: feature layers, zone layers (ADR-041) and the
+        layers of the connector marks (ADR-097)."""
+        return self.layers_with(*FEATURE_TYPES, "zone", "connector_mark")
+
+    @property
+    def marks_connectors(self) -> bool:
+        """The mapping says what the drawn connector marks are (ADR-097)."""
+        return "connector_mark" in (*self.layers.values(), *self.blocks.values())
 
     def layers_with(self, *targets: str) -> frozenset[str]:
         return frozenset(name for name, target in self.layers.items() if target in targets)
@@ -400,6 +414,8 @@ class BuiltFeatures:
     zero_length_routes: int
     # Texts that became features through a `text` rule (never read as labels).
     text_feature_handles: frozenset[str] = frozenset()
+    # Where the connector and bundle-end marks are drawn (ADR-097), metres.
+    connector_marks: tuple[Xy, ...] = ()
 
 
 DRAWING_AT_ATTR = "drawingAt"
@@ -434,6 +450,7 @@ def build_features(drawing: DrawingData, rules: MappingRules, place: Placer) -> 
         background=BackgroundSelection(rules.layers_with("background"), background_inserts),
         zero_length_routes=zero_length,
         text_feature_handles=consumed,
+        connector_marks=_connector_marks(drawing, rules, place),
     )
 
 
@@ -536,6 +553,21 @@ def _shape_features(
                 )
             )
     return out
+
+
+def _connector_marks(drawing: DrawingData, rules: MappingRules, place: Placer) -> tuple[Xy, ...]:
+    """The centre of every block, line, circle or polyline drawn as a connector mark (ADR-097), in
+    file order. Like a symbol's point (ADR-032/035), it is taken in the drawing, then placed."""
+    layers = rules.layers_with("connector_mark")
+    out: list[Xy] = []
+    for insert in drawing.inserts:
+        if rules.insert_target(insert.layer, insert.block_name) == "connector_mark":
+            out.append(place.to_project(insert.position))
+    for curve in drawing.curves:
+        if curve.layer in layers and curve.points:
+            xs, ys = [p[0] for p in curve.points], [p[1] for p in curve.points]
+            out.append(place.to_project(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)))
+    return tuple(out)
 
 
 def _placed_area(corners: tuple[Xy, ...] | None, place: Placer) -> tuple[Xy, ...] | None:

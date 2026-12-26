@@ -148,3 +148,54 @@ def test_a_general_revision_reads_the_general_checks(
     assert counts["reading"]["drawingKind"] == "general"
     codes = {w["code"] for w in warnings}
     assert not codes & {"BOX_NOT_REACHED", "CABINET_ZONE_MISSING", "CABINET_BOX_COUNT_MISMATCH"}
+
+
+def test_the_connector_marks_of_a_secondary_say_where_its_singles_start(
+    db: psycopg.Connection[Any], database_url: str, tmp_path: Path
+) -> None:
+    """ADR-097: the lines of the marks are read from the file although they are never features; a
+    single with no mark is stored with a null start and one problem, at that start."""
+    seeded = seed_processed_file(db, drawing_kind="secondary")
+    _seed_roles(db, seeded.project_id, seeded.cad_file_id)
+    for handle, layer, pts in (
+        ("S1", "1way", ((40, 0), (40, 20))),
+        ("S2", "1way", ((60, 0), (60, 20))),
+        ("S3", "1way", ((80, 0), (80, 20))),
+        ("M1", "CONN", ((40, -0.3), (40, 0.3))),
+    ):
+        wkt = "LINESTRING Z (" + ", ".join(f"{X0 + x} {Y0 + y} 0" for x, y in pts) + ")"
+        db.execute(
+            "INSERT INTO cad_curves (project_id, cad_file_id, handle, entity_type, layer, geom) "
+            "VALUES (%s, %s, %s, 'LINE', %s, %s::geometry)",
+            (seeded.project_id, seeded.cad_file_id, handle, layer, wkt),
+        )
+    db.execute(
+        "INSERT INTO cad_inserts (project_id, cad_file_id, handle, layer, block_name, position, "
+        "attributes) VALUES (%s, %s, 'M2', 'building', 'END', ST_MakePoint(%s, %s, 0), '[]')",
+        (seeded.project_id, seeded.cad_file_id, X0 + 60, Y0),
+    )
+    # The route layer of the seeded file carries the bundle C1 (0, 0)-(100, 0).
+    rules = [{**r, "ways": 12} if r.get("layer") == "N_DUC_CBL" else r for r in ROLE_RULES]
+    rules += [
+        {"source": "layer", "layer": "1way", "target": "route", "ways": 1},
+        {"source": "layer", "layer": "CONN", "target": "connector_mark"},
+        {"source": "block", "block": "END", "target": "connector_mark"},
+    ]
+    deps = BuildDeps(PostgresRevisionRepository(database_url), FsStorage(tmp_path))
+    revision = queue_revision(db, seeded, rules=rules, drawing_kind="secondary")
+    assert run_build(revision.job(), deps, "w1") == "built"
+    rows = db.execute(
+        "SELECT source_handle, attrs FROM design_features WHERE revision_id = %s",
+        (revision.revision_id,),
+    ).fetchall()
+    features = dict(rows)
+    assert not {"M1", "M2"} & set(features)
+    starts = {h: features[h]["reading"]["start"] for h in ("S1", "S2", "S3")}
+    assert starts == {"S1": "mark", "S2": "mark", "S3": None}
+    assert "start" not in features["C1"]["reading"]
+    (warnings,) = _revision(db, revision.revision_id, "warnings")
+    [problem] = [w for w in warnings if w["code"] == "SINGLE_START_UNCLEAR"]
+    [place] = problem["items"]
+    assert (problem["severity"], problem["count"]) == ("error", 1)
+    assert (place["handle"], place["params"]) == ("S3", {"featureHandle": "S3"})
+    assert (place["x"], place["y"]) == (X0 + 80, Y0)

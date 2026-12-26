@@ -38,7 +38,7 @@ def brief(items: list[dict[str, object]]) -> list[tuple[object, ...]]:
 
 
 def test_severities_and_blocking_mirror_the_contract() -> None:
-    assert len(PROBLEM_CODES) == 19
+    assert len(PROBLEM_CODES) == 20
     assert [c for c in PROBLEM_CODES if not BLOCKS[c]] == ["CABLE_SLACK_TOO_LONG"]
     assert SEVERITY["CABLE_SLACK_TOO_LONG"] == "warning"
     assert SEVERITY["ROUTE_SPLIT"] == "warning" and BLOCKS["ROUTE_SPLIT"]

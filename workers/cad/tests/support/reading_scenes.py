@@ -179,6 +179,7 @@ def read(
         place,
         kind,
         built.text_feature_handles,
+        built.connector_marks,
     )
     return reading, list(built.features)
 
