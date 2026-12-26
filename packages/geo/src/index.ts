@@ -8,3 +8,6 @@ export * from './history.js';
 export * from './crs.js';
 export * from './asbuilt.js';
 export * from './placement.js';
+export * from './line-parts.js';
+export * from './box-paths.js';
+export * from './route-way.js';

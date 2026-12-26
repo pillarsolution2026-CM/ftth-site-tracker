@@ -16,6 +16,7 @@ import { LINE_MATERIAL_PROBLEMS, OfferedMaterialSchema } from '../materials/inst
 import { ODF_PORT_PROBLEMS } from '../materials/odf-ports.js';
 import { EXECUTION_LIMITS } from './execution.constants.js';
 import { ElementGroupsSchema } from './element-groups.js';
+import { SetElementStateOpSchema } from './element-state.schemas.js';
 import { ExecutionUpdateSchema, RecordUpdatePayloadSchema } from './execution.schemas.js';
 import { CorrectReturnedLineRequestSchema } from './line-review.schemas.js';
 
@@ -31,6 +32,7 @@ export const OP_KINDS = [
   'asbuilt_edit.record',
   'placement_point.propose',
   'execution_line.correct',
+  'element_state.set',
 ] as const;
 export const OpKindSchema = z.enum(OP_KINDS);
 export type OpKind = z.infer<typeof OpKindSchema>;
@@ -66,13 +68,14 @@ export type CorrectLineOp = z.infer<typeof CorrectLineOpSchema>;
 
 /**
  * Union of every operation a device may send (Phase 4 adds As-Built edits, ADR-030; ADR-037 adds
- * supervisor GPS point proposals; ADR-071 corrections of returned lines).
+ * supervisor GPS point proposals; ADR-071 corrections of returned lines; ADR-097 «خلص»).
  */
 export const SyncOpSchema = z.discriminatedUnion('kind', [
   RecordUpdateOpSchema,
   RecordAsBuiltEditOpSchema,
   ProposePlacementPointOpSchema,
   CorrectLineOpSchema,
+  SetElementStateOpSchema,
 ]);
 export type SyncOp = z.infer<typeof SyncOpSchema>;
 
@@ -168,6 +171,21 @@ export const OP_REJECTION_CODES = [
   'QUANTITY_NOT_VOLUME',
   /** A material id is not a material of this line. */
   'MATERIAL_NOT_FOUND',
+  // ---- As-Built from the recorded work (ADR-097) ----
+  /** A part on an element that is not a route, or on a material line. */
+  'PART_INVALID',
+  /** The element is cancelled («ملغي»): restore it first. */
+  'ELEMENT_CANCELLED',
+  /** Cancelling an element with recorded work that is not rejected. */
+  'ELEMENT_HAS_WORK',
+  /** «رينج» on a box with installations recorded. */
+  'BOX_HAS_INSTALLATIONS',
+  /** `convert` on an element that is not a box / رينج, or already is what it should become. */
+  'CONVERT_NOT_ALLOWED',
+  /** `add_*` on a layer the drawing does not have for that type of element. */
+  'LAYER_NOT_FOUND',
+  /** «خلص» before the work it needs is recorded, or installations before civil. */
+  'STAGE_NOT_READY',
 ] as const;
 export const OpRejectionCodeSchema = z.enum(OP_REJECTION_CODES);
 export type OpRejectionCode = z.infer<typeof OpRejectionCodeSchema>;
@@ -175,8 +193,8 @@ export type OpRejectionCode = z.infer<typeof OpRejectionCodeSchema>;
 export const OpResultSchema = z.discriminatedUnion('outcome', [
   /**
    * `updateId` is the id of the record the op created: an execution update, an As-Built edit for
-   * `asbuilt_edit.record`, or a GPS point proposal for `placement_point.propose` (name kept from
-   * Phase 3 so devices in the field stay compatible).
+   * `asbuilt_edit.record`, a GPS point proposal for `placement_point.propose` or a tick for
+   * `element_state.set` (name kept from Phase 3 so devices in the field stay compatible).
    */
   z.object({
     clientOpId: z.uuid(),
@@ -214,6 +232,12 @@ export const SyncCursorSchema = z.string().regex(/^(0|[1-9]\d{0,18})$/, 'Invalid
 export const SyncChangesQuerySchema = z.object({
   cursor: SyncCursorSchema.default('0'),
   limit: z.coerce.number().int().min(1).max(EXECUTION_LIMITS.maxPullPage).default(200),
+  /**
+   * ADR-097: what the caller can read. An older phone parses the edit kinds and flags with a closed
+   * list, so one new value would fail its whole pull: without `asBuilt=2` the server leaves the new
+   * kinds and flags out.
+   */
+  asBuilt: z.enum(['1', '2']).default('1'),
 });
 export type SyncChangesQuery = z.infer<typeof SyncChangesQuerySchema>;
 

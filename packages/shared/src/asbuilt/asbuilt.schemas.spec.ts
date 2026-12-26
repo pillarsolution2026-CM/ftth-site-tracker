@@ -146,3 +146,49 @@ describe('As-Built edit contracts (ADR-030)', () => {
     );
   });
 });
+
+describe('changes of the data (ADR-097)', () => {
+  const change = (more: Record<string, unknown>) =>
+    AsBuiltEditPayloadSchema.safeParse({
+      featureId: FEATURE,
+      designRevisionId: REVISION,
+      baseVersion: 0,
+      note: null,
+      gps: null,
+      ...more,
+    }).success;
+
+  it('takes a cancel, its return, a رينج and changed values', () => {
+    expect(change({ kind: 'cancel' })).toBe(true);
+    expect(change({ kind: 'restore' })).toBe(true);
+    expect(change({ kind: 'convert', to: 'ring' })).toBe(true);
+    expect(change({ kind: 'convert', to: 'box' })).toBe(true);
+    expect(change({ kind: 'change', changes: { code: '1-4/14' } })).toBe(true);
+    expect(change({ kind: 'change', changes: { kind: 'HH-II', status: 'existing' } })).toBe(true);
+  });
+
+  it('refuses another type, an empty change and an unknown field', () => {
+    expect(change({ kind: 'convert', to: 'joint' })).toBe(false);
+    expect(change({ kind: 'change', changes: {} })).toBe(false);
+    expect(change({ kind: 'change', changes: { lengthM: '5' } })).toBe(false);
+    expect(change({ kind: 'change', changes: { code: 'a\u0007b' } })).toBe(false);
+    expect(change({ kind: 'cancel', baseVersion: undefined })).toBe(false);
+  });
+
+  it('a new element may say its drawing layer; an older phone does not', () => {
+    const add = {
+      kind: 'add_symbol',
+      featureId: FEATURE,
+      designRevisionId: REVISION,
+      featureType: 'box',
+      geometry: { type: 'Point', coordinates: [1, 2] },
+      label: '14',
+      note: null,
+      gps: null,
+    };
+    expect(AsBuiltEditPayloadSchema.parse(add)).toMatchObject({ layer: null });
+    expect(AsBuiltEditPayloadSchema.parse({ ...add, layer: 'BOX NEW' })).toMatchObject({
+      layer: 'BOX NEW',
+    });
+  });
+});

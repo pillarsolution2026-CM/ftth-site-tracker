@@ -791,6 +791,8 @@ export const features = pgTable(
     featureType: text('feature_type').$type<FeatureType>().notNull(),
     firstRevisionId: uuid('first_revision_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** ADR-097: `asbuilt` = added by a supervisor in the As-Built. */
+    origin: text('origin').$type<'design' | 'asbuilt'>().notNull().default('design'),
   },
   (table) => [unique('features_project_id_id_key').on(table.projectId, table.id)],
 );

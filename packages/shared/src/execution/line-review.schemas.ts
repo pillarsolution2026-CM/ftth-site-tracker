@@ -7,6 +7,7 @@ import {
 } from '../materials/installed-materials.js';
 import { ODF_PORT_PROBLEMS, OdfPortsSchema } from '../materials/odf-ports.js';
 import { LineDimensionsSchema } from './element-groups.js';
+import { LinePartSchema } from './line-part.schemas.js';
 import type { UpdateStatus } from './execution.schemas.js';
 
 /**
@@ -140,6 +141,8 @@ export const CorrectReturnedLineRequestSchema = z.strictObject({
    * phone). Checked again like at recording.
    */
   odfPorts: OdfPortsSchema.nullable().default(null),
+  /** ADR-097: the part as it should be; null (or absent, an older phone) keeps it. */
+  part: LinePartSchema.nullable().default(null),
   /** The decision count when the line was returned; DECISION_CHANGED if it moved on since. */
   expectedDecisionCount: z.number().int().min(1),
 });
@@ -164,6 +167,9 @@ export type CorrectReturnedLineRequest = z.infer<typeof CorrectReturnedLineReque
  *   the cabinet is recorded on its other drawing (ADR-058).
  * - QUANTITY_NOT_VOLUME: the quantity of a dimensioned line is not L × W × D.
  * - ODF_PORT_PROBLEMS (ADR-085): the box's ports, on a correction (details as strings).
+ * - PART_INVALID (ADR-097): a part on a line that is not a route's works line.
+ * - ELEMENT_NOT_ACCEPTED (ADR-097): the line is on a new element whose As-Built edit is not approved
+ *   yet; accept the element first.
  */
 export const LINE_REVIEW_CONFLICT_REASONS = [
   'DECISION_CHANGED',
@@ -178,6 +184,8 @@ export const LINE_REVIEW_CONFLICT_REASONS = [
   'CABINET_RECORDED_IN_OTHER_DRAWING',
   ...LINE_MATERIAL_PROBLEMS,
   ...ODF_PORT_PROBLEMS,
+  'PART_INVALID',
+  'ELEMENT_NOT_ACCEPTED',
 ] as const;
 export type LineReviewConflictReason = (typeof LINE_REVIEW_CONFLICT_REASONS)[number];
 

@@ -26,6 +26,8 @@ export const EVENT_ENTITIES = {
   contractAttachment: 'contract_attachment',
   asBuiltEdit: 'asbuilt_edit',
   asBuiltExport: 'asbuilt_export',
+  /** ADR-097: rows of `element_stage_states` («خلص»). */
+  elementState: 'element_state',
   contractor: 'contractor',
   contractorRegistration: 'contractor_registration',
   contractorLine: 'contractor_line',
@@ -128,6 +130,8 @@ export const EVENT_TYPES = {
   asBuiltEditApproved: 'asbuilt_edit.approved',
   /** Payload: featureId, kind, reason. */
   asBuiltEditRejected: 'asbuilt_edit.rejected',
+  /** ADR-097. Payload: clientOpId, deviceId, featureId, stage, finished, sharedDig. */
+  elementStateSet: 'element_state.set',
   asBuiltExportRequested: 'asbuilt_export.requested',
   /** Written by the worker (actor_id NULL). Payload: stats, sizeBytes. */
   asBuiltExportDone: 'asbuilt_export.done',

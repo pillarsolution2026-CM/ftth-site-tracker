@@ -83,6 +83,13 @@ describe('suggestions (plan examples)', () => {
     expect(suggestLayerTarget(name).target).toBe(target);
   });
 
+  it('suggests the connector marks of a Secondary only (ADR-097)', () => {
+    expect(suggestLayerTarget('Duct Connector', 'secondary').target).toBe('connector_mark');
+    expect(suggestLayerTarget('Bundle End', 'secondary').target).toBe('connector_mark');
+    expect(suggestLayerTarget('Duct Connector', 'general').target).toBe('background');
+    expect(suggestLayerTarget('Duct Connector').target).toBe('background');
+  });
+
   it('suggests blocks and texts', () => {
     expect(suggestBlockTarget('sub')).toBe('box');
     expect(suggestBlockTarget('JONT 144')).toBe('joint');

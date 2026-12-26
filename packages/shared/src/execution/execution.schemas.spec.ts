@@ -156,7 +156,7 @@ describe('SyncPushRequestSchema', () => {
 
 describe('SyncChangesQuerySchema', () => {
   it('defaults the cursor and rejects non-numeric cursors', () => {
-    expect(SyncChangesQuerySchema.parse({})).toEqual({ cursor: '0', limit: 200 });
+    expect(SyncChangesQuerySchema.parse({})).toEqual({ cursor: '0', limit: 200, asBuilt: '1' });
     expect(SyncChangesQuerySchema.safeParse({ cursor: '-1' }).success).toBe(false);
     expect(SyncChangesQuerySchema.safeParse({ cursor: '1; DROP' }).success).toBe(false);
   });

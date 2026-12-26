@@ -66,6 +66,15 @@ export const BoxReadingSchema = z.object({
   texts: RoleTexts,
 });
 
+/**
+ * ADR-097, a 1way route of a Secondary whose drawing marks its connectors: where it starts. `mark`:
+ * on a bundle at a connector mark; `bundle_end`: at a bundle's end; `single`: on another single (it
+ * shares that one's way back); `cabinet`: at the cabinet itself, with no connector.
+ */
+export const SINGLE_STARTS = ['mark', 'bundle_end', 'single', 'cabinet'] as const;
+export const SingleStartSchema = z.enum(SINGLE_STARTS);
+export type SingleStartKind = z.infer<typeof SingleStartSchema>;
+
 export const RouteReadingSchema = z.object({
   of: z.literal('route'),
   /** From the layer rule (`ways`); null when the rule has none. */
@@ -84,6 +93,11 @@ export const RouteReadingSchema = z.object({
   spares: z.array(z.object({ count: z.number().int().min(1), ductSize: DuctSize })),
   /** Secondary, 1way only: connectors where it leaves another bundle (0, 1 or 2 ends). */
   connectors: SoftCount,
+  /**
+   * ADR-097: null = the marks do not say (SINGLE_START_UNCLEAR); absent = not a single, the drawing
+   * has no `connector_mark` rule, or a revision built before.
+   */
+  start: SingleStartSchema.nullable().optional().catch(undefined),
   texts: RoleTexts,
 });
 

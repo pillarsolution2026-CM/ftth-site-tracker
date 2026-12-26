@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ftth/geo": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
