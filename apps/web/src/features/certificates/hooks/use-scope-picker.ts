@@ -23,6 +23,8 @@ import {
   type ScopeDraft,
   type ScopeErrors,
 } from '../model/certificate-model';
+import { useCertificateNumbers } from './use-certificate-numbers';
+import { useNumberRows } from './use-number-rows';
 
 export type PickerMode = 'create' | 'edit' | 'revise';
 
@@ -60,6 +62,18 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
     : certificate && certificate.status !== 'draft'
       ? 'revise'
       : 'edit';
+
+  // A revision starts from the numbers of the issued version; only the ones changed here go in the request.
+  const numbers = useCertificateNumbers(
+    projectId,
+    certificateId ?? '',
+    canWrite && mode === 'revise',
+  );
+  const original = new Map((numbers.data?.rows ?? []).map((row) => [row.featureId, row.number]));
+  const numberRows = useNumberRows(
+    numbers.data?.rows ?? null,
+    (row) => original.get(row.featureId) ?? row.number,
+  );
 
   const change = (next: (current: ScopeDraft) => ScopeDraft) => {
     setEdited((current) => next(current ?? EMPTY_SCOPE_DRAFT));
@@ -108,6 +122,7 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
       );
       return;
     }
+    if (numberRows.invalid.length > 0) return;
     if (reason.trim() === '') {
       setReasonMissing(true);
       return;
@@ -117,6 +132,7 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
       {
         scope: result.scope,
         confirmNoPlanning,
+        numbers: numberRows.edits,
         reason: reason.trim(),
         expectedVersion: certificate.version,
       },
@@ -131,6 +147,7 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
     /** Something picked or typed since the page opened: «إلغاء» asks first (owner trial 2026-12-21). */
     changed:
       reason.trim() !== '' ||
+      numberRows.changed ||
       (edited !== null &&
         JSON.stringify(edited) !==
           JSON.stringify(certificate ? scopeToDraft(certificate.scope) : EMPTY_SCOPE_DRAFT)),
@@ -147,6 +164,8 @@ export function useScopePicker(projectId: string, certificateId: string | null, 
     reasonMissing,
     confirmNoPlanning,
     setReason,
+    numberRows,
+    numbersLoading: numbers.loading,
     setConfirmNoPlanning,
     toggleSite,
     setCabinetPart,

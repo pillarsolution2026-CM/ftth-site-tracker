@@ -1,5 +1,7 @@
 import type {
+  AsBuiltExport,
   Certificate,
+  CertificateNumberRow,
   CertificateLine,
   CertificateOptionsResponse,
   CertificateSummary,
@@ -11,6 +13,48 @@ export const CERT_SITE_2 = 'd1000000-0000-4000-8000-000000000002';
 export const CERT_ITEM = 'b1000000-0000-4000-8000-000000000001';
 export const CERT_ITEM_2 = 'b1000000-0000-4000-8000-000000000002';
 export const CERT_FEATURE = 'f1000000-0000-4000-8000-000000000001';
+
+export const CERT_FEATURE_2 = 'f1000000-0000-4000-8000-000000000002';
+export const CERT_FEATURE_3 = 'f1000000-0000-4000-8000-000000000003';
+export const CERT_EXPORT = 'e2000000-0000-4000-8000-000000000001';
+
+/** One row of the numbering: the first box of cabinet 1-4, the design number B-1. */
+export function numberRow(overrides: Partial<CertificateNumberRow> = {}): CertificateNumberRow {
+  return {
+    featureId: CERT_FEATURE,
+    siteId: CERT_SITE,
+    cabinetName: '1-4',
+    kind: 'box',
+    planCode: 'B-1',
+    number: 1,
+    code: '1-4/1',
+    proposed: 1,
+    ...overrides,
+  };
+}
+
+/** The DXF of one drawing of an issued certificate. */
+export function drawingExport(overrides: Partial<AsBuiltExport> = {}): AsBuiltExport {
+  return {
+    id: CERT_EXPORT,
+    revisionId: 'a2000000-0000-4000-8000-000000000001',
+    drawing: {
+      drawingId: 'a3000000-0000-4000-8000-000000000001',
+      siteName: 'Site one',
+      kind: 'secondary',
+      ordinal: 1,
+      revNo: 2,
+    },
+    status: 'done',
+    requestedBy: 'a4000000-0000-4000-8000-000000000001',
+    requestedAt: '2026-11-29T10:00:00.000Z',
+    finishedAt: '2026-11-29T10:01:00.000Z',
+    stats: { designFeatures: 3, editedFeatures: 1, addedFeatures: 0 },
+    sizeBytes: 20480,
+    error: null,
+    ...overrides,
+  };
+}
 
 export function certificateLine(overrides: Partial<CertificateLine> = {}): CertificateLine {
   return {
@@ -57,7 +101,7 @@ export function certificate(overrides: Partial<Certificate> = {}): Certificate {
       grandTotal: '147.776832',
     },
     history: [{ version: 1, reason: null, byName: 'PM One', at: '2026-11-29T10:00:00.000Z' }],
-    checks: { planningMissing: [], outsideZone: [] },
+    checks: { planningMissing: [], outsideZone: [], unfinished: [], numbers: [] },
     createdAt: '2026-11-29T10:00:00.000Z',
     issuedAt: null,
     clientApprovedOn: null,

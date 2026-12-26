@@ -33,6 +33,14 @@ vi.mock('../api/certificate-materials-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCertificateMaterials: (...a: unknown[]) => getMaterials(...a),
 }));
+vi.mock('../api/certificate-numbers-api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getCertificateNumbers: () => Promise.resolve({ version: 1, rows: [], problems: [] }),
+}));
+vi.mock('../api/certificate-drawings-api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  listCertificateDrawings: () => Promise.resolve({ version: 1, items: [] }),
+}));
 vi.mock('../api/certificate-documents-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCertificateDocuments: () => new Promise(() => undefined),
