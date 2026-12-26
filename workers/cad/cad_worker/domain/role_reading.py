@@ -20,8 +20,10 @@ before: a `set_text` / `add_text` / `move_layer` fixes role texts too). Mirror o
   segments cannot mix one segment's bundle with the other's cable.
 - Codes: box = `box_code(cabinet, number)` (it belongs to the cabinet written on it), hhi = its
   number, cabinet = its name; None when the text is missing.
-- Connectors (Secondary): each end of a 1way route (rule `ways` = 1) lying within
-  `CONNECTOR_TOUCH_M` of a route of another known `ways` counts once.
+- Connectors (Secondary, `singles.py`): the ends of a 1way route (rule `ways` = 1) that lie on a
+  route of another known `ways`. With the connector marks mapped (ADR-097) each single gets its
+  `start` from them, and counts one connector when it starts on a bundle; without them the key
+  `start` is absent.
 - Zones (Secondary): curves on `zone` layers touching within `ZONE_TOUCH_M` form a group; its area
   is the convex hull of its vertices; a cabinet in a hull has a zone (smallest hull wins, keyed by
   the group's smallest handle).
@@ -54,6 +56,12 @@ from cad_worker.domain.design import DesignFeatureDraft, FeatureKey, FeatureType
 from cad_worker.domain.design_build import MappingRules, SourceCurve, SourceText
 from cad_worker.domain.nearest import NEAREST_KEEP, Nearest, tie_ranks
 from cad_worker.domain.placement import Placer
+from cad_worker.domain.singles import (
+    StartReading,
+    one_way_routes,
+    read_single_starts,
+    touching_ends,
+)
 from cad_worker.domain.text_links import LINK_MIN_RADIUS_M
 from cad_worker.domain.text_roles import (
     CABINET_INFO_FIELDS,
@@ -88,11 +96,6 @@ ROLE_LINK_RADIUS_TEXT_HEIGHTS = 20
 # nearest first; a text whose nearest few all went to nearer texts stays unlinked.
 ROLE_LINK_MAX_RADIUS_M = 250.0
 ROLE_LINK_MAX_CANDIDATES = NEAREST_KEEP
-# Technical tolerances (ADR-041), set on the Al-Fath Secondary golden run: 1way ends lie on the
-# bundle they leave (185 within 0.05 m, 187 within 0.5 m and still 187 at 1 m; 192 at 2 m), and
-# every box centre is 1.28-1.76 m from the end of its drop.
-CONNECTOR_TOUCH_M = 0.5
-BOX_REACH_M = 2.5
 # Zone curves closer than this are one zone line (ADR-041).
 ZONE_TOUCH_M = 0.05
 _MILLI = Decimal("0.001")
@@ -188,6 +191,8 @@ class Reading:
     # Secondary only: feature -> `attrs.zoneCabinet` (None = outside every owned zone), for every
     # feature but boxes and cabinets. Empty on a General drawing (the key is not written).
     zone_cabinets: Mapping[FeatureKey, str | None] = field(default_factory=dict)
+    # Secondary with the connector marks mapped only (ADR-097): 1way route -> where it starts.
+    single_starts: Mapping[FeatureKey, StartReading] = field(default_factory=dict)
 
     def reading_of(self, key: FeatureKey) -> Mapping[str, object]:
         return self.readings.get(key, {})
@@ -241,6 +246,7 @@ def read_drawing(
     place: Placer,
     drawing_kind: DrawingKind,
     skip_texts: frozenset[str] = frozenset(),
+    connector_marks: Sequence[Xy] = (),
 ) -> Reading:
     read, unread = role_texts(texts, rules, place, skip_texts)
     index = _Index(features)
@@ -249,8 +255,13 @@ def read_drawing(
     by_feature, text_feature = _link(others, index)
     pairs = _pair_cables(cables, [t for t in others if t.slot == "bundle_label:type"])
     cable_pairs = _link_cables(cables, pairs, index, by_feature, text_feature)
-    one_way = _one_way_routes(features, rules)
-    connectors = _connectors(one_way, features, rules)
+    one_way = one_way_routes(features, rules)
+    starts: dict[FeatureKey, StartReading] = {}
+    if drawing_kind == "secondary" and rules.marks_connectors:
+        starts = read_single_starts(features, rules, connector_marks)
+        connectors = {key: start.connectors for key, start in starts.items()}
+    else:
+        connectors = touching_ends(one_way, features, rules)
     ends = tuple(p for f in one_way for p in (f.coords[0], f.coords[-1]))
     zones = _zone_groups(curves, rules, place)
     readings: dict[FeatureKey, dict[str, object]] = {}
@@ -266,7 +277,9 @@ def read_drawing(
         elif f.feature_type == "hhi":
             readings[f.key], codes[f.key] = _handhole(ft)
         elif f.is_route:
-            readings[f.key] = _route(ft, rules.ways.get(f.layer), connectors.get(f.key, 0))
+            readings[f.key] = _route(
+                ft, rules.ways.get(f.layer), connectors.get(f.key, 0), starts.get(f.key)
+            )
     secondary = drawing_kind == "secondary"
     zone_index = _ZoneIndex(zones) if secondary else None
     for f in features:
@@ -289,6 +302,7 @@ def read_drawing(
         zones=tuple(zones),
         unread_texts=unread,
         zone_cabinets=zone_cabinets,
+        single_starts=starts,
     )
 
 
@@ -450,7 +464,9 @@ def _handhole(ft: FeatureTexts) -> tuple[dict[str, object], str | None]:
     return reading, num
 
 
-def _route(ft: FeatureTexts, ways: int | None, connectors: int) -> dict[str, object]:
+def _route(
+    ft: FeatureTexts, ways: int | None, connectors: int, start: StartReading | None
+) -> dict[str, object]:
     label = ft.one("bundle_label:type")
     length = ft.one("bundle_label:length")
     cable = ft.one("cable_label")
@@ -473,6 +489,7 @@ def _route(ft: FeatureTexts, ways: int | None, connectors: int) -> dict[str, obj
             if t.reading.count
         ],
         "connectors": connectors,
+        **({"start": start.start} if start is not None else {}),
         "texts": ft.handles_by_role(),
     }
 
@@ -512,41 +529,6 @@ def _cores(value: int | None) -> int | None:
 
 def _ways(value: int | None) -> int | None:
     return value if value is not None and 1 <= value <= 288 else None
-
-
-# ---------- connectors ----------
-
-
-def _one_way_routes(
-    features: Sequence[DesignFeatureDraft], rules: MappingRules
-) -> list[DesignFeatureDraft]:
-    return [f for f in features if f.is_route and rules.ways.get(f.layer) == 1]
-
-
-def _connectors(
-    one_way: Sequence[DesignFeatureDraft],
-    features: Sequence[DesignFeatureDraft],
-    rules: MappingRules,
-) -> dict[FeatureKey, int]:
-    """1way route -> ends lying on a route of another known ways (0, 1 or 2)."""
-    bundles = [
-        f
-        for f in features
-        if f.is_route and rules.ways.get(f.layer) not in (None, 1) and len(f.coords) >= 2
-    ]
-    if not bundles:
-        return {}
-    geoms = [LineString(f.coords) for f in bundles]
-    tree = STRtree(geoms)
-    out: dict[FeatureKey, int] = {}
-    for f in one_way:
-        n = 0
-        for end in (f.coords[0], f.coords[-1]):
-            hits = tree.query(Point(end), predicate="dwithin", distance=CONNECTOR_TOUCH_M)
-            n += 1 if len(hits) else 0
-        if n:
-            out[f.key] = n
-    return out
 
 
 # ---------- zones ----------
