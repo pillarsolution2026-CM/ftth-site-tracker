@@ -155,6 +155,7 @@ export function RecordingScreen({ projectId, services, identity, canEditAsBuilt 
           onPick={m.pickFeature}
           onPlanning={m.pickPlanning}
           background={m.source.background}
+          drawing={m.mapDrawing}
         />
         {draft.target ? (
           <p className="mt-2 mb-0 font-semibold" data-selected-element>

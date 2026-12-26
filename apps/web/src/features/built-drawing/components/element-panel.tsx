@@ -110,8 +110,8 @@ export function ElementPanel({ model, name, names, onClose }: Props) {
       <StageChecklist
         civil={model.civil}
         installation={model.installation}
-        names={names}
-        ownId={model.id}
+        nameOf={(id) => names[id] ?? ''}
+        elementId={model.id}
         pathName={model.isPath ? name : null}
       />
     </aside>

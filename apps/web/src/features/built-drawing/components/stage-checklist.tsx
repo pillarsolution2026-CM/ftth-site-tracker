@@ -9,24 +9,26 @@ export interface StageChecklistProps {
   /** The two stages of the element (or of its way from the cabinet); null = nothing to do there. */
   civil: ShownStage | null;
   installation: ShownStage | null;
-  /** Names of the elements the steps are on, by id (the bundle, the single, a shared stretch). */
-  names?: Readonly<Record<string, string>>;
+  /** The name of the element a step is on (the bundle, the single, a shared stretch). */
+  nameOf?: (elementId: string) => string;
   /** The element the list is of: steps on it are not named again. */
-  ownId?: string;
+  elementId?: string;
   /** A box's or ring's list is its way: «من الكابينة إلى …». */
   pathName?: string | null;
+  /** The title «ما المتبقي؟» above the list; off where the page already has it as a section title. */
+  heading?: boolean;
 }
 
 function Stage({
   stage,
   title,
-  names,
-  ownId,
+  nameOf,
+  elementId,
 }: {
   stage: ShownStage;
   title: string;
-  names: Readonly<Record<string, string>>;
-  ownId: string | undefined;
+  nameOf: (elementId: string) => string;
+  elementId: string | undefined;
 }) {
   const { t } = useI18n();
   const state = stageState(stage);
@@ -48,14 +50,14 @@ function Stage({
       </h4>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {stageRows(stage).map((row) => {
-          const where = row.elementId !== ownId ? names[row.elementId] : undefined;
+          const where = row.elementId !== elementId ? nameOf(row.elementId) : '';
           return (
             <li key={row.key} data-step={row.step} data-look={row.look} className="flex gap-2">
               <span aria-hidden="true" className="w-5 shrink-0 text-center">
                 {row.icon}
               </span>
               <span className="min-w-0">
-                {t(row.nameKey)}
+                <span>{t(row.nameKey)}</span>
                 {where ? (
                   <>
                     {' '}
@@ -89,26 +91,34 @@ function Stage({
 export function StageChecklist({
   civil,
   installation,
-  names = {},
-  ownId,
+  nameOf = () => '',
+  elementId,
   pathName = null,
+  heading = true,
 }: StageChecklistProps) {
   const { t } = useI18n();
   if (civil === null && installation === null) return null;
   const waitsForCivil = civil !== null && installation !== null && !civil.finished;
   return (
     <section aria-label={t('builtDrawing.check.title')} className="flex flex-col gap-3">
-      <h3 className="m-0 text-lg font-semibold">{t('builtDrawing.check.title')}</h3>
+      {heading ? (
+        <h3 className="m-0 text-lg font-semibold">{t('builtDrawing.check.title')}</h3>
+      ) : null}
       {pathName ? <p className="m-0">{t('builtDrawing.check.path', { name: pathName })}</p> : null}
       {civil ? (
-        <Stage stage={civil} title={t('builtDrawing.check.civil')} names={names} ownId={ownId} />
+        <Stage
+          stage={civil}
+          title={t('builtDrawing.check.civil')}
+          nameOf={nameOf}
+          elementId={elementId}
+        />
       ) : null}
       {installation ? (
         <Stage
           stage={installation}
           title={t('builtDrawing.check.installation')}
-          names={names}
-          ownId={ownId}
+          nameOf={nameOf}
+          elementId={elementId}
         />
       ) : null}
       {waitsForCivil ? (

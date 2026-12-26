@@ -8,7 +8,7 @@ import { EDIT_ID, makeDetail, makeEdit } from '../model/asbuilt-fixtures';
 import { ComparisonDrawing, DrawingLegend } from './comparison-drawing';
 import { EditDetailScreen } from './edit-detail';
 import { EditList } from './edit-list';
-import { ExportsPanelView } from './exports-panel';
+import { ExportsPanel, ExportsPanelView } from './exports-panel';
 
 const SUPERVISOR_ACCESS: ProjectAccess = {
   status: 'member',
@@ -397,20 +397,6 @@ describe('EditList', () => {
       ),
     );
   });
-
-  it('shows no export panel to a user without asbuilt:export', async () => {
-    renderScreen(<EditList projectId={PROJECT_ID} />, { access: QC_ACCESS });
-    await screen.findByRole('table');
-    expect(screen.queryByRole('button', { name: 'Export As-Built DXF' })).not.toBeInTheDocument();
-    expect(vi.mocked(fetch).mock.calls.some((call) => String(call[0]).includes('/exports'))).toBe(
-      false,
-    );
-  });
-
-  it('shows the export panel to a PM', async () => {
-    renderScreen(<EditList projectId={PROJECT_ID} />);
-    expect(await screen.findByRole('button', { name: 'Export As-Built DXF' })).toBeInTheDocument();
-  });
 });
 
 describe('EditList kinds of ADR-097', () => {
@@ -451,6 +437,13 @@ describe('ExportsPanelView', () => {
   const base: AsBuiltExport = {
     id: '9f8fad5b-d9cb-469f-a165-70867728950e',
     revisionId: '4f8fad5b-d9cb-469f-a165-70867728950e',
+    drawing: {
+      drawingId: '1a8fad5b-d9cb-469f-a165-70867728950e',
+      siteName: 'Site one',
+      kind: 'secondary',
+      ordinal: 2,
+      revNo: 3,
+    },
     status: 'queued',
     requestedBy: '5f8fad5b-d9cb-469f-a165-70867728950e',
     requestedAt: '2026-05-02T08:00:00.000+00:00',
@@ -496,10 +489,104 @@ describe('ExportsPanelView', () => {
     expect(screen.getByText('10 design, 2 edited, 1 added')).toBeInTheDocument();
   });
 
+  it('names the drawing of each file, says only accepted work is written, and sends the picked one', async () => {
+    const onRequest = vi.fn();
+    const onDrawing = vi.fn();
+    renderScreen(
+      <ExportsPanelView
+        items={[base]}
+        drawings={[
+          {
+            drawingId: base.drawing.drawingId,
+            siteName: 'Site one',
+            kind: 'secondary',
+            ordinal: 2,
+            revNo: 3,
+          },
+          {
+            drawingId: '2a8fad5b-d9cb-469f-a165-70867728950e',
+            siteName: 'Site one',
+            kind: 'general',
+            ordinal: 1,
+            revNo: 1,
+          },
+        ]}
+        drawingId={base.drawing.drawingId}
+        onDrawing={onDrawing}
+        running={false}
+        requesting={false}
+        errorKey={null}
+        onRequest={onRequest}
+        fileUrl={(id) => `${API}/exports/${id}/file`}
+      />,
+    );
+    expect(screen.getByText('Only accepted work is written in the file.')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'As-Built DXF exports' });
+    expect(within(table).getByText('Site one · Secondary 2 · Revision 3')).toBeInTheDocument();
+    const select = screen.getByLabelText('Drawing to export');
+    expect(select).toHaveValue(base.drawing.drawingId);
+    await userEvent.selectOptions(select, '2a8fad5b-d9cb-469f-a165-70867728950e');
+    expect(onDrawing).toHaveBeenCalledWith('2a8fad5b-d9cb-469f-a165-70867728950e');
+    await userEvent.click(screen.getByRole('button', { name: 'Export As-Built DXF' }));
+    expect(onRequest).toHaveBeenCalled();
+  });
+
   it('shows the error code of a failed export', () => {
     render([{ ...base, status: 'failed', error: 'MAX_ATTEMPTS_EXCEEDED' }]);
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('MAX_ATTEMPTS_EXCEEDED')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Download DXF' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ExportsPanel (the request of one drawing)', () => {
+  const GENERAL = '2a8fad5b-d9cb-469f-a165-70867728950e';
+  const SECONDARY = '1a8fad5b-d9cb-469f-a165-70867728950e';
+  const listed = (drawingId: string, kind: 'general' | 'secondary', ordinal: number) => ({
+    drawingId,
+    siteId: null,
+    siteName: 'Site one',
+    kind,
+    ordinal,
+    revisionId: '4f8fad5b-d9cb-469f-a165-70867728950e',
+    revNo: 1,
+    cadFileId: '6f8fad5b-d9cb-469f-a165-70867728950e',
+  });
+
+  it('shows no export panel to a user without asbuilt:export', async () => {
+    const calls = stubApi(() => ({ body: { items: [] } }));
+    renderScreen(<ExportsPanel projectId={PROJECT_ID} />, { access: QC_ACCESS });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: 'Export As-Built DXF' })).not.toBeInTheDocument();
+    expect(calls.some((call) => call.url.includes('/exports'))).toBe(false);
+  });
+
+  it('shows the export panel to a PM, even before a drawing is published', async () => {
+    stubApi(() => ({ body: { items: [] } }));
+    renderScreen(<ExportsPanel projectId={PROJECT_ID} />);
+    expect(await screen.findByRole('button', { name: 'Export As-Built DXF' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Drawing to export')).not.toBeInTheDocument();
+  });
+
+  it('starts on the drawing open in the drawing tab and sends its id', async () => {
+    const calls = stubApi((call) => {
+      if (call.url.endsWith('/asbuilt/drawings'))
+        return {
+          body: { items: [listed(GENERAL, 'general', 1), listed(SECONDARY, 'secondary', 2)] },
+        };
+      if (call.url.endsWith('/asbuilt/exports') && call.method === 'GET')
+        return { body: { items: [] } };
+      if (call.url.includes('/asbuilt/exports') && call.method === 'POST')
+        return { status: 404, body: { code: 'NOT_FOUND', message: 'x' } };
+      return undefined;
+    });
+    renderScreen(<ExportsPanel projectId={PROJECT_ID} openDrawingId={SECONDARY} />);
+    const select = await screen.findByLabelText('Drawing to export');
+    await waitFor(() => expect(select).toHaveValue(SECONDARY));
+    await userEvent.click(screen.getByRole('button', { name: 'Export As-Built DXF' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+    expect(calls.find((call) => call.method === 'POST')?.url).toBe(
+      `${API}/exports?drawingId=${SECONDARY}`,
+    );
   });
 });

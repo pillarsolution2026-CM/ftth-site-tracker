@@ -185,11 +185,13 @@ function seeds(ownerId: string): Seed[] {
   ];
 }
 
+const EXPORT_DRAWING_ID = '7f8fad5b-d9cb-469f-a165-70867728950e';
 const EXPORT_QUEUED_MS = 1500;
 const EXPORT_PROCESSING_MS = 3500;
 
 interface StoredExport {
   id: string;
+  drawingId: string | null;
   requestedAt: number;
 }
 
@@ -216,6 +218,13 @@ export function createAsBuiltMock(ownerId: string, helpers: Helpers): AsBuiltMoc
     return AsBuiltExportSchema.parse({
       id: item.id,
       revisionId: REVISION_ID,
+      drawing: {
+        drawingId: item.drawingId ?? EXPORT_DRAWING_ID,
+        siteName: null,
+        kind: 'general',
+        ordinal: 1,
+        revNo: 1,
+      },
       status,
       requestedBy: ownerId,
       requestedAt: new Date(item.requestedAt).toISOString(),
@@ -298,7 +307,11 @@ export function createAsBuiltMock(ownerId: string, helpers: Helpers): AsBuiltMoc
     }
     if (resource === 'exports' && id === undefined) {
       if (method === 'POST') {
-        const item = { id: randomUUID(), requestedAt: Date.now() };
+        const item = {
+          id: randomUUID(),
+          drawingId: url.searchParams.get('drawingId'),
+          requestedAt: Date.now(),
+        };
         exportsStore.unshift(item);
         return send(res, 202, exportView(item));
       }

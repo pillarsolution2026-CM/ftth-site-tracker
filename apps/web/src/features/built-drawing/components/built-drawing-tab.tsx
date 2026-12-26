@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { ErrorNotice } from '@/shared/ui/error-notice';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 import { Notice } from '@/shared/ui/notice';
+import { ExportsPanel } from '@/features/asbuilt-review/components/exports-panel';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { elementBounds } from '../model/built-layers';
 import { pickableElements } from '../model/pick';
@@ -41,7 +42,17 @@ export function BuiltDrawingTab({
     );
   }
   if (drawing.listLoading) return <LoadingState />;
-  if (drawing.items.length === 0) return <EmptyList>{t('builtDrawing.empty')}</EmptyList>;
+  const exportPanel = (
+    <ExportsPanel projectId={projectId} openDrawingId={drawing.drawing?.drawingId ?? null} />
+  );
+  if (drawing.items.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <EmptyList>{t('builtDrawing.empty')}</EmptyList>
+        {exportPanel}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -112,6 +123,7 @@ export function BuiltDrawingTab({
           ) : null}
         </>
       ) : null}
+      {exportPanel}
     </div>
   );
 }

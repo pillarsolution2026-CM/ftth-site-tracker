@@ -11,7 +11,7 @@ import { Checkbox } from '@/shared/ui/form-controls';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
 import { tickOf } from '../model/element-ops';
-import { StageChecklist } from './stage-checklist';
+import { StageChecklist } from '@/features/built-drawing/components/stage-checklist';
 
 const TICK_STEP = { civil: 'TICK_CIVIL', installation: 'TICK_INSTALLATION' } as const;
 const STAGES: readonly ElementStage[] = ['civil', 'installation'];
@@ -50,6 +50,7 @@ export function ElementFinish(props: ElementFinishProps) {
           installation={shown.installation}
           nameOf={props.nameOf}
           elementId={elementId}
+          heading={false}
         />
       ) : null}
       {asked.length > 0 ? (

@@ -23,7 +23,6 @@ import {
   type StatusFilter,
 } from '../model/review-model';
 import { EditStatusBadge } from './edit-status-badge';
-import { ExportsPanel } from './exports-panel';
 import { FlagList } from './flag-list';
 import { EmptyList, LoadingState } from '@/shared/ui/list-state';
 
@@ -142,7 +141,6 @@ export function EditList({ projectId }: { projectId: string }) {
         onFilterChange={state.changeFilter}
         onPageChange={state.changePage}
       />
-      <ExportsPanel projectId={projectId} />
     </div>
   );
 }

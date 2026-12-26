@@ -28,6 +28,8 @@ import {
   unsyncedTotals,
   type Problem,
 } from '../model/recording-rules';
+import { useI18n } from '@/shared/i18n/locale-provider';
+import { buildMapDrawing } from '@/features/built-drawing/model/map-drawing';
 import { useBuiltState } from './use-built-state';
 import { useElementOps } from './use-element-ops';
 import { useGps } from './use-gps';
@@ -62,6 +64,7 @@ export function useRecordingScreen({
   nameOf,
   canEditAsBuilt = false,
 }: Args) {
+  const { t } = useI18n();
   const source = useRecordingBundle(services.api, projectId);
   const { bundle, features } = source;
   const today = workDayOf(services.now());
@@ -93,6 +96,25 @@ export function useRecordingScreen({
       void refreshBuilt();
     },
   });
+
+  // ADR-097: the map shows the drawing as it stands, with this device's unsent recordings on it.
+  const metre = t('builtDrawing.metre');
+  const unsentOps = useMemo(
+    () => outbox.entries.filter((e) => !e.applied && e.refused === null).map((e) => e.op),
+    [outbox.entries],
+  );
+  const mapDrawing = useMemo(
+    () =>
+      built.source
+        ? buildMapDrawing(built.source, source.view, {
+            metre,
+            unsent: unsentOps,
+            catalog: { items: bundle?.catalog ?? [], materials: bundle?.materials ?? [] },
+            state: built.state,
+          })
+        : null,
+    [built.source, built.state, source.view, metre, unsentOps, bundle],
+  );
 
   const target = draft.target;
   const feature =
@@ -308,6 +330,8 @@ export function useRecordingScreen({
     addPhotos,
     // ---- ADR-097 ----
     built,
+    /** The drawing as it stands for the element map; null while the state cannot be read. */
+    mapDrawing,
     cancelled,
     needsPart,
     routeLine,

@@ -373,11 +373,20 @@ describe('StageChecklist', () => {
       <StageChecklist
         civil={model.civil}
         installation={model.installation}
-        names={{ [id('B')]: 'Route B' }}
-        ownId={id('b1')}
+        nameOf={(elementId) => (elementId === id('B') ? 'Route B' : '')}
+        elementId={id('b1')}
       />,
     );
     expect(screen.getAllByText('Route B').length).toBeGreaterThan(0);
+  });
+
+  it('leaves its own title out when the page has it already', () => {
+    const { model } = modelOf(secondary(), 'b1');
+    renderScreen(
+      <StageChecklist civil={model.civil} installation={model.installation} heading={false} />,
+    );
+    expect(screen.queryByRole('heading', { name: 'What is left' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'What is left' })).toBeInTheDocument();
   });
 });
 

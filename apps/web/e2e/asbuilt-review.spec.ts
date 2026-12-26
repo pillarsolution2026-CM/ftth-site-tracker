@@ -145,10 +145,13 @@ test('review in Arabic (RTL): reject needs a reason; stale and own edits are ref
 test('export: request a DXF, watch it finish, download it through the BFF', async ({ page }) => {
   await login(page, 'en');
   await openAsBuilt(page, 'As-Built');
-
+  // The panel sits under the drawing tab, which the page opens on.
+  await page.getByRole('tab', { name: /^As-Built drawing$/ }).click();
+  await expect(page.getByText('Only accepted work is written in the file.')).toBeVisible();
   await page.getByRole('button', { name: 'Export As-Built DXF' }).click();
   const exports = page.getByRole('table', { name: 'As-Built DXF exports' });
   await expect(exports.getByText('Queued')).toBeVisible();
+  await expect(exports.getByText(/Main · Revision 1/)).toBeVisible();
   await expect(exports.getByText('Done')).toBeVisible({ timeout: 20_000 });
   await expect(exports.getByText('24 design, 2 edited, 1 added')).toBeVisible();
 
