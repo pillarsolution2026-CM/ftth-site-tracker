@@ -244,6 +244,16 @@ describe('the correction of a returned line edits the quantity and the materials
     });
   });
 
+  it('says the correction was sent, and that the line waits for review again (item 42)', async () => {
+    items = [updateItem({ lines: [returnedLine({ materials: [] })] })];
+    const user = userEvent.setup();
+    page();
+    const line = await openCorrection(user);
+    await user.click(line.getByRole('button', { name: 'Send the correction' }));
+    await waitFor(() => expect(corrections()).toHaveLength(1));
+    expect(await screen.findByText(/Correction sent/)).toBeInTheDocument();
+  });
+
   it('adds a material from the offered ones, the first cable taking the line quantity', async () => {
     items = [updateItem({ lines: [returnedLine({ materials: [] })] })];
     const user = userEvent.setup();

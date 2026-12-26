@@ -20,6 +20,7 @@ const PATHS = {
   materials: 'M3 8l9-5 9 5-9 5zM3 8v8l9 5 9-5V8M12 13v8',
   users: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a8 8 0 0 1 16 0v1',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',
+  menu: 'M4 6h16M4 12h16M4 18h16',
 } as const;
 
 export type NavIconName = keyof typeof PATHS;

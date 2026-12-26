@@ -835,7 +835,17 @@ describe('materials under a works line (ADR-066)', () => {
 
   it('blocks the work step while a material is incomplete or the blown cable is not the line', () => {
     const incomplete = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '')]);
-    expect(stepProblems(incomplete, 'work', requirements, ctx)).toEqual(['MATERIALS']);
+    // A field still empty waits for «التالي» (PR 7): not red before, and «التالي» stays open to say it.
+    const empty = stepProblems(incomplete, 'work', requirements, ctx);
+    expect(empty).toEqual(['MATERIALS_EMPTY']);
+    expect(visibleProblems(empty, false)).toEqual([]);
+    expect(visibleProblems(empty, true)).toEqual(['MATERIALS_EMPTY']);
+    expect(nextBlocked(empty)).toBe(false);
+    expect(canSave(incomplete, requirements, [], ctx)).toBe(false);
+    // A wrong value is said at once and closes «التالي».
+    const wrong = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '0')]);
+    expect(stepProblems(wrong, 'work', requirements, ctx)).toEqual(['MATERIALS']);
+    expect(nextBlocked(stepProblems(wrong, 'work', requirements, ctx))).toBe(true);
     const short = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '9')]);
     expect(lineMaterialsFailure(short, short.work[0] as WorkLine, blowing, false)?.problem).toBe(
       'CABLE_MISMATCH',

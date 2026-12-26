@@ -6,7 +6,7 @@ import {
   elementKeyOf,
   buildMaterials,
   groupsForElement,
-  hasDraftProblems,
+  checkDraft,
   lineProblemOf,
   normalizeDecimalInput,
   needsBoxMaterial,
@@ -473,9 +473,25 @@ export function lineMaterialsBlocked(
 ): boolean {
   const materials = materialsOfLine(draft, line.itemId, line.performer);
   if (materials.length === 0 && !needsBox) return false;
+  const hasCabinet = hasCabinetOf(draft);
   return (
-    hasDraftProblems(materials, hasCabinetOf(draft)) ||
-    lineMaterialsFailure(draft, line, item, needsBox) !== null
+    materials.some((material) =>
+      checkDraft(material, hasCabinet).some((problem) => !problem.onSave),
+    ) || lineMaterialsFailure(draft, line, item, needsBox) !== null
+  );
+}
+
+/**
+ * A material of the line has a required field still empty (PR 7): like «nothing chosen yet» of
+ * user test item 26, not red before «التالي», which stays open to say it at the field.
+ */
+export function lineMaterialsIncomplete(
+  draft: Pick<UpdateDraft, 'target' | 'lineMaterials'>,
+  line: WorkLine,
+): boolean {
+  const hasCabinet = hasCabinetOf(draft);
+  return materialsOfLine(draft, line.itemId, line.performer).some((material) =>
+    checkDraft(material, hasCabinet).some((problem) => problem.onSave),
   );
 }
 
@@ -708,6 +724,7 @@ export type StepProblem =
   | 'CONTRACTOR_QUANTITY_EXCEEDED'
   | 'WORK_DATE_IN_FUTURE'
   | 'MATERIALS'
+  | 'MATERIALS_EMPTY'
   | 'ODF_PORTS';
 
 /**
@@ -715,7 +732,12 @@ export type StepProblem =
  * which stays open to say what is missing. Other problems come from what was typed: shown at
  * once, and «التالي» stays closed.
  */
-const WAITS_FOR_INPUT: readonly StepProblem[] = ['NO_ACTIVITY', 'NO_LINES', 'PHOTOS_MISSING'];
+const WAITS_FOR_INPUT: readonly StepProblem[] = [
+  'NO_ACTIVITY',
+  'NO_LINES',
+  'PHOTOS_MISSING',
+  'MATERIALS_EMPTY',
+];
 
 export const visibleProblems = (
   problems: readonly StepProblem[],
@@ -777,6 +799,9 @@ export function stepProblems(
         })
       ) {
         problems.push('MATERIALS');
+      }
+      if (draft.work.some((line) => lineMaterialsIncomplete(draft, line))) {
+        problems.push('MATERIALS_EMPTY');
       }
       if (draft.work.some((line) => linePortsBlocked(draft, line))) problems.push('ODF_PORTS');
       return problems;

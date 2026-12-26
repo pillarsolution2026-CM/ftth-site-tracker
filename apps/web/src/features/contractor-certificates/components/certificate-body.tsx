@@ -71,7 +71,8 @@ export function ContractorCertificateHeaderBlock({
         </Field>
         <Field label={t('contractorCertificates.header.contractor')}>{header.contractorName}</Field>
         <Field label={t('contractorCertificates.header.number')}>
-          {number === null ? t('contractorCertificates.draftNumber') : <Ltr>{number}</Ltr>}
+          {/* A draft says when it is numbered, not «مسودة» again beside its state (PR 7). */}
+          {number === null ? t('contractorCertificates.header.numberOnIssue') : <Ltr>{number}</Ltr>}
         </Field>
         <Field label={t('contractorCertificates.header.workOrder')}>
           <Ltr>{header.workOrderNumber}</Ltr>

@@ -1157,4 +1157,27 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Web (tests first): the offer by capacity, colour select and an old colour, problems at once, colour names in the view and on the cross-connection page, list zoom, line wording, result cleared.
   - Phone: the offer by capacity, the colour picker, colour names.
   - i18n: the colloquial test catches «عايز», failing first on the old text.
+- **Checked on staging (2026-12-26), after PR #175, nothing saved:**
+  - Web General: «كابينة 1-7» picked from the list is centred on the map; 31 elements in view became 2.
+  - Route «مسار من 1-2 …», installation, sub group «لحد 12 فرعة»: «2-9-1 … المسجّل 823 من 97,500 م.ط». Only ABF 4, 8 and 12 are offered.
+  - ABF 4 at 99 with a drum 0–90 shows the drum difference beside it and the cable total on the list at once. The acknowledgement reads «فهمت التحذيرات، احفظ رغم ذلك».
+  - Secondary box 1-1/1, 2-12-4-2: all 9 box materials are still offered. The colour select shows its placeholder and the 12 Arabic names.
+  - iPhone `/field/` at 375 px: 12 colour chips with their swatches. «برتقالي» picked and highlighted; the draft discarded with «حذف التعديلات»; sync «كل شيء متزامن».
+- **Not seen on staging:** Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», items 42–45 and three small findings: a record's state from its lines, the project menu on a phone, the drawings page after publishing (owner, 2026-12-26) — ADR-096
+- **Done:**
+  - Item 42:
+    - Web «العمل المسجّل»: each record shows its lines' states («مقبول (1) · مُرجَع للتصحيح (1)»), not «بانتظار المراجعة» over decided lines.
+    - Web: the page no longer says «للقراءة فقط»; «إرسال التصحيح» ends with «تم إرسال التصحيح، والبند عاد إلى انتظار المراجعة».
+    - Android and iPhone: the waiting list says the same states.
+  - Item 43 (web at phone width): the project menu folds behind one button that names the page.
+  - Item 44: checked against ADR-065 on staging. Cabinet 1-4 minimum 5 = 2 LGX + 3 boxes with a BOX works line; 0 recorded; 5 missing. No change.
+  - Item 45 (Android and iPhone): after «نشر الموقع» the open review says «منشورة» and the page says the site was published.
+  - Web: the draft certificate header reads «يأخذ رقمه عند الإصدار», not «مسودة» twice; the colour placeholder reads «اختر لون الأنبوب».
+  - Android and iPhone: an empty material field is not red before «التالي»; a wrong value is red at once.
+- **Tests (each failing first):**
+  - Shared: line state counts.
+  - Web: states from the lines, no «Read only», the correction notice, the folded menu, the certificate header.
+  - Phone: the waiting-list states, the review after publishing, material fields after «التالي» (flow and model).
 - **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

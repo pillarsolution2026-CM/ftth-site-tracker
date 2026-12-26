@@ -3458,6 +3458,7 @@
       "CONTRACTOR_QUANTITY_EXCEEDED": "A contractor quantity is above what is left for them: lower it or ask the admin to raise the contractor quantity",
       "WORK_DATE_IN_FUTURE": "The work date is after today — pick today or an earlier day",
       "MATERIALS": "A material under a line is missing a field or is wrong — correct or remove it",
+      "MATERIALS_EMPTY": "A required material field is still empty — fill in the marked field or remove the material",
       "ODF_PORTS": "The cabinet ports under a line are incomplete or wrong — correct or clear them"
     },
     "pending": {
@@ -4221,7 +4222,7 @@
   },
   "updatesList": {
     "title": "Recorded work",
-    "hint": "Read only: what the supervisors recorded, as it reached the server.",
+    "hint": "What the supervisors recorded, as it reached the server, with the review state of each line.",
     "filter": {
       "status": "Status",
       "all": "All",
@@ -4348,7 +4349,8 @@
         "approve": "Line approved",
         "approveMany": "Lines approved ({count})",
         "reject": "Line rejected",
-        "return": "Line returned for a quantity correction"
+        "return": "Line returned for a quantity correction",
+        "correct": "Correction sent; the line is awaiting review again"
       },
       "corrected": {
         "title": "{name} corrected the quantity from {before} to {after} {unit}",
@@ -4631,7 +4633,8 @@
       "governorate": "Governorate",
       "sites": "Sites",
       "cabinets": "Cabinets",
-      "supervisors": "Supervisors"
+      "supervisors": "Supervisors",
+      "numberOnIssue": "Given on issue"
     },
     "sectionsTitle": "Lines by section",
     "sectionTotal": "Total {section}",

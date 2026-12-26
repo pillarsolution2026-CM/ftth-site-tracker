@@ -310,6 +310,7 @@ export function DrawingsScreen({
             canWrite={canWrite}
             api={publishApi}
             onChanged={() => void load()}
+            reloadKey={reloadKey}
           />
         ) : null}
       </View>
@@ -476,7 +477,11 @@ export function DrawingsScreen({
                 current[site.siteId] === value ? current : { ...current, [site.siteId]: value },
               )
             }
-            onPublished={() => void load()}
+            onPublished={() => {
+              // The build notice is over (item 45); the site's own panel goes once it is done.
+              setSuccess('mobileUx.publish.published');
+              void load();
+            }}
           />
         ) : null}
       </Card>

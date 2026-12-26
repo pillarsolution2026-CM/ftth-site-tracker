@@ -262,6 +262,57 @@ describe('DrawingsScreen (ADR-074 parts 5-A, 5-B, 5-C1)', () => {
     await waitFor(() => expect(drawingsApi.siteDrawings).toHaveBeenCalledTimes(2));
   });
 
+  it('after «نشر الموقع» the open review says «منشورة» and the page says it was published (item 45)', async () => {
+    let published = false;
+    const publish = jest.fn(async () => {
+      published = true;
+      return revisionDetail({ status: 'published', revNo: 2 });
+    });
+    const getRevision = jest.fn(async () =>
+      revisionDetail(published ? { status: 'published', revNo: 2 } : {}),
+    );
+    const drawingsApi = api({
+      siteDrawings: jest.fn(async () => ({
+        ...DATA,
+        sites: [
+          {
+            siteId: SITE1,
+            name: 'Site A',
+            drawings: [
+              published
+                ? drawing({
+                    latestPublished: { id: R1, revNo: 2, publishedAt: '2026-12-26T10:00:00.000Z' },
+                  })
+                : drawing({ openRevision: { id: R1, status: 'draft' as const } }),
+            ],
+          },
+        ],
+      })),
+    });
+    await setup(
+      drawingsApi,
+      true,
+      jest.fn(),
+      fakePublishApi({
+        siteReadiness: jest.fn(async () => readiness()),
+        publish,
+        getRevision,
+        problems: jest.fn(async () => ({ items: [], total: 0 }) as never),
+      }),
+    );
+    await fireEvent.press(await screen.findByTestId(`drawing-more-${D1}`));
+    await fireEvent.press(await screen.findByTestId(`drawing-revision-${D1}`));
+    expect(await screen.findByText('مسودة لم تُنشر')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId(`publish-yes-${SITE1}`));
+    await waitFor(() => expect(publish).toHaveBeenCalled());
+    expect(await screen.findByText('منشورة')).toBeTruthy();
+    expect(screen.queryByText('مسودة لم تُنشر')).toBeNull();
+    expect(screen.getByTestId('drawings-success')).toHaveTextContent(
+      'تم نشر الموقع. سيراه المشرفون فور فتح التطبيق',
+      { exact: false },
+    );
+  });
+
   it('a refused publish shows its reason with the figures', async () => {
     const publish = jest.fn(async () => {
       throw new ApiError('CONFLICT', 409, 'x', {

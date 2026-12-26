@@ -913,10 +913,22 @@ describe('supervisor field flow', () => {
       await press('work-C-01-self:حفر-+1');
       await press('work-C-01-self:حفر-add-material');
       await press('work-C-01-self:حفر-offer-0');
-      // A box needs its quantity, bundle number and tube colour: the step is blocked until then.
+      // A box needs its quantity, bundle number and tube colour. Nothing is red while they are
+      // still empty (PR 7, the rule of user test item 26): «التالي» says it, at their fields.
+      await screen.findByTestId('work-C-01-self:حفر-material-0');
+      expect(screen.queryByTestId('work-C-01-self:حفر-material-0-quantity-error')).toBeNull();
+      expect(screen.queryByTestId('work-C-01-self:حفر-material-0-bundleNo-error')).toBeNull();
+      expect(screen.queryByTestId('problem-MATERIALS_EMPTY')).toBeNull();
+      expect(disabled('wizard-next')).toBe(false);
+      await press('wizard-next');
       expect(
         await screen.findByTestId('work-C-01-self:حفر-material-0-bundleNo-error'),
       ).toBeTruthy();
+      expect(screen.getByTestId('work-C-01-self:حفر-material-0-quantity-error')).toBeTruthy();
+      expect(screen.getByTestId('problem-MATERIALS_EMPTY')).toBeTruthy();
+      expect(screen.getByTestId('work-C-01-self:حفر-material-0')).toBeTruthy();
+      // A wrong value typed is said at once and keeps «التالي» closed.
+      await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-bundleNo'), '0');
       expect(screen.getByTestId('problem-MATERIALS')).toBeTruthy();
       expect(disabled('wizard-next')).toBe(true);
       await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-quantity'), '١');
@@ -924,6 +936,7 @@ describe('supervisor field flow', () => {
       await fireEvent.press(screen.getByTestId('work-C-01-self:حفر-material-0-tubeColour-blue'));
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       expect(screen.queryByTestId('problem-MATERIALS')).toBeNull();
+      expect(screen.queryByTestId('problem-MATERIALS_EMPTY')).toBeNull();
       await finish();
       api.online = true;
       await act(async () => {
@@ -1068,7 +1081,14 @@ describe('supervisor field flow', () => {
       });
       await waitFor(() => expect(api.pushes).toHaveLength(1));
       const button = await screen.findByTestId(`correct-${UPDATE_ID}-1`);
-      expect(screen.getByText(new RegExp(t('field.pending.lineStatus.returned')))).toBeTruthy();
+      expect(screen.getByTestId(`line-${UPDATE_ID}-1`)).toHaveTextContent(
+        t('field.pending.lineStatus.returned'),
+        { exact: false },
+      );
+      // The record says its line's state, not «بانتظار المراجعة» over a returned line (item 42).
+      expect(screen.getByTestId(`review-states-${UPDATE_ID}`)).toHaveTextContent(
+        t('field.pending.lineStatus.returned'),
+      );
 
       // Offline: the correction is kept on the phone.
       api.online = false;

@@ -54,6 +54,7 @@ import {
   hasCabinetOf,
   itemsForActivity,
   lineMaterialsBlocked,
+  lineMaterialsIncomplete,
   linePortsBlocked,
   mainGroupOf,
   portsOfLine,
@@ -210,7 +211,10 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
             line,
             item,
             workLineNeedsBox(draft, line.performer, item, offered),
-          ) || linePortsBlocked(draft, line)
+          ) ||
+          linePortsBlocked(draft, line) ||
+          // A field still empty marks its group once «التالي» said it (PR 7).
+          (nextPressedOn.has('work') && lineMaterialsIncomplete(draft, line))
         );
       })
       .map((line) => line.itemId),
@@ -291,6 +295,7 @@ export function UpdateWizardScreen({ target, deps, onDone, onCancel }: UpdateWiz
         draft={draft}
         offered={offeredMaterialsFor(bundle, draft, item)}
         hasCabinet={hasCabinet}
+        showEmpty={nextPressedOn.has('work')}
         onMaterials={(performer, materials) =>
           setDraft((d) => setLineMaterials(d, item.id, performer, materials))
         }
@@ -640,6 +645,7 @@ function WorkItemCard({
   draft,
   offered,
   hasCabinet,
+  showEmpty,
   onMaterials,
   onPorts,
   workDate,
@@ -657,6 +663,8 @@ function WorkItemCard({
   /** ADR-066: what may be recorded under a works line of this item. */
   offered: readonly OfferedMaterial[];
   hasCabinet: boolean;
+  /** «التالي» was pressed on the step: a material field still empty is red now (PR 7). */
+  showEmpty: boolean;
   onMaterials: (performer: LinePerformer, materials: MaterialDraft[]) => void;
   /** ADR-085: the box's ports in the cabinet typed under the line. */
   onPorts: (performer: LinePerformer, ports: OdfPortDraft[]) => void;
@@ -755,6 +763,7 @@ function WorkItemCard({
                 onChange={(materials) => onMaterials(performer, materials)}
                 offered={offered}
                 hasCabinet={hasCabinet}
+                showEmpty={showEmpty}
                 line={{
                   main: mainGroupOf(item),
                   quantity: workQuantity(draft, item.id, performer),
