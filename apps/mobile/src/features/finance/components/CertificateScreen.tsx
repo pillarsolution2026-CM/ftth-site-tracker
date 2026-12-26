@@ -28,7 +28,10 @@ import {
 } from '../model/finance';
 import type { pickFile } from '../../../shared/device/pick-file';
 import type { shareFile } from '../../../shared/device/share-file';
+import { CertificateDrawings } from './CertificateDrawings';
 import { CertificateFiles } from './CertificateFiles';
+import { CertificateNumbers } from './CertificateNumbers';
+import { UnfinishedList } from './UnfinishedList';
 import { ProblemCard } from './ProblemCard';
 import { ltrText } from '../../../shared/ui/ltr-text';
 import { unitText } from '../../../shared/model/unit-text';
@@ -70,6 +73,10 @@ export function CertificateScreen({
   const [busy, setBusy] = useState(false);
   // Said once the certificate is issued (user test item 13).
   const [issuedNumber, setIssuedNumber] = useState<number | null>(null);
+  // Site names for the numbering (the certificate itself holds ids); best effort.
+  const [siteNames, setSiteNames] = useState<ReadonlyMap<string, string>>(new Map());
+  // Numbers typed and not saved yet: the issue waits for them.
+  const [numbersDirty, setNumbersDirty] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -83,6 +90,19 @@ export function CertificateScreen({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .options(projectId)
+      .then((offered) => {
+        if (alive) setSiteNames(new Map(offered.sites.map((site) => [site.id, site.name])));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [api, projectId]);
 
   /** Runs a write; on VERSION_CHANGED (someone else changed it) the page is read again. */
   const write = useCallback(
@@ -162,9 +182,23 @@ export function CertificateScreen({
           <Checks certificate={certificate} />
           <Totals certificate={certificate} />
           {certificate.status === 'draft' ? (
+            <CertificateNumbers
+              key="draft"
+              projectId={projectId}
+              certificateId={certificate.id}
+              version={certificate.version}
+              api={api}
+              mode="draft"
+              siteNames={siteNames}
+              onDirty={setNumbersDirty}
+              onSaved={() => void load()}
+            />
+          ) : null}
+          {certificate.status === 'draft' ? (
             <DraftActions
               certificate={certificate}
               busy={busy}
+              numbersDirty={numbersDirty}
               onAsk={() => setIssuedNumber(null)}
               onIssue={(issueDate, confirmNoPlanning) =>
                 write(async () => {
@@ -215,6 +249,23 @@ export function CertificateScreen({
             />
           ) : null}
           {certificate.status !== 'draft' ? (
+            <CertificateNumbers
+              key="frozen"
+              projectId={projectId}
+              certificateId={certificate.id}
+              version={certificate.version}
+              api={api}
+              mode="frozen"
+              siteNames={siteNames}
+            />
+          ) : null}
+          <CertificateDrawings
+            projectId={projectId}
+            certificate={certificate}
+            api={api}
+            share={share}
+          />
+          {certificate.status !== 'draft' ? (
             <CertificateFiles
               projectId={projectId}
               certificate={certificate}
@@ -234,15 +285,18 @@ export function CertificateScreen({
 function Checks({ certificate }: { certificate: Certificate }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { outsideZone, planningMissing } = certificate.checks;
+  const { outsideZone, planningMissing, unfinished, numbers } = certificate.checks;
   if (
     certificate.status !== 'draft' ||
     (outsideZone.length === 0 &&
       planningMissing.length === 0 &&
+      unfinished.length === 0 &&
+      numbers.length === 0 &&
       certificate.totals.vatPercent !== null)
   ) {
     return null;
   }
+  const numberKinds = [...new Set(numbers.map((entry) => entry.problem))];
   return (
     <Card testID="certificate-checks">
       {outsideZone.length > 0 ? (
@@ -254,6 +308,26 @@ function Checks({ certificate }: { certificate: Certificate }) {
             <Text key={element.featureId} style={{ color: theme.text }}>
               • {elementName(element, locale)} — {t('certificates.checks.accepted')}:{' '}
               <Text style={styles.ltr}>{element.accepted}</Text>
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {unfinished.length > 0 ? (
+        <View style={styles.block} testID="certificate-checks-unfinished">
+          <Text style={{ color: theme.danger, fontWeight: '700' }}>
+            {t('certificates.checks.unfinished')}
+          </Text>
+          <UnfinishedList picks={unfinished} />
+        </View>
+      ) : null}
+      {numbers.length > 0 ? (
+        <View style={styles.block} testID="certificate-checks-numbers">
+          <Text style={{ color: theme.danger, fontWeight: '700' }}>
+            {t('certificates.checks.numbers')}
+          </Text>
+          {numberKinds.map((kind) => (
+            <Text key={kind} style={{ color: theme.text }}>
+              • {t(`certificates.checks.numberProblem.${kind}`)}
             </Text>
           ))}
         </View>
@@ -349,12 +423,15 @@ function Money({
 function DraftActions({
   certificate,
   busy,
+  numbersDirty,
   onAsk,
   onIssue,
   onDelete,
 }: {
   certificate: Certificate;
   busy: boolean;
+  /** Numbers typed and not saved: the issue would not carry them. */
+  numbersDirty: boolean;
   onAsk: () => void;
   onIssue: (issueDate: string, confirmNoPlanning: boolean) => Promise<boolean>;
   onDelete: () => void;
@@ -368,7 +445,8 @@ function DraftActions({
   // «إصدار» freezes the certificate: it asks first (user test item 13).
   const [askIssue, setAskIssue] = useState(false);
   const planningMissing = certificate.checks.planningMissing.length > 0;
-  const blocked = issueBlocked(certificate) || (planningMissing && !confirmNoPlanning);
+  const blocked =
+    issueBlocked(certificate) || numbersDirty || (planningMissing && !confirmNoPlanning);
   return (
     <Card testID="certificate-draft-actions">
       <SectionTitle>{t('certificates.actions')}</SectionTitle>
@@ -390,6 +468,14 @@ function DraftActions({
           onPress={() => setConfirmNoPlanning((value) => !value)}
           testID="certificate-confirm-no-planning"
         />
+      ) : null}
+      {numbersDirty ? (
+        <Text
+          style={{ color: theme.warning, fontWeight: '700' }}
+          testID="certificate-save-numbers-first"
+        >
+          {t('certificates.numbers.saveFirst')}
+        </Text>
       ) : null}
       {askIssue ? (
         <View style={styles.block} testID="certificate-issue-ask">

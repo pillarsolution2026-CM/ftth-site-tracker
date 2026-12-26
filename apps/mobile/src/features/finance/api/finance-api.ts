@@ -1,5 +1,8 @@
 import {
+  AsBuiltExportSchema,
   CertificateDocumentStatusSchema,
+  CertificateDrawingListResponseSchema,
+  CertificateNumbersResponseSchema,
   CertificateDocumentsResponseSchema,
   CertificateListResponseSchema,
   CertificateOptionsResponseSchema,
@@ -9,7 +12,11 @@ import {
   ContractorCertificateSchema,
   TakeoffResponseSchema,
   WorkOrderListResponseSchema,
+  type AsBuiltExport,
   type Certificate,
+  type CertificateDrawingListResponse,
+  type CertificateNumberEdit,
+  type CertificateNumbersResponse,
   type CertificateDocumentStatus,
   type CertificateDocumentType,
   type CertificateDocumentsResponse,
@@ -42,6 +49,8 @@ export interface ReviseInput {
   scope: CertificateScope;
   issueDate?: string | undefined;
   confirmNoPlanning: boolean;
+  /** ADR-097: the numbers changed by hand; the others keep what the last version gave. */
+  numbers: CertificateNumberEdit[];
   reason: string;
   expectedVersion: number;
 }
@@ -101,6 +110,20 @@ export interface FinanceApi {
     version: number,
     file: PickedFile,
   ): Promise<CertificateDocumentStatus>;
+
+  /** ADR-097: the As-Built numbers of the boxes and رينج: live on a draft, frozen once issued. */
+  numbers(projectId: string, id: string): Promise<CertificateNumbersResponse>;
+  /** A draft only. Replaces the numbers written by hand; the certificate's version goes up. */
+  saveNumbers(
+    projectId: string,
+    id: string,
+    numbers: CertificateNumberEdit[],
+    expectedVersion: number,
+  ): Promise<CertificateNumbersResponse>;
+  /** ADR-097: the DXF of each drawing the version froze. */
+  drawings(projectId: string, id: string, version: number): Promise<CertificateDrawingListResponse>;
+  retryDrawing(projectId: string, id: string, exportId: string): Promise<AsBuiltExport>;
+  drawingFile(projectId: string, id: string, exportId: string): Promise<DownloadedFile>;
 
   listContractorCertificates(projectId: string): Promise<ContractorCertificateListResponse>;
   getContractorCertificate(projectId: string, id: string): Promise<ContractorCertificate>;
@@ -223,6 +246,27 @@ export function createFinanceApi(auth: Pick<AuthApi, 'call' | 'download' | 'uplo
         },
         'PUT',
       ),
+
+    numbers: (projectId, id) =>
+      auth.call(`${one(projectId, id)}/numbers`, CertificateNumbersResponseSchema),
+    saveNumbers: (projectId, id, numbers, expectedVersion) =>
+      auth.call(`${one(projectId, id)}/numbers`, CertificateNumbersResponseSchema, {
+        method: 'PUT',
+        body: { numbers, expectedVersion },
+      }),
+    drawings: (projectId, id, version) =>
+      auth.call(
+        `${one(projectId, id)}/drawings?version=${String(version)}`,
+        CertificateDrawingListResponseSchema,
+      ),
+    retryDrawing: (projectId, id, exportId) =>
+      auth.call(
+        `${one(projectId, id)}/drawings/${encodeURIComponent(exportId)}/retry`,
+        AsBuiltExportSchema,
+        { method: 'POST' },
+      ),
+    drawingFile: (projectId, id, exportId) =>
+      auth.download(`${one(projectId, id)}/drawings/${encodeURIComponent(exportId)}/file`),
 
     listContractorCertificates: (projectId) =>
       auth.call(contractors(projectId), ContractorCertificateListResponseSchema),

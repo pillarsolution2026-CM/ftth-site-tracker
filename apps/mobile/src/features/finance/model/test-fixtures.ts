@@ -1,5 +1,6 @@
 import type {
   Certificate,
+  CertificateNumbersResponse,
   CertificateOptionsResponse,
   ContractorCertificate,
   ContractorCertificateOptionsResponse,
@@ -74,11 +75,46 @@ export function certificate(overrides: Partial<Certificate> = {}): Certificate {
       grandTotal: '188.1',
     },
     history: [],
-    checks: { planningMissing: [], outsideZone: [] },
+    checks: { planningMissing: [], outsideZone: [], unfinished: [], numbers: [] },
     createdAt: '2026-12-01T10:00:00+02:00',
     issuedAt: null,
     clientApprovedOn: null,
     ...overrides,
+  };
+}
+
+const N1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const N2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const N3 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+/** Part of a text: `toHaveTextContent` with a string must match the whole of it. */
+export const has = (text: string): RegExp =>
+  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+export const BOX_A = N1;
+export const BOX_B = N2;
+export const RING_A = N3;
+
+/** The numbering of cabinet 1-4: two boxes and a رينج (ADR-097). */
+export function numbersResponse(version = 3): CertificateNumbersResponse {
+  const row = (
+    featureId: string,
+    kind: 'box' | 'ring',
+    planCode: string | null,
+    number: number,
+  ): CertificateNumbersResponse['rows'][number] => ({
+    featureId,
+    siteId: S1,
+    cabinetName: '1-4',
+    kind,
+    planCode,
+    number,
+    code: kind === 'ring' ? `R${String(number)}` : `1-4/${String(number)}`,
+    proposed: number,
+  });
+  return {
+    version,
+    rows: [row(N1, 'box', '1-4/5', 1), row(N2, 'box', '1-4/6', 2), row(N3, 'ring', null, 1)],
+    problems: [],
   };
 }
 
@@ -211,6 +247,11 @@ export function fakeFinanceApi(overrides: Partial<FinanceApi> = {}): jest.Mocked
     contractorFile: never(),
     listWorkOrders: never(),
     takeoff: never(),
+    numbers: jest.fn(async () => ({ version: 3, rows: [], problems: [] })),
+    saveNumbers: never(),
+    drawings: jest.fn(async () => ({ version: 1, items: [] })),
+    retryDrawing: never(),
+    drawingFile: never(),
     ...overrides,
   } as unknown as jest.Mocked<FinanceApi>;
 }
