@@ -14,7 +14,9 @@ import {
   dataVersionOf,
   stagesOfElement,
 } from '../model/element-state';
+import { CabinetStages } from './CabinetStages';
 import { ElementChange } from './ElementChange';
+import { ElementFacts } from './ElementFacts';
 import { ElementFinish } from './ElementFinish';
 import { StageChecklist } from './StageChecklist';
 
@@ -37,10 +39,13 @@ export function nameOfElement(
 export function ElementSheet({
   elementId,
   deps,
+  onShow,
 }: {
   elementId: string;
   /** The device services of the As-Built tools; absent = read only. */
   deps?: AsBuiltDeps;
+  /** A touch on what holds a cabinet's stage takes the map to that element. */
+  onShow?: (elementId: string) => void;
 }) {
   const { locale } = useI18n();
   const { bundle, record, recordAsBuilt } = useField();
@@ -84,6 +89,15 @@ export function ElementSheet({
   const stages = stagesOfElement(built.state, elementId);
   return (
     <View style={styles.root} testID="element-sheet">
+      <ElementFacts state={built.state} elementId={elementId} />
+      {onShow ? (
+        <CabinetStages
+          state={built.state}
+          elementId={elementId}
+          nameOf={(id) => nameOfElement(locale, built.state, id)}
+          onShow={onShow}
+        />
+      ) : null}
       <StageChecklist
         civil={stages.civil}
         installation={stages.installation}

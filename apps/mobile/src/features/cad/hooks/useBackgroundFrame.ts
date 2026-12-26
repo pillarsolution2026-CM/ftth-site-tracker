@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { HandleLook } from '@ftth/shared';
 import type { CadMode } from '@ftth/ui-tokens';
 import type { DrawingScene } from '../../drawings/model/drawing-viewer';
 import { buildPlacedFrame, frameIsStale, type PlacedFrame } from '../model/background';
@@ -22,12 +23,18 @@ export function useBackgroundFrame(
   scene: DrawingScene | null,
   viewport: Viewport | null,
   mode: CadMode,
+  /** ADR-097: how the As-Built drawing shows each entity; absent = the plain drawing. */
+  looks?: ReadonlyMap<string, HandleLook>,
 ): PlacedFrame | null {
   const [placed, setPlaced] = useState<PlacedFrame | null>(null);
-  const builtFor = useRef<{ scene: DrawingScene; mode: CadMode } | null>(null);
+  const builtFor = useRef<{
+    scene: DrawingScene;
+    mode: CadMode;
+    looks: ReadonlyMap<string, HandleLook> | undefined;
+  } | null>(null);
   const lastBuild = useRef(0);
-  const latest = useRef({ scene, viewport, mode });
-  latest.current = { scene, viewport, mode };
+  const latest = useRef({ scene, viewport, mode, looks });
+  latest.current = { scene, viewport, mode, looks };
 
   useEffect(() => {
     if (!scene || !viewport) {
@@ -38,12 +45,12 @@ export function useBackgroundFrame(
     const build = () => {
       const now = latest.current;
       if (!now.scene || !now.viewport) return;
-      builtFor.current = { scene: now.scene, mode: now.mode };
+      builtFor.current = { scene: now.scene, mode: now.mode, looks: now.looks };
       lastBuild.current = Date.now();
-      setPlaced(buildPlacedFrame(now.scene, now.viewport, now.mode));
+      setPlaced(buildPlacedFrame(now.scene, now.viewport, now.mode, now.looks));
     };
     const held = builtFor.current;
-    if (!placed || !held || held.scene !== scene || held.mode !== mode) {
+    if (!placed || !held || held.scene !== scene || held.mode !== mode || held.looks !== looks) {
       build();
       return;
     }
@@ -60,7 +67,7 @@ export function useBackgroundFrame(
     const timer = setTimeout(build, SETTLE_MS);
     return () => clearTimeout(timer);
     // `placed` is read to decide, not to trigger: a new frame needs no new decision.
-  }, [scene, viewport, mode]);
+  }, [scene, viewport, mode, looks]);
 
   return placed;
 }

@@ -12,9 +12,10 @@ const FrameShapes = memo(function FrameShapes({ frame }: { frame: Frame }) {
     <>
       {frame.strokes.map((stroke) => (
         <Path
-          key={stroke.color}
+          key={`${stroke.color}|${stroke.alpha ?? 1}`}
           d={stroke.d}
           stroke={stroke.color}
+          strokeOpacity={stroke.alpha ?? 1}
           strokeWidth={1}
           strokeLinejoin="round"
           fill="none"
@@ -27,6 +28,7 @@ const FrameShapes = memo(function FrameShapes({ frame }: { frame: Frame }) {
           x={text.x}
           y={text.y}
           fill={text.color}
+          fillOpacity={text.alpha ?? 1}
           fontSize={text.size}
           transform={
             text.rotation !== 0 ? `rotate(${-text.rotation} ${text.x} ${text.y})` : undefined
@@ -49,8 +51,9 @@ export const CadBackground = memo(function CadBackground({
   scene,
   viewport,
   mode,
+  looks,
 }: CadBackgroundProps) {
-  const placed = useBackgroundFrame(scene, viewport, mode);
+  const placed = useBackgroundFrame(scene, viewport, mode, looks);
   if (!placed) return null;
   const { k, tx, ty } = frameTransform(placed.at, viewport);
   // The canvas reaches past the screen on every side (the frame's window), so a live pan, which

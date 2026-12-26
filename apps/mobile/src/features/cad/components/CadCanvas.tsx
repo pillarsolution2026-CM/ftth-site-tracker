@@ -18,6 +18,11 @@ interface CadCanvasProps {
    * marks and no code labels (the drawing has its own texts).
    */
   overDrawing?: boolean;
+  /**
+   * The As-Built scene draws the elements itself (ADR-097): only the picked one is outlined here,
+   * so a tap still shows what was picked and nothing is drawn twice.
+   */
+  onlySelected?: boolean;
 }
 
 const POINT_RADIUS = 7;
@@ -31,9 +36,11 @@ export const CadCanvas = memo(function CadCanvas({
   selectedId,
   updatedIds,
   overDrawing = false,
+  onlySelected = false,
 }: CadCanvasProps) {
   const palette = cadPalette[mode];
-  const shown = visibleFeatures(features, viewport, visible);
+  const inView = visibleFeatures(features, viewport, visible);
+  const shown = onlySelected ? inView.filter((feature) => feature.id === selectedId) : inView;
   // Codes that would pile on each other (a whole drawing at once) are left out; the selected one
   // always shows.
   const labelled = overDrawing

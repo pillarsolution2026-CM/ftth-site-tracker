@@ -17,7 +17,10 @@ export interface ElementChangeProps {
   state: DrawingState;
   elementId: string;
   /** Queues the edit on the device (`asbuilt_edit.record`); it is sent when the network is there. */
-  onSend(edit: DataAction | { kind: 'change'; changes: ElementChanges }, note: string): Promise<void>;
+  onSend(
+    edit: DataAction | { kind: 'change'; changes: ElementChanges },
+    note: string,
+  ): Promise<void>;
 }
 
 /** The words of a refusal the phone already knows (the review answers with the same codes). */
@@ -128,7 +131,9 @@ export function ElementChange({ state, elementId, onSend }: ElementChangeProps) 
                 variant={action.kind === 'cancel' ? 'danger' : 'secondary'}
                 label={labelOf(action)}
                 busy={busy}
-                onPress={() => (action.kind === 'cancel' ? setConfirmCancel(true) : void send(action))}
+                onPress={() =>
+                  action.kind === 'cancel' ? setConfirmCancel(true) : void send(action)
+                }
                 testID={`do-${key}`}
               />
             )}
@@ -178,7 +183,9 @@ export function ElementChange({ state, elementId, onSend }: ElementChangeProps) 
                 >
                   <Text style={{ color: theme.text, fontWeight: selected ? '800' : '600' }}>
                     {selected ? '✓ ' : ''}
-                    {status === 'new' ? t('elementChange.statusNew') : t('elementChange.statusExisting')}
+                    {status === 'new'
+                      ? t('elementChange.statusNew')
+                      : t('elementChange.statusExisting')}
                   </Text>
                 </Pressable>
               );

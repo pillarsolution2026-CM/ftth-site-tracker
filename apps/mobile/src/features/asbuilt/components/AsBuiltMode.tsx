@@ -34,6 +34,7 @@ import {
 } from '../model/editor';
 import { buildRenderModel } from '../model/render-model';
 import { AsBuiltCanvas } from './AsBuiltCanvas';
+import { LayerPicker } from './LayerPicker';
 
 interface Props {
   deps: AsBuiltDeps;
@@ -249,51 +250,16 @@ export function AsBuiltMode({
               if (!info || layers.length < 2) return null;
               const chosen = layerOfAdded(ctx, info.featureType, editor.layerChoice[id]);
               return (
-                <View key={id} style={styles.layers} testID={`layers-${id}`}>
-                  <Text style={{ color: theme.text, fontWeight: '700' }}>
-                    {t('elementChange.layer')} · {t(`featureType.${info.featureType}`)}
-                  </Text>
-                  {chosen === null ? (
-                    <Text style={{ color: theme.danger }}>{t('elementChange.chooseLayer')}</Text>
-                  ) : null}
-                  <View style={styles.row}>
-                    {layers.map((layer) => {
-                      const selected = chosen === layer.layer;
-                      return (
-                        <Pressable
-                          key={layer.layer}
-                          testID={`layer-${id}-${layer.layer}`}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected }}
-                          onPress={() => editor.chooseLayer(id, layer.layer)}
-                          style={[
-                            styles.tool,
-                            {
-                              borderColor: selected ? palette.asbuilt : theme.border,
-                              backgroundColor: selected ? palette.asbuilt : theme.surfaceAlt,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: selected ? palette.background : theme.text,
-                              fontWeight: '600',
-                              writingDirection: 'ltr',
-                            }}
-                          >
-                            {selected ? '✓ ' : ''}
-                            {layer.type === 'route' && layer.ways !== null
-                              ? t('elementChange.layerRoute', {
-                                  layer: layer.layer,
-                                  ways: String(layer.ways),
-                                })
-                              : layer.layer}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+                <LayerPicker
+                  key={id}
+                  elementId={id}
+                  featureType={info.featureType}
+                  layers={layers}
+                  chosen={chosen}
+                  accent={palette.asbuilt}
+                  onAccent={palette.background}
+                  onChoose={(layer) => editor.chooseLayer(id, layer)}
+                />
               );
             })
           : null}
@@ -375,7 +341,6 @@ const styles = StyleSheet.create({
   panel: { maxHeight: PANEL_MAX_HEIGHT, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   panelBody: { padding: spacing.md, gap: spacing.sm },
   legend: { gap: spacing.xs },
-  layers: { gap: spacing.xs },
   length: {
     fontSize: typography.size.lg,
     fontWeight: '700',

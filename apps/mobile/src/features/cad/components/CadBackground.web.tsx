@@ -11,14 +11,16 @@ export const CadBackground = memo(function CadBackground({
   scene,
   viewport,
   mode,
+  looks,
 }: CadBackgroundProps) {
-  const placed = useBackgroundFrame(scene, viewport, mode);
+  const placed = useBackgroundFrame(scene, viewport, mode, looks);
   const ref = useRef<HTMLCanvasElement | null>(null);
   const paths = useMemo(
     () =>
       placed && typeof Path2D !== 'undefined'
         ? placed.frame.strokes.map((stroke) => ({
             color: stroke.color,
+            alpha: stroke.alpha ?? 1,
             path: new Path2D(stroke.d),
           }))
         : [],
@@ -43,10 +45,12 @@ export const CadBackground = memo(function CadBackground({
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (tx + ox), dpr * (ty + oy));
     ctx.lineWidth = 1 / k;
     ctx.lineJoin = 'round';
-    for (const { color, path } of paths) {
+    for (const { color, alpha, path } of paths) {
+      ctx.globalAlpha = alpha;
       ctx.strokeStyle = color;
       ctx.stroke(path);
     }
+    ctx.globalAlpha = 1;
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
     for (const text of placed.frame.texts) {
@@ -54,6 +58,7 @@ export const CadBackground = memo(function CadBackground({
       ctx.translate(text.x, text.y);
       if (text.rotation !== 0) ctx.rotate((-text.rotation * Math.PI) / 180);
       ctx.font = `${text.size}px sans-serif`;
+      ctx.globalAlpha = text.alpha ?? 1;
       ctx.fillStyle = text.color;
       ctx.fillText(text.text, 0, 0);
       ctx.restore();

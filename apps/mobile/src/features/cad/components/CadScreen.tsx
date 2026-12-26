@@ -44,6 +44,8 @@ import {
   type ScreenInsets,
 } from '../model/site-map';
 import { buildScene } from '../../drawings/model/drawing-viewer';
+import { useBuiltScene } from '../hooks/useBuiltScene';
+import { BuiltOverlay } from './BuiltOverlay';
 import { CadBackground } from './CadBackground';
 import { CadCanvas } from './CadCanvas';
 import { FeatureSearchPanel, LayersGrid, SiteMapSheet, ToolTile, reportBox } from './SiteMapChrome';
@@ -128,6 +130,7 @@ export function CadScreen({
   // ADR-097: the drawing as the phone knows it, with its own unsent work. The elements the
   // supervisor added are picked for recording at once, before the next refresh brings them in.
   const built = useBuiltState(bundle?.revision?.drawingId ?? null);
+  const builtScene = useBuiltScene(built);
   const designFeatures = bundle?.features;
   const features = useMemo(
     () => withAddedFeatures(designFeatures ?? [], built?.own ?? null),
@@ -242,7 +245,9 @@ export function CadScreen({
     [entries],
   );
   // ADR-097: a cancelled element offers no recording, only its restore (in the element's sheet).
-  const pickedCancelled = picked ? built?.state.elements.get(picked.id)?.cancelled === 'yes' : false;
+  const pickedCancelled = picked
+    ? built?.state.elements.get(picked.id)?.cancelled === 'yes'
+    : false;
   const updatesOnPicked = picked
     ? entries.filter(
         (e) => e.op.kind === 'execution_update.record' && e.op.payload.featureId === picked.id,
@@ -432,9 +437,27 @@ export function CadScreen({
               }}
             >
               {shownScene ? (
-                <CadBackground scene={shownScene} viewport={viewport} mode={mode} />
+                <CadBackground
+                  scene={shownScene}
+                  viewport={viewport}
+                  mode={mode}
+                  looks={builtScene?.handles}
+                />
+              ) : null}
+              {built && builtScene ? (
+                <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none">
+                  <BuiltOverlay
+                    scene={builtScene}
+                    state={built.state}
+                    viewer={shownScene}
+                    viewport={viewport}
+                    mode={mode}
+                    selectedId={picked?.id ?? null}
+                  />
+                </View>
               ) : null}
               <CadCanvas
+                onlySelected={builtScene !== null}
                 features={features}
                 viewport={viewport}
                 visible={visible}
@@ -592,7 +615,10 @@ export function CadScreen({
                     </Text>
                   ) : null}
                   {pickedCancelled ? (
-                    <Text style={[styles.cardHint, { color: theme.danger }]} testID="picked-cancelled">
+                    <Text
+                      style={[styles.cardHint, { color: theme.danger }]}
+                      testID="picked-cancelled"
+                    >
                       ✕ {t('builtDrawing.badge.cancelled')} · {t('elementChange.restore')}
                     </Text>
                   ) : null}
@@ -725,7 +751,14 @@ export function CadScreen({
           bottomInset={insets.bottom}
           testID="element-sheet-panel"
         >
-          <ElementSheet elementId={picked.id} deps={asBuilt} />
+          <ElementSheet
+            elementId={picked.id}
+            deps={asBuilt}
+            onShow={(id) => {
+              const target = features.find((f) => f.id === id);
+              if (target) showFound(target);
+            }}
+          />
         </SiteMapSheet>
       ) : null}
       {sheet === 'search' ? (
@@ -839,6 +872,8 @@ const FEATURE_ICON: Record<FeatureType, IconName> = {
 };
 
 const styles = StyleSheet.create({
+  // Each text starts at its place whatever the page's direction (the iPhone web app is rtl).
+  overlay: { direction: 'ltr' },
   root: { flex: 1, overflow: 'hidden' },
   // The drawing is drawn wider than the screen (a margin to pan into). Clipped here, inside its
   // own area: clipped only by the root, the root could scroll sideways and the whole screen

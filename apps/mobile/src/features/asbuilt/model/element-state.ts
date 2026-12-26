@@ -151,9 +151,7 @@ export const dataVersionOf = (source: DrawingStateSource, elementId: string): nu
   source.approved.find((state) => state.featureId === elementId)?.dataVersion ?? 0;
 
 export type DataAction =
-  | { kind: 'cancel' }
-  | { kind: 'restore' }
-  | { kind: 'convert'; to: AsBuiltConvertType };
+  { kind: 'cancel' } | { kind: 'restore' } | { kind: 'convert'; to: AsBuiltConvertType };
 
 export interface OfferedAction {
   action: DataAction;

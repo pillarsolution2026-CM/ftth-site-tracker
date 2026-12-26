@@ -50,15 +50,13 @@ export function withAddedFeatures(
   const known = new Set(features.map((feature) => feature.id));
   const added = own.elements
     .filter((element) => element.origin === 'added' && !element.removed && !known.has(element.id))
-    .map(
-      (element): OfflineFeature => ({
-        id: element.id,
-        type: element.type,
-        code: element.code,
-        layer: element.layer,
-        geometry: element.geometry,
-        lengthM: element.lengthM,
-      }),
-    );
+    .map((element): OfflineFeature => ({
+      id: element.id,
+      type: element.type,
+      code: element.code,
+      layer: element.layer,
+      geometry: element.geometry,
+      lengthM: element.lengthM,
+    }));
   return added.length === 0 ? features : [...features, ...added];
 }

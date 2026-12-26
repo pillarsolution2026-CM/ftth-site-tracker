@@ -104,7 +104,13 @@ export function ElementFinish({ state, source, elementId, onTick }: ElementFinis
             value={sharedDig}
             disabled={busy !== null}
             accessibilityLabel={t('elementFinish.sharedDig')}
-            onValueChange={(value) => void run('shared', { stage: 'civil', finished: tickOf(source, elementId, 'civil')?.finished ?? false, sharedDig: value })}
+            onValueChange={(value) =>
+              void run('shared', {
+                stage: 'civil',
+                finished: tickOf(source, elementId, 'civil')?.finished ?? false,
+                sharedDig: value,
+              })
+            }
             testID="shared-dig-switch"
           />
         </View>
