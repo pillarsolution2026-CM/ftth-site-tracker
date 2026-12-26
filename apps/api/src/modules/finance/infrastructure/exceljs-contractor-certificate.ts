@@ -202,7 +202,7 @@ class CertificateSheet {
       ],
       [
         this.list(1, 3, 'موقع', header.siteNames),
-        this.list(4, this.columns, 'الكابينات', header.cabinetNames.map(ltr)),
+        this.list(4, this.columns, 'الكبائن', header.cabinetNames.map(ltr)),
       ],
     ];
     for (const [first, second] of pairs) {

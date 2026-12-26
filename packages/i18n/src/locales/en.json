@@ -827,7 +827,8 @@
       "label": "Label (text links)",
       "background": "Background",
       "ignore": "Ignore",
-      "zone": "Cabinet zone"
+      "zone": "Cabinet zone",
+      "connector_mark": "Connector and bundle-end mark"
     },
     "crs": {
       "title": "Coordinate system",
@@ -941,7 +942,8 @@
       "reload": "Reload",
       "NOT_CURRENT_VERSION": "This file is an old version, so nothing can be built from it. Build from the newer version of the same kind.",
       "ROLE_NOT_FOR_KIND": "A layer has a text meaning that this kind of drawing (General or Secondary) does not read. Untick the one marked with a warning and save again.",
-      "ZONE_NOT_FOR_KIND": "The cabinet zone layer exists in the Secondary drawing only. Change the layer target and save again."
+      "ZONE_NOT_FOR_KIND": "The cabinet zone layer exists in the Secondary drawing only. Change the layer target and save again.",
+      "CONNECTOR_MARK_NOT_FOR_KIND": "The connector and bundle-end mark exists in the Secondary drawing only. Change the target and save again."
     },
     "role": {
       "label": "Cabinet role",
@@ -1445,7 +1447,8 @@
         "CABLE_SLACK_TOO_LONG": "Cable spare over 30 m",
         "BOX_CABINET_UNKNOWN": "Box names an unknown cabinet",
         "CABINET_NAME_DUPLICATE": "Two cabinets with the same name",
-        "CONNECTOR_SIZE_MISSING": "1way bundle without duct size"
+        "CONNECTOR_SIZE_MISSING": "1way bundle without duct size",
+        "SINGLE_START_UNCLEAR": "Single with an unclear start"
       },
       "ROUTE_SPLIT": {
         "description": "A cable is drawn as separate pieces that meet end to end away from any item, so the system cannot read it as one route.",
@@ -1558,6 +1561,10 @@
         "details": "Details (coordinates and handle)",
         "prev": "Previous",
         "next": "Next error"
+      },
+      "SINGLE_START_UNCLEAR": {
+        "description": "The 1way does not start at a connector mark, a bundle end, another 1way or the cabinet, so its way to the cabinet is not known.",
+        "fix": "Fix the drawing in AutoCAD: draw the connector mark at the start of the 1way, or join it where it really starts."
       }
     },
     "viewer": {
@@ -3295,7 +3302,11 @@
         "reshape": "Edit route",
         "add_route": "Draw route",
         "add_symbol": "Insert symbol",
-        "label": "Edit label"
+        "label": "Edit label",
+        "cancel": "Cancel an element",
+        "restore": "Restore an element",
+        "convert": "Box / ring",
+        "change": "Change element data"
       },
       "status": {
         "queued": "Saved on the device (not sent)",
@@ -3505,7 +3516,14 @@
         "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
         "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again",
         "ODF_PORTS_TAKEN": "A port is recorded on another box of the same cabinet — record the update again with other ports",
-        "ODF_PORTS_NOT_ALLOWED": "Ports on a line that takes none — record the update again without them"
+        "ODF_PORTS_NOT_ALLOWED": "Ports on a line that takes none — record the update again without them",
+        "PART_INVALID": "The executed part is marked on the works lines of a route only",
+        "ELEMENT_CANCELLED": "The element is cancelled: restore it first",
+        "ELEMENT_HAS_WORK": "The element cannot be cancelled: work is recorded on it",
+        "BOX_HAS_INSTALLATIONS": "The box cannot become a ring: installations are recorded on it",
+        "CONVERT_NOT_ALLOWED": "Only a box and a ring turn into each other",
+        "LAYER_NOT_FOUND": "The chosen layer is not in this drawing for this type",
+        "STAGE_NOT_READY": "Some work is still missing before “finished”"
       },
       "portsTaken": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet — record the update again with other ports",
       "updateStatus": {
@@ -3595,7 +3613,11 @@
       "reshape": "Reshape route",
       "add_route": "Add route",
       "add_symbol": "Add symbol",
-      "label": "Change label"
+      "label": "Change label",
+      "cancel": "Cancel an element",
+      "restore": "Restore an element",
+      "convert": "Box / ring",
+      "change": "Change element data"
     },
     "flag": {
       "BASE_OUTDATED": "Outdated base",
@@ -3668,7 +3690,9 @@
     "error": {
       "SELF_REVIEW": "You cannot review an edit you recorded yourself.",
       "NOT_PENDING": "This edit was already reviewed by someone else. The latest state is shown.",
-      "STALE_BASE": "Another edit of this feature was approved in the meantime, so this one can no longer be approved. Reject it instead."
+      "STALE_BASE": "Another edit of this feature was approved in the meantime, so this one can no longer be approved. Reject it instead.",
+      "ELEMENT_HAS_WORK": "Work that is not rejected is recorded on the element: reject the work first, or reject this edit.",
+      "BOX_HAS_INSTALLATIONS": "Installations are recorded on the box, so it cannot be approved as a ring."
     },
     "exports": {
       "title": "As-Built DXF exports",
@@ -4278,7 +4302,10 @@
       "GPS_MISSING": "No GPS",
       "ITEM_OVERRUN": "Quantity over the work order",
       "REVISION_OUTDATED": "On an old revision",
-      "FEATURE_REMOVED": "Element removed from the drawing"
+      "FEATURE_REMOVED": "Element removed from the drawing",
+      "PART_MISSING": "Executed part not marked",
+      "PART_OFF_ROUTE": "A marked point is off the route",
+      "CIVIL_NOT_FINISHED": "Installations before civil is finished"
     },
     "none": "None",
     "review": {
@@ -4339,7 +4366,9 @@
         "CONTRACTOR_QUANTITY_EXCEEDED": "Returning this line would leave the contractor with less than what is recorded on them. Ask the manager to raise the contractor quantity first.",
         "CABINET_RECORDED_IN_OTHER_DRAWING": "This cabinet has work recorded on its other drawing, so this line cannot be brought back.",
         "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet. Change the ports.",
-        "ODF_PORTS_NOT_ALLOWED": "This line takes no ports."
+        "ODF_PORTS_NOT_ALLOWED": "This line takes no ports.",
+        "PART_INVALID": "The executed part is marked on the works lines of a route only.",
+        "ELEMENT_NOT_ACCEPTED": "The new element is not approved yet: approve it in the shape edits, then accept the line."
       },
       "confirmApprove": "Approve line {code}, quantity {quantity} {unit}?",
       "confirmApproveMany": "Approve the selected lines ({count})?",
@@ -4995,7 +5024,14 @@
       "QUANTITY_NOT_VOLUME": "The quantity must equal length × width × depth",
       "MATERIAL_NOT_FOUND": "A material is not of this line — sync and correct again",
       "ODF_PORTS_TAKEN": "Port {port} of ODF{odf} cassette {cassette} is recorded on {box} in the same cabinet: change the ports.",
-      "ODF_PORTS_NOT_ALLOWED": "This line takes no ports: clear them."
+      "ODF_PORTS_NOT_ALLOWED": "This line takes no ports: clear them.",
+      "PART_INVALID": "The executed part is marked on the works lines of a route only.",
+      "ELEMENT_CANCELLED": "The element is cancelled: restore it first.",
+      "ELEMENT_HAS_WORK": "The element cannot be cancelled: work is recorded on it.",
+      "BOX_HAS_INSTALLATIONS": "The box cannot become a ring: installations are recorded on it.",
+      "CONVERT_NOT_ALLOWED": "Only a box and a ring turn into each other.",
+      "LAYER_NOT_FOUND": "The chosen layer is not in this drawing for this type.",
+      "STAGE_NOT_READY": "Some work is still missing before “finished”."
     },
     "outbox": {
       "title": "Unfinished saves",
@@ -5452,5 +5488,176 @@
       "notBuilt": "Problems appear once the build is finished"
     },
     "details": "Revision details"
+  },
+  "builtDrawing": {
+    "metre": "m",
+    "title": "As-Built drawing",
+    "intro": "The design is faint; every recorded work shows on it in its own colour with its data.",
+    "tabs": {
+      "label": "As-Built sections",
+      "drawing": "As-Built drawing",
+      "edits": "Shape edits"
+    },
+    "empty": "No published drawing yet.",
+    "loadFailed": "The drawing could not be loaded. Try again.",
+    "retry": "Try again",
+    "noBackground": "The original drawing is not available: the elements are shown alone.",
+    "picker": {
+      "site": "Site",
+      "noSite": "No site",
+      "drawing": "Drawing",
+      "revision": "Revision {revNo}"
+    },
+    "canvas": "As-Built drawing: drag to move, wheel to zoom, click an element for its data",
+    "showOriginal": "Original drawing",
+    "showTexts": "Texts on the elements",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Whole drawing",
+    "legend": {
+      "title": "Legend",
+      "faint": "Faint: designed, not executed yet",
+      "strong": "Bold: executed",
+      "waiting": "Bold dashed ⏳: waiting for review",
+      "dug": "Two marks on a route: dug, nothing laid yet",
+      "connector": "Dot on the bundle: connector",
+      "ring": "T at the end of a single: ring",
+      "cancelled": "✕ on a faint dashed line: cancelled",
+      "plan": "Faint dashed: its place in the design",
+      "removed": "! on a dashed line: not in the new design"
+    },
+    "badge": {
+      "complete": "Complete",
+      "civil": "Civil done",
+      "open": "Civil open",
+      "waiting": "Waiting for review",
+      "unsent": "Not sent yet",
+      "cancelled": "Cancelled",
+      "cancelWaiting": "Cancel waiting for review",
+      "removed": "Not in the new design",
+      "added": "Added",
+      "moved": "Moved",
+      "offRoute": "A marked point is off the route"
+    },
+    "panel": {
+      "title": "Element",
+      "none": "Click an element of the drawing to see its data.",
+      "close": "Close",
+      "planValue": "In the design: {value}",
+      "kind": "Type: {value}",
+      "cabinet": "Cabinet: {value}",
+      "asBuilt": "Executed",
+      "asPlan": "Design",
+      "items": "Work recorded on the element",
+      "nothing": "No work recorded on the element yet.",
+      "record": "Record work"
+    },
+    "check": {
+      "title": "What is left",
+      "path": "From the cabinet to {name}",
+      "civil": "Civil",
+      "installation": "Installations",
+      "done": "Finished",
+      "doneWaiting": "Finished, waiting for review",
+      "open": "Open",
+      "afterCivil": "Installations are not finished before civil.",
+      "leftMetres": "{value} m left",
+      "leftCount": "{value} left",
+      "step": {
+        "PATH_UNCLEAR": "The way from the cabinet is not clear in the drawing",
+        "BUNDLE_LAYING": "Bundle laying",
+        "BUNDLE_DIG": "Bundle digging",
+        "SHARED_DIG": "Digging of the shared part",
+        "CONNECTOR": "Connector",
+        "END_CAPS": "End caps of the spares",
+        "SINGLE_LAYING": "Single laying",
+        "SINGLE_DIG": "Single digging",
+        "CIVIL": "Civil first",
+        "CABLE": "Fibre blowing",
+        "BOX": "Box installation",
+        "CABINET_BASE": "Cabinet base",
+        "CABINET_BODY": "Cabinet body",
+        "CABINET_ODF": "ODF",
+        "CABINET_SPLITTER": "Splitters",
+        "LAYING": "Laying",
+        "WORK": "Work recorded",
+        "TICK_CIVIL": "“Civil finished” tick",
+        "TICK_INSTALLATION": "“Installations finished” tick",
+        "REMOVED_ELEMENT": "It has work but is not in the new design"
+      }
+    },
+    "cabinets": {
+      "title": "Cabinets of the drawing",
+      "none": "This drawing has no cabinets.",
+      "ready": "Ready",
+      "waiting": "Finished, waiting for review",
+      "left": "{count} left",
+      "show": "Show what is left",
+      "reviewLeft": "Waiting for review"
+    }
+  },
+  "executedPart": {
+    "title": "Executed part",
+    "hint": "Mark the first and last point you worked at on the route, or choose the whole route. The quantity is the one you type, not the length of the part.",
+    "whole": "Whole route",
+    "between": "A part of it",
+    "point": "One place",
+    "pickFirst": "Tap the first point on the route",
+    "pickLast": "Tap the last point on the route",
+    "pickPlace": "Tap the place on the route",
+    "first": "First point",
+    "last": "Last point",
+    "lengthOnDrawing": "{length} m on the drawing",
+    "again": "Mark again",
+    "sameForAll": "The same part for every line",
+    "otherForLine": "Another part for this line",
+    "asAll": "Use the common part",
+    "required": "Mark the executed part on the route",
+    "tooFar": "That point is off the route. Tap on the route itself.",
+    "samePoint": "Choose two different points.",
+    "none": "Not marked",
+    "done": "Already executed",
+    "map": "The route: click it to mark the first and last point",
+    "civilOpen": "Civil is not finished here yet. You can record; the reviewer sees a warning."
+  },
+  "elementFinish": {
+    "title": "Finished?",
+    "civil": "Civil is finished",
+    "installation": "Installations are finished",
+    "undo": "Take “finished” back",
+    "sharedDig": "The digging is shared with another route",
+    "sharedDigHint": "The route is laid in a trench recorded on another one, so it needs no digging of its own.",
+    "notReady": "Record what is left first.",
+    "by": "{name} · {time}",
+    "saved": "Saved",
+    "queued": "Saved on the device; sent when online"
+  },
+  "elementChange": {
+    "title": "Change the element",
+    "hint": "Nothing is deleted: every change is reviewed, and the design value stays beside it.",
+    "cancel": "Cancel the element",
+    "cancelConfirm": "The element will not be built. After review it shows faint with ✕.",
+    "restore": "Restore the element",
+    "toRing": "Turn into a ring",
+    "toRingHint": "The single is laid and ready; no box will be installed.",
+    "toBox": "Turn back into a box",
+    "data": "Element data",
+    "code": "Number or name",
+    "kind": "Type",
+    "status": "New or existing",
+    "statusNew": "New",
+    "statusExisting": "Existing",
+    "note": "Note (optional)",
+    "send": "Send for review",
+    "sent": "Sent for review",
+    "queued": "Saved on the device; sent when online",
+    "keep": "Leave it as it is",
+    "nothing": "Nothing changed.",
+    "pending": "A change of the element is waiting for review.",
+    "layer": "Type of the element, from the drawing’s layers",
+    "layerRoute": "{layer} · {ways} Way",
+    "chooseLayer": "Choose the layer",
+    "from": "Was: {value}",
+    "to": "Now: {value}"
   }
 }
