@@ -2,6 +2,7 @@ import { polylineLength } from '@ftth/geo';
 import { RecordAsBuiltEditOpSchema, type AsBuiltFeatureState } from '@ftth/shared';
 import {
   addDraftVertex,
+  addedNeedingLayer,
   ALLOWED_SYMBOL_TYPES,
   buildOps,
   canRedo,
@@ -15,6 +16,7 @@ import {
   hitGrip,
   insertSymbol,
   insertVertexAt,
+  layerOfAdded,
   liveLength,
   moveGrip,
   moveSymbol,
@@ -548,5 +550,39 @@ describe('op building', () => {
     expect(() => save(ctx, bad)).toThrow(EditorError);
     expect(PROJECT).toBeDefined();
     expect(USER).toBeDefined();
+  });
+});
+
+describe('the layer of a new element (ADR-097)', () => {
+  const layer = (name: string, type: 'route' | 'box') => ({
+    layer: name,
+    type,
+    ways: null,
+    kind: null,
+    status: 'new' as const,
+  });
+  const withLayers = (layers: ReturnType<typeof layer>[]) => ({ ...ctxOf(), layers });
+
+  it('sends null when the drawing’s layers are not known, as before', () => {
+    const id = uuid();
+    const s = insertSymbol(startEditor(), 'box', { x: E + 5, y: N + 5 }, id);
+    const [op] = save(ctxOf(), s);
+    expect(op?.payload).toMatchObject({ kind: 'add_symbol', layer: null });
+  });
+
+  it('takes the only layer of the type by itself and asks when there are several', () => {
+    const id = uuid();
+    const s = insertSymbol(startEditor(), 'box', { x: E + 5, y: N + 5 }, id);
+    const one = withLayers([layer('BOX', 'box'), layer('LINES', 'route')]);
+    expect(addedNeedingLayer(one, s, {})).toEqual([]);
+    expect(save(one, s)[0]?.payload).toMatchObject({ layer: 'BOX' });
+    const two = withLayers([layer('BOX-A', 'box'), layer('BOX-B', 'box')]);
+    expect(addedNeedingLayer(two, s, {})).toEqual([id]);
+    expect(addedNeedingLayer(two, s, { [id]: 'BOX-B' })).toEqual([]);
+    expect(save(two, s, { layers: { [id]: 'BOX-B' } })[0]?.payload).toMatchObject({
+      layer: 'BOX-B',
+    });
+    // A layer that is not of this type's list is not taken.
+    expect(layerOfAdded(two, 'box', 'LINES')).toBeNull();
   });
 });

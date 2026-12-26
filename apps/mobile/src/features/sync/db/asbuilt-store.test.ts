@@ -288,3 +288,35 @@ describe('an edit saved offline through the real SyncEngine', () => {
     expect(await store.getCursor()).toBe('5');
   });
 });
+
+describe('the «خلص» tick in the outbox (ADR-097)', () => {
+  it('is stored sealed, listed with its payload and marked applied or refused like any op', async () => {
+    const { store } = makeStore();
+    const op = {
+      kind: 'element_state.set' as const,
+      clientOpId: uuid(),
+      capturedAt: '2026-12-26T09:00:00.000Z',
+      payload: {
+        featureId: ROUTE,
+        designRevisionId: REVISION,
+        stage: 'civil' as const,
+        finished: true,
+        sharedDig: false,
+      },
+    };
+    await store.enqueue(op, []);
+    const [pending] = await store.pendingOps(10);
+    expect(pending?.op).toEqual(op);
+    await store.markApplied(op.clientOpId, 'u1', '2026-12-26T09:00:05.000Z');
+    const [applied] = await store.entries();
+    expect(applied).toMatchObject({ state: 'applied', appliedAt: '2026-12-26T09:00:05.000Z' });
+    const second = { ...op, clientOpId: uuid() };
+    await store.enqueue(second, []);
+    await store.markRejected(second.clientOpId, 'STAGE_NOT_READY');
+    const rows = await store.entries();
+    expect(rows.find((row) => row.clientOpId === second.clientOpId)).toMatchObject({
+      state: 'rejected',
+      rejection: 'STAGE_NOT_READY',
+    });
+  });
+});

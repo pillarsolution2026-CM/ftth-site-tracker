@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ltr } from '@ftth/i18n';
 import { spacing, typography } from '@ftth/ui-tokens';
 import type { AsBuiltEdit, AsBuiltEditDetail, AsBuiltReviewRefusal } from '@ftth/shared';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
@@ -195,6 +196,44 @@ function EditCard({
         <Text style={{ color: theme.text }}>
           {t('asbuiltReview.detail.label')}: {edit.label}
         </Text>
+      ) : null}
+      {edit.kind === 'convert' && edit.convertTo !== null ? (
+        <Text style={{ color: theme.text }} testID={`${testID}-convert`}>
+          {t('elementChange.from', {
+            value: t(`featureType.${edit.convertTo === 'ring' ? 'box' : 'ring'}`),
+          })}
+          {' → '}
+          {t('elementChange.to', { value: t(`featureType.${edit.convertTo}`) })}
+        </Text>
+      ) : null}
+      {edit.kind === 'change' && edit.changes !== null ? (
+        <View testID={`${testID}-change`}>
+          {edit.changes.code !== undefined ? (
+            <Text style={{ color: theme.text }}>
+              {t('elementChange.code')}:{' '}
+              {detail?.design?.code
+                ? `${t('elementChange.from', { value: ltr(detail.design.code) })} → `
+                : ''}
+              {t('elementChange.to', { value: ltr(edit.changes.code) })}
+            </Text>
+          ) : null}
+          {edit.changes.kind !== undefined ? (
+            <Text style={{ color: theme.text }}>
+              {t('elementChange.kind')}: {t('elementChange.to', { value: ltr(edit.changes.kind) })}
+            </Text>
+          ) : null}
+          {edit.changes.status !== undefined ? (
+            <Text style={{ color: theme.text }}>
+              {t('elementChange.status')}:{' '}
+              {t('elementChange.to', {
+                value:
+                  edit.changes.status === 'new'
+                    ? t('elementChange.statusNew')
+                    : t('elementChange.statusExisting'),
+              })}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
       {edit.note ? (
         <Text style={{ color: theme.text }}>

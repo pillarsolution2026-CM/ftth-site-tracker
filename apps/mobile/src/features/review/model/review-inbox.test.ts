@@ -107,6 +107,12 @@ describe('conflictReasonOf', () => {
     expect(conflictReasonOf(error)).toBe('ABOVE_WORK_ORDER');
   });
 
+  it('explains the new refusals of the executed part and of an element not accepted', () => {
+    for (const reason of ['PART_INVALID', 'ELEMENT_NOT_ACCEPTED']) {
+      expect(conflictReasonOf(new ApiError('CONFLICT', 409, undefined, { reason }))).toBe(reason);
+    }
+  });
+
   it('ignores other errors and reasons it does not explain', () => {
     expect(conflictReasonOf(new ApiError('NETWORK', 0))).toBeNull();
     expect(

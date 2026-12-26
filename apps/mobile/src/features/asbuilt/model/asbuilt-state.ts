@@ -28,7 +28,23 @@ export interface StateFeature {
   geometryVersion: number;
   labelVersion: number;
   added: boolean;
+  /** ADR-097: what the approved data changes say about the element (defaults when none). */
+  dataVersion: number;
+  cancelled: boolean;
+  convertedTo: AsBuiltFeatureState['convertedTo'];
+  changes: AsBuiltFeatureState['changes'];
+  layer: string | null;
+  cabinet: string | null;
 }
+
+const NO_DATA = {
+  dataVersion: 0,
+  cancelled: false,
+  convertedTo: null,
+  changes: null,
+  layer: null,
+  cabinet: null,
+} as const;
 
 export type OwnEditStatus = 'pending' | 'approved' | 'rejected';
 
@@ -87,6 +103,7 @@ function fromDesign(f: OfflineBundle['features'][number]): StateFeature {
     geometryVersion: 0,
     labelVersion: 0,
     added: false,
+    ...NO_DATA,
   };
 }
 
@@ -104,6 +121,12 @@ function applyBundleState(map: Map<string, StateFeature>, s: AsBuiltFeatureState
       geometryVersion: s.geometryVersion,
       labelVersion: s.labelVersion,
       added: true,
+      dataVersion: s.dataVersion,
+      cancelled: s.cancelled,
+      convertedTo: s.convertedTo,
+      changes: s.changes,
+      layer: s.layer,
+      cabinet: s.cabinet,
     });
     return;
   }
@@ -113,6 +136,12 @@ function applyBundleState(map: Map<string, StateFeature>, s: AsBuiltFeatureState
     geometryVersion: Math.max(base.geometryVersion, s.geometryVersion),
     label: s.labelVersion > base.labelVersion ? s.label : base.label,
     labelVersion: Math.max(base.labelVersion, s.labelVersion),
+    dataVersion: s.dataVersion,
+    cancelled: s.cancelled,
+    convertedTo: s.convertedTo,
+    changes: s.changes,
+    layer: s.layer ?? base.layer,
+    cabinet: s.cabinet ?? base.cabinet,
   });
 }
 
@@ -132,6 +161,7 @@ function applyApprovedEdit(map: Map<string, StateFeature>, e: AsBuiltEdit): void
       geometryVersion: 1,
       labelVersion: e.label === null ? 0 : 1,
       added: true,
+      ...NO_DATA,
     });
     return;
   }

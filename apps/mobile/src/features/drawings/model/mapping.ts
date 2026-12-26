@@ -49,14 +49,17 @@ export interface MappingForm {
 }
 
 const FEATURE_TARGETS: readonly string[] = MAPPING_TARGETS.filter(
-  (target) => !['label', 'zone', 'background', 'ignore'].includes(target),
+  (target) => !['label', 'zone', 'connector_mark', 'background', 'ignore'].includes(target),
 );
 export const isFeatureTarget = (target: string): boolean => FEATURE_TARGETS.includes(target);
 
-/** Targets a layer may take in a file of this kind: `zone` only in a Secondary. */
+/** Targets a layer may take in a file of this kind: `zone` and `connector_mark` only in a Secondary. */
 export function layerTargetsFor(kind: DrawingKind | null, current: MappingTarget): MappingTarget[] {
   return MAPPING_TARGETS.filter(
-    (target) => target !== 'zone' || kind === 'secondary' || current === 'zone',
+    (target) =>
+      (target !== 'zone' && target !== 'connector_mark') ||
+      kind === 'secondary' ||
+      current === target,
   );
 }
 
@@ -75,7 +78,7 @@ export function roleOptionsFor(
 export function targetLabelKey(target: MappingTarget): MessageKey {
   return isFeatureTarget(target)
     ? (`featureType.${target}` as MessageKey)
-    : (`mapping.target.${target as 'label' | 'zone' | 'background' | 'ignore'}` as MessageKey);
+    : (`mapping.target.${target as 'label' | 'zone' | 'connector_mark' | 'background' | 'ignore'}` as MessageKey);
 }
 
 // ---------- EPSG ----------
@@ -260,6 +263,9 @@ export function buildInput(
   const zoneInGeneral =
     kind !== 'secondary' && names.some((n) => form.layers[n]?.target === 'zone');
   if (zoneInGeneral) return { ok: false, key: 'mapping.error.ZONE_NOT_FOR_KIND' };
+  const markInGeneral =
+    kind !== 'secondary' && names.some((n) => form.layers[n]?.target === 'connector_mark');
+  if (markInGeneral) return { ok: false, key: 'mapping.error.CONNECTOR_MARK_NOT_FOR_KIND' };
   const allowed = kind === null ? null : TEXT_ROLES_BY_KIND[kind];
   if (allowed && names.some((n) => form.layers[n]?.roles.some((role) => !allowed.includes(role)))) {
     return { ok: false, key: 'mapping.error.ROLE_NOT_FOR_KIND' };
@@ -324,7 +330,11 @@ const CONFLICT_REASONS = [
   'REVISION_IN_PROGRESS',
   'NOT_CURRENT_VERSION',
 ] as const;
-const KIND_REASONS = ['ROLE_NOT_FOR_KIND', 'ZONE_NOT_FOR_KIND'] as const;
+const KIND_REASONS = [
+  'ROLE_NOT_FOR_KIND',
+  'ZONE_NOT_FOR_KIND',
+  'CONNECTOR_MARK_NOT_FOR_KIND',
+] as const;
 
 const reasonOf = (error: ApiError): unknown =>
   (error.details as { reason?: unknown } | undefined)?.reason;
