@@ -77,3 +77,6 @@ export * from './asbuilt/drawing-stages.js';
 export * from './asbuilt/drawing-state.js';
 export * from './asbuilt/drawing-scene.js';
 export * from './asbuilt/drawing-labels.js';
+export * from './asbuilt/new-element.js';
+export * from './asbuilt/unsent-work.js';
+export * from './asbuilt/part-picker.js';

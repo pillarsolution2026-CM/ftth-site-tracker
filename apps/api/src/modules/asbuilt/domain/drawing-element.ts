@@ -1,7 +1,7 @@
 import {
-  boxCode,
   HandholeTypeSchema,
   ItemStatusSchema,
+  newElementName,
   READING_ATTR_KEY,
   readingOf,
   ZONE_CABINET_ATTR_KEY,
@@ -93,19 +93,14 @@ export interface NewElement {
 
 /**
  * ADR-097: a new element as the drawing would have read it, so work is recorded on it like on any
- * other. A box is named «cabinet/number»: «14» beside cabinet 1-4 is 1-4/14, and «1-4/14» says the
- * cabinet itself.
+ * other.
  */
 export function newElementData(element: NewElement): {
   code: string | null;
   attrs: Record<string, unknown>;
 } {
   const { type, label, layer, drawing } = element;
-  const slash = type === 'box' && label !== null ? label.lastIndexOf('/') : -1;
-  const written = slash > 0 ? (label as string).slice(0, slash).trim() : null;
-  const number = slash >= 0 ? (label as string).slice(slash + 1).trim() : label;
-  const cabinet = drawing === 'secondary' ? (written ?? element.cabinet) : null;
-  const code = type === 'box' && cabinet !== null && number ? boxCode(cabinet, number) : label;
+  const { code, cabinet, number } = newElementName(element);
   const attrs: Record<string, unknown> = {
     ...(layer?.kind == null ? {} : { kind: layer.kind }),
     status: layer?.status ?? 'new',
@@ -115,7 +110,7 @@ export function newElementData(element: NewElement): {
     attrs[READING_ATTR_KEY] = {
       of: 'box',
       cabinet,
-      number: number || null,
+      number,
       cableCores: null,
       cableLengthM: null,
       shape: null,
