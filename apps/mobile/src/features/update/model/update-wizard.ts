@@ -10,6 +10,7 @@ import {
   lineProblemOf,
   normalizeDecimalInput,
   needsBoxMaterial,
+  coreRangeOfLine,
   offeredForLine,
   performerKeyOf,
   performerScopeOf,
@@ -333,11 +334,17 @@ export const mainGroupOf = (item: Pick<CatalogItem, 'group'> | undefined): strin
 export function offeredMaterialsFor(
   bundle: Pick<OfflineBundle, 'materials'>,
   draft: Pick<UpdateDraft, 'target' | 'workType'>,
-  item: Pick<CatalogItem, 'group'>,
+  item: Pick<CatalogItem, 'group' | 'description'>,
 ): OfferedMaterial[] {
   const feature = featureOf(draft);
   if (feature === null || draft.workType === 'planning') return [];
-  return offeredForLine(bundle.materials ?? [], mainGroupOf(item), feature.type);
+  // ADR-095: a cable only inside the capacity the line names.
+  return offeredForLine(
+    bundle.materials ?? [],
+    mainGroupOf(item),
+    feature.type,
+    coreRangeOfLine(item),
+  );
 }
 
 /**

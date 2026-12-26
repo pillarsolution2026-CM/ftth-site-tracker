@@ -99,12 +99,13 @@ export function fitBounds(
   widthPx: number,
   heightPx: number,
   paddingPx = 24,
+  minSpanM = 20,
 ): Viewport {
   const usableW = Math.max(1, widthPx - 2 * paddingPx);
   const usableH = Math.max(1, heightPx - 2 * paddingPx);
   // At least 20 m across, so one lonely point is not zoomed to a pixel.
-  const spanX = Math.max(bounds.maxX - bounds.minX, 20);
-  const spanY = Math.max(bounds.maxY - bounds.minY, 20);
+  const spanX = Math.max(bounds.maxX - bounds.minX, minSpanM);
+  const spanY = Math.max(bounds.maxY - bounds.minY, minSpanM);
   return {
     centerX: (bounds.minX + bounds.maxX) / 2,
     centerY: (bounds.minY + bounds.maxY) / 2,

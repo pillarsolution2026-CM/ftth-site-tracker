@@ -7,6 +7,7 @@ import {
   offeredForLine,
   offersBox,
   sameQuantity,
+  type CoreRange,
   type CorrectedMaterials,
   type LineMaterialRefusal,
   type MaterialDetails,
@@ -63,14 +64,16 @@ export interface CheckedLine {
    * part «تركيب البوكس»); it then needs a box material when one is offered under it.
    */
   boxInstall: boolean;
+  /** ADR-095: the capacity the line names (`coreRangeOfLine`); absent or null = none. */
+  cores?: CoreRange | null;
 }
 
-/** What is offered under a line; nothing on a «التخطيط» update. */
+/** What is offered under a line; nothing on a «التخطيط» update; a cable inside its capacity. */
 export function offeredUnder<T extends { state: MaterialState }>(
   list: readonly T[],
-  line: Pick<CheckedLine, 'main' | 'featureType' | 'planning'>,
+  line: Pick<CheckedLine, 'main' | 'featureType' | 'planning' | 'cores'>,
 ): T[] {
-  return line.planning ? [] : offeredForLine(list, line.main, line.featureType);
+  return line.planning ? [] : offeredForLine(list, line.main, line.featureType, line.cores ?? null);
 }
 
 type OfferedByKey = ReadonlyMap<string, FrozenMaterial>;

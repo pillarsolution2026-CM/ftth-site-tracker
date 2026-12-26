@@ -4767,7 +4767,9 @@
       "removeLine": "Remove the material {name}",
       "hint": "Fields marked «required» must be filled. Arabic digits are turned into Latin digits.",
       "nothingOffered": "No materials can be added to this work",
-      "none": "No materials on this line yet. Add from the list if needed."
+      "none": "No materials on this line yet. Add from the list if needed.",
+      "pickColour": "Pick the tube colour",
+      "typedColour": "{value} (typed before the colour list)"
     },
     "live": {
       "drumDifference": "Drum difference: {length} {unit}",
@@ -4799,7 +4801,21 @@
       "title": "Cabinets short of patch cords",
       "item": "Cabinet {cabinet} ({site}): short of {missing} patch cords"
     },
-    "missing": "This line has no materials recorded"
+    "missing": "This line has no materials recorded",
+    "tubeColours": {
+      "blue": "Blue",
+      "orange": "Orange",
+      "green": "Green",
+      "brown": "Brown",
+      "slate": "Slate (gray)",
+      "white": "White",
+      "red": "Red",
+      "black": "Black",
+      "yellow": "Yellow",
+      "violet": "Violet",
+      "rose": "Rose (pink)",
+      "aqua": "Aqua"
+    }
   },
   "odfPorts": {
     "title": "Ports in the cabinet (optional)",
@@ -4859,7 +4875,7 @@
       "fixed": "Planning is recorded under the planning activity."
     },
     "lines": {
-      "contract": "Contract {quantity} {unit}, recorded {recorded}",
+      "recordedOf": "Recorded {recorded} of {quantity} {unit}",
       "added": "added {count}",
       "addTitle": "Add {code}",
       "add": "Add",

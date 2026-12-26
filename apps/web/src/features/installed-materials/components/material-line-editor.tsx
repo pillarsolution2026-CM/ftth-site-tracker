@@ -1,9 +1,10 @@
 'use client';
 
 import type { MessageKey } from '@ftth/i18n';
-import type { MaterialDetailKey } from '@ftth/shared';
+import { isTubeColour, TUBE_COLOURS, type MaterialDetailKey } from '@ftth/shared';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { Select } from '@/shared/ui/form-controls';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { normalizeDecimalInput } from '@/shared/lib/decimal';
 import {
@@ -15,6 +16,7 @@ import {
   type MaterialDraft,
   type MaterialFailure,
 } from '../model/installed-materials-model';
+import { tubeColourText } from '../model/tube-colour';
 
 interface Props {
   draft: MaterialDraft;
@@ -143,15 +145,28 @@ export function MaterialLineEditor({
           />
         ) : null}
         {allowed('tubeColour') ? (
-          <Input
+          // ADR-095 (user test item 33): picked from the owner's twelve, never typed; a colour
+          // typed before the list is kept as one more choice.
+          <Select
             id={`${base}-tubeColour`}
             label={label('installedMaterials.field.tubeColour', required('tubeColour'))}
             value={draft.tubeColour}
             required={required('tubeColour')}
-            maxLength={60}
             error={errorOf('tubeColour')}
-            onChange={(event) => numeric('tubeColour', event.target.value)}
-          />
+            onChange={(event) => onChange({ tubeColour: event.target.value })}
+          >
+            <option value="">{t('installedMaterials.edit.pickColour')}</option>
+            {TUBE_COLOURS.map((colour) => (
+              <option key={colour} value={colour}>
+                {tubeColourText(t, colour)}
+              </option>
+            ))}
+            {draft.tubeColour.trim() !== '' && !isTubeColour(draft.tubeColour.trim()) ? (
+              <option value={draft.tubeColour}>
+                {t('installedMaterials.edit.typedColour', { value: draft.tubeColour })}
+              </option>
+            ) : null}
+          </Select>
         ) : null}
         {allowed('address') ? (
           <Input

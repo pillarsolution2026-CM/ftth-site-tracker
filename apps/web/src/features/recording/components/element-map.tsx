@@ -25,6 +25,11 @@ interface Props {
   onPick: (feature: MapFeature) => void;
   /** The drawing itself under the elements; null: the elements alone, on the same black. */
   background?: DrawingBackground | null;
+  /**
+   * A pick from the list (user test item 37): the map zooms to it once it is the selected element
+   * (not when the pick was cancelled). A click on the map keeps the map where it is.
+   */
+  focus?: { id: string; seq: number } | null;
 }
 
 /** On the CAD screen's black (ADR-051): what the map adds over the drawing. */
@@ -192,15 +197,30 @@ function DrawingCanvas({ background, vp }: { background: DrawingBackground; vp: 
  * pinch to zoom, click or tap to pick; arrow keys and + / − work when it has focus. The approved
  * As-Built position is drawn over the dashed design where there is one.
  */
-export function ElementMap({ features, selectedId, onPick, background = null }: Props) {
+export function ElementMap({
+  features,
+  selectedId,
+  onPick,
+  background = null,
+  focus = null,
+}: Props) {
   const { t } = useI18n();
   const map = useMapViewport(features, (feature) => feature && onPick(feature));
-  const { reveal } = map;
+  const { reveal, zoomTo } = map;
 
   useEffect(() => {
     const selected = features.find((feature) => feature.id === selectedId);
     if (selected) reveal(selected);
   }, [selectedId, features, reveal]);
+
+  const zoomed = useRef<number | null>(null);
+  useEffect(() => {
+    if (focus === null || focus.id !== selectedId || zoomed.current === focus.seq) return;
+    const feature = features.find((candidate) => candidate.id === focus.id);
+    if (!feature) return;
+    zoomed.current = focus.seq;
+    zoomTo(feature);
+  }, [focus, selectedId, features, zoomTo]);
 
   const shown = visibleFeatures(features, map.viewport);
   // The selected element is drawn last so it is never hidden under another.

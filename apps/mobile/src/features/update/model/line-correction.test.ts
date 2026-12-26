@@ -80,7 +80,10 @@ const ABF_MATERIAL = {
   quantity: '150',
   details: { drumStart: null, drumEnd: null, bundleNo: null, tubeColour: null, address: null },
 };
-const blowing = { group: { main: BLOWING_MAIN_GROUP, sub: null } } as Pick<CatalogItem, 'group'>;
+const blowing = {
+  group: { main: BLOWING_MAIN_GROUP, sub: null },
+  description: 'دفع هوائي',
+} as Pick<CatalogItem, 'group' | 'description'>;
 
 const outboxCorrection = (expectedDecisionCount: number, state: OutboxEntry['state']) =>
   ({

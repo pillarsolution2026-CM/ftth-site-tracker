@@ -9,6 +9,7 @@ import {
   failureOfProblem,
   hasDraftProblems,
   lineProblemOf,
+  lineProblemsOf,
   prefillQuantity,
   visibleProblems,
   type MaterialDraft,
@@ -73,6 +74,19 @@ describe('material drafts of a works line (ADR-066)', () => {
     const failure = lineProblemOf(line, [draft(ABF, { quantity: '149.5' })], false);
     expect(failure?.problem).toBe('CABLE_MISMATCH');
     expect(failure?.message.params).toEqual({ materials: '149.5', works: '150' });
+  });
+
+  it('gives every problem of the line at once, the cable one beside a drum difference (item 39)', () => {
+    const line = { main: BLOWING_MAIN_GROUP, quantity: '150' };
+    // Drum 4000 → 3860 = 140, not 149.5; the cable 149.5 is not the line's 150 either.
+    const drafts = [draft(ABF, { quantity: '149.5', drumStart: '4000', drumEnd: '3860' })];
+    expect(lineProblemOf(line, drafts, false)?.problem).toBe('DRUM_MISMATCH');
+    expect(lineProblemsOf(line, drafts).map((p) => p.problem)).toEqual(['CABLE_MISMATCH']);
+    // A box line without its box: said with the rest, not after them.
+    const boxLine = { main: BOX_MAIN_GROUP, quantity: '1', needsBox: true };
+    expect(lineProblemsOf(boxLine, []).map((p) => p.problem)).toEqual(['BOX_MATERIAL_REQUIRED']);
+    expect(lineProblemsOf(boxLine, [draft(BOX, { quantity: '1' })])).toEqual([]);
+    expect(lineProblemsOf({ ...line, quantity: null }, drafts)).toEqual([]);
   });
 
   it('marks a drum difference that is not the quantity on the drum end', () => {

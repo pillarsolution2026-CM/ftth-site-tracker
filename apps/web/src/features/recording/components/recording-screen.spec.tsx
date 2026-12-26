@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/shared/api/bff-client';
 import { renderScreen } from '@/test-utils/render';
+import { BLOWING_MAIN_GROUP } from '@ftth/shared';
 import { FIX, USER, fakeServices, makeBundle, must, type FakeOptions } from '../testing/fixtures';
 import { boundsOf, fitBounds, mapFeatures, toScreen } from '../model/map-model';
 import { RecordingScreen } from './recording-screen';
@@ -92,6 +93,33 @@ describe('the recording screen (ADR-067)', () => {
       'href',
       '/en/projects/0f8fad5b-d9cb-469f-a165-70867728950e/updates',
     );
+  });
+
+  it('drops the result of the last save once the next recording is under way (item 40)', async () => {
+    const ctx = setup();
+    await fillPipe(ctx);
+    await acknowledgeAll(ctx);
+    await save(ctx);
+    expect(await screen.findByText('Saved and sent.')).toBeInTheDocument();
+    await pickRoute(ctx);
+    await chooseCivil(ctx);
+    await openGroup(ctx, 'Pipes');
+    // Still there while nothing of the next recording is typed: it says the last one is safe.
+    expect(screen.getByText('Saved and sent.')).toBeInTheDocument();
+    await addLine(ctx, 'P-1');
+    await waitFor(() => expect(screen.queryByText('Saved and sent.')).toBeNull());
+  });
+
+  it('says how much of the work-order line is recorded, with its unit (item 38)', async () => {
+    const ctx = setup();
+    await pickRoute(ctx);
+    await chooseCivil(ctx);
+    await openGroup(ctx, 'Pipes');
+    const row = (await screen.findByRole('button', { name: /Add P-1/ })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(row).toHaveTextContent(/Recorded \S+ of \S+ m/);
+    expect(row).not.toHaveTextContent(/Contract/);
   });
 
   it('blocks a save without the required photo', async () => {
@@ -192,6 +220,40 @@ describe('the recording screen (ADR-067)', () => {
     await ctx.user.click(screen.getByRole('button', { name: 'Save' }));
     expect(document.querySelector('[data-problem="MATERIALS"]')).not.toBeNull();
     expect(ctx.calls.push).toHaveLength(0);
+  });
+
+  it('offers under a blowing line only the cables inside the capacity it names (ADR-095)', async () => {
+    const base = makeBundle();
+    const cable = (cores: string) => ({
+      name: `ABF ${cores}`,
+      unit: 'm',
+      state: {
+        kind: 'abf',
+        specs: { cores },
+        main: BLOWING_MAIN_GROUP,
+        place: null,
+        source: 'rule',
+      },
+    });
+    const bundle = makeBundle({
+      catalog: base.catalog.map((line) =>
+        line.code === 'B-1'
+          ? { ...line, description: 'تركيب كوابل فيبر بسعات من 2 الي 12 بالدفع الهوائي' }
+          : line,
+      ),
+      materials: [cable('4'), cable('8'), cable('144')],
+    });
+    const ctx = setup({ bundle });
+    await pickRoute(ctx);
+    await chooseCivil(ctx);
+    await openGroup(ctx, 'أعمال الدفع الهوائي');
+    await addLine(ctx, 'B-1');
+    await ctx.user.type(await screen.findByLabelText(/Quantity \(m\)/), '100');
+    const offered = within(screen.getByLabelText('Add a material'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(offered).toEqual(expect.arrayContaining(['ABF 4', 'ABF 8']));
+    expect(offered).not.toContain('ABF 144');
   });
 
   it('offers no materials on a planning update', async () => {
@@ -506,6 +568,15 @@ describe('the recording screen (ADR-067)', () => {
     await ctx.user.click(within(activity).getByRole('button', { name: 'Discard changes' }));
     expect(within(activity).getByRole('radio', { name: 'Installation' })).toBeChecked();
     expect(screen.queryByLabelText(/Quantity \(m\)/)).not.toBeInTheDocument();
+  });
+
+  it('zooms the map to an element picked from the list (item 37)', async () => {
+    const ctx = setup();
+    const label = () => screen.getByTestId('element-map-svg').querySelector('text');
+    await ctx.user.click(await screen.findByRole('button', { name: /CAB-1/ }));
+    // The cabinet in the middle of the map (640 × 420 here), its label beside it.
+    await waitFor(() => expect(label()).toHaveAttribute('x', '330'));
+    expect(label()).toHaveAttribute('y', '200');
   });
 
   it('lists the elements in a searchable list that picks like the map', async () => {

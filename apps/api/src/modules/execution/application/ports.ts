@@ -3,6 +3,7 @@ import type {
   AsBuiltEditFlag,
   AsBuiltGeometry,
   CatalogItem,
+  CoreRange,
   ExecutionUpdate,
   ElementGroups,
   ElementKey,
@@ -97,6 +98,8 @@ export interface ItemFacts {
    * empty when the line is not split.
    */
   scopes: readonly { scope: string; scopeKey: string }[];
+  /** ADR-095: the capacity the line names (`coreRangeOfLine`); absent or null = none. */
+  cores?: CoreRange | null;
 }
 
 /** A published drawing of the project as a «التخطيط» update sees it (ADR-056). */

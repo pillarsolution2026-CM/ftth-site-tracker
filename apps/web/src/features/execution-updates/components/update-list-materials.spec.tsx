@@ -330,7 +330,7 @@ describe('the correction of a returned line edits the quantity and the materials
     await user.click(line.getByRole('button', { name: 'Add' }));
     await user.type(line.getByLabelText('Quantity (pc) (required)'), '1');
     await user.type(line.getByLabelText('Bundle number (required)'), '1');
-    await user.type(line.getByLabelText('Tube colour (required)'), 'blue');
+    await user.selectOptions(line.getByLabelText('Tube colour (required)'), 'Blue');
     expect(line.queryByText(needed)).toBeNull();
     await user.click(line.getByRole('button', { name: 'Send the correction' }));
     await waitFor(() => expect(corrections()).toHaveLength(1));

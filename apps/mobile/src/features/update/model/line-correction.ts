@@ -9,6 +9,7 @@ import {
   lineProblemOf,
   needsBoxMaterial,
   normalizeDecimalInput,
+  coreRangeOfLine,
   offeredForLine,
   performerScopeOf,
   readOdfPortDrafts,
@@ -160,11 +161,16 @@ export function quantityOf(draft: Pick<CorrectionDraft, 'quantity' | 'dimensions
 /** What the line's materials may take: the contract's list of its main group and element. */
 export function offeredForCorrection(
   bundle: Pick<OfflineBundle, 'materials'>,
-  item: Pick<CatalogItem, 'group'> | undefined,
+  item: Pick<CatalogItem, 'group' | 'description'> | undefined,
   update: Pick<ExecutionUpdate, 'featureType' | 'workType'>,
 ): OfferedMaterial[] {
   if (update.featureType === null || update.workType === 'planning') return [];
-  return offeredForLine(bundle.materials ?? [], item?.group?.main ?? null, update.featureType);
+  return offeredForLine(
+    bundle.materials ?? [],
+    item?.group?.main ?? null,
+    update.featureType,
+    item ? coreRangeOfLine(item) : null,
+  );
 }
 
 /**

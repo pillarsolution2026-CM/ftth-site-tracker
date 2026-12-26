@@ -88,6 +88,8 @@ export interface SheetColumn<T> {
   value: (row: T) => SheetCell;
   /** Codes, numbers and coordinates: left-to-right inside RTL text. */
   ltr: boolean;
+  /** ADR-095: a tube colour code, shown by its name in the screen's language. */
+  colour?: boolean;
 }
 
 export interface SheetGroup<T> {
@@ -225,7 +227,10 @@ export const BOX_GROUPS: Readonly<Record<SheetView, readonly SheetGroup<Box>[]>>
       columns: [
         col('no', 'crossConnection.sheet.col.no', (b) => text(b.bundle.no)),
         col('type', 'crossConnection.sheet.col.type', (b) => b.bundle.type),
-        col('colour', 'crossConnection.sheet.col.colour', (b) => b.tubeColour, false),
+        {
+          ...col('colour', 'crossConnection.sheet.col.colour', (b) => b.tubeColour, false),
+          colour: true,
+        },
         col('length', 'crossConnection.sheet.col.length', (b) => b.bundle.length),
         col('start', 'crossConnection.sheet.col.start', (b) => b.bundle.start),
         col('end', 'crossConnection.sheet.col.end', (b) => b.bundle.end),

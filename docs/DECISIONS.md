@@ -1496,4 +1496,26 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - Phone screens: the recording wizard (quantity box, errors, review, photos text); the site map (search, drawing area); the tool tile; the sync bar, the waiting list and the As-Built edits.
 - i18n: `field.update.photoGeneral`, `quantity`, `reviewQuantity`, `reviewMaterials` (ar/en/fr); `phase2Items`, `suggestedUnavailable`, `phase2Photos` removed. No server change, no migration.
 - Android waits for the teammate's EAS update; the iPhone web app has it on the next deploy. The web recording page is PR 6 (items 32, 33, 37–41).
-- Next ADR: 095. Next migration: 0048.
+
+## ADR-095: a cable offered only inside the capacity of its line, the tube colour picked from twelve, every material problem at once, and the web recording page cleaned up — Accepted (owner, 2026-12-26: «تحت البند ده، القائمة تعرض الكوابل اللي جوه المدى بس», «خلينا نخليها الالوان و هو يختار علشان يبقي الموضوع مرن»); follows ADR-048, ADR-066, ADR-067 and ADR-084
+
+**Context:** user test items 32, 33 and 37–41. Under «تركيب كوابل … بسعات من 2 الي 12» the list offered every cable of the blowing group, ABF 144 too. The tube colour of a box was typed by hand, so one colour came in several spellings. The web materials editor showed one problem at a time; a drum difference hid the cable total. On the web recording page a pick from the list only panned the map. «العقد N» was the work-order quantity, not the contract's. The old «تم الحفظ والإرسال» stayed while the next recording was typed. «فهمت التحذيرات وعايز أحفظ» was colloquial.
+
+**Decision:**
+- **Cables by the capacity of the line (item 32):** a works line that names a capacity offers only the cables inside it. It is read from its description when the description speaks of a capacity («سعات», «فرعة», cores): «من A الي B», «أكبر من A لحد B» (A + 1 to B), «لحد / حتى N» (1 to N). Otherwise it is read from its sub group, which for the blowing works is a capacity by itself (ADR-048). A cable whose cores are not a whole number stays offered. Only cables (ABF, fiber cable) are filtered. A box, an ODF and a joint are the physical capacity, and the works line is what is used or spliced (owner rule, 2026-11-27), so a box of 24 under «4 فرعة» stays offered. Bundles are not filtered: the answer was about cables. The phone, the web and the server read the same rule (`coreRangeOfLine`, `offeredForLine`). The server refuses a cable outside the range as `MATERIAL_NOT_OFFERED`, on recording and on correction.
+- **Tube colour from a list (item 33):** the supervisor picks one of the owner's twelve, in his order: أزرق، برتقالي، أخضر، بني، رمادي، أبيض، أحمر، أسود، أصفر، بنفسجي، وردي، تركواز. The record keeps the code (blue … aqua), which is also what the cross-connection Excel writes, as in the customer's sheet. Every screen shows the name in its language. A colour typed before the list is kept and shown as typed. The server still takes any text, so an older phone app keeps working.
+- **All problems at once (item 39):** the phone and web editors show every problem of the line together: an unknown material, a cable total that is not the line's, a box installation without its box. A drum difference still shows beside its own material.
+- **Web recording page:**
+  - Item 37: a pick from the list zooms the map to the element, in the middle with about 60 m around it. A click on the map leaves the map where it is.
+  - Item 38: a line reads «المسجّل X من Y م.ط», the phone's words. Zero-quantity lines stay offered: they belong to the work order (ADR-044 rule 3), and recording on one raises `ITEM_OVERRUN`.
+  - Item 40: the result of the last save goes once the next recording has a line, a photo or a note.
+  - Item 41: «فهمت التحذيرات، احفظ رغم ذلك». The colloquial-words test now catches «عايز» / «عاوز», also after «و».
+
+**Consequences:**
+- Shared: `coreRangeOfLine`, `CoreRange`, the capacity argument of `offeredForLine`, `TUBE_COLOURS` / `isTubeColour`, `lineProblemsOf`.
+- Server: work-order items and line contexts carry `cores`. `offeredUnder` takes it on recording, on correction and in the update list. No migration.
+- Phone: the offers of the wizard and of a correction; a colour picker (12 choices with a swatch); every problem at once; the colour name on the review card and the cross-connection values.
+- Web: the offer of the recording page; a colour select; every problem at once; the colour name in the materials view and on the cross-connection values page; list pick zoom; «المسجّل … من …»; the result cleared; the formal acknowledgement.
+- i18n: `installedMaterials.tubeColours.*`, `installedMaterials.edit.pickColour`, `typedColour`; `recording.lines.contract` became `recording.lines.recordedOf`; `recording.review.acknowledge` reworded (ar).
+- Android waits for the teammate's EAS update; the iPhone web app and the web have it on the next deploy.
+- Next ADR: 096. Next migration: 0048.

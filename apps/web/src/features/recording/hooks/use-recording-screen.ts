@@ -153,6 +153,14 @@ export function useRecordingScreen({ projectId, services, identity, nameOf }: Ar
     return () => window.removeEventListener('beforeunload', guard);
   }, [dirty]);
 
+  // User test item 40: «تم الحفظ والإرسال» of the last save goes once the next recording is
+  // under way, so it is never read as the state of the new one.
+  const lastKind = submit.result?.kind ?? null;
+  const dismissResult = submit.dismiss;
+  useEffect(() => {
+    if (dirty && (lastKind === 'sent' || lastKind === 'queued')) dismissResult();
+  }, [dirty, lastKind, dismissResult]);
+
   const addPhotos = async (files: readonly File[], requirementKey: string | null) => {
     // The first photo asks for the position once, so it can go into the watermark.
     const context = async () => ({

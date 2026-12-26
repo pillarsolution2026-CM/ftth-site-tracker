@@ -1,4 +1,10 @@
-import type { MaterialRow, OdfPortRange, PatchCordTotals, UpdateLineRef } from '@ftth/shared';
+import type {
+  CoreRange,
+  MaterialRow,
+  OdfPortRange,
+  PatchCordTotals,
+  UpdateLineRef,
+} from '@ftth/shared';
 import type {
   ChangedMaterial,
   LineMaterial,
@@ -32,6 +38,8 @@ export interface LineContext extends ElementPlace {
    * crew's part (ADR-083); null = the line given whole.
    */
   scope: string | null;
+  /** ADR-095: the capacity the works line names (`coreRangeOfLine`); absent or null = none. */
+  cores?: CoreRange | null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import {
+  coreRangeOfLine,
   MaterialKindSchema,
   OdfPortsSchema,
   type MaterialRow,
@@ -58,6 +59,7 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     const [row] = await rowsOf<{
       role: string;
       contract_item_id: string | null;
+      description: string;
       feature_id: string | null;
       feature_type: string | null;
       planning: boolean;
@@ -67,7 +69,8 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     }>(
       this.db,
       // ADR-084: the performer's part — the contractor line's scope, else the own crew's part.
-      sql`SELECT l.role, i.contract_item_id, u.feature_id::text, u.feature_type, d.site_id,
+      sql`SELECT l.role, i.contract_item_id, i.description, u.feature_id::text, u.feature_type,
+                 d.site_id,
                  (u.feature_id IS NULL OR u.work_type = 'planning') AS planning,
                  ${ELEMENT_CABINET} AS cabinet_key,
                  COALESCE(cl.scope, l.own_scope) AS scope
@@ -82,8 +85,10 @@ export class DrizzleLineMaterialsStore implements LineMaterialsStore {
     if (!row) throw new Error('line disappeared inside the transaction');
     const itemId = row.role === 'work' ? row.contract_item_id : null;
     const groups = await this.groups.groupsOf(itemId === null ? [] : [itemId]);
+    const group = itemId === null ? null : (groups.get(itemId) ?? null);
     return {
-      main: itemId === null ? null : (groups.get(itemId)?.main ?? null),
+      main: group?.main ?? null,
+      cores: itemId === null ? null : coreRangeOfLine({ description: row.description, group }),
       featureId: row.feature_id,
       featureType: row.feature_type,
       planning: row.planning,

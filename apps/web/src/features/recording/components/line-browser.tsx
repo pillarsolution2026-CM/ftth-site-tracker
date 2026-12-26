@@ -42,7 +42,9 @@ function ItemRow({
       <span className="min-w-0 flex-1">
         <Ltr className="font-semibold">{item.code}</Ltr> {item.description}
         <span className="block text-sm">
-          {t('recording.lines.contract', {
+          {/* User test item 38: the quantity is the work order's line, not the contract's; the
+              same words as the phone («المسجّل … من …»). */}
+          {t('recording.lines.recordedOf', {
             quantity: formatDecimal(item.quantity, locale),
             recorded: formatDecimal(item.recordedQuantity, locale),
             unit: item.unit,
