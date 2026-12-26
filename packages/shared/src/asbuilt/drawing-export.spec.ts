@@ -261,6 +261,12 @@ describe('the drawing of a certificate', () => {
       expect(whole.faint).not.toContain('B-sp');
     });
 
+    it('does not change with a box that moved away from its single', () => {
+      const from = hungOnSingle();
+      approve(from, 'b2', { geometry: at(95, 90), geometryVersion: 1 });
+      expect(buildAsBuiltExport(from, MAPPING).counts).toEqual([]);
+    });
+
     it('leaves two texts of one route as they are: nothing says which one changed', () => {
       const from = hungOnSingle();
       const s2 = from.elements.find((base) => base.id === id('s2')) as DrawingElement;

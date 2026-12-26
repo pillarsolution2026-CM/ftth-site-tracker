@@ -670,8 +670,11 @@ function spareTexts(source: DrawingStateSource, net: NetworkPaths): SpareText[] 
   for (const { singleId, bundle } of design.paths.values()) {
     if (singleId !== null && bundle !== null) bundleOf.set(singleId, bundle.id);
   }
+  // A box moved away from its single still takes its way, until the single is drawn to it.
   const endsOn = (paths: NetworkPaths, id: string): number =>
-    [...paths.paths.values()].filter((path) => path.bundle?.id === id).length;
+    [...paths.paths.values()].filter(
+      ({ endId, bundle }) => (bundle ?? design.paths.get(endId)?.bundle)?.id === id,
+    ).length;
 
   const texts = new Map<string, { handles: string[]; was: number }>();
   for (const base of source.elements) {
