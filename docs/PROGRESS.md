@@ -1198,5 +1198,7 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The trial Secondary has five singles about 1 m away from their bundle; they show as errors before publishing until the drawing is corrected.
   - Web: ticks and data changes not yet sent are lost if the tab closes.
   - The scale at which the texts appear on the screen (1.5 m a pixel) is a first guess.
-- **Tests:** TESTS_TO_FILL
+  - The circles round the name of a cabinet not executed yet stay strong in the As-Built file.
+  - The files were checked with ezdxf and rendered pictures, not yet in AutoCAD.
+- **Tests:** unit 5,192 (web 2,124, API 1,229, shared 879, phone 833, geometry 92, sync 22, i18n 10, tokens 3); API on real PostGIS, Redis and MinIO 782 of 783, 2 skipped (one photo-upload test resets its connection on Windows only); CAD worker 714 and 94 on the database (4 converter tests need Linux); browser tests 22.
 - **Not checked yet:** staging after deploy; the DXF in AutoCAD. Android waits for the teammate's EAS update.
