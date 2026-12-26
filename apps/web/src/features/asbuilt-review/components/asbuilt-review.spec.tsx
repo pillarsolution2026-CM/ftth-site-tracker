@@ -253,6 +253,79 @@ describe('EditDetailScreen', () => {
     expect(screen.queryByTestId('length-difference')).not.toBeInTheDocument();
   });
 
+  it('shows a cancel with the element on the drawing crossed out, and no lengths', async () => {
+    serve(makeDetail({ kind: 'cancel', geometry: null, lengthM: null, featureType: 'box' }));
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    expect(await screen.findByText('Cancel an element')).toBeInTheDocument();
+    expect(screen.getByTestId('cancelled-mark')).toHaveTextContent('✕');
+    expect(screen.queryByTestId('design-length')).not.toBeInTheDocument();
+  });
+
+  it('shows a restore with the element on the drawing', async () => {
+    serve(makeDetail({ kind: 'restore', geometry: null, lengthM: null }));
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    expect(await screen.findByText('Restore an element')).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-drawing')).toBeInTheDocument();
+    expect(screen.queryByTestId('cancelled-mark')).not.toBeInTheDocument();
+  });
+
+  it('says «was box / now ring» for a convert', async () => {
+    serve(makeDetail({ kind: 'convert', convertTo: 'ring', featureType: 'box', geometry: null }));
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    const change = await screen.findByTestId('convert-change');
+    expect(change).toHaveTextContent('Was: Box');
+    expect(change).toHaveTextContent('Now: Ring');
+  });
+
+  it('shows each changed field with its old value beside the new one', async () => {
+    serve(
+      makeDetail(
+        { kind: 'change', geometry: null, changes: { code: '1-4/9', status: 'existing' } },
+        {
+          design: {
+            revisionId: '4f8fad5b-d9cb-469f-a165-70867728950e',
+            code: '1-4/3',
+            layer: 'SUB',
+            geometry: { type: 'Point', coordinates: [1, 1] },
+            lengthM: null,
+          },
+        },
+      ),
+    );
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    const code = await screen.findByTestId('change-code');
+    expect(code).toHaveTextContent('Was: 1-4/3');
+    expect(code).toHaveTextContent('Now: 1-4/9');
+    expect(screen.getByTestId('change-status')).toHaveTextContent('Now: Existing');
+  });
+
+  it('shows the layer and the cabinet of an added element', async () => {
+    serve(
+      makeDetail(
+        { kind: 'add_symbol', featureType: 'box', baseVersion: null, layer: 'SUB', cabinet: '1-4' },
+        { design: null },
+      ),
+    );
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    expect(await screen.findByTestId('added-layer')).toHaveTextContent('SUB');
+    expect(screen.getByTestId('added-cabinet')).toHaveTextContent('1-4');
+  });
+
+  it.each([
+    ['ELEMENT_HAS_WORK', /Work that is not rejected is recorded/],
+    ['BOX_HAS_INSTALLATIONS', /Installations are recorded on the box/],
+  ])('explains the refusal %s on approving', async (reason, words) => {
+    const user = userEvent.setup();
+    serve(undefined, (call) =>
+      call.method === 'POST' && call.url === `${detailUrl}/approve`
+        ? { status: 409, body: { code: 'CONFLICT', message: 'x', details: { reason } } }
+        : undefined,
+    );
+    renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/en/list" />);
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
   it('is right-to-left friendly: Arabic text with the lengths kept left-to-right', async () => {
     serve();
     renderScreen(<EditDetailScreen projectId={PROJECT_ID} editId={EDIT_ID} listPath="/ar/list" />, {
@@ -337,6 +410,40 @@ describe('EditList', () => {
   it('shows the export panel to a PM', async () => {
     renderScreen(<EditList projectId={PROJECT_ID} />);
     expect(await screen.findByRole('button', { name: 'Export As-Built DXF' })).toBeInTheDocument();
+  });
+});
+
+describe('EditList kinds of ADR-097', () => {
+  it('names the four new kinds in words', async () => {
+    const kinds = ['cancel', 'restore', 'convert', 'change'] as const;
+    stubApi((call) =>
+      call.url.startsWith(`${API}/edits`)
+        ? {
+            body: {
+              total: 4,
+              items: kinds.map((kind, i) =>
+                makeEdit({
+                  id: `8f8fad5b-d9cb-469f-a165-70867728950${i}`,
+                  kind,
+                  featureType: 'box',
+                  geometry: null,
+                  lengthM: null,
+                }),
+              ),
+            },
+          }
+        : undefined,
+    );
+    renderScreen(<EditList projectId={PROJECT_ID} />);
+    const table = await screen.findByRole('table', { name: 'As-Built review' });
+    for (const word of [
+      'Cancel an element',
+      'Restore an element',
+      'Box / ring',
+      'Change element data',
+    ]) {
+      expect(within(table).getByText(word)).toBeInTheDocument();
+    }
   });
 });
 

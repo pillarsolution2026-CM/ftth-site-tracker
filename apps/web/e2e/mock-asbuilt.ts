@@ -260,6 +260,10 @@ export function createAsBuiltMock(ownerId: string, helpers: Helpers): AsBuiltMoc
     method: string,
     [resource, id, action]: (string | undefined)[],
   ): Promise<void> {
+    // ADR-097: the drawing tab; this mock has no published drawing.
+    if (resource === 'drawings' && id === undefined && method === 'GET') {
+      return send(res, 200, { items: [] });
+    }
     if (resource === 'edits' && id === undefined && method === 'GET') {
       const status = url.searchParams.get('status');
       const limit = Number(url.searchParams.get('limit') ?? 50);

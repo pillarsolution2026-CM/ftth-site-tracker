@@ -93,7 +93,7 @@ export function EditDetailView({
     <div className="flex flex-col gap-4">
       <PageHeader className="mb-0">
         <h1 className="text-xl font-semibold">{t('asbuiltReview.detailTitle')}</h1>
-        <Link href={listPath} className={LINK_CLASS}>
+        <Link href={`${listPath}?tab=edits`} className={LINK_CLASS}>
           {t('asbuiltReview.backToList')}
         </Link>
       </PageHeader>

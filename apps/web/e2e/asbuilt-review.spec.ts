@@ -12,9 +12,32 @@ async function openAsBuilt(page: Page, linkName: string) {
   await page.getByRole('link', { name: /القاهرة الجديدة/ }).click();
   await page.getByRole('link', { name: linkName, exact: true }).click();
   await expect(page).toHaveURL(/\/asbuilt$/);
+  // The page opens on the drawing tab; the review list is the other one.
+  await page.getByRole('tab', { name: /Shape edits|تعديلات الشكل/ }).click();
 }
 
 test.describe.configure({ mode: 'serial' });
+
+test('the As-Built page opens on the drawing tab and keeps the other tab in the address', async ({
+  page,
+}) => {
+  await login(page, 'en');
+  await page.getByRole('link', { name: /القاهرة الجديدة/ }).click();
+  await page.getByRole('link', { name: 'As-Built', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'As-Built drawing' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByText('No published drawing yet.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Shape edits' }).click();
+  await expect(page).toHaveURL(/\/asbuilt\?tab=edits$/);
+  await expect(page.getByRole('table', { name: 'As-Built review' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Shape edits' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
 
 test('review: open a pending edit, see design dashed under the proposal, approve it (LTR)', async ({
   page,

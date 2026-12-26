@@ -9,7 +9,8 @@ describe('the checklist «المتبقي»', () => {
     const from = secondary();
     allCivil(from);
     // The bundle of box 1 is laid but the last stretch waits for review.
-    from.work.find((line) => line.description === 'seven')!.status = 'pending';
+    (from.work.find((line) => line.description === 'seven') as { status: string }).status =
+      'pending';
     const state = buildDrawingState(from);
     const path = state.paths.get(id('b3'));
     const rows = stageRows(path?.civil ?? null);

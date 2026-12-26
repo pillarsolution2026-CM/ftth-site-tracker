@@ -1,8 +1,9 @@
+import type { ElementDrawing } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import { buildDrawingState } from '@ftth/shared';
 import { allCivil, approve, id, record, secondary, tick } from '../testing/drawing-fixtures';
 import { namesOf, routeEndsOf } from './element-names';
-import { panelBadges, panelOf, stepElementIds } from './panel-model';
+import { panelBadges, panelOf, stepElementIds, type PanelModel } from './panel-model';
 
 describe('the panel of a box', () => {
   it('uses the way from its cabinet, with civil open and the recorded work', () => {
@@ -62,7 +63,7 @@ describe('the panel of a box', () => {
       builtKey: 'elementChange.statusExisting',
       planKey: 'elementChange.statusNew',
     });
-    expect(panelBadges(state.elements.get(id('b3'))!).map((b) => b.key)).toContain(
+    expect(panelBadges(state.elements.get(id('b3')) as ElementDrawing).map((b) => b.key)).toContain(
       'builtDrawing.badge.waiting',
     );
   });
@@ -116,7 +117,7 @@ describe('the names of the elements', () => {
   it('lists the elements the steps are on', () => {
     const from = secondary();
     const model = panelOf(buildDrawingState(from), id('b1'));
-    const ids = stepElementIds(model!);
+    const ids = stepElementIds(model as PanelModel);
     expect(ids).toContain(id('b1'));
     expect(ids).toContain(id('B'));
     expect(ids).toContain(id('s1'));

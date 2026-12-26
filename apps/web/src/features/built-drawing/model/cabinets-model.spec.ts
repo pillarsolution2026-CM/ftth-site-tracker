@@ -32,7 +32,7 @@ describe('the cabinets of the drawing', () => {
     let [row] = cabinetRows(buildDrawingState(from));
     expect(row?.civil.state).toBe('ready');
     expect(row?.installation.state).toBe('ready');
-    from.work[0]!.status = 'pending';
+    (from.work[0] as { status: string }).status = 'pending';
     [row] = cabinetRows(buildDrawingState(from));
     expect(row?.civil.state).toBe('waiting');
     expect(row?.civil.icon).toBe('⏳');

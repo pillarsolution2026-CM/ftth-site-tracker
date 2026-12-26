@@ -411,7 +411,7 @@ describe('the texts and the picking on the canvas', () => {
     const canvas = await screen.findByTestId('built-canvas');
     await screen.findByTestId('built-canvas-surface');
     const bounds = elementBounds(from);
-    const vp = fitBounds(bounds!, 640, 480);
+    const vp = fitBounds(bounds as NonNullable<typeof bounds>, 640, 480);
     const at = toScreen(vp, 200, 11);
     fireEvent.click(canvas, { clientX: at.sx, clientY: at.sy });
     const panel = await screen.findByTestId('element-panel');

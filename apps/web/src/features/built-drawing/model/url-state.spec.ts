@@ -62,8 +62,8 @@ describe('the pickers', () => {
   });
 
   it('starts on the drawing the address names, else the first of the first site', () => {
-    expect(initialSelection(items, items[0]!.drawingId).drawing?.drawingId).toBe(
-      items[0]!.drawingId,
+    expect(initialSelection(items, (items[0] as DrawingItem).drawingId).drawing?.drawingId).toBe(
+      (items[0] as DrawingItem).drawingId,
     );
     expect(initialSelection(items, null).drawing?.kind).toBe('general');
     expect(initialSelection([], null)).toEqual({ siteKey: null, drawing: null });
