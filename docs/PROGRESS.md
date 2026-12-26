@@ -1180,4 +1180,23 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Shared: line state counts.
   - Web: states from the lines, no «Read only», the correction notice, the folded menu, the certificate header.
   - Phone: the waiting-list states, the review after publishing, material fields after «التالي» (flow and model).
-- **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.
+- **Staging:** merged (PR #176) and checked on staging (2026-12-26). Android waits for the teammate's EAS update.
+
+### As-Built from the recorded work, finished cabinets only in a certificate, its DXF drawing (owner, 2026-12-26, «نفذ كل الاجزاء … وارفع وادمج») — ADR-097
+- **Done (one PR for the six parts of the approved plan):**
+  - **Ways.** The CAD worker reads where each single starts from the connector marks (mapping target «علامة كونكتور», Secondary only). The spares are counted from it. A single whose start is not explained is an error before publishing.
+  - **Recording (web, Android, iPhone).** The executed part on the route (whole or first and last point), «خلص» for the General and the installations of a cabinet, «الحفر مشترك», رينج, cancel and restore, number, type, ways and duct size, a new element on a layer of the drawing with work on it at once. All with the review of the As-Built, offline too.
+  - **As-Built drawing.** Web: the first tab of «الأزبلت», and the map of the recording page. Android and iPhone: the site map and the element's sheet. Strong and faint lines, texts, marks, what is left of every cabinet and element.
+  - **Certificate.** Only finished cabinets and finished General elements are picked, with what is left named. Box and رينج numbers are proposed, edited by swap and frozen at the issue; the sheets and the cross-connection use them.
+  - **DXF.** One file for each drawing of each version, written by the worker on a copy of the original from a frozen model. The As-Built file of any General or Secondary uses the same writer.
+  - **Database:** migrations 0048 and 0049.
+- **Security review (Opus) of the change:** 1 high, 3 medium, 6 low; all fixed or decided in the ADR. The high one: the gate read the last revision while the lines read the revision the work was recorded on.
+- **Limits:**
+  - A contract line with no main group finishes nothing, so its cabinet stays open.
+  - Items with only an Arabic name (concrete, room, ODF) are not written in the DXF.
+  - A drawing published before this change keeps the old contact rule until its connector marks are mapped.
+  - The trial Secondary has five singles about 1 m away from their bundle; they show as errors before publishing until the drawing is corrected.
+  - Web: ticks and data changes not yet sent are lost if the tab closes.
+  - The scale at which the texts appear on the screen (1.5 m a pixel) is a first guess.
+- **Tests:** TESTS_TO_FILL
+- **Not checked yet:** staging after deploy; the DXF in AutoCAD. Android waits for the teammate's EAS update.
