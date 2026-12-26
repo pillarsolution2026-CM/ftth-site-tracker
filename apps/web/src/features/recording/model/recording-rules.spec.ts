@@ -34,6 +34,7 @@ import {
   setWorkDate,
   chooseWorkType,
 } from './recording-draft';
+import { setCommonPart } from './part-draft';
 import {
   buildRecordOp,
   computeWarnings,
@@ -55,7 +56,11 @@ const item = (id: string) => {
 };
 
 function draftWith(...lines: Parameters<typeof patchLine>[2][]) {
-  let d = chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R-100' }), 'civil');
+  // A route's lines say which part of it they were done on (ADR-097): the whole route here.
+  let d = setCommonPart(
+    chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R-100' }), 'civil'),
+    { kind: 'whole' },
+  );
   d = addLine(d, item(ITEM_PIPE), { kind: 'self' });
   lines.forEach((patch) => (d = patchLine(d, `${ITEM_PIPE}:self`, patch)));
   return d;
@@ -292,7 +297,10 @@ describe('what blocks saving', () => {
   });
 
   it('blocks a materials problem found by the shared check (cable vs blowing quantity)', () => {
-    const blow = chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R' }), 'civil');
+    const blow = setCommonPart(
+      chooseWorkType(chooseFeature(emptyDraft(), { id: ROUTE, code: 'R' }), 'civil'),
+      { kind: 'whole' },
+    );
     let d = addLine(blow, item(ITEM_BLOW), { kind: 'self' });
     const key = `${ITEM_BLOW}:self`;
     const offered = bundle.materials?.[0];

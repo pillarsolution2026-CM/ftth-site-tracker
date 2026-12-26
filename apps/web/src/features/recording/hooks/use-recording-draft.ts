@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { CatalogItem, ClientWarning, LinePerformer, WorkType } from '@ftth/shared';
+import type { CatalogItem, ClientWarning, LinePart, LinePerformer, WorkType } from '@ftth/shared';
 import {
   addLine,
   chooseFeature,
@@ -18,6 +18,7 @@ import {
   type DraftLine,
   type RecordingDraft,
 } from '../model/recording-draft';
+import { setCommonPart, setLinePart, shareCommonPart } from '../model/part-draft';
 import { acknowledge } from '../model/recording-rules';
 
 /** The form state (what is recorded, on what, by whom) and the actions that change it. */
@@ -60,6 +61,11 @@ export function useRecordingDraft(catalog: readonly CatalogItem[], today: string
       setDropped(next.dropped);
       setDraft(next.draft);
     },
+    /** ADR-097: the part every line takes unless it has its own. */
+    setPart: (part: LinePart | null) => update((current) => setCommonPart(current, part)),
+    setLinePart: (key: string, part: LinePart | null) =>
+      update((current) => setLinePart(current, key, part)),
+    shareLinePart: (key: string) => update((current) => shareCommonPart(current, key)),
     setLabel: (label: string) => update((current) => ({ ...current, label })),
     setNote: (note: string) => update((current) => ({ ...current, note })),
     acknowledge: (warnings: readonly ClientWarning[]) =>

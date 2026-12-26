@@ -42,6 +42,14 @@ export const LINE_STYLE: Record<
   removed: { widthPx: 2, alpha: 0.7, dashed: true },
 };
 
+const ROLE_ORDER: Record<SceneLine['role'], number> = {
+  plan: 0,
+  design: 1,
+  cancelled: 2,
+  removed: 2,
+  strong: 3,
+};
+
 /** The colour of a line the original does not name. */
 export const FALLBACK_COLOR = '#ffffff';
 
@@ -253,13 +261,14 @@ export function buildBuiltLayers(
     });
     lines.add(`${color}|${line.role}|${line.waiting ? 1 : 0}`, color, out);
   }
-  // `scene.lines` is already in drawing order; the chunks keep it by role.
+  // Drawn in this order: where it was, then the design, then what is cancelled, then the executed.
+  const drawn: LineChunk[] = [...lines.all].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
   return {
     originX,
     originY,
     background: background.all,
     texts,
-    lines: lines.all,
+    lines: drawn,
     symbolColors: scene.symbols.map((symbol) => resolve(symbol)),
     hasBackground: fit !== null,
   };

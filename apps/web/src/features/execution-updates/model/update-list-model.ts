@@ -60,6 +60,10 @@ export const FLAG_LABEL: Record<UpdateFlag, MessageKey> = {
   ITEM_OVERRUN: 'updatesList.flags.ITEM_OVERRUN',
   REVISION_OUTDATED: 'updatesList.flags.REVISION_OUTDATED',
   FEATURE_REMOVED: 'updatesList.flags.FEATURE_REMOVED',
+  // ADR-097
+  PART_MISSING: 'updatesList.flags.PART_MISSING',
+  PART_OFF_ROUTE: 'updatesList.flags.PART_OFF_ROUTE',
+  CIVIL_NOT_FINISHED: 'updatesList.flags.CIVIL_NOT_FINISHED',
 };
 
 /** Query of the list endpoint: `all` leaves the status out, an empty site leaves the site out. */

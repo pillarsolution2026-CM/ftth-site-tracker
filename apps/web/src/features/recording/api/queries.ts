@@ -49,3 +49,30 @@ export function useRevisionViewQuery(
     gcTime: 5 * 60_000,
   });
 }
+
+export const stateRootKey = (projectId: string) => ['recording-state', projectId] as const;
+
+/**
+ * ADR-097: the drawing with everything recorded on it. It only adds to the page (what is left,
+ * the ticks, the executed stretches): when it cannot be read the page records as before, so there
+ * is no retry and no error shown. Never kept from another drawing.
+ */
+export function useDrawingStateQuery(
+  api: RecordingApi,
+  projectId: string,
+  drawingId: string | null,
+) {
+  return useQuery({
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: drawingId !== null,
+    queryKey: [...stateRootKey(projectId), drawingId],
+    queryFn: () => api.drawingState(projectId, drawingId ?? ''),
+  });
+}
+
+/** Marks the state of every drawing of the project stale and reads the shown one again. */
+export function useRefreshState(projectId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: stateRootKey(projectId) });
+}

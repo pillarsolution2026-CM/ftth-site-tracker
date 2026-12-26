@@ -50,6 +50,7 @@ const digging: UpdateListLine = {
   offeredMaterials: [],
   odfPorts: [],
   recordsOdfPorts: false,
+  part: null,
 };
 
 const pipe: UpdateListLine = {
@@ -71,6 +72,7 @@ const pipe: UpdateListLine = {
   offeredMaterials: [],
   odfPorts: [],
   recordsOdfPorts: false,
+  part: null,
 };
 
 const update: UpdateListItem = {

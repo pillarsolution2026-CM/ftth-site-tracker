@@ -19,6 +19,9 @@ import { useSafeInsets } from '../../../shared/ui/safe-insets';
 import { useTheme } from '../../../shared/ui/theme';
 import { SyncStatusBar, useSyncStatus } from '../../sync/components/SyncStatusBar';
 import { useField } from '../../sync/hooks/FieldProvider';
+import { useBuiltState } from '../../sync/hooks/useBuiltState';
+import { withAddedFeatures } from '../../sync/model/built-state';
+import { ElementSheet } from '../../asbuilt/components/ElementSheet';
 import { canProposePoint } from '../../placement/model/gps-proposal';
 import { AsBuiltMode } from '../../asbuilt/components/AsBuiltMode';
 import type { AsBuiltDeps } from '../../asbuilt/hooks/useAsBuiltEditor';
@@ -63,7 +66,7 @@ interface CadScreenProps {
   projectName?: string;
 }
 
-type Sheet = 'none' | 'picker' | 'layers' | 'sync' | 'search';
+type Sheet = 'none' | 'picker' | 'layers' | 'sync' | 'search' | 'element';
 type Box = { x: number; y: number; width: number; height: number };
 
 /**
@@ -122,7 +125,14 @@ export function CadScreen({
     id: string;
     at: { x: number; y: number };
   } | null>(null);
-  const features = useMemo(() => bundle?.features ?? [], [bundle]);
+  // ADR-097: the drawing as the phone knows it, with its own unsent work. The elements the
+  // supervisor added are picked for recording at once, before the next refresh brings them in.
+  const built = useBuiltState(bundle?.revision?.drawingId ?? null);
+  const designFeatures = bundle?.features;
+  const features = useMemo(
+    () => withAddedFeatures(designFeatures ?? [], built?.own ?? null),
+    [designFeatures, built?.own],
+  );
   const area = useRef<ComponentRef<typeof View>>(null);
 
   // Where the floating parts sit, so fitting and centring aim at the drawing left free.
@@ -156,8 +166,10 @@ export function CadScreen({
   const fittedFor = useRef<readonly unknown[] | null>(null);
   useEffect(() => {
     if (!size) return;
-    if (fittedFor.current !== features) {
-      fittedFor.current = features;
+    // Keyed by the bundle's own features: an element added in the As-Built never re-fits the view.
+    const fitKey = designFeatures ?? null;
+    if (fittedFor.current !== fitKey) {
+      fittedFor.current = fitKey;
       fit();
       return;
     }
@@ -167,7 +179,7 @@ export function CadScreen({
         : vp,
     );
     // `fit` reads the same features and size.
-  }, [features, size]);
+  }, [designFeatures, features, size]);
 
   // A drawing with no features in reach (a «التخطيط» drawing, say) is framed by the drawing itself.
   useEffect(() => {
@@ -229,6 +241,8 @@ export function CadScreen({
       ),
     [entries],
   );
+  // ADR-097: a cancelled element offers no recording, only its restore (in the element's sheet).
+  const pickedCancelled = picked ? built?.state.elements.get(picked.id)?.cancelled === 'yes' : false;
   const updatesOnPicked = picked
     ? entries.filter(
         (e) => e.op.kind === 'execution_update.record' && e.op.payload.featureId === picked.id,
@@ -553,7 +567,7 @@ export function CadScreen({
                 icon="pencil"
                 label={t('field.cad.update')}
                 onPress={() => picked && onUpdate(picked.id)}
-                disabled={!picked}
+                disabled={!picked || pickedCancelled}
                 testID="update-button"
               />
             </View>
@@ -575,6 +589,11 @@ export function CadScreen({
                   {coords ? (
                     <Text style={[styles.coords, { color: theme.muted }]} testID="coordinates">
                       {ltr(t('field.cad.coordinates', { e: coords.e, n: coords.n }))}
+                    </Text>
+                  ) : null}
+                  {pickedCancelled ? (
+                    <Text style={[styles.cardHint, { color: theme.danger }]} testID="picked-cancelled">
+                      ✕ {t('builtDrawing.badge.cancelled')} · {t('elementChange.restore')}
                     </Text>
                   ) : null}
                   {picked && (picked.lengthM || updatesOnPicked > 0) ? (
@@ -604,10 +623,19 @@ export function CadScreen({
                     icon="pencil"
                     label={t('field.cad.update')}
                     onPress={() => picked && onUpdate(picked.id)}
-                    disabled={!picked}
+                    disabled={!picked || pickedCancelled}
                     testID="update-button"
                   />
                 </View>
+                {picked && built ? (
+                  <ToolTile
+                    icon="checkCircle"
+                    label={t('builtDrawing.check.title')}
+                    onPress={() => setSheet('element')}
+                    testID="element-sheet-button"
+                    width={78}
+                  />
+                ) : null}
                 {planning ? (
                   <ToolTile
                     icon="list"
@@ -688,6 +716,16 @@ export function CadScreen({
             tick={palette.background}
             textColour={palette.text}
           />
+        </SiteMapSheet>
+      ) : null}
+      {sheet === 'element' && picked && built ? (
+        <SiteMapSheet
+          title={pickedTitle}
+          onClose={() => setSheet('none')}
+          bottomInset={insets.bottom}
+          testID="element-sheet-panel"
+        >
+          <ElementSheet elementId={picked.id} deps={asBuilt} />
         </SiteMapSheet>
       ) : null}
       {sheet === 'search' ? (

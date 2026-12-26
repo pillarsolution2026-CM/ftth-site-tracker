@@ -9,6 +9,8 @@ export interface BuiltState {
   source: DrawingStateSource;
   /** The drawing with the device's own unsent work on it (ADR-097). */
   state: DrawingState;
+  /** `source` with that unsent work added: the elements, ticks and edits `state` was built from. */
+  own: DrawingStateSource;
 }
 
 /**
@@ -24,30 +26,26 @@ export function useBuiltState(drawingId: string | null): BuiltState | null {
   const source =
     drawingId !== null && drawingState?.drawing.drawingId === drawingId ? drawingState : null;
 
-  // The outbox is read again after every save; the ops it holds are the same most of the time.
-  const ops = useMemo(
+  // The outbox is read again after every save; the ops it holds are the same most of the time, so
+  // the list is kept while its operations are the same ones.
+  const fresh = useMemo(
     () => (source === null ? [] : ownOpsOf(entries, source.serverTime)),
     [entries, source],
   );
-  const stable = useRef(ops);
-  const key = opsKey(ops);
-  const keyRef = useRef(key);
-  if (keyRef.current !== key) {
-    keyRef.current = key;
-    stable.current = ops;
-  }
-  const own = stable.current;
+  const kept = useRef(fresh);
+  if (opsKey(kept.current) !== opsKey(fresh)) kept.current = fresh;
+  const ops = kept.current;
 
   const catalog = bundle?.catalog;
   const materials = bundle?.materials;
   return useMemo(() => {
     if (source === null) return null;
-    const state = builtStateOf(
+    const built = builtStateOf(
       source,
-      own,
+      ops,
       { catalog: catalog ?? [], materials },
       locale === 'ar' ? 'م' : 'm',
     );
-    return { source, state };
-  }, [source, own, catalog, materials, locale]);
+    return { source, ...built };
+  }, [source, ops, catalog, materials, locale]);
 }

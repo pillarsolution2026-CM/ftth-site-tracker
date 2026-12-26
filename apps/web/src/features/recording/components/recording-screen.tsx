@@ -18,7 +18,11 @@ import { isPlanningUpdate } from '../model/recording-rules';
 import { ActivitySection } from './activity-section';
 import { DetailsSection } from './details-section';
 import { DrawingSection } from './drawing-section';
+import { ElementChange } from './element-change';
+import { ElementFinish } from './element-finish';
+import { ElementOpNotice } from './element-op-notice';
 import { ElementSection } from './element-section';
+import { PartSection } from './part-section';
 import { LinesSection } from './lines-section';
 import { OutboxPanel } from './outbox-panel';
 import { PhotosSection } from './photos-section';
@@ -42,16 +46,19 @@ interface Props {
   projectId: string;
   services: RecordingServices;
   identity: RecordingIdentity;
+  /** The user may edit the As-Built (`asbuilt:write`): the data changes of ADR-097. */
+  canEditAsBuilt?: boolean;
 }
 
 /** One page: site › drawing › element › activity › lines (with materials) › date › photos › save. */
-export function RecordingScreen({ projectId, services, identity }: Props) {
+export function RecordingScreen({ projectId, services, identity, canEditAsBuilt = false }: Props) {
   const { t, locale } = useI18n();
   const m = useRecordingScreen({
     projectId,
     services,
     identity,
     nameOf: (feature) => elementName(locale, feature),
+    canEditAsBuilt,
   });
   const { bundle, draft, form } = m;
 
@@ -115,6 +122,11 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
     : planning
       ? t('field.update.groups.planning')
       : '—';
+  const checklistName = (id: string): string => {
+    const known = m.source.features.find((candidate) => candidate.id === id);
+    return known ? elementName(locale, known) : (m.built.state?.elements.get(id)?.code ?? '—');
+  };
+  const state = m.built.state;
   return (
     <div className="flex flex-col gap-4">
       {header}
@@ -157,7 +169,47 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
           />
         ) : null}
       </Section>
-      {draft.target ? (
+      {m.feature && state && m.elementState ? (
+        <Section id="state" title={t('builtDrawing.check.title')}>
+          <div className="flex flex-col gap-4">
+            <ElementFinish
+              elementId={m.feature.id}
+              isRoute={m.feature.type === 'route'}
+              state={state}
+              ticks={m.ticks}
+              nameOf={checklistName}
+              busy={m.elementOps.busy}
+              onFinish={m.finish}
+              onSharedDig={m.setSharedDig}
+            />
+            <ElementChange
+              key={`${m.feature.id}:${m.elementState.code ?? ''}:${m.elementState.kind ?? ''}:${m.elementState.status}`}
+              state={state}
+              element={m.elementState}
+              pending={m.dataChangePending}
+              canEdit={m.canEditAsBuilt}
+              busy={m.elementOps.busy}
+              onSend={m.changeElement}
+            />
+            <ElementOpNotice
+              result={m.elementOps.result}
+              sentKey={
+                m.elementOps.lastKind === 'element_state.set'
+                  ? 'elementFinish.saved'
+                  : 'elementChange.sent'
+              }
+              busy={m.elementOps.busy}
+              onRetry={() => void m.elementOps.retry()}
+            />
+          </div>
+        </Section>
+      ) : null}
+      {draft.target && m.cancelled ? (
+        <Notice kind="warning">
+          <span data-element-cancelled>{t('builtDrawing.badge.cancelled')}</span>
+        </Notice>
+      ) : null}
+      {draft.target && !m.cancelled ? (
         <>
           <Section id="activity" title={t('recording.section.activity')}>
             <ActivitySection
@@ -189,6 +241,27 @@ export function RecordingScreen({ projectId, services, identity }: Props) {
                 hasCabinet={m.feature?.hasCabinet ?? false}
                 attempted={m.attempted}
                 materialFailure={rejected}
+              />
+            </Section>
+          ) : null}
+          {m.civilOpen ? (
+            <Notice kind="warning">
+              <span data-civil-open>{t('executedPart.civilOpen')}</span>
+            </Notice>
+          ) : null}
+          {m.needsPart && m.routeLine && m.feature && draft.lines.length > 0 ? (
+            <Section id="part" title={t('executedPart.title')}>
+              <PartSection
+                draft={draft}
+                catalog={bundle.catalog}
+                routeId={m.feature.id}
+                line={m.routeLine}
+                state={state}
+                background={m.source.background}
+                attempted={m.attempted}
+                onCommon={form.setPart}
+                onLine={form.setLinePart}
+                onShare={form.shareLinePart}
               />
             </Section>
           ) : null}
@@ -276,6 +349,7 @@ export function RecordingPage({ projectId }: { projectId: string }) {
       projectId={projectId}
       services={services}
       identity={{ userId: me.data.id, displayName: me.data.displayName }}
+      canEditAsBuilt={can('asbuilt:write')}
     />
   );
 }

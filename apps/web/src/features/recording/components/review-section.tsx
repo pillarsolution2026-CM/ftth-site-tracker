@@ -121,7 +121,9 @@ export function ReviewSection(props: Props) {
                     <Ltr>{props.lineLabels[problem.lineKey]}</Ltr>:{' '}
                   </>
                 ) : null}
-                {t(`recording.problems.${problem.code}`)}
+                {problem.code === 'PART_REQUIRED'
+                  ? t('executedPart.required')
+                  : t(`recording.problems.${problem.code}`)}
               </li>
             ))}
           </ul>

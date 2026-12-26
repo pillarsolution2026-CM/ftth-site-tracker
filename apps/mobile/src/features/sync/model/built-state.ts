@@ -4,6 +4,7 @@ import {
   type DrawingState,
   type DrawingStateSource,
   type OfflineBundle,
+  type OfflineFeature,
   type SyncOp,
 } from '@ftth/shared';
 import type { OutboxEntry } from '@ftth/sync';
@@ -31,9 +32,33 @@ export function builtStateOf(
   ops: readonly SyncOp[],
   bundle: Pick<OfflineBundle, 'catalog' | 'materials'>,
   metre: string,
-): DrawingState {
-  return buildDrawingState(
-    withUnsent(source, ops, { items: bundle.catalog, materials: bundle.materials ?? [] }),
-    { metre },
-  );
+): { own: DrawingStateSource; state: DrawingState } {
+  const own = withUnsent(source, ops, { items: bundle.catalog, materials: bundle.materials ?? [] });
+  return { own, state: buildDrawingState(own, { metre }) };
+}
+
+/**
+ * The features of the site map with the elements the supervisor added that the bundle does not
+ * carry yet: his own unsent ones (from `withUnsent`) until the next refresh brings them in the
+ * bundle's features. The same array while there is nothing to add.
+ */
+export function withAddedFeatures(
+  features: readonly OfflineFeature[],
+  own: DrawingStateSource | null,
+): readonly OfflineFeature[] {
+  if (own === null) return features;
+  const known = new Set(features.map((feature) => feature.id));
+  const added = own.elements
+    .filter((element) => element.origin === 'added' && !element.removed && !known.has(element.id))
+    .map(
+      (element): OfflineFeature => ({
+        id: element.id,
+        type: element.type,
+        code: element.code,
+        layer: element.layer,
+        geometry: element.geometry,
+        lengthM: element.lengthM,
+      }),
+    );
+  return added.length === 0 ? features : [...features, ...added];
 }

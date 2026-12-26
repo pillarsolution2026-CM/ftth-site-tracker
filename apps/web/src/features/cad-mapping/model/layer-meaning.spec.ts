@@ -1,6 +1,7 @@
 import type { CadMapping, CadMappingView, MappingRule } from '@ftth/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  blockTargetsFor,
   layerMeaningFields,
   layerTargetsFor,
   layersWithBadWays,
@@ -106,6 +107,17 @@ describe('role options by drawing kind', () => {
     expect(layerTargetsFor('general', 'label')).not.toContain('zone');
     expect(layerTargetsFor(null, 'label')).not.toContain('zone');
     expect(layerTargetsFor('general', 'zone')).toContain('zone');
+  });
+
+  it('offers the connector mark (ADR-097) only to a Secondary, or when it is already chosen', () => {
+    expect(layerTargetsFor('secondary', 'route')).toContain('connector_mark');
+    expect(layerTargetsFor('general', 'route')).not.toContain('connector_mark');
+    expect(layerTargetsFor(null, 'route')).not.toContain('connector_mark');
+    expect(layerTargetsFor('general', 'connector_mark')).toContain('connector_mark');
+    const blocks = ['box', 'connector_mark', 'ignore'] as const;
+    expect(blockTargetsFor(blocks, 'secondary', 'follow')).toEqual(blocks);
+    expect(blockTargetsFor(blocks, 'general', 'follow')).toEqual(['box', 'ignore']);
+    expect(blockTargetsFor(blocks, 'general', 'connector_mark')).toEqual(blocks);
   });
 
   it('drops roles that no longer fit when the target changes', () => {

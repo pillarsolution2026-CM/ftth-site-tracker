@@ -1,10 +1,12 @@
 import {
+  DrawingStateSourceSchema,
   DrawingViewSchema,
   OfflineBundleSchema,
   PhotoUploadStatusSchema,
   SyncPushResponseSchema,
   EXPECTED_USER_HEADER,
   UPLOAD_OFFSET_HEADER,
+  type DrawingStateSource,
   type DrawingView,
   type OfflineBundle,
   type PhotoUploadStatus,
@@ -19,6 +21,8 @@ export interface RecordingApi extends RecordingTransport {
   bootstrap(projectId: string, drawingId: string | null): Promise<OfflineBundle>;
   /** The drawing under a revision of the bundle (ADR-039 view); 404 while it is not rendered. */
   revisionView(projectId: string, revisionId: string): Promise<DrawingView>;
+  /** ADR-097: the drawing with everything recorded on it (the caller's sites); 404 = not readable. */
+  drawingState(projectId: string, drawingId: string): Promise<DrawingStateSource>;
 }
 
 const syncPath = (projectId: string, suffix: string) => projectApiPath(projectId, `/sync${suffix}`);
@@ -74,13 +78,19 @@ async function putChunk(
 }
 
 export const recordingApi: RecordingApi = {
+  // `asBuilt=2`: the page reads new elements, the new flags and the new refusals (ADR-097).
   bootstrap: (projectId, drawingId) =>
     bffJson(
       syncPath(
         projectId,
-        `/bootstrap${drawingId ? `?drawingId=${encodeURIComponent(drawingId)}` : ''}`,
+        `/bootstrap?${drawingId ? `drawingId=${encodeURIComponent(drawingId)}&` : ''}asBuilt=2`,
       ),
       OfflineBundleSchema,
+    ),
+  drawingState: (projectId, drawingId) =>
+    bffJson(
+      syncPath(projectId, `/drawings/${encodeURIComponent(drawingId)}/state`),
+      DrawingStateSourceSchema,
     ),
   revisionView: (projectId, revisionId) =>
     bffJson(

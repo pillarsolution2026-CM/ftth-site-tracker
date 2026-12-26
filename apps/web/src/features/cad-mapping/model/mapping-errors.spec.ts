@@ -16,7 +16,7 @@ describe('mapping errors', () => {
     expect(mappingErrorKey('CONFLICT', 'SOMETHING')).toBe('errors.CONFLICT');
   });
 
-  it.each(['ROLE_NOT_FOR_KIND', 'ZONE_NOT_FOR_KIND'] as const)(
+  it.each(['ROLE_NOT_FOR_KIND', 'ZONE_NOT_FOR_KIND', 'CONNECTOR_MARK_NOT_FOR_KIND'] as const)(
     'maps a 422 %s (ADR-041) to its own message in every language',
     (reason) => {
       const key = mappingErrorKey('VALIDATION_FAILED', reason);

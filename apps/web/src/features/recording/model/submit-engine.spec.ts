@@ -176,7 +176,7 @@ describe('runEntry', () => {
     const first = entry();
     await store.put(first);
     const { transport } = server();
-    await transport.push('p1', { deviceId: first.deviceId, ops: [first.op] }, 'u1');
+    await transport.push('p1', { deviceId: first.deviceId, asBuilt: '2', ops: [first.op] }, 'u1');
     const out = await runEntry(first, { transport, store });
     expect(out.kind).toBe('done');
   });

@@ -1,7 +1,9 @@
 import {
   BLOWING_MAIN_GROUP,
   BOX_MAIN_GROUP,
+  DrawingStateSourceSchema,
   OfflineBundleSchema,
+  type DrawingStateSource,
   type DrawingView,
   type GpsFix,
   type OfflineBundle,
@@ -191,6 +193,80 @@ export function makeBundle(patch: Record<string, unknown> = {}): OfflineBundle {
   });
 }
 
+// ---------- the drawing state (ADR-097) ----------
+
+const designElement = (
+  id: string,
+  type: 'route' | 'cabinet' | 'box',
+  patch: Record<string, unknown>,
+) => ({
+  id,
+  type,
+  origin: 'design' as const,
+  pendingAdd: false,
+  removed: false,
+  code: null,
+  layer: 'layer',
+  area: null,
+  lengthM: null,
+  status: 'new' as const,
+  kind: null,
+  cabinet: null,
+  ways: null,
+  ductSize: null,
+  writtenLengthM: null,
+  spares: null,
+  cableCores: null,
+  cableLengthM: null,
+  handles: [],
+  textHandles: [],
+  ...patch,
+});
+
+/** The state of the General of the bundle: the route R-100 (100 m) and the cabinet CAB-1, no work. */
+export function makeStateSource(patch: Record<string, unknown> = {}): DrawingStateSource {
+  return DrawingStateSourceSchema.parse({
+    serverTime: '2026-12-01T08:00:00.000Z',
+    drawing: {
+      drawingId: DRAWING_GENERAL,
+      siteId: SITE_A,
+      siteName: 'Alpha site',
+      kind: 'general',
+      ordinal: 1,
+    },
+    revision: { id: REVISION, revNo: 1 },
+    crsEpsg: 32636,
+    elements: [
+      designElement(ROUTE, 'route', {
+        code: 'R-100',
+        layer: 'routes',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [500000, 3300000],
+            [500100, 3300000],
+          ],
+        },
+        lengthM: '100',
+        writtenLengthM: '100',
+      }),
+      designElement(CABINET, 'cabinet', {
+        code: 'CAB-1',
+        layer: 'cabinets',
+        geometry: { type: 'Point', coordinates: [500050, 3300050] },
+      }),
+    ],
+    approved: [],
+    pending: [],
+    work: [],
+    splitItems: [],
+    ticks: [],
+    numbers: [],
+    layers: [],
+    ...patch,
+  });
+}
+
 // ---------- a box (ADR-084) ----------
 
 export const BOX = '5f8fad5b-d9cb-469f-a165-70867728950c';
@@ -269,6 +345,7 @@ export function makeBoxBundle(patch: Record<string, unknown> = {}): OfflineBundl
 
 export interface Calls {
   bootstrap: (string | null)[];
+  state: string[];
   push: SyncPushRequest[];
   status: string[];
   chunks: { photoId: string; offset: number; length: number }[];
@@ -281,6 +358,8 @@ export interface FakeOptions {
   position?: () => Promise<GpsFix>;
   /** The drawing view under the bundle's revision; without it the view answers 404. */
   view?: DrawingView;
+  /** The drawing state of ADR-097; without it the state answers 404 (the page works without it). */
+  state?: DrawingStateSource;
 }
 
 export const FIX: GpsFix = {
@@ -307,7 +386,7 @@ export function must<T>(value: T | undefined | null): T {
 let counter = 0;
 
 export function fakeServices(options: FakeOptions = {}) {
-  const calls: Calls = { bootstrap: [], push: [], status: [], chunks: [] };
+  const calls: Calls = { bootstrap: [], state: [], push: [], status: [], chunks: [] };
   const outbox = createMemoryOutbox();
   const bundle = options.bundle ?? makeBundle();
   let pushes = 0;
@@ -320,6 +399,11 @@ export function fakeServices(options: FakeOptions = {}) {
       },
       revisionView: async () => {
         if (options.view) return options.view;
+        throw new ApiClientError('NOT_FOUND', 404);
+      },
+      drawingState: async (_project, drawingId) => {
+        calls.state.push(drawingId);
+        if (options.state) return options.state;
         throw new ApiClientError('NOT_FOUND', 404);
       },
       push: async (_project, request) => {

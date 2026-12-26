@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { Point } from '@ftth/geo';
 import {
   boundsOf,
   centerOn,
@@ -8,6 +9,7 @@ import {
   pan,
   pickAt,
   toScreen,
+  toWorld,
   zoomAt,
   type MapFeature,
   type Viewport,
@@ -21,10 +23,15 @@ const ZOOM_STEP = 1.5;
 /** An element picked from the list is shown with about this much of its surroundings. */
 const FOCUS_SPAN_M = 60;
 
-/** Pan, zoom and pick over the SVG map; sizes itself from its container. */
+/**
+ * Pan, zoom and pick over the SVG map; sizes itself from its container. With `onTap` a click
+ * gives the world point under it (and the metres one pixel stands for) instead of picking an
+ * element: the picker of the executed part (ADR-097) uses it.
+ */
 export function useMapViewport(
   features: readonly MapFeature[],
   onPick: (feature: MapFeature | null) => void,
+  onTap?: (at: Point, metresPerPixel: number) => void,
 ) {
   const container = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(DEFAULT_SIZE);
@@ -157,7 +164,8 @@ export function useMapViewport(
     onClick: (event: React.MouseEvent) => {
       if (moved.current > CLICK_SLOP_PX) return;
       const at = local(event);
-      onPick(pickAt(features, viewport, at.x, at.y));
+      if (onTap) onTap(toWorld(viewport, at.x, at.y), viewport.metresPerPixel);
+      else onPick(pickAt(features, viewport, at.x, at.y));
     },
     onKeyDown: (event: React.KeyboardEvent) => {
       const step: Record<string, [number, number]> = {

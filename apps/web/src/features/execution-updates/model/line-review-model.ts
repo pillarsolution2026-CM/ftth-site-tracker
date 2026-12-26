@@ -7,6 +7,7 @@ import {
   needsBoxMaterial,
   readOdfPortDrafts,
   volumeOf,
+  type LinePart,
   type OdfPortDraft,
   type CorrectReturnedLineRequest,
   type LineDecisionInput,
@@ -158,6 +159,9 @@ export const CONFLICT_MESSAGE: Record<LineReviewConflictReason, MessageKey> = {
   BOX_MATERIAL_REQUIRED: 'installedMaterials.conflict.BOX_MATERIAL_REQUIRED',
   ODF_PORTS_TAKEN: 'updatesList.review.conflict.ODF_PORTS_TAKEN',
   ODF_PORTS_NOT_ALLOWED: 'updatesList.review.conflict.ODF_PORTS_NOT_ALLOWED',
+  // ADR-097
+  PART_INVALID: 'updatesList.review.conflict.PART_INVALID',
+  ELEMENT_NOT_ACCEPTED: 'updatesList.review.conflict.ELEMENT_NOT_ACCEPTED',
 };
 
 /** ADR-085: the box already holding the port, as the server names it. */
@@ -227,6 +231,8 @@ export interface CorrectionForm {
   materials: MaterialDraft[];
   /** ADR-085: the box's ports in the cabinet as typed (a line that records them). */
   odfPorts: OdfPortDraft[];
+  /** ADR-097: the executed part as it should be; null keeps the one in force. */
+  part: LinePart | null;
 }
 
 export function correctionFormOf(line: UpdateListLine): CorrectionForm {
@@ -239,6 +245,7 @@ export function correctionFormOf(line: UpdateListLine): CorrectionForm {
     note: '',
     materials: draftsOfMaterials(line.materials),
     odfPorts: draftsOfOdfPorts(line.odfPorts),
+    part: null,
   };
 }
 
@@ -326,6 +333,7 @@ export function buildCorrection(
     note: form.note.trim() === '' ? null : form.note.trim(),
     materials,
     odfPorts,
+    part: form.part,
     expectedDecisionCount,
   });
   if (!parsed.success) return fail('updatesList.review.correct.invalidQuantity');

@@ -52,6 +52,11 @@ async function acknowledgeAll({ user }: Ctx) {
 }
 const save = (ctx: Ctx) => ctx.user.click(screen.getByRole('button', { name: 'Save' }));
 
+/** ADR-097: the lines on a route say where they were done: here, on the whole route. */
+async function markWholeRoute({ user }: Ctx) {
+  await user.click(await screen.findByRole('radio', { name: 'Whole route' }));
+}
+
 /** A complete, valid recording of 5 m of «Line P-1» on the route, up to the save button. */
 async function fillPipe(ctx: Ctx, quantity = '5') {
   await pickRoute(ctx);
@@ -59,6 +64,7 @@ async function fillPipe(ctx: Ctx, quantity = '5') {
   await openGroup(ctx, 'Pipes');
   await addLine(ctx, 'P-1');
   await ctx.user.type(await screen.findByLabelText(/Quantity \(m\)/), quantity);
+  await markWholeRoute(ctx);
   await addPhoto(ctx);
 }
 
@@ -81,7 +87,10 @@ describe('the recording screen (ADR-067)', () => {
       quantity: '5',
       role: 'work',
       performer: { kind: 'self' },
+      part: { kind: 'whole' },
     });
+    // The page reads and sends the ADR-097 vocabulary.
+    expect(ctx.calls.push[0]?.asBuilt).toBe('2');
     expect(op.payload.acknowledgedWarnings).toEqual(['GPS_FAR']);
     expect(op.payload.photos).toHaveLength(1);
     expect(ctx.calls.chunks.length).toBeGreaterThan(0);

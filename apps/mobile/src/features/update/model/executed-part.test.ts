@@ -1,4 +1,4 @@
-import type { CatalogItem, OfflineFeature, PhotoRequirement } from '@ftth/shared';
+import type { CatalogItem, LinePart, OfflineFeature, PhotoRequirement } from '@ftth/shared';
 import { offeredPartKinds, tapPart, NO_PROGRESS, shownPartOf } from './part-picker';
 import {
   buildRecordOp,
@@ -68,9 +68,9 @@ const withLines = (feature: OfflineFeature): UpdateDraft => {
   draft = setWorkQuantity(draft, laying.id, SELF, '40');
   return setWorkQuantity(draft, digging.id, SELF, '30');
 };
-const WHOLE = { kind: 'whole' } as const;
-const BETWEEN = { kind: 'between', from: [10, 0], to: [60, 0] } as const;
-const POINT = { kind: 'point', at: [50, 0] } as const;
+const WHOLE: LinePart = { kind: 'whole' };
+const BETWEEN: LinePart = { kind: 'between', from: [10, 0], to: [60, 0] };
+const POINT: LinePart = { kind: 'point', at: [50, 0] };
 
 describe('the executed part in the wizard (ADR-097)', () => {
   it('adds the step only for a route', () => {

@@ -139,7 +139,15 @@ function SelectionRing({
 }
 
 /** The drawing on a canvas under the SVG, redrawn at most once a frame. */
-function DrawingCanvas({ background, vp }: { background: DrawingBackground; vp: Viewport }) {
+export function DrawingCanvas({
+  background,
+  vp,
+  testId = 'element-map-drawing',
+}: {
+  background: DrawingBackground;
+  vp: Viewport;
+  testId?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const node = canvas.current;
@@ -187,7 +195,7 @@ function DrawingCanvas({ background, vp }: { background: DrawingBackground; vp: 
       className="absolute inset-0 block"
       style={{ width: vp.widthPx, height: vp.heightPx, direction: 'ltr' }}
       aria-hidden="true"
-      data-testid="element-map-drawing"
+      data-testid={testId}
     />
   );
 }
