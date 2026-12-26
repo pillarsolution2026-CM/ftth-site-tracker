@@ -5575,7 +5575,11 @@
     "empty": "Aucun plan publié pour le moment.",
     "loadFailed": "Le plan n’a pas pu être chargé. Réessayez.",
     "retry": "Réessayer",
-    "noBackground": "Le plan d’origine n’est pas disponible : seuls les éléments sont affichés.",
+    "background": {
+      "loading": "Le plan d’origine se charge ; seuls les éléments sont affichés d’ici là.",
+      "preparing": "Le plan d’origine est en préparation pour la première fois ; il s’affichera tout seul.",
+      "unavailable": "Le plan d’origine n’est pas disponible : seuls les éléments sont affichés."
+    },
     "picker": {
       "site": "Site",
       "noSite": "Sans site",

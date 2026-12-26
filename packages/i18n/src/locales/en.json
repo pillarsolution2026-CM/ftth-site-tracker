@@ -5575,7 +5575,11 @@
     "empty": "No published drawing yet.",
     "loadFailed": "The drawing could not be loaded. Try again.",
     "retry": "Try again",
-    "noBackground": "The original drawing is not available: the elements are shown alone.",
+    "background": {
+      "loading": "The original drawing is loading; the elements are shown alone until then.",
+      "preparing": "The original drawing is being prepared for the first time; it will appear by itself.",
+      "unavailable": "The original drawing is not available: the elements are shown alone."
+    },
     "picker": {
       "site": "Site",
       "noSite": "No site",

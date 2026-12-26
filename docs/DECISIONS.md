@@ -1624,7 +1624,8 @@ He agreed a page mockup («تصور صفحة خريطة الموقع») and aske
 - **The text of the spares belongs to the bundle**, wherever the drawing puts it (usually at the last connector). Its number changes only by the boxes and رينج that came or went. A bundle with two such texts keeps both as they are.
 - **Texts of a DXF are Latin and digits** («74m»), in the text style of the original, because its fonts may have no Arabic. Items that have only an Arabic name (the concrete layer, a room, the ODF…) are not written in the file; they are on the screen and in the sheets.
 - **The rules of an edit are not the rules of an answer.** A design route is shown as it was drawn, repeated points and any number of vertices included; only what a user draws is refused for them.
-- **Without the original drawing** (not prepared, not downloaded, not fitting, or switched off) the scene draws every element itself, faint as designed, so no part of the network is missing from the screen.
+- **Without the original drawing** (not prepared, still downloading, not fitting, or switched off) the scene draws every element itself, faint as designed, so no part of the network is missing from the screen.
+- **The original is prepared when the site is published**, for every drawing of the site, because a supervisor's phone cannot ask for it. A failure to ask never undoes the publish. For a drawing published before this, the As-Built page asks once (whoever may write designs) and shows it when it is ready.
 - **Permissions.** The files of a certificate are read under `certificates:read` through the certificate, written again under `certificates:write`, and never listed among the files of the As-Built page (`asbuilt:export`).
 
 **Consequences:** migrations `0048` and `0049`. ADR-041's connector count reads the marks when their layer is mapped. The single line diagram («SLD») gets its own ADR later. Next ADR: 098. Next migration: 0050.

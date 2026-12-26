@@ -442,13 +442,20 @@ const providers: Provider[] = [
   },
   {
     provide: PublishDesignRevisionUseCase,
-    inject: [CAD_UNIT_OF_WORK, WORK_ORDER_LINES, WORK_ORDER_SITES, DRAWING_FLOW],
+    inject: [
+      CAD_UNIT_OF_WORK,
+      WORK_ORDER_LINES,
+      WORK_ORDER_SITES,
+      DRAWING_FLOW,
+      RequestDrawingViewUseCase,
+    ],
     useFactory: (
       uow: CadUnitOfWork,
       lines: WorkOrderLines,
       sites: WorkOrderSites,
       flow: DrawingFlow,
-    ) => new PublishDesignRevisionUseCase(uow, systemClock, lines, sites, flow),
+      views: RequestDrawingViewUseCase,
+    ) => new PublishDesignRevisionUseCase(uow, systemClock, lines, sites, flow, views),
   },
   {
     provide: DiscardDesignRevisionUseCase,

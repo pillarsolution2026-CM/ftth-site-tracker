@@ -1,4 +1,5 @@
 import {
+  sceneMarkScale,
   sceneSymbolPx,
   type DrawingScene,
   type FeatureType,
@@ -236,6 +237,7 @@ function paintMark(ctx: Ctx, mark: SceneMark, vp: Viewport): void {
   const { sx, sy } = toScreen(vp, mark.at[0], mark.at[1]);
   if (sx < -30 || sy < -30 || sx > vp.widthPx + 30 || sy > vp.heightPx + 30) return;
   const color = MARK_COLOR[mark.look];
+  const scale = sceneMarkScale(vp.metresPerPixel);
   ctx.globalAlpha = mark.look === 'faint' ? 0.75 : 1;
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -259,16 +261,16 @@ function paintMark(ctx: Ctx, mark: SceneMark, vp: Viewport): void {
     }
     case 'ring': {
       // The T: a bar across the direction the single arrives from, and a short stem.
-      const bar = 8;
+      const bar = 8 * scale;
       ctx.moveTo(sx + nx * bar, sy + ny * bar);
       ctx.lineTo(sx - nx * bar, sy - ny * bar);
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx - dx * 8, sy - dy * 8);
+      ctx.lineTo(sx - dx * bar, sy - dy * bar);
       ctx.stroke();
       break;
     }
     case 'connector':
-      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 4 * scale, 0, Math.PI * 2);
       ctx.fill();
       break;
     case 'dug_end':

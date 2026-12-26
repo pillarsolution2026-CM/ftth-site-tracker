@@ -1,7 +1,12 @@
 import { memo, useMemo } from 'react';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { MessageKey } from '@ftth/i18n';
-import { sceneSymbolPx, type DrawingScene as BuiltScene, type DrawingState } from '@ftth/shared';
+import {
+  sceneMarkScale,
+  sceneSymbolPx,
+  type DrawingScene as BuiltScene,
+  type DrawingState,
+} from '@ftth/shared';
 import { cadPalette, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import {
@@ -101,7 +106,12 @@ export const BuiltOverlay = memo(function BuiltOverlay({
         />
       ))}
       {marks.map((mark) => (
-        <MarkShape key={mark.key} mark={mark} colors={colors} />
+        <MarkShape
+          key={mark.key}
+          mark={mark}
+          scale={sceneMarkScale(viewport.metresPerPixel)}
+          colors={colors}
+        />
       ))}
       {placed.map((item) => (
         <LabelView
@@ -190,7 +200,15 @@ function SymbolShape({
   );
 }
 
-function MarkShape({ mark, colors }: { mark: ScreenMark; colors: MarkColors }) {
+function MarkShape({
+  mark,
+  scale,
+  colors,
+}: {
+  mark: ScreenMark;
+  scale: number;
+  colors: MarkColors;
+}) {
   const { sx, sy, dx, dy } = mark;
   const color = colors[mark.look];
   const opacity = mark.look === 'faint' ? 0.75 : 1;
@@ -211,17 +229,17 @@ function MarkShape({ mark, colors }: { mark: ScreenMark; colors: MarkColors }) {
     }
     case 'ring': {
       // The T: a bar across the direction the single arrives from, and a short stem.
-      const bar = 8;
+      const bar = 8 * scale;
       shape = (
         <Path
-          d={`M${sx + nx * bar} ${sy + ny * bar}L${sx - nx * bar} ${sy - ny * bar}M${sx} ${sy}L${sx - dx * 8} ${sy - dy * 8}`}
+          d={`M${sx + nx * bar} ${sy + ny * bar}L${sx - nx * bar} ${sy - ny * bar}M${sx} ${sy}L${sx - dx * bar} ${sy - dy * bar}`}
           {...stroke}
         />
       );
       break;
     }
     case 'connector':
-      shape = <Circle cx={sx} cy={sy} r={4} fill={color} fillOpacity={opacity} />;
+      shape = <Circle cx={sx} cy={sy} r={4 * scale} fill={color} fillOpacity={opacity} />;
       break;
     case 'dug_end': {
       // Two short ticks across the line.
