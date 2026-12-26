@@ -72,6 +72,16 @@ export const AsBuiltGeometrySchema = z.union([AsBuiltPointSchema, AsBuiltLineStr
 export type AsBuiltGeometry = z.infer<typeof AsBuiltGeometrySchema>;
 
 /**
+ * A geometry the server answers with (ADR-097). The rules above are for what a supervisor draws; a
+ * route of the design is as it was drawn: a flattened curve kept in millimetres repeats points and
+ * may have any number of them. It must never make a whole drawing unreadable.
+ */
+export const DrawnGeometrySchema = z.union([
+  AsBuiltPointSchema,
+  z.object({ type: z.literal('LineString'), coordinates: z.array(ProjectXYSchema).min(2) }),
+]);
+
+/**
  * Label text: trimmed, 1..200 characters, no control characters (they would break a DXF text
  * entity or a log line; they never come from a keyboard) and no bidi embedding, override or isolate
  * characters (security review L4: they can show a code reversed). LRM/RLM marks stay allowed.
@@ -272,7 +282,7 @@ export const AsBuiltEditSchema = z.object({
   /** null for `add_*` (nothing existed before). */
   baseVersion: z.number().int().min(0).nullable(),
   /** Proposed geometry (project CRS); null for `label`. */
-  geometry: AsBuiltGeometrySchema.nullable(),
+  geometry: DrawnGeometrySchema.nullable(),
   /** Proposed label (`label`, `add_*`). */
   label: z.string().nullable(),
   /** ST_Length of the proposed route in metres (3 dp), computed by the server; null otherwise. */
@@ -312,7 +322,7 @@ export const AsBuiltFeatureStateSchema = z.object({
   featureId: z.uuid(),
   featureType: FeatureTypeSchema,
   added: z.boolean(),
-  geometry: AsBuiltGeometrySchema,
+  geometry: DrawnGeometrySchema,
   /** Approved route length in metres (ST_Length, 3 dp); null for points. */
   lengthM: DecimalStringSchema.nullable(),
   /** Approved As-Built label; null when never changed (the design text applies). */
@@ -357,7 +367,7 @@ export const AsBuiltEditDetailSchema = z.object({
       revisionId: z.uuid(),
       code: z.string().nullable(),
       layer: z.string(),
-      geometry: AsBuiltGeometrySchema,
+      geometry: DrawnGeometrySchema,
       lengthM: DecimalStringSchema.nullable(),
     })
     .nullable(),
