@@ -1,7 +1,9 @@
 import type {
+  AsBuiltConvertType,
   AsBuiltEdit,
   AsBuiltFeatureState,
   AsBuiltGeometry,
+  ElementChanges,
   FeatureType,
   OfflineBundle,
 } from '@ftth/shared';
@@ -46,6 +48,10 @@ export interface OwnEdit {
   capturedAt: string;
   geometry: AsBuiltGeometry | null;
   label: string | null;
+  /** ADR-097: `convert`, `change` and the layer of a new element; null on the other kinds. */
+  convertTo: AsBuiltConvertType | null;
+  changes: ElementChanges | null;
+  layer: string | null;
 }
 
 export interface PendingProposal {
@@ -152,8 +158,11 @@ function ownFromEntry(entry: OutboxEntry, remote: AsBuiltEdit | undefined): OwnE
     reason: remote?.reviewReason ?? null,
     syncRejection: remote ? null : entry.rejection,
     capturedAt: entry.op.capturedAt,
-    geometry: p.kind === 'label' ? null : p.geometry,
-    label: p.kind === 'move' || p.kind === 'reshape' ? null : p.label,
+    geometry: 'geometry' in p ? p.geometry : null,
+    label: 'label' in p ? p.label : null,
+    convertTo: p.kind === 'convert' ? p.to : null,
+    changes: p.kind === 'change' ? p.changes : null,
+    layer: 'layer' in p ? p.layer : null,
   };
 }
 
@@ -186,6 +195,9 @@ export function buildAsBuiltState(input: StateInput): AsBuiltState {
       capturedAt: e.capturedAt,
       geometry: e.geometry,
       label: e.label,
+      convertTo: e.convertTo,
+      changes: e.changes,
+      layer: e.layer,
     });
   }
   const ownEdits = [...own.values()].sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));

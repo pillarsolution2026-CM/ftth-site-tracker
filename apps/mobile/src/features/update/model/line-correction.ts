@@ -19,6 +19,7 @@ import {
   type CorrectLineOp,
   type ExecutionUpdate,
   type LineDimensions,
+  type LinePart,
   type MaterialDraft,
   type MaterialFailure,
   type OdfPortDraft,
@@ -108,6 +109,10 @@ export interface CorrectionDraft {
   materialsKnown: boolean;
   /** ADR-085: the box's ports in the cabinet as typed (a line that records them). */
   odfPorts: OdfPortDraft[];
+  /** ADR-097: the executed part of a route's line as it should be (the one in force at first). */
+  part: LinePart | null;
+  /** The part when the correction started: only a changed part is sent (null keeps it). */
+  partStart: LinePart | null;
 }
 
 export function startCorrection(
@@ -130,8 +135,22 @@ export function startCorrection(
     materials: draftsOfMaterials(review.materials),
     materialsKnown: true,
     odfPorts: draftsOfOdfPorts(review.odfPorts),
+    part: review.part ?? line.part ?? null,
+    partStart: review.part ?? line.part ?? null,
   };
 }
+
+/** ADR-097: a returned line of a route may have its executed part changed. */
+export const correctionEditsPart = (
+  update: Pick<ExecutionUpdate, 'featureType'>,
+  line: Pick<Line, 'role'>,
+): boolean => update.featureType === 'route' && line.role === 'work';
+
+/** The part to send: only one the supervisor changed; null keeps the part in force. */
+export const changedPart = (draft: Pick<CorrectionDraft, 'part' | 'partStart'>): LinePart | null =>
+  draft.part !== null && JSON.stringify(draft.part) !== JSON.stringify(draft.partStart)
+    ? draft.part
+    : null;
 
 const POSITIVE4 = (value: string): boolean =>
   DECIMAL4_PATTERN.test(value) && !/^0(\.0+)?$/.test(value);
@@ -223,6 +242,8 @@ export interface CorrectionContext {
   needsBox: boolean;
   /** ADR-085: the line records the box's ports (`correctionRecordsPorts`); absent = no. */
   recordsPorts?: boolean;
+  /** ADR-097: the line is a route's works line, so its part may change (`correctionEditsPart`). */
+  editsPart?: boolean;
 }
 
 /** The shared check the server runs on the materials against the corrected quantity. */
@@ -286,6 +307,7 @@ export function buildCorrectionOp(
       note: note === '' ? null : note,
       materials: built?.ok ? built.materials : null,
       odfPorts: ports ? ports.ranges : null,
+      part: ctx.editsPart === true ? changedPart(draft) : null,
       expectedDecisionCount: draft.decisionCount,
     },
   });

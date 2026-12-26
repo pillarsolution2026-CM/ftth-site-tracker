@@ -23,6 +23,7 @@ function line(overrides: Partial<UpdateListLine> = {}): UpdateListLine {
     quantity: '10',
     dimensions: null,
     performer: null,
+    part: null,
     review: {
       updateId: U1,
       lineNo: 1,

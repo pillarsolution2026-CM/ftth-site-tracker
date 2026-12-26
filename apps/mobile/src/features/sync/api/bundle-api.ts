@@ -11,7 +11,9 @@ export async function fetchOfflineBundle(input: {
   fetchFn?: typeof fetch;
 }): Promise<OfflineBundle> {
   const doFetch = input.fetchFn ?? fetch;
-  const query = input.drawingId ? `?drawingId=${encodeURIComponent(input.drawingId)}` : '';
+  // ADR-097: `asBuilt=2` says this phone reads the new elements, kinds and flags; without it the
+  // server hides them (an older phone parses closed lists).
+  const query = `?${input.drawingId ? `drawingId=${encodeURIComponent(input.drawingId)}&` : ''}asBuilt=2`;
   let response: Response;
   try {
     response = await doFetch(

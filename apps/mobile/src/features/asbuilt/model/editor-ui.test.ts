@@ -322,6 +322,12 @@ describe('own edits and the pending overlay', () => {
           label: null,
           geometryVersion: 1,
           labelVersion: 0,
+          dataVersion: 0,
+          cancelled: false,
+          convertedTo: null,
+          changes: null,
+          layer: null,
+          cabinet: null,
         },
       ],
     });
