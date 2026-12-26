@@ -149,7 +149,7 @@ function mappingView(cad: MockCadFile) {
     crsDetection: processed ? DETECTION : null,
     layers: processed
       ? cad.layers.map((layer) => {
-          const suggestion = suggestLayerTarget(layer.name);
+          const suggestion = suggestLayerTarget(layer.name, cad.drawingKind);
           return {
             name: layer.name,
             aciColor: layer.aciColor,
@@ -191,7 +191,7 @@ export async function handleMapping(
   if (method !== 'PUT') return h.sendError(res, 404, 'NOT_FOUND');
   const parsed = CadMappingInputSchema.safeParse(await h.readJson(req));
   if (!parsed.success) return h.sendError(res, 422, 'VALIDATION_FAILED');
-  // Like the API (ADR-041): a text role or zone layer the file's drawing kind does not read.
+  // Like the API (ADR-041): a text role, zone layer or connector mark the file's drawing kind does not read.
   const kindProblem = mappingKindProblems(parsed.data.rules, cad.drawingKind)[0];
   if (kindProblem) {
     return h.sendError(res, 422, 'VALIDATION_FAILED', { reason: kindProblem.reason });

@@ -37,7 +37,12 @@ export const LAYER_TARGETS: readonly MappingTarget[] = [
   'ignore',
 ];
 
-export const BLOCK_TARGETS = [...POINT_FEATURE_TYPES, 'background', 'ignore'] as const;
+export const BLOCK_TARGETS = [
+  ...POINT_FEATURE_TYPES,
+  'connector_mark',
+  'background',
+  'ignore',
+] as const;
 export type BlockTarget = (typeof BLOCK_TARGETS)[number];
 /** `follow` = no block rule: the block takes the target of its layer. */
 export type BlockChoice = 'follow' | BlockTarget;
@@ -112,7 +117,7 @@ export function targetLabelKey(target: MappingTarget): MessageKey {
   return (
     (FEATURE_TYPES as readonly string[]).includes(target)
       ? `featureType.${target as (typeof FEATURE_TYPES)[number]}`
-      : `mapping.target.${target as 'label' | 'zone' | 'background' | 'ignore'}`
+      : `mapping.target.${target as 'label' | 'zone' | 'connector_mark' | 'background' | 'ignore'}`
   ) as MessageKey;
 }
 

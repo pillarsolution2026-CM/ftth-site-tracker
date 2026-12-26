@@ -24,7 +24,7 @@ import {
   type TextChoice,
   type TextRuleRow,
 } from '../model/mapping-form';
-import { layerTargetsFor } from '../model/layer-meaning';
+import { blockTargetsFor, layerTargetsFor } from '../model/layer-meaning';
 import { RuleAttrsEditor } from './rule-attrs';
 import { RuleMeaningEditor } from './rule-meaning';
 import { RuleSelect } from './rule-select';
@@ -188,14 +188,22 @@ export function LayerRulesTable({
 export function BlockRulesTable({
   view,
   state,
+  kind = null,
   disabled,
   onChange,
   onAttrsChange,
-}: CommonProps & { onChange: (block: string, choice: BlockChoice) => void }) {
+}: CommonProps & {
+  /** The file's drawing kind: the connector mark is offered in a Secondary only. */
+  kind?: DrawingKind | null;
+  onChange: (block: string, choice: BlockChoice) => void;
+}) {
   const { t } = useI18n();
-  const options: { value: BlockChoice; label: string }[] = [
+  const optionsFor = (current: BlockChoice): { value: BlockChoice; label: string }[] => [
     { value: 'follow', label: t('mapping.blocks.follow') },
-    ...BLOCK_TARGETS.map((target) => ({ value: target, label: t(targetLabelKey(target)) })),
+    ...blockTargetsFor(BLOCK_TARGETS, kind, current).map((target) => ({
+      value: target,
+      label: t(targetLabelKey(target)),
+    })),
   ];
   return (
     <Section id="mapping-blocks" title={t('mapping.blocks.title')}>
@@ -229,7 +237,7 @@ export function BlockRulesTable({
                       id={`block-target-${index}`}
                       label={`${t('mapping.blocks.target')}: ${block.name}`}
                       value={state.blocks[block.name] ?? 'follow'}
-                      options={options}
+                      options={optionsFor(state.blocks[block.name] ?? 'follow')}
                       disabled={disabled}
                       onChange={(choice) => onChange(block.name, choice)}
                     />

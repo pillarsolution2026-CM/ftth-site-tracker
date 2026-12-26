@@ -3655,6 +3655,10 @@
       "noLength": "Not a route",
       "noDesign": "Added feature: no design",
       "noGeometry": "This edit changes the label only, so there is nothing to draw.",
+      "layer": "Drawing layer",
+      "cabinet": "Cabinet (given by the server)",
+      "changes": "What changes",
+      "notRecorded": "Not recorded",
       "crs": "Coordinates in project CRS EPSG:{epsg}, metres"
     },
     "legend": {

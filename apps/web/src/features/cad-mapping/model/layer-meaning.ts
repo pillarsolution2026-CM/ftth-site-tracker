@@ -32,13 +32,30 @@ export const EMPTY_MEANING: LayerMeaningForm = { roles: [], ways: '', aliases: {
  * bundle type of a route layer. Both are suggestions until the PM saves: the form never decides.
  */
 
-/** Targets a layer may take in a file of this kind: `zone` only in a Secondary. */
+/**
+ * Targets a layer may take in a file of this kind: `zone` and `connector_mark` (ADR-097) only in a
+ * Secondary. A saved one stays in the list so the PM sees it and the API's refusal can be read.
+ */
 export function layerTargetsFor(
   kind: DrawingKind | null,
   current: MappingTarget,
 ): readonly MappingTarget[] {
   return MAPPING_TARGETS.filter(
-    (target) => target !== 'zone' || kind === 'secondary' || current === 'zone',
+    (target) =>
+      (target !== 'zone' && target !== 'connector_mark') ||
+      kind === 'secondary' ||
+      current === target,
+  );
+}
+
+/** Targets of a block rule: `connector_mark` only in a Secondary (or when already chosen). */
+export function blockTargetsFor<T extends string>(
+  targets: readonly T[],
+  kind: DrawingKind | null,
+  current: string,
+): readonly T[] {
+  return targets.filter(
+    (target) => target !== 'connector_mark' || kind === 'secondary' || current === target,
   );
 }
 
