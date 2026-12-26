@@ -1133,4 +1133,28 @@ Added because staging had no way to create a project, a user or an assignment. I
   - Item 30: «As‑Built» stays whole on its tile.
   - Item 31: the last sync, the waiting list and the As-Built edits show Cairo time in 24-hour digits, no «PM».
 - **Tests:** model (typed quantity, Arabic digits, empty clears, wrong values; which problems wait for «التالي»); Cairo clock text; map (search empty on reopening, drawing area clipped, hyphen kept); recording flow (no red before «التالي», then the reason; typed quantity and its error; review lines and note; photos text; no developer note); older flow tests read the quantity box.
+- **Checked on staging (2026-12-26), after PR #174, iPhone `/field/` at 375 px, nothing saved:**
+  - The screen stays at its width with the search focused. The search opens empty after «1-4». The rail reads «As‑Built» whole.
+  - The route «مسار من 1-4/2 …»: no red on step 1, «التالي» says «اختر النشاط». No «المرحلة 2» note on step 2.
+  - ABF 2-9-1: «70» typed reads «المُدخل 70». «70.12345» gives a red box with «اكتب كمية أكبر من صفر (حتى 4 أرقام عشرية)» and closes «التالي»; deleting a digit fixes it.
+  - Photos: «الصور المطلوبة: 1 على الأقل», and «التالي» says «الصور الإجبارية ناقصة».
+  - With a trial photo added in the browser, the review shows «2-9-1 — …», «الشركة نفسها», «الكمية: 70 — الوحدة: م.ط» and the trial note.
+  - Sync «آخر مزامنة: 02:07» at 00:07 UTC, «كل شيء متزامن».
+- **Not seen on staging:** materials in the review (that line had none). Android waits for the teammate's EAS update.
+
+### User test of «تجربه أ», items 32, 33, 37–41: cables by the capacity of the line, the tube colour from twelve, every material problem at once, the web recording page (owner, 2026-12-26) — ADR-095
+- **Done:**
+  - Item 32 (server, web, Android, iPhone): a line that names a capacity («من 2 الي 12», «أكبر من 12 لحد 288») offers only the cables inside it. The server refuses one outside it. Boxes, ODF and joints are not filtered (owner rule, 2026-11-27).
+  - Item 33 (web, Android, iPhone): the tube colour is picked from the owner's twelve; each screen shows the name in its language and the Excel keeps the English code. A colour typed before stays.
+  - Item 39 (web, Android, iPhone): every material problem of the line at once; the cable total no longer hides behind a drum difference.
+  - Item 37 (web): a pick from the list zooms the map to the element.
+  - Item 38 (web): «المسجّل X من Y م.ط» instead of «العقد Y». Zero-quantity lines stay offered (ADR-044 rule 3, `ITEM_OVERRUN`).
+  - Item 40 (web): «تم الحفظ والإرسال» goes once the next recording has a line.
+  - Item 41 (web): «فهمت التحذيرات، احفظ رغم ذلك».
+- **Tests:**
+  - Shared: capacity of a line (from, above, up to; sub group; no capacity), the cable filter, twelve colours, every problem at once (tests first).
+  - API: a cable outside the capacity refused.
+  - Web (tests first): the offer by capacity, colour select and an old colour, problems at once, colour names in the view and on the cross-connection page, list zoom, line wording, result cleared.
+  - Phone: the offer by capacity, the colour picker, colour names.
+  - i18n: the colloquial test catches «عايز», failing first on the old text.
 - **Not checked yet:** staging after deploy. Android waits for the teammate's EAS update.

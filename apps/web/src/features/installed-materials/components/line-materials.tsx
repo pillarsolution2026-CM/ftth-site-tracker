@@ -5,6 +5,7 @@ import { Ltr } from '@/shared/ui/ltr';
 import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { formatDateTime } from '@/shared/lib/format';
+import { tubeColourText } from '../model/tube-colour';
 
 /** Drum, bundle number, tube colour and address of the material, when it has them. */
 function Details({ material }: { material: InstalledMaterial }) {
@@ -32,7 +33,7 @@ function Details({ material }: { material: InstalledMaterial }) {
   if (tubeColour !== null) {
     rows.push(
       <li key="tubeColour" data-detail="tubeColour">
-        {t('installedMaterials.view.tubeColour', { value: tubeColour })}
+        {t('installedMaterials.view.tubeColour', { value: tubeColourText(t, tubeColour) })}
       </li>,
     );
   }

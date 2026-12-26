@@ -2,6 +2,7 @@ import { createProjectCrs } from '@ftth/geo';
 import {
   EXECUTION_LIMITS,
   needsBoxMaterial,
+  coreRangeOfLine,
   offeredForLine,
   performerScopeOf,
   readOdfPortDrafts,
@@ -196,7 +197,7 @@ export function rowNeedsBox(
   const main = mainGroupOf(item);
   return needsBoxMaterial(
     { featureType, main, scope: performerScopeOf(line.performer, item.contractors) },
-    offeredForLine(materials, main, featureType),
+    offeredForLine(materials, main, featureType, coreRangeOfLine(item)),
   );
 }
 

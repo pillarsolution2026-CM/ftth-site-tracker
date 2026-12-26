@@ -8,6 +8,7 @@ import { Card, Pill, SectionTitle } from '../../../shared/ui/Card';
 import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
 import { TabBar } from '../../../shared/ui/TabBar';
 import { ltrText } from '../../../shared/ui/ltr-text';
+import { tubeColourText } from '../../../shared/model/tube-colour';
 import { useTheme } from '../../../shared/ui/theme';
 import { MessageCard } from '../../finance/components/ProblemCard';
 import { CodeTitle } from './CodeTitle';
@@ -70,14 +71,17 @@ function Groups<T>({ groups, row }: { groups: readonly SheetGroup<T>[]; row: T }
           {groups.length > 1 ? (
             <Text style={[styles.groupTitle, { color: theme.text }]}>{t(group.label)}</Text>
           ) : null}
-          {group.columns.map((column) => (
-            <Row
-              key={column.key}
-              label={t(column.label)}
-              value={column.value(row)}
-              ltr={column.ltr}
-            />
-          ))}
+          {group.columns.map((column) => {
+            const value = column.value(row);
+            return (
+              <Row
+                key={column.key}
+                label={t(column.label)}
+                value={column.colour && value !== null ? tubeColourText(t, value) : value}
+                ltr={column.ltr}
+              />
+            );
+          })}
         </View>
       ))}
     </>

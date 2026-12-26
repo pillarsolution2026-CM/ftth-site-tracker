@@ -3,6 +3,7 @@ import { effectiveMaterial, type MaterialKind } from './material-rules.js';
 import {
   BLOWING_MAIN_GROUP,
   cableMismatch,
+  coreRangeOfLine,
   CorrectedMaterialsSchema,
   detailProblem,
   drumLength,
@@ -13,6 +14,7 @@ import {
   missingPatchCords,
   offeredForLine,
   sumQuantities,
+  TUBE_COLOURS,
 } from './installed-materials.js';
 
 const none = MaterialDetailsSchema.parse({});
@@ -108,6 +110,67 @@ describe('a works line', () => {
     expect(names('مقسم اشارة', 'box')).toEqual(['PLC splitter 1:4']);
     expect(names('مقسم اشارة', 'cabinet')).toEqual(['مقسم اشارة 1:8 فرعه']);
     expect(names(null, 'box')).toEqual([]);
+  });
+
+  it('offers only the cables inside the capacity of its line (owner 2026-12-26, ADR-095)', () => {
+    // The two blowing lines of the contract (owner-groups sample) and their sub groups.
+    const upTo12 = {
+      description: 'تركيب كوابل فيبر يسعات من 2 الي 12 باستخدام تقنية الدفع الهوائي',
+      group: { main: BLOWING_MAIN_GROUP, sub: 'لحد 12 فرعة' },
+    };
+    const above12 = {
+      description: 'تركيب كوابل فيبر يسعات أكبر من 12 الي 288 باستخدام تقنية الدفع الهوائي',
+      group: { main: BLOWING_MAIN_GROUP, sub: 'أكبر من 12 لحد 288' },
+    };
+    expect(coreRangeOfLine(upTo12)).toEqual({ min: 2, max: 12 });
+    expect(coreRangeOfLine(above12)).toEqual({ min: 13, max: 288 });
+    // No range in the description: the sub group says it; Arabic digits too.
+    expect(coreRangeOfLine({ description: 'تركيب كوابل', group: { sub: 'لحد ١٢ فرعة' } })).toEqual({
+      min: 1,
+      max: 12,
+    });
+    expect(coreRangeOfLine({ description: 'حفر من 1 الي 2 متر', group: null })).toBeNull();
+    expect(
+      coreRangeOfLine({
+        description: 'تركيب كوابل',
+        group: { sub: 'أكبر من 12 لحد 288' },
+      }),
+    ).toEqual({ min: 13, max: 288 });
+    expect(coreRangeOfLine({ description: 'تركيب كابينة', group: null })).toBeNull();
+
+    const list = ['ABF 4', 'ABF 8', 'ABF 12', 'ABF 36', 'ABF 144', 'Joint 36'].map((name) => ({
+      name,
+      state: effectiveMaterial(name, null),
+    }));
+    const names = (line: typeof upTo12) =>
+      offeredForLine(list, BLOWING_MAIN_GROUP, 'route', coreRangeOfLine(line)).map((r) => r.name);
+    expect(names(upTo12)).toEqual(['ABF 4', 'ABF 8', 'ABF 12']);
+    expect(names(above12)).toEqual(['ABF 36', 'ABF 144']);
+    // A line that says no capacity keeps every cable of its group.
+    expect(offeredForLine(list, BLOWING_MAIN_GROUP, 'route', null).map((r) => r.name)).toEqual([
+      'ABF 4',
+      'ABF 8',
+      'ABF 12',
+      'ABF 36',
+      'ABF 144',
+    ]);
+  });
+
+  it("has the twelve tube colours in the owner's order (2026-12-26)", () => {
+    expect(TUBE_COLOURS).toEqual([
+      'blue',
+      'orange',
+      'green',
+      'brown',
+      'slate',
+      'white',
+      'red',
+      'black',
+      'yellow',
+      'violet',
+      'rose',
+      'aqua',
+    ]);
   });
 
   it('gives the first problem of its materials', () => {

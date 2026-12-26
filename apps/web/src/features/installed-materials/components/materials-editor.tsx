@@ -8,7 +8,7 @@ import { Notice } from '@/shared/ui/notice';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import {
   draftOfOffered,
-  lineProblemOf,
+  lineProblemsOf,
   prefillQuantity,
   renderMessage,
   visibleProblems,
@@ -105,14 +105,17 @@ export function MaterialsEditor({
 }: MaterialsEditorProps) {
   const { t } = useI18n();
   const blowing = line.main === BLOWING_MAIN_GROUP;
-  const live = lineProblemOf(line, drafts, hasCabinet);
-  // A drum difference is shown by its own material (`checkDraft`); the rest by the shared check.
-  const liveShown = live !== null && live.problem !== 'DRUM_MISMATCH' ? live : null;
+  // Every problem at once (user test item 39: one at a time, and the cable one hid behind a drum
+  // difference). The details and the drum are each material's own fields (`checkDraft`).
+  const live = lineProblemsOf(line, drafts);
   // A refusal that names a material shows beside it; every other one is the list's.
   const beside = (problem: MaterialFailure | null, index: number) =>
     problem !== null && problem.index === index ? problem : null;
   const onList = (problem: MaterialFailure | null) =>
     problem !== null && (problem.index === null || problem.index >= drafts.length);
+  const liveOnList = live.filter(
+    (problem) => onList(problem) && !(failure !== null && failure.problem === problem.problem),
+  );
 
   return (
     <section
@@ -134,7 +137,9 @@ export function MaterialsEditor({
               draft={draft}
               hasCabinet={hasCabinet}
               problems={visibleProblems(draft, hasCabinet, attempted)}
-              failure={beside(failure, index) ?? beside(liveShown, index)}
+              failure={
+                beside(failure, index) ?? live.find((problem) => problem.index === index) ?? null
+              }
               blowingQuantity={blowing ? line.quantity : null}
               onChange={(patch) =>
                 onChange(
@@ -151,13 +156,11 @@ export function MaterialsEditor({
           <span data-materials-problem={failure.problem}>{renderMessage(t, failure.message)}</span>
         </Notice>
       ) : null}
-      {onList(liveShown) && liveShown && !onList(failure) ? (
-        <Notice kind="warning" live={false}>
-          <span data-materials-problem={liveShown.problem}>
-            {renderMessage(t, liveShown.message)}
-          </span>
+      {liveOnList.map((problem) => (
+        <Notice key={problem.problem} kind="warning" live={false}>
+          <span data-materials-problem={problem.problem}>{renderMessage(t, problem.message)}</span>
         </Notice>
-      ) : null}
+      ))}
       <AddMaterial
         offered={offered}
         onAdd={(chosen) =>

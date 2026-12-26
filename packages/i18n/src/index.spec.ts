@@ -76,8 +76,13 @@ describe('i18n', () => {
       'اتصلّح',
       'اتشال',
       'اتبعت',
+      // User test 2026-12-23, item 41: «فهمت التحذيرات وعايز أحفظ».
+      'عايز',
+      'عاوز',
+      'عايزة',
     ];
-    const pattern = new RegExp(`(?<!${letter})(?:${colloquial.join('|')})(?!${letter})`);
+    // A word may carry «و» in front of it («وعايز»: item 41 slipped through without it).
+    const pattern = new RegExp(`(?<!${letter})و?(?:${colloquial.join('|')})(?!${letter})`);
     const textOf = (key: string): string =>
       key
         .split('.')

@@ -5,10 +5,12 @@ import {
   BLOWING_MAIN_GROUP,
   draftOfOffered,
   drumDifferenceOf,
-  lineProblemOf,
+  lineProblemsOf,
   normalizeDecimalInput,
   prefillQuantity,
   ruleOf,
+  TUBE_COLOURS,
+  isTubeColour,
   visibleProblems,
   type DraftField,
   type MaterialDetailKey,
@@ -22,6 +24,7 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Button } from '../../../shared/ui/Button';
 import { useTheme } from '../../../shared/ui/theme';
 import { unitText } from '../../../shared/model/unit-text';
+import { TUBE_SWATCH, tubeColourText } from '../../../shared/model/tube-colour';
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -67,11 +70,11 @@ export function LineMaterials({
   const theme = useTheme();
   const [picking, setPicking] = useState(false);
   if (offered.length === 0 && drafts.length === 0) return null;
-  const live = lineProblemOf(line, drafts, hasCabinet);
-  // A drum difference is shown by its own material; the rest of the shared check on the list.
-  const shown = live !== null && live.problem !== 'DRUM_MISMATCH' ? live : null;
-  const besideIndex = shown?.index ?? null;
-  const onList = shown !== null && (besideIndex === null || besideIndex >= drafts.length);
+  // Every problem at once (user test item 39); the details and the drum are each material's own.
+  const live = lineProblemsOf(line, drafts);
+  const besideOf = (index: number) =>
+    live.filter((problem) => problem.index === index).map((problem) => problem.message);
+  const onList = live.filter((problem) => problem.index === null || problem.index >= drafts.length);
 
   return (
     <View style={[styles.box, { borderColor: theme.border }]} testID={`${idPrefix}-materials`}>
@@ -82,7 +85,7 @@ export function LineMaterials({
           idPrefix={`${idPrefix}-material-${index}`}
           draft={draft}
           hasCabinet={hasCabinet}
-          lineMessage={besideIndex === index ? (shown?.message ?? null) : null}
+          lineMessages={besideOf(index)}
           blowingQuantity={line.main === BLOWING_MAIN_GROUP ? line.quantity : null}
           onChange={(patch) =>
             onChange(
@@ -92,11 +95,15 @@ export function LineMaterials({
           onRemove={() => onChange(drafts.filter((entry) => entry.key !== draft.key))}
         />
       ))}
-      {onList && shown ? (
-        <Text style={{ color: theme.danger }} testID={`${idPrefix}-materials-problem`}>
-          ⚠ {renderMaterialMessage(t, shown.message)}
+      {onList.map((problem) => (
+        <Text
+          key={problem.problem}
+          style={{ color: theme.danger }}
+          testID={`${idPrefix}-materials-problem`}
+        >
+          ⚠ {renderMaterialMessage(t, problem.message)}
         </Text>
-      ) : null}
+      ))}
       {offered.length === 0 ? (
         <Text style={{ color: theme.text }}>{t('installedMaterials.edit.nothingOffered')}</Text>
       ) : picking ? (
@@ -159,7 +166,7 @@ function MaterialCard({
   idPrefix,
   draft,
   hasCabinet,
-  lineMessage,
+  lineMessages,
   blowingQuantity,
   onChange,
   onRemove,
@@ -167,8 +174,8 @@ function MaterialCard({
   idPrefix: string;
   draft: MaterialDraft;
   hasCabinet: boolean;
-  /** The shared line check, when it names this material. */
-  lineMessage: MaterialMessage | null;
+  /** The shared line checks that name this material. */
+  lineMessages: readonly MaterialMessage[];
   blowingQuantity: string | null;
   onChange: (patch: Partial<MaterialDraft>) => void;
   onRemove: () => void;
@@ -186,13 +193,75 @@ function MaterialCard({
     problems.find((problem) => fieldOf(problem.field) === field)?.message ?? null;
   const lineErrors = [
     ...problems.filter((problem) => fieldOf(problem.field) === 'line').map((p) => p.message),
-    ...(lineMessage ? [lineMessage] : []),
+    ...lineMessages,
   ];
   const edit = (field: DraftField, value: string) =>
     onChange({ [field]: NUMERIC.includes(field) ? normalizeDecimalInput(value) : value });
   const label = (key: MessageKey, required: boolean, params?: Record<string, string>) =>
     required ? t('installedMaterials.field.required', { label: t(key, params) }) : t(key, params);
   const difference = rule.allowed.includes('drum') ? drumDifferenceOf(draft) : null;
+
+  /**
+   * The tube colour is picked from the owner's twelve (ADR-095, user test item 33: typed by hand,
+   * one colour came out in several spellings); one typed before the list is kept and shown.
+   */
+  const colourPicker = (required: boolean) => {
+    const error = errorOf('tubeColour');
+    const typed = draft.tubeColour.trim();
+    const options: string[] = [...TUBE_COLOURS];
+    if (typed !== '' && !isTubeColour(typed)) options.push(typed);
+    return (
+      <View key="tubeColour" style={styles.field}>
+        <Text style={{ color: theme.text }}>{label(FIELD_LABEL.tubeColour, required)}</Text>
+        <View
+          style={styles.colours}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t('installedMaterials.edit.pickColour')}
+          testID={`${idPrefix}-tubeColour`}
+        >
+          {options.map((colour) => {
+            const selected = draft.tubeColour === colour;
+            return (
+              <Pressable
+                key={colour}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                onPress={() => onChange({ tubeColour: colour })}
+                style={[
+                  styles.colour,
+                  {
+                    borderColor: selected ? theme.brand : error ? theme.danger : theme.border,
+                    backgroundColor: selected ? theme.brandSoft : theme.surface,
+                  },
+                ]}
+                testID={`${idPrefix}-tubeColour-${colour}`}
+              >
+                <View
+                  style={[
+                    styles.swatch,
+                    {
+                      backgroundColor: TUBE_SWATCH[colour] ?? 'transparent',
+                      borderColor: theme.border,
+                    },
+                  ]}
+                />
+                <Text style={{ color: theme.text, fontWeight: selected ? '800' : '400' }}>
+                  {isTubeColour(colour)
+                    ? tubeColourText(t, colour)
+                    : t('installedMaterials.edit.typedColour', { value: colour })}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {error ? (
+          <Text style={{ color: theme.danger }} testID={`${idPrefix}-tubeColour-error`}>
+            {renderMaterialMessage(t, error)}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   const input = (
     field: Exclude<DraftField, 'line'>,
@@ -243,17 +312,19 @@ function MaterialCard({
       </View>
       {input('quantity', draft.quantity, true, 'decimal-pad', 19)}
       {fields.map((field) =>
-        input(
-          field,
-          draft[field],
-          rule.required.includes(DETAIL_OF[field]),
-          field === 'bundleNo'
-            ? 'number-pad'
-            : field.startsWith('drum')
-              ? 'decimal-pad'
-              : 'default',
-          field === 'tubeColour' ? 60 : field === 'address' ? 300 : 19,
-        ),
+        field === 'tubeColour'
+          ? colourPicker(rule.required.includes('tubeColour'))
+          : input(
+              field,
+              draft[field],
+              rule.required.includes(DETAIL_OF[field]),
+              field === 'bundleNo'
+                ? 'number-pad'
+                : field.startsWith('drum')
+                  ? 'decimal-pad'
+                  : 'default',
+              field === 'address' ? 300 : 19,
+            ),
       )}
       {difference !== null ? (
         <Text style={{ color: theme.text }} testID={`${idPrefix}-drum-difference`}>
@@ -281,6 +352,17 @@ const styles = StyleSheet.create({
   box: { borderTopWidth: 1, paddingTop: spacing.sm, gap: spacing.sm },
   title: { fontWeight: '600' },
   picker: { gap: spacing.xs },
+  colours: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  colour: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: minTouchTarget,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 2,
+    borderRadius: radius.md,
+  },
+  swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1 },
   option: {
     borderWidth: 2,
     borderRadius: radius.md,

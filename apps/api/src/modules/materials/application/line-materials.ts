@@ -2,6 +2,7 @@ import {
   EVENT_ENTITIES,
   EVENT_TYPES,
   installsBox,
+  type CoreRange,
   type CorrectedMaterials,
   type LineMaterialRefusal,
   type RecordedMaterial,
@@ -48,6 +49,8 @@ export interface RecordedLine {
   materials: readonly RecordedMaterial[];
   /** ADR-084: a works line that installs a box (`installsBox`, from its performer's part). */
   boxInstall: boolean;
+  /** ADR-095: the capacity the line names; a cable outside it is not offered. */
+  cores?: CoreRange | null;
 }
 
 export interface RecordedTarget {
@@ -78,8 +81,8 @@ export async function prepareRecording(
   const hasCabinet = place.cabinetKey !== null;
   const list = await store.listOf(projectId);
   const saved: SavedMaterial[] = [];
-  for (const { index, main, quantity, materials, boxInstall } of lines) {
-    const line = { main, featureType, planning, hasCabinet, quantity, boxInstall };
+  for (const { index, main, quantity, materials, boxInstall, cores = null } of lines) {
+    const line = { main, featureType, planning, hasCabinet, quantity, boxInstall, cores };
     const planned = planRecording(line, materials, list);
     if ('refusal' in planned) return { refusal: atLine(planned.refusal, index) };
     for (const material of planned.added) {

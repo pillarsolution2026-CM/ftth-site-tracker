@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  coreRangeOfLine,
   offeredForLine,
   type CatalogItem,
   type GroupedLines,
@@ -73,7 +74,13 @@ export function LinesSection(props: Props) {
               const { quantity } = resolveLine(line, item);
               const offered = props.planning
                 ? []
-                : offeredForLine(bundle.materials ?? [], mainGroupOf(item), props.featureType);
+                : // ADR-095: a cable only inside the capacity the line names.
+                  offeredForLine(
+                    bundle.materials ?? [],
+                    mainGroupOf(item),
+                    props.featureType,
+                    coreRangeOfLine(item),
+                  );
               return (
                 <LineRow
                   key={line.key}

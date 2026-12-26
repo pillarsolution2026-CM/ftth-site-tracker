@@ -20,6 +20,7 @@ export {
   hasDraftProblems,
   isLineMaterialProblem,
   lineProblemOf,
+  lineProblemsOf,
   lineQuantityOf,
   numbersOf,
   prefillQuantity,

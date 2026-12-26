@@ -18,6 +18,8 @@ const DEFAULT_SIZE = { width: 640, height: 420 };
 const CLICK_SLOP_PX = 6;
 const KEY_PAN_PX = 60;
 const ZOOM_STEP = 1.5;
+/** An element picked from the list is shown with about this much of its surroundings. */
+const FOCUS_SPAN_M = 60;
 
 /** Pan, zoom and pick over the SVG map; sizes itself from its container. */
 export function useMapViewport(
@@ -104,6 +106,15 @@ export function useMapViewport(
     [fitted],
   );
 
+  /** User test item 37: a pick from the list zooms the map to the element, in its middle. */
+  const zoomTo = useCallback(
+    (feature: MapFeature) => {
+      const bounds = boundsOf([feature]);
+      if (bounds) setView(fitBounds(bounds, size.width, size.height, 24, FOCUS_SPAN_M));
+    },
+    [size.width, size.height],
+  );
+
   const local = (event: { clientX: number; clientY: number }) => {
     const rect = container.current?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
@@ -174,5 +185,6 @@ export function useMapViewport(
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     fit: () => setView(null),
     reveal,
+    zoomTo,
   };
 }

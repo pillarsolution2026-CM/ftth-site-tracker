@@ -9,12 +9,14 @@ import { PageIntro, Panel } from '@/shared/ui/page-intro';
 import { Table, Th } from '@/shared/ui/table';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useCrossConnectionSheet } from '../hooks/use-cross-connection-sheet';
+import { tubeColourText } from '@/features/installed-materials/model/tube-colour';
 import {
   BOX_GROUPS,
   CABINET_GROUPS,
   SHEET_VIEWS,
   viewLabel,
   type SheetCell,
+  type SheetColumn,
   type SheetView,
 } from '../model/cross-connection-sheet-model';
 
@@ -104,6 +106,13 @@ function ViewSwitch({ view, onChange }: { view: SheetView; onChange: (view: Shee
 function BoxTable({ boxes, view }: { boxes: CrossConnectionBoxValues[]; view: SheetView }) {
   const { t } = useI18n();
   const groups = BOX_GROUPS[view];
+  const shownValue = (
+    column: SheetColumn<CrossConnectionBoxValues>,
+    box: CrossConnectionBoxValues,
+  ) => {
+    const value = column.value(box);
+    return column.colour && value !== null ? tubeColourText(t, value) : value;
+  };
   return (
     <Table
       aria-label={`${t('crossConnection.sheet.boxesSection')} – ${t(viewLabel(view))}`}
@@ -157,7 +166,7 @@ function BoxTable({ boxes, view }: { boxes: CrossConnectionBoxValues[]; view: Sh
                     column.wrap ? 'min-w-48' : 'whitespace-nowrap'
                   } ${index === 0 ? 'border-s' : ''}`}
                 >
-                  <CellValue value={column.value(box)} ltr={column.ltr} />
+                  <CellValue value={shownValue(column, box)} ltr={column.ltr} />
                 </td>
               )),
             )}

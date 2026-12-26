@@ -104,6 +104,21 @@ describe('planRecording', () => {
   });
 });
 
+describe('a cable by the capacity of its line (ADR-095, owner 2026-12-26)', () => {
+  it('refuses a cable outside the capacity the works line names', () => {
+    const upTo12 = line({ cores: { min: 2, max: 12 } });
+    expect(planRecording(upTo12, [sent('ABF 144', '10')], BASE_ROWS)).toEqual({
+      refusal: { problem: 'MATERIAL_NOT_OFFERED', details: { index: '0', name: 'ABF 144' } },
+    });
+    expect(planRecording(upTo12, [sent('ABF 8', '10')], BASE_ROWS)).toMatchObject({
+      added: [expect.objectContaining({ name: 'ABF 8' })],
+    });
+    expect(
+      planRecording(line({ cores: { min: 13, max: 288 } }), [sent('ABF 4', '10')], BASE_ROWS),
+    ).toMatchObject({ refusal: { problem: 'MATERIAL_NOT_OFFERED' } });
+  });
+});
+
 describe('sameContent', () => {
   it('compares facts, not forms', () => {
     const a = { quantity: '3', details: { ...NO_DETAILS, drumStart: '1', drumEnd: '4' } };

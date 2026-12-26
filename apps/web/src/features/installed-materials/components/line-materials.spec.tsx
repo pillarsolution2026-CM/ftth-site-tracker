@@ -59,6 +59,18 @@ describe('LineMaterials, the read-only materials of a works line (ADR-066)', () 
     expect(screen.getByText('Address: Street 4')).toBeInTheDocument();
   });
 
+  it('names a picked tube colour in the page language (ADR-095)', () => {
+    const box = materialLine({
+      kind: 'box',
+      details: { ...NO_DETAILS, bundleNo: 3, tubeColour: 'aqua' },
+    });
+    const { unmount } = view({ materials: [box], missing: false });
+    expect(screen.getByText('Tube colour: Aqua')).toBeInTheDocument();
+    unmount();
+    view({ materials: [box], missing: false }, 'ar');
+    expect(document.querySelector('[data-detail="tubeColour"]')).toHaveTextContent('تركواز');
+  });
+
   it('shows no detail rows when the material has none', () => {
     view({ materials: [materialLine({ details: NO_DETAILS })], missing: false });
     expect(document.querySelector('[data-detail]')).toBeNull();

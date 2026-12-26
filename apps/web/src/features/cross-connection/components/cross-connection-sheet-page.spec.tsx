@@ -102,7 +102,7 @@ describe('cross-connection sheet page (ADR-089)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Cable and bundle' }));
     expect(screen.getByRole('table', { name: 'Boxes – Cable and bundle' })).toBeInTheDocument();
-    expect(within(row('Box 1 (CAB-1/1)')).getByText('blue')).toBeInTheDocument();
+    expect(within(row('Box 1 (CAB-1/1)')).getByText('Blue')).toBeInTheDocument();
     expect(within(row('Box 1 (CAB-1/1)')).getByText('1×12way 7/3.5')).toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import {
+  coreRangeOfLine,
   scopeKeyOf,
   type AsBuiltEdit,
   type AsBuiltGeometry,
@@ -211,12 +212,13 @@ export class DrizzleExecutionTx implements ExecutionTx {
       id: string;
       work_type: ItemFacts['workType'];
       unit: string;
+      description: string;
       contract_item_id: string | null;
       scopes: { scope: string; scopeKey: string }[];
     }>(
       this.db,
       // ADR-083: the scopes its contractor lines split it into, one per key (first written).
-      sql`SELECT i.id, i.work_type, i.unit, i.contract_item_id,
+      sql`SELECT i.id, i.work_type, i.unit, i.description, i.contract_item_id,
                  COALESCE((
                    SELECT json_agg(json_build_object('scope', s.scope, 'scopeKey', s.scope_key)
                                    ORDER BY s.scope_key)
@@ -232,13 +234,18 @@ export class DrizzleExecutionTx implements ExecutionTx {
     const groups = await this.groups.groupsOf(
       rows.flatMap((row) => (row.contract_item_id === null ? [] : [row.contract_item_id])),
     );
-    return rows.map((row) => ({
-      id: row.id,
-      workType: row.work_type,
-      unit: row.unit,
-      group: row.contract_item_id === null ? null : (groups.get(row.contract_item_id) ?? null),
-      scopes: row.scopes,
-    }));
+    return rows.map((row) => {
+      const group =
+        row.contract_item_id === null ? null : (groups.get(row.contract_item_id) ?? null);
+      return {
+        id: row.id,
+        workType: row.work_type,
+        unit: row.unit,
+        group,
+        scopes: row.scopes,
+        cores: coreRangeOfLine({ description: row.description, group }),
+      };
+    });
   }
 
   async lockContractorLines(

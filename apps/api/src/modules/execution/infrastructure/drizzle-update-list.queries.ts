@@ -1,4 +1,5 @@
 import {
+  coreRangeOfLine,
   OdfPortsSchema,
   recordsOdfPorts,
   type LineDimensions,
@@ -196,7 +197,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
           row.user_id === caller.userId &&
           (caller.correctSiteIds === 'all' ||
             (row.site_id !== null && caller.correctSiteIds.includes(row.site_id)));
-        const { main, list } = offered(row, line.role, contractItemId);
+        const { main, list } = offered(row, line.role, contractItemId, line.itemDescription);
         const materials = installedMaterials(recorded);
         return {
           ...line,
@@ -247,6 +248,7 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
       },
       role: UpdateListLine['role'],
       contractItemId: string | null,
+      description: string,
     ) => { main: string | null; list: OfferedMaterial[] }
   > {
     const itemIds = rows.flatMap((row) =>
@@ -255,13 +257,15 @@ export class DrizzleUpdateListQueries implements UpdateListQueries {
     const groups = await new DrizzleContractItemGroups(this.db).groupsOf(itemIds);
     const list = rows.length === 0 ? [] : await projectMaterials(this.db, projectId);
     const materials = list.map(({ name, unit, state }) => ({ name, unit, state }));
-    return (update, role, contractItemId) => {
-      const main = contractItemId === null ? null : (groups.get(contractItemId)?.main ?? null);
+    return (update, role, contractItemId, description) => {
+      const group = contractItemId === null ? null : (groups.get(contractItemId) ?? null);
+      const main = group?.main ?? null;
       if (role !== 'work') return { main, list: [] };
       const planning = update.feature_id === null || update.work_type === 'planning';
+      const cores = coreRangeOfLine({ description, group });
       return {
         main,
-        list: offeredUnder(materials, { main, featureType: update.feature_type, planning }),
+        list: offeredUnder(materials, { main, featureType: update.feature_type, planning, cores }),
       };
     };
   }

@@ -146,7 +146,7 @@ describe('CabinetSheetScreen (user test item 8, ADR-089)', () => {
     expect(within(box1()).queryByText('ODF2/C1')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('cc-view-cable'));
-    expect(within(box1()).getByText('blue')).toBeTruthy();
+    expect(within(box1()).getByText('أزرق')).toBeTruthy();
     expect(within(box1()).getByText('1×12way 7/3.5')).toBeTruthy();
   });
 

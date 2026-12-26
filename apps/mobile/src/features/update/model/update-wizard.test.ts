@@ -793,6 +793,35 @@ describe('materials under a works line (ADR-066)', () => {
     expect(offeredMaterialsFor(bundle, planning, blowing)).toEqual([]);
   });
 
+  it('offers only the cables inside the capacity the line names (ADR-095, owner 2026-12-26)', () => {
+    const cable = (cores: string): OfferedMaterial => ({
+      name: `ABF ${cores}`,
+      unit: 'م',
+      state: {
+        kind: 'abf',
+        specs: { cores },
+        main: BLOWING_MAIN_GROUP,
+        place: null,
+        source: 'rule',
+      },
+    });
+    const list = { materials: ['4', '8', '36', '144'].map(cable) };
+    const upTo12: CatalogItem = {
+      ...blowing,
+      description: 'تركيب كوابل فيبر يسعات من 2 الي 12 باستخدام تقنية الدفع الهوائي',
+    };
+    const names = (line: CatalogItem) =>
+      offeredMaterialsFor(list, start(), line).map((material) => material.name);
+    expect(names(upTo12)).toEqual(['ABF 4', 'ABF 8']);
+    expect(
+      names({
+        ...blowing,
+        description: 'تركيب كوابل',
+        group: { main: BLOWING_MAIN_GROUP, sub: 'أكبر من 12 لحد 288' },
+      }),
+    ).toEqual(['ABF 36', 'ABF 144']);
+  });
+
   it('keeps the materials of a line stepped to zero and back, and drops them with the activity', () => {
     let draft = setLineMaterials(start(), blowing.id, SELF, [draftOfOffered(ABF, '10')]);
     draft = stepWork(draft, blowing.id, SELF, -10);

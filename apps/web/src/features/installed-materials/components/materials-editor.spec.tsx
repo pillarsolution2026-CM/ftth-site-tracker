@@ -147,6 +147,62 @@ describe('MaterialsEditor, the reusable materials of a works line (ADR-066)', ()
     expect(screen.queryByText(/is not the blowing quantity/)).toBeNull();
   });
 
+  it('shows every problem of the line at once, the cable one beside a drum difference (item 39)', () => {
+    view({
+      initial: [
+        draftOfMaterial(
+          materialLine({
+            quantity: '99',
+            details: {
+              drumStart: '0',
+              drumEnd: '90',
+              bundleNo: null,
+              tubeColour: null,
+              address: null,
+            },
+          }),
+        ),
+      ],
+    });
+    expect(screen.getByText(/The drum difference \(90\) is not the quantity \(99\)/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /Blown cable in the materials \(99\) is not the blowing quantity of the line \(100\)/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('picks the tube colour of a box from the twelve, keeping one typed before (ADR-095)', async () => {
+    const user = userEvent.setup();
+    const changes = vi.fn();
+    const box = draftOfMaterial(
+      materialLine({
+        kind: 'box',
+        name: 'Box 8 cores',
+        unit: 'pc',
+        main: BOX_MAIN_GROUP,
+        quantity: '1',
+      }),
+    );
+    const { unmount } = view({
+      initial: [box],
+      offered: [offeredMaterial('Box 8 cores', 'box', BOX_MAIN_GROUP, 'pc')],
+      line: { main: BOX_MAIN_GROUP, quantity: '1' },
+      onChange: changes,
+    });
+    const colour = screen.getByRole('combobox', { name: 'Tube colour (required)' });
+    // the placeholder and the owner's twelve
+    expect(within(colour).getAllByRole('option')).toHaveLength(13);
+    expect(within(colour).getByRole('option', { name: 'Slate (gray)' })).toBeInTheDocument();
+    await user.selectOptions(colour, 'Orange');
+    expect(changes).toHaveBeenLastCalledWith([expect.objectContaining({ tubeColour: 'orange' })]);
+    unmount();
+    view({ initial: [{ ...box, tubeColour: 'Dark red' }] }, 'en');
+    expect(
+      screen.getByRole('option', { name: 'Dark red (typed before the colour list)' }),
+    ).toBeInTheDocument();
+  });
+
   it('follows the quantity of the line it is given (a correction of the line quantity)', () => {
     const { rerender } = render(
       <LocaleProvider locale="en">

@@ -5,6 +5,7 @@ import {
   BLOWING_MAIN_GROUP,
   CorrectedMaterialsSchema,
   LINE_MATERIAL_PROBLEMS,
+  cableMismatch,
   detailProblem,
   drumLength,
   drumMismatch,
@@ -328,6 +329,43 @@ export function lineProblemOf(
     (material) => material.kind,
   );
   return refusal === null ? null : failureOfRefusal(refusal);
+}
+
+/**
+ * Every problem of the line's materials that their own fields do not show, all at once (user test
+ * item 39: they came one at a time, and the cable one hid behind a drum difference): a material
+ * not offered, the blown cable against the blowing line, a box line without its box (ADR-084).
+ * The details and the drum are each material's own (`checkDraft`). The save still waits for
+ * `lineProblemOf`, the server's check.
+ */
+export function lineProblemsOf(
+  line: MaterialsLine,
+  drafts: readonly MaterialDraft[],
+): MaterialFailure[] {
+  if (line.quantity === null) return [];
+  const problems: MaterialFailure[] = [];
+  drafts.forEach((draft, index) => {
+    if (draft.kind === null) {
+      problems.push(failureOfProblem('MATERIAL_NOT_OFFERED', { index, name: draft.name }));
+    }
+  });
+  const cables = drafts.filter((draft) => draft.kind === 'abf');
+  const typed = cables.map((draft) => numbersOf(draft).quantity);
+  if (typed.every((quantity) => POSITIVE4(quantity))) {
+    const cable = cableMismatch(
+      { main: line.main, quantity: line.quantity },
+      typed.map((quantity) => ({
+        kind: 'abf' as const,
+        quantity,
+        details: { drumStart: null, drumEnd: null },
+      })),
+    );
+    if (cable !== null) problems.push(failureOfProblem('CABLE_MISMATCH', cable));
+  }
+  if (line.needsBox === true && !drafts.some((draft) => draft.kind === 'box')) {
+    problems.push(failureOfProblem('BOX_MATERIAL_REQUIRED', {}));
+  }
+  return problems;
 }
 
 // ---------- the request ----------

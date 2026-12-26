@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useI18n } from '@/shared/i18n/locale-provider';
@@ -29,6 +30,8 @@ export function ElementSection({
 }: Props) {
   const { t } = useI18n();
   const search = useElementSearch(features);
+  // A pick from the list asks the map to zoom to the element (user test item 37).
+  const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -50,6 +53,7 @@ export function ElementSection({
             selectedId={selectedId}
             onPick={onPick}
             background={background}
+            focus={focus}
           />
           <div className="flex flex-col gap-2">
             <Input
@@ -77,7 +81,10 @@ export function ElementSection({
                     <button
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => onPick(feature)}
+                      onClick={() => {
+                        setFocus((last) => ({ id: feature.id, seq: (last?.seq ?? 0) + 1 }));
+                        onPick(feature);
+                      }}
                       className={
                         'flex min-h-11 w-full items-center gap-2 rounded-md border px-3 text-start ' +
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus) ' +

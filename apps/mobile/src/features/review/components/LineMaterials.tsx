@@ -6,6 +6,7 @@ import { useI18n } from '../../../shared/i18n/I18nProvider';
 import { Icon } from '../../../shared/ui/Icon';
 import { useTheme } from '../../../shared/ui/theme';
 import { unitText } from '../../../shared/model/unit-text';
+import { tubeColourText } from '../../../shared/model/tube-colour';
 
 /** Drum, bundle number, tube colour and address of a material, in the web's words. */
 function detailLines(
@@ -33,7 +34,7 @@ function detailLines(
   if (tubeColour !== null) {
     lines.push({
       key: 'tubeColour',
-      text: t('installedMaterials.view.tubeColour', { value: tubeColour }),
+      text: t('installedMaterials.view.tubeColour', { value: tubeColourText(t, tubeColour) }),
     });
   }
   if (address !== null) {

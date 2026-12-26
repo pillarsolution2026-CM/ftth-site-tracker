@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Decimal4StringSchema, DecimalStringSchema } from '../common/decimal.js';
+import { groupTextKey } from '../contracts/item-groups.js';
 import {
   MaterialKindSchema,
   MaterialSpecsSchema,
@@ -221,20 +222,101 @@ export const OfferedMaterialSchema = z.object({
 });
 export type OfferedMaterial = z.infer<typeof OfferedMaterialSchema>;
 
-/** What is offered under a works line, in list order (the contract's list in, read ones only). */
+// ---------- a cable by the capacity of its works line (ADR-095, owner 2026-12-26) ----------
+
+/** The fibre counts a works line takes, both ends included. */
+export interface CoreRange {
+  min: number;
+  max: number;
+}
+
+/** Kinds offered by their fibre count: only a cable inside its line's capacity. */
+const CABLE_KINDS: readonly MaterialKind[] = ['abf', 'fiber_cable'];
+/** A capacity is read from a description only when it speaks of one («سعات», «فرعة», cores). */
+const CAPACITY_WORD = /سعه|سعات|فرعه|فرعات|فرع|cores?|fibers?/;
+const N = '(\\d{1,5})';
+const TO = '(?:الي|لحد|حتي|to)';
+const ABOVE = new RegExp(`(?:اكبر من|more than)\\s*${N}\\s*(?:فرعه)?\\s*${TO}\\s*${N}`);
+const FROM_TO = new RegExp(`(?:^|\\s)(?:من|from)\\s*${N}\\s*(?:فرعه)?\\s*${TO}\\s*${N}`);
+const UP_TO = new RegExp(`(?:^|\\s)(?:لحد|حتي|up to)\\s*${N}`);
+
+function coreRangeOfText(text: string | null | undefined, needsWord: boolean): CoreRange | null {
+  const key = groupTextKey(text);
+  if (needsWord && !CAPACITY_WORD.test(key)) return null;
+  const range = (min: number, max: number) => (min <= max ? { min, max } : null);
+  const above = ABOVE.exec(key);
+  if (above) return range(Number(above[1]) + 1, Number(above[2]));
+  const fromTo = FROM_TO.exec(key);
+  if (fromTo) return range(Number(fromTo[1]), Number(fromTo[2]));
+  const upTo = UP_TO.exec(key);
+  return upTo ? range(1, Number(upTo[1])) : null;
+}
+
+/**
+ * The capacity a works line names: in its description («من 2 الي 12», «أكبر من 12 الي 288»),
+ * else in its sub group («لحد 12 فرعة»). Null = the line names none.
+ */
+export function coreRangeOfLine(line: {
+  description: string | null;
+  group?: { sub: string | null } | null;
+}): CoreRange | null {
+  // A sub group of the blowing works is a capacity by itself («أكبر من 12 لحد 288», ADR-048).
+  return coreRangeOfText(line.description, true) ?? coreRangeOfText(line.group?.sub ?? null, false);
+}
+
+/** A cable outside the line's capacity is not offered; every other material is. */
+function fitsCapacity(state: MaterialState, cores: CoreRange | null): boolean {
+  if (cores === null || state.kind === null || !CABLE_KINDS.includes(state.kind)) return true;
+  const count = Number(state.specs.cores);
+  if (!Number.isInteger(count)) return true;
+  return count >= cores.min && count <= cores.max;
+}
+
+/**
+ * What is offered under a works line, in list order (the contract's list in, read ones only).
+ * `cores` (`coreRangeOfLine`): a cable only inside the line's capacity (ADR-095).
+ */
 export function offeredForLine<T extends { state: MaterialState }>(
   list: readonly T[],
   main: string | null,
   featureType: string | null,
+  cores: CoreRange | null = null,
 ): T[] {
   return list.filter(
     ({ state }) =>
       state.kind !== null &&
       main !== null &&
       state.main === main &&
-      (state.place === null || state.place === featureType),
+      (state.place === null || state.place === featureType) &&
+      fitsCapacity(state, cores),
   );
 }
+
+// ---------- the tube colour of a box (ADR-095, owner 2026-12-26) ----------
+
+/**
+ * The colours of the tubes of a bundle, in the owner's order; the supervisor picks one (owner: «هو
+ * يختار علشان يبقي الموضوع مرن»: no colour is set by the tube's place). Stored as the code, which is
+ * also what the cross-connection sheet writes (the client's sheets say «blue», «green»…). A colour
+ * typed before ADR-095 stays as typed.
+ */
+export const TUBE_COLOURS = [
+  'blue',
+  'orange',
+  'green',
+  'brown',
+  'slate',
+  'white',
+  'red',
+  'black',
+  'yellow',
+  'violet',
+  'rose',
+  'aqua',
+] as const;
+export type TubeColour = (typeof TUBE_COLOURS)[number];
+export const isTubeColour = (value: string | null | undefined): value is TubeColour =>
+  (TUBE_COLOURS as readonly string[]).includes(value ?? '');
 
 /** A material as recorded with its line (phone and web). */
 export const RecordedMaterialSchema = z.strictObject({

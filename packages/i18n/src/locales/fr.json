@@ -4767,7 +4767,9 @@
       "removeLine": "Retirer le matériel {name}",
       "hint": "Les champs « obligatoire » doivent être remplis. Les chiffres arabes sont convertis en chiffres latins.",
       "nothingOffered": "Aucun matériel ne peut être ajouté à ce travail",
-      "none": "Aucun matériel sur cette ligne pour l’instant. Ajoutez depuis la liste si besoin."
+      "none": "Aucun matériel sur cette ligne pour l’instant. Ajoutez depuis la liste si besoin.",
+      "pickColour": "Choisissez la couleur du tube",
+      "typedColour": "{value} (saisi avant la liste des couleurs)"
     },
     "live": {
       "drumDifference": "Écart du touret : {length} {unit}",
@@ -4799,7 +4801,21 @@
       "title": "Armoires à qui il manque des cordons de brassage",
       "item": "Armoire {cabinet} ({site}) : il manque {missing} cordons de brassage"
     },
-    "missing": "Cette ligne n’a aucun matériel saisi"
+    "missing": "Cette ligne n’a aucun matériel saisi",
+    "tubeColours": {
+      "blue": "Bleu",
+      "orange": "Orange",
+      "green": "Vert",
+      "brown": "Marron",
+      "slate": "Ardoise (gris)",
+      "white": "Blanc",
+      "red": "Rouge",
+      "black": "Noir",
+      "yellow": "Jaune",
+      "violet": "Violet",
+      "rose": "Rose",
+      "aqua": "Turquoise"
+    }
   },
   "odfPorts": {
     "title": "Ports dans l’armoire (facultatif)",
@@ -4859,7 +4875,7 @@
       "fixed": "La planification s’enregistre sous l’activité planification."
     },
     "lines": {
-      "contract": "Contrat {quantity} {unit}, enregistré {recorded}",
+      "recordedOf": "Enregistré {recorded} sur {quantity} {unit}",
       "added": "ajouté {count}",
       "addTitle": "Ajouter {code}",
       "add": "Ajouter",

@@ -700,7 +700,8 @@ describe('supervisor field flow', () => {
       await press(`${B}-offer-0`);
       await fireEvent.changeText(screen.getByTestId(`${B}-material-0-quantity`), '10');
       await fireEvent.changeText(screen.getByTestId(`${B}-material-0-bundleNo`), '1');
-      await fireEvent.changeText(screen.getByTestId(`${B}-material-0-tubeColour`), 'أحمر');
+      // ADR-095: the colour is picked from the twelve, never typed.
+      await fireEvent.press(screen.getByTestId(`${B}-material-0-tubeColour-red`));
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       expect(screen.queryByTestId(`${B}-materials-problem`)).toBeNull();
       // ADR-085: the box line given whole takes its ports in the cabinet; the «حفر» part does not.
@@ -920,10 +921,7 @@ describe('supervisor field flow', () => {
       expect(disabled('wizard-next')).toBe(true);
       await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-quantity'), '١');
       await fireEvent.changeText(screen.getByTestId('work-C-01-self:حفر-material-0-bundleNo'), '٣');
-      await fireEvent.changeText(
-        screen.getByTestId('work-C-01-self:حفر-material-0-tubeColour'),
-        'أزرق',
-      );
+      await fireEvent.press(screen.getByTestId('work-C-01-self:حفر-material-0-tubeColour-blue'));
       await waitFor(() => expect(disabled('wizard-next')).toBe(false));
       expect(screen.queryByTestId('problem-MATERIALS')).toBeNull();
       await finish();
@@ -942,13 +940,29 @@ describe('supervisor field flow', () => {
                 {
                   name: 'بوكس 8',
                   quantity: '1',
-                  details: { bundleNo: 3, tubeColour: 'أزرق', drumStart: null, address: null },
+                  details: { bundleNo: 3, tubeColour: 'blue', drumStart: null, address: null },
                 },
               ],
             },
           ],
         },
       });
+    });
+
+    it("picks the tube colour from the owner's twelve, never typed (ADR-095, user test item 33)", async () => {
+      await openWork();
+      await press('work-C-01-self:حفر-+1');
+      await press('work-C-01-self:حفر-add-material');
+      await press('work-C-01-self:حفر-offer-0');
+      const colours = within(await screen.findByTestId('work-C-01-self:حفر-material-0-tubeColour'));
+      expect(colours.getAllByRole('radio')).toHaveLength(12);
+      expect(colours.getByText(t('installedMaterials.tubeColours.slate'))).toBeTruthy();
+      await press('work-C-01-self:حفر-material-0-tubeColour-orange');
+      expect(
+        screen.getByTestId('work-C-01-self:حفر-material-0-tubeColour-orange').props
+          .accessibilityState,
+      ).toMatchObject({ selected: true });
+      expect(screen.queryByTestId('work-C-01-self:حفر-material-0-tubeColour-error')).toBeNull();
     });
 
     it('removes a material from its line', async () => {

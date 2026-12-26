@@ -483,9 +483,11 @@ export class PushSyncUseCase {
     contractorLines: ReadonlyMap<string, ContractorLineFacts>,
   ): Promise<PreparedMaterials | null> {
     const mains = new Map(items.map((item) => [item.id, item.group?.main ?? null]));
+    const capacities = new Map(items.map((item) => [item.id, item.cores ?? null]));
     const lines = payload.lines.flatMap((line, index) => {
       const { workOrderItemId, quantity, materials = [] } = line;
       const main = mains.get(workOrderItemId) ?? null;
+      const cores = capacities.get(workOrderItemId) ?? null;
       const boxInstall =
         line.role === 'work' &&
         installsBox({
@@ -495,7 +497,7 @@ export class PushSyncUseCase {
         });
       return materials.length === 0 && !boxInstall
         ? []
-        : [{ index, main, quantity, materials, boxInstall }];
+        : [{ index, main, quantity, materials, boxInstall, cores }];
     });
     if (lines.length === 0) return null;
     const planned = await prepareRecording(
