@@ -1,12 +1,17 @@
 import {
+  CertificateNumberEditSchema,
+  CertificateNumberKindSchema,
   CertificateScopeSchema,
   CertificateTotalsSchema,
   MaterialKindSchema,
   subtractExact,
   type CertificateDocumentType,
   type CertificateLine,
+  type CertificateNumberEdit,
+  type CertificateNumberRow,
   type CertificateScope,
   type CertificateVersionEntry,
+  type DrawingStateSource,
   type WorkType,
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
@@ -21,6 +26,7 @@ import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
 import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
+import { DrizzleDrawingStateQueries } from '../../asbuilt/infrastructure/drizzle-drawing-state.queries.js';
 import type {
   CertificateHeader,
   CertificateRecord,
@@ -114,6 +120,7 @@ interface HeaderRow {
   number: number | null;
   version: number;
   scope: unknown;
+  numbers: unknown;
   currency: string;
   created_at: Date;
   issued_at: Date | null;
@@ -121,7 +128,7 @@ interface HeaderRow {
 }
 
 const HEADER_COLUMNS = sql`id, project_id, work_order_id, contract_id, status, number, version,
-  scope, currency, created_at, issued_at, to_char(client_approved_on, 'YYYY-MM-DD') AS client_approved_on`;
+  scope, numbers, currency, created_at, issued_at, to_char(client_approved_on, 'YYYY-MM-DD') AS client_approved_on`;
 
 const toRecord = (row: HeaderRow): CertificateRecord => ({
   id: row.id,
@@ -132,6 +139,7 @@ const toRecord = (row: HeaderRow): CertificateRecord => ({
   number: row.number,
   version: row.version,
   scope: CertificateScopeSchema.parse(row.scope),
+  numbers: z.array(CertificateNumberEditSchema).parse(row.numbers),
   currency: row.currency,
   createdAt: new Date(row.created_at),
   issuedAt: row.issued_at === null ? null : new Date(row.issued_at),
@@ -493,6 +501,44 @@ export class DrizzleCertificateTx implements CertificateTx {
     };
   }
 
+  drawingSources(
+    projectId: string,
+    siteIds: readonly string[],
+    kinds: readonly DrawingKind[],
+    at: Date,
+  ): Promise<DrawingStateSource[]> {
+    return new DrizzleDrawingStateQueries(this.db).sourcesOfSites(projectId, siteIds, kinds, at);
+  }
+
+  async frozenNumbers(certificateId: string, version: number): Promise<CertificateNumberRow[]> {
+    const rows = await rowsOf<{
+      feature_id: string;
+      site_id: string;
+      cabinet_name: string;
+      kind: string;
+      plan_code: string | null;
+      number: number;
+      code: string;
+    }>(
+      this.db,
+      sql`SELECT n.feature_id, n.site_id, n.cabinet_name, n.kind, n.plan_code, n.number, n.code
+          FROM client_certificate_numbers n
+          JOIN work_order_sites s ON s.project_id = n.project_id AND s.id = n.site_id
+          WHERE n.certificate_id = ${certificateId} AND n.version = ${version}
+          ORDER BY s.position, n.site_id, n.cabinet_name, n.kind, n.number`,
+    );
+    return rows.map((row) => ({
+      featureId: row.feature_id,
+      siteId: row.site_id,
+      cabinetName: row.cabinet_name,
+      kind: CertificateNumberKindSchema.parse(row.kind),
+      planCode: row.plan_code,
+      number: row.number,
+      code: row.code,
+      proposed: row.number,
+    }));
+  }
+
   async versionHeader(projectId: string, siteIds: readonly string[]): Promise<CertificateHeader> {
     const [order] = await rowsOf<{
       id: string;
@@ -660,6 +706,18 @@ export class DrizzleCertificateTx implements CertificateTx {
     );
   }
 
+  async updateDraftNumbers(
+    certificateId: string,
+    numbers: readonly CertificateNumberEdit[],
+    version: number,
+  ): Promise<void> {
+    await this.db.execute(
+      sql`UPDATE client_certificates
+          SET numbers = ${JSON.stringify(numbers)}::jsonb, version = ${version}
+          WHERE id = ${certificateId} AND status = 'draft'`,
+    );
+  }
+
   async deleteDraft(certificateId: string): Promise<void> {
     await this.db.execute(
       sql`DELETE FROM client_certificates WHERE id = ${certificateId} AND status = 'draft'`,
@@ -742,13 +800,24 @@ export class DrizzleCertificateTx implements CertificateTx {
                     ${material.quantity}::numeric)`,
       );
     }
+    for (const row of input.numbers) {
+      await this.db.execute(
+        sql`INSERT INTO client_certificate_numbers
+              (certificate_id, project_id, version, feature_id, site_id, cabinet_name, kind,
+               plan_code, number, code)
+            VALUES (${certificate.id}, ${certificate.projectId}, ${version.version},
+                    ${row.featureId}, ${row.siteId}, ${row.cabinetName}, ${row.kind},
+                    ${row.planCode}, ${row.number}, ${row.code})`,
+      );
+    }
   }
 
   async markVersion(input: Parameters<CertificateTx['markVersion']>[0]): Promise<void> {
     await this.db.execute(
       sql`UPDATE client_certificates
           SET status = 'issued', number = ${input.number}, version = ${input.version},
-              scope = ${JSON.stringify(input.scope)}::jsonb, issued_at = ${input.issuedAt}
+              scope = ${JSON.stringify(input.scope)}::jsonb, issued_at = ${input.issuedAt},
+              numbers = '[]'::jsonb
           WHERE id = ${input.certificateId}`,
     );
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TextRoleSchema } from '../cad/text-roles.js';
 import { DecimalStringSchema } from '../common/decimal.js';
 import { ProjectXYSchema } from '../common/project-xy.js';
 import { ItemGroupSchema } from '../contracts/item-groups.js';
@@ -66,6 +67,8 @@ export const DrawingElementSchema = z.object({
   /** Every entity of the original drawing that draws it, and the texts linked to it. */
   handles: z.array(z.string()),
   textHandles: z.array(z.string()),
+  /** Which of those texts says what (ADR-041); absent when the drawing's texts have no roles. */
+  textRoles: z.partialRecord(TextRoleSchema, z.array(z.string())).optional(),
 });
 export type DrawingElement = z.infer<typeof DrawingElementSchema>;
 

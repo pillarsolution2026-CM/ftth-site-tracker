@@ -51,6 +51,7 @@ function useCase(status: 'draft' | 'issued') {
   const tx = {
     find: async () => ({ id: 'c', status, version: 1 }),
     latestVersion: async () => frozen,
+    frozenNumbers: async () => [],
   } as unknown as CertificateTx;
   const uow: CertificateUnitOfWork = { run: (work) => work(tx) };
   const queries: TakeoffSheetQueries = {

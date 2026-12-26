@@ -171,13 +171,14 @@ export interface DrawingStateOptions {
   readonly metre?: string;
 }
 
-interface Reading {
+/** A drawing read in one mode: every question about it is asked of this. */
+export interface DrawingReading {
   readonly elements: Map<string, ResolvedElement>;
   readonly net: NetworkPaths;
   readonly work: DrawingWork;
   readonly stages: NetworkStages;
 }
-function read(source: DrawingStateSource, mode: DrawingMode): Reading {
+export function readDrawing(source: DrawingStateSource, mode: DrawingMode): DrawingReading {
   const elements = resolveElements(source, mode);
   const net = pathsOf(source, elements);
   const work = new DrawingWork(source, elements, net, mode);
@@ -189,8 +190,8 @@ export function buildDrawingState(
   options: DrawingStateOptions = {},
 ): DrawingState {
   const metre = options.metre ?? 'م';
-  const all = read(source, 'all');
-  const accepted = read(source, 'accepted');
+  const all = readDrawing(source, 'all');
+  const accepted = readDrawing(source, 'accepted');
   const waitingWork = new Map<string, Set<ElementStage>>();
   for (const line of source.work) {
     if (line.status === 'approved' || line.workType === 'planning') continue;
@@ -280,8 +281,8 @@ function showStage(
 function drawElement(
   element: ResolvedElement,
   before: ResolvedElement | undefined,
-  all: Reading,
-  accepted: Reading,
+  all: DrawingReading,
+  accepted: DrawingReading,
   metre: string,
 ): Omit<ElementDrawing, 'civil' | 'installation'> {
   const { base, id } = element;
@@ -297,8 +298,7 @@ function drawElement(
       : layered(installedSpans(id, all.work), installedSpans(id, accepted.work));
   const strong = isRoute ? strongSpans.length > 0 : existing || pointInstalled(element, all);
   const dugSpans = isRoute ? dug(id, all.work, accepted.work, strongSpans) : [];
-  const planM = isRoute ? (base.writtenLengthM ?? base.lengthM) : null;
-  const builtM = isRoute ? builtLength(lines) : null;
+  const { planM, builtM } = isRoute ? lengthsOf(element, lines) : { planM: null, builtM: null };
   const differs = <T>(built: T, plan: T): T | null => (built === plan ? null : plan);
   return {
     id,
@@ -323,11 +323,7 @@ function drawElement(
     strong,
     strongSpans,
     dugSpans,
-    texts: element.cancelled
-      ? []
-      : isRoute
-        ? routeTexts(element, lines, { wholeM, planM, builtM, metre })
-        : pointTexts(element, all, metre),
+    texts: element.cancelled ? [] : elementTexts(element, all, { metre, certificate: null }),
     items: lines.flatMap((p) => itemOf(p, isRoute)),
     builtM,
     planM,
@@ -342,7 +338,7 @@ function installedSpans(id: string, work: DrawingWork): readonly LineSpan[] {
   return work.of(id, 'cable').flatMap((p) => p.own ?? []);
 }
 
-function pointInstalled(element: ResolvedElement, { net, work }: Reading): boolean {
+export function pointInstalled(element: ResolvedElement, { net, work }: DrawingReading): boolean {
   switch (element.type) {
     case 'box':
       return work.of(element.id, 'box').length > 0;
@@ -387,11 +383,29 @@ function builtLength(lines: readonly PlacedWork[]): string | null {
   return of('lay', 'pull') ?? of('dig', 'crossing') ?? of('cable');
 }
 
-interface RouteFacts {
-  readonly wholeM: number;
-  readonly planM: string | null;
-  readonly builtM: string | null;
+export interface TextStyle {
   readonly metre: string;
+  /**
+   * null: the follow-up drawing, «As Built» over «As Plan». Set: the drawing of a certificate, the
+   * executed values alone (owner 2026-12-26); a civil-only one writes no fibre.
+   */
+  readonly certificate: { readonly cables: boolean } | null;
+}
+
+const lengthsOf = (element: ResolvedElement, lines: readonly PlacedWork[]) => ({
+  planM: element.base.writtenLengthM ?? element.base.lengthM,
+  builtM: builtLength(lines),
+});
+
+/** What is written of an element's work, in the owner's forms. */
+export function elementTexts(
+  element: ResolvedElement,
+  reading: DrawingReading,
+  style: TextStyle,
+): TextBlock[] {
+  const line = element.type === 'route' ? lineOf(element.geometry) : null;
+  if (line === null) return pointTexts(element, reading, style);
+  return routeTexts(element, reading.work.of(element.id), polylineLength(line), style);
 }
 
 const middle = (spans: readonly LineSpan[], wholeM: number): number => {
@@ -456,11 +470,13 @@ function cableLines(lines: readonly PlacedWork[]): string[] {
 function routeTexts(
   element: ResolvedElement,
   lines: readonly PlacedWork[],
-  { wholeM, planM, builtM, metre }: RouteFacts,
+  wholeM: number,
+  { metre, certificate }: TextStyle,
 ): TextBlock[] {
+  const { planM, builtM } = lengthsOf(element, lines);
   const laid = laidKinds(lines);
   const kinds = digKinds(lines);
-  const cables = cableLines(lines);
+  const cables = certificate?.cables === false ? [] : cableLines(lines);
   if (laid === null && kinds.length === 0 && cables.length === 0) return [];
   const laidSpans = lines.flatMap((p) =>
     p.own !== null && (p.reading.work === 'lay' || p.reading.work === 'pull') ? [p.own] : [],
@@ -471,7 +487,7 @@ function routeTexts(
     planLaid !== null && laidPlain !== null && laidPlain !== planLaid ? planLaid : null;
   const planLength = planM === null ? null : lengthText(planM, metre);
   const plan = [planType, planLength].filter((part): part is string => part !== null).join(' · ');
-  const planLines = plan === '' ? [] : [asPlanText(plan)];
+  const planLines = plan === '' || certificate !== null ? [] : [asPlanText(plan)];
 
   if (element.base.ways === 1) {
     const dig = kinds.length === 0 ? null : kinds.map((kind) => kind.text).join(' + ');
@@ -489,7 +505,14 @@ function routeTexts(
     above: [routeText(laid, kinds[0]?.text ?? null), ...cables].filter(
       (text): text is string => text !== null,
     ),
-    below: builtM === null ? [] : [asBuiltText(lengthText(builtM, metre))],
+    below:
+      builtM === null
+        ? []
+        : [
+            certificate === null
+              ? asBuiltText(lengthText(builtM, metre))
+              : lengthText(builtM, metre),
+          ],
     plan: planLines,
   };
   if (kinds.length <= 1) return [total];
@@ -501,14 +524,22 @@ function routeTexts(
       below: kind.lengthM === null ? [] : [lengthText(kind.lengthM, metre)],
       plan: [],
     })),
-    { ...total, atM: wholeM / 2, above: cables },
+    {
+      ...total,
+      atM: wholeM / 2,
+      above: certificate === null || laid === null ? cables : [laid, ...cables],
+    },
   ];
 }
 
-function pointTexts(element: ResolvedElement, { work }: Reading, metre: string): TextBlock[] {
-  const above = cableLines(work.of(element.id));
+function pointTexts(
+  element: ResolvedElement,
+  { work }: DrawingReading,
+  { metre, certificate }: TextStyle,
+): TextBlock[] {
+  const above = certificate?.cables === false ? [] : cableLines(work.of(element.id));
   if (above.length === 0) return [];
-  const planned = element.base.cableLengthM;
+  const planned = certificate === null ? element.base.cableLengthM : null;
   return [
     {
       atM: null,
@@ -545,7 +576,7 @@ function itemOf(placed: PlacedWork, isRoute: boolean): ShownItem[] {
 
 function cabinetsOf(
   source: DrawingStateSource,
-  all: Reading,
+  all: DrawingReading,
   elements: ReadonlyMap<string, ElementDrawing>,
   paths: ReadonlyMap<string, PathDrawing>,
   waitingWork: ReadonlyMap<string, ReadonlySet<ElementStage>>,

@@ -316,7 +316,13 @@ export function computeCertificate(input: {
   return {
     lines: certificateLines,
     sources,
-    checks: { planningMissing, outsideZone: outsideZone(scope.siteIds, lines) },
+    // What is not finished and the numbers are read from the drawings (certificate-readiness.ts).
+    checks: {
+      planningMissing,
+      outsideZone: outsideZone(scope.siteIds, lines),
+      unfinished: [],
+      numbers: [],
+    },
     cutsNotAvailable,
   };
 }

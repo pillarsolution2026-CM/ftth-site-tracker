@@ -20,6 +20,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CertificateListResponseSchema,
   CertificateMaterialsResponseSchema,
+  CertificateNumbersResponseSchema,
   CertificateOptionsResponseSchema,
   CertificateSchema,
   CreateCertificateRequestSchema,
@@ -33,15 +34,18 @@ import {
   IssueCertificateRequestSchema,
   RecordClientApprovalRequestSchema,
   ReviseCertificateRequestSchema,
+  SaveCertificateNumbersRequestSchema,
   UpdateCertificateDraftRequestSchema,
   type Certificate,
   type CertificateListResponse,
   type CertificateMaterialsResponse,
+  type CertificateNumbersResponse,
   type CertificateOptionsResponse,
   type CreateCertificateRequest,
   type IssueCertificateRequest,
   type RecordClientApprovalRequest,
   type ReviseCertificateRequest,
+  type SaveCertificateNumbersRequest,
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
 import { z } from 'zod';
@@ -229,6 +233,35 @@ export class CertificatesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<Certificate> {
     return this.certificates.updateScope({
+      projectId: canonical(projectId),
+      certificateId: canonical(certificateId),
+      userId: actorIdOf(request),
+      request: body,
+    });
+  }
+
+  /** ADR-097: the As-Built numbers of the boxes and رينج of its cabinets. */
+  @Get(':certificateId/numbers')
+  @RequirePermission('certificates:read')
+  @ApiOkResponse({ schema: openApiSchema(CertificateNumbersResponseSchema) })
+  numbers(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+  ): Promise<CertificateNumbersResponse> {
+    return this.certificates.numbers(canonical(projectId), canonical(certificateId));
+  }
+
+  @Put(':certificateId/numbers')
+  @RequirePermission('certificates:write')
+  @ApiOkResponse({ schema: openApiSchema(CertificateNumbersResponseSchema) })
+  saveNumbers(
+    @ProjectIdParam() projectId: string,
+    @Param('certificateId', UuidParamPipe) certificateId: string,
+    @Body(new ZodValidationPipe(SaveCertificateNumbersRequestSchema))
+    body: SaveCertificateNumbersRequest,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CertificateNumbersResponse> {
+    return this.certificates.saveNumbers({
       projectId: canonical(projectId),
       certificateId: canonical(certificateId),
       userId: actorIdOf(request),

@@ -6,6 +6,7 @@ import {
   type SheetItem,
   type SheetRow,
   type SheetSource,
+  numberedNetworks,
 } from './takeoff-sheets.js';
 
 function must<T>(value: T | undefined | null): T {
@@ -270,5 +271,41 @@ describe('row labels and rings', () => {
       rowsPerPage: () => 20,
     });
     expect(must(must(book.cabinets[0]).pages[0]).rows.map(label)).toEqual(['Cab 1-4 → Box 3']);
+  });
+});
+
+describe('the numbers a version gave (ADR-097)', () => {
+  it('name its boxes and رينج; every other point keeps its own name', () => {
+    const point = (featureId: string, featureType: string, name: string) => ({
+      featureId,
+      featureType,
+      name,
+      cabinetKey: null,
+    });
+    const row = (featureId: string, kind: 'box' | 'ring', number: number, code: string) => ({
+      featureId,
+      siteId: 's',
+      cabinetName: '1-4',
+      kind,
+      planCode: null,
+      number,
+      code,
+      proposed: number,
+    });
+    const [network] = numberedNetworks(
+      [
+        {
+          drawingId: 'd',
+          points: [
+            point('a', 'box', 'Box 9'),
+            point('b', 'ring', 'ring'),
+            point('c', 'cabinet', 'Cab 1-4'),
+          ],
+          routes: [],
+        },
+      ],
+      [row('a', 'box', 2, '1-4/2'), row('b', 'ring', 1, 'R1')],
+    );
+    expect(network?.points.map((p) => p.name)).toEqual(['Box 2', 'R1', 'Cab 1-4']);
   });
 });

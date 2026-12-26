@@ -1,7 +1,14 @@
-import type { CertificateScope, CertificateVersionEntry } from '@ftth/shared';
+import type {
+  CertificateNumberEdit,
+  CertificateNumberRow,
+  CertificateScope,
+  CertificateVersionEntry,
+  DrawingStateSource,
+} from '@ftth/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
 import type { Allocation, CandidateLine, ItemFacts } from '../domain/certificate.js';
+import { boxId, cabinetSource, installBox } from '../domain/certificate-drawing.fixture.js';
 import type { TakenMaterial } from '../domain/certificate-materials.js';
 import type {
   CertificateRecord,
@@ -36,6 +43,8 @@ class FakeTx implements CertificateTx {
   materials: (TakenMaterial & { updateId: string })[] = [];
   materialReads: unknown[][] = [];
   frozen = new Map<string, readonly TakenMaterial[]>();
+  drawings: DrawingStateSource[] = [];
+  frozenRows = new Map<string, readonly CertificateNumberRow[]>();
   items: ItemFacts[] = [
     {
       workOrderItemId: ITEM,
@@ -86,6 +95,12 @@ class FakeTx implements CertificateTx {
   async frozenMaterials(id: string, version: number) {
     return [...(this.frozen.get(`${id}:${version}`) ?? [])];
   }
+  async drawingSources() {
+    return this.drawings;
+  }
+  async frozenNumbers(id: string, version: number) {
+    return [...(this.frozenRows.get(`${id}:${version}`) ?? [])];
+  }
   async optionsFacts(): Promise<OptionsFacts> {
     return {
       sites: [{ id: SITE, name: 'A' }],
@@ -126,6 +141,10 @@ class FakeTx implements CertificateTx {
     const record = this.records.get(id);
     if (record) this.records.set(id, { ...record, scope, version });
   }
+  async updateDraftNumbers(id: string, numbers: readonly CertificateNumberEdit[], version: number) {
+    const record = this.records.get(id);
+    if (record) this.records.set(id, { ...record, numbers: [...numbers], version });
+  }
   async deleteDraft(id: string) {
     this.records.delete(id);
   }
@@ -137,6 +156,7 @@ class FakeTx implements CertificateTx {
     this.versions.set(`${input.certificate.id}:${input.version.version}`, input.version);
     this.sources.push(...input.sources);
     this.frozen.set(`${input.certificate.id}:${input.version.version}`, input.materials);
+    this.frozenRows.set(`${input.certificate.id}:${input.version.version}`, input.numbers);
   }
   async markVersion(input: Parameters<CertificateTx['markVersion']>[0]) {
     const record = this.records.get(input.certificateId);
@@ -200,6 +220,13 @@ const scope = (part: 'civil' | 'installation' | 'both' = 'both'): CertificateSco
   cabinets: [{ siteId: SITE.toUpperCase(), cabinetName: '1-4', part }],
   mainElements: [],
   addClientCuts: [],
+});
+const revision = (reason: string) => ({
+  scope: scope(),
+  numbers: [],
+  reason,
+  confirmNoPlanning: true as const,
+  expectedVersion: 1,
 });
 
 const reason = (promise: Promise<unknown>) =>
@@ -321,7 +348,7 @@ describe('ClientCertificateUseCases', () => {
           projectId: P,
           certificateId: draft.id,
           userId: 'pm',
-          request: { scope: scope(), reason: 'r', confirmNoPlanning: true, expectedVersion: 1 },
+          request: revision('r'),
         }),
       ),
     ).toBe('NOT_ISSUED');
@@ -336,7 +363,7 @@ describe('ClientCertificateUseCases', () => {
       projectId: P,
       certificateId: draft.id,
       userId: 'pm',
-      request: { scope: scope(), reason: 'fix', confirmNoPlanning: true, expectedVersion: 1 },
+      request: revision('fix'),
     });
     expect(revised).toMatchObject({ version: 2, number: 1, issueDate: '2026-11-29' });
     expect([1, 2].map((v) => tx.versions.get(`${draft.id}:${v}`)?.header.workOrderNumber)).toEqual([
@@ -403,7 +430,7 @@ describe('ClientCertificateUseCases', () => {
       projectId: P,
       certificateId: draft.id,
       userId: 'pm',
-      request: { scope: scope(), reason: 'fix', confirmNoPlanning: true, expectedVersion: 1 },
+      request: revision('fix'),
     });
     expect(tx.versions.get(`${draft.id}:2`)?.allowancePercent).toBeNull();
     expect(revised.totals).toMatchObject({
@@ -450,7 +477,7 @@ describe('ClientCertificateUseCases', () => {
       projectId: P,
       certificateId: draft.id,
       userId: 'pm',
-      request: { scope: scope(), reason: 'r', confirmNoPlanning: true, expectedVersion: 1 },
+      request: revision('r'),
     });
     expect(ids(1)).toEqual(['m1']);
     expect(ids(2)).toEqual(['m1', 'm2']);
@@ -515,10 +542,121 @@ describe('ClientCertificateUseCases', () => {
     tx.items = [{ ...(tx.items[0] as ItemFacts), clientCutOpen: '1.5' }];
     const options = await useCases().options(P);
     expect(options.cabinets).toEqual([
-      { siteId: SITE, cabinetName: '1-4', civilOpen: true, installationOpen: false },
+      {
+        siteId: SITE,
+        cabinetName: '1-4',
+        civilOpen: true,
+        installationOpen: false,
+        civil: { ready: true, holding: [], holdingCount: 0 },
+      },
     ]);
     expect(options.mainElements[0]).toMatchObject({ civilOpen: false, installationOpen: false });
     expect(options.clientCuts).toEqual([expect.objectContaining({ open: '1.5' })]);
     expect(options.vatPercent).toBe('14');
+  });
+});
+
+describe('finished cabinets and their numbers (ADR-097)', () => {
+  const caught = (work: Promise<unknown>): Promise<unknown> =>
+    work.then(
+      () => 'resolved',
+      (error: { details?: unknown }) => error.details,
+    );
+  const create = () =>
+    useCases().create({ projectId: P, userId: 'pm', request: { scope: scope() } });
+  const issue = (id: string, expectedVersion: number) =>
+    useCases().issue({
+      projectId: P,
+      certificateId: id,
+      userId: 'pm',
+      request: { issueDate: '2026-12-26', confirmNoPlanning: true, expectedVersion },
+    });
+  let drawing: DrawingStateSource;
+
+  beforeEach(() => {
+    tx.lines = [workLine()];
+    drawing = cabinetSource(SITE, 3);
+    for (const n of [1, 2, 3]) installBox(drawing, n);
+    tx.drawings = [drawing];
+  });
+
+  it('refuses a cabinet that is not finished, telling what is left', async () => {
+    drawing.work = drawing.work.filter((line) => line.featureId !== boxId(2));
+    expect(await caught(create())).toMatchObject({
+      reason: 'CABINET_NOT_FINISHED',
+      picks: [{ stage: 'installation', cabinetName: '1-4', holdingCount: 2 }],
+    });
+    // Its finished stage alone may enter.
+    const draft = await useCases().create({
+      projectId: P,
+      userId: 'pm',
+      request: { scope: scope('civil') },
+    });
+    expect(draft.checks.unfinished).toEqual([]);
+  });
+
+  it('a draft whose cabinet is open again says so and is not issued', async () => {
+    const draft = await create();
+    drawing.work.pop();
+    expect((await useCases().get(P, draft.id)).checks.unfinished).toHaveLength(1);
+    expect(await caught(issue(draft.id, 1))).toMatchObject({ reason: 'CABINET_NOT_FINISHED' });
+  });
+
+  it('proposes 1, 2, 3…, keeps what was typed, refuses a gap and freezes at issue', async () => {
+    const draft = await create();
+    const proposed = await useCases().numbers(P, draft.id);
+    expect(proposed.rows.map((row) => row.code)).toEqual(['1-4/1', '1-4/2', '1-4/3']);
+
+    const save = (numbers: CertificateNumberEdit[], expectedVersion = 1) =>
+      useCases().saveNumbers({
+        projectId: P,
+        certificateId: draft.id,
+        userId: 'pm',
+        request: { numbers, expectedVersion },
+      });
+    expect(await caught(save([{ featureId: boxId(1), number: 9 }]))).toMatchObject({
+      reason: 'NUMBERS_INVALID',
+    });
+    const saved = await save([
+      { featureId: boxId(1).toUpperCase(), number: 3 },
+      { featureId: boxId(2), number: 2 },
+      { featureId: boxId(3), number: 1 },
+    ]);
+    expect(saved.version).toBe(2);
+    // The proposal itself is not kept as typed.
+    expect(tx.records.get(draft.id)?.numbers).toEqual([
+      { featureId: boxId(1), number: 3 },
+      { featureId: boxId(3), number: 1 },
+    ]);
+    expect(await caught(save([], 1))).toMatchObject({ reason: 'VERSION_CHANGED' });
+
+    await issue(draft.id, 2);
+    const frozen = await useCases().numbers(P, draft.id);
+    expect(frozen.rows.map((row) => [row.featureId, row.planCode, row.code])).toEqual([
+      [boxId(3), '1-4/3', '1-4/1'],
+      [boxId(2), '1-4/2', '1-4/2'],
+      [boxId(1), '1-4/1', '1-4/3'],
+    ]);
+    expect(await caught(save([], 1))).toMatchObject({ reason: 'NOT_DRAFT' });
+
+    // A new version starts from the numbers in force.
+    drawing.numbers = frozen.rows.map(({ featureId, code }) => ({ featureId, code }));
+    await useCases().revise({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: revision('again'),
+    });
+    const again = (await useCases().numbers(P, draft.id)).rows;
+    expect(again.map((row) => [row.featureId, row.code])).toEqual(
+      frozen.rows.map((row) => [row.featureId, row.code]),
+    );
+  });
+
+  it('tells what holds each cabinet while the scope is picked', async () => {
+    drawing.work.pop();
+    const options = await useCases().options(P);
+    expect(options.cabinets[0]?.civil).toMatchObject({ ready: true });
+    expect(options.cabinets[0]?.installation).toBeUndefined();
   });
 });

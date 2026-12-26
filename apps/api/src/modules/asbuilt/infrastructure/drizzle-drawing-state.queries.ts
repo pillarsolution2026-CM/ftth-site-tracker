@@ -128,6 +128,21 @@ export class DrizzleDrawingStateQueries implements DrawingStateReader {
     return row ? this.load(projectId, row, at) : null;
   }
 
+  /** The published drawings of these sites (a client certificate judges by them). */
+  async sourcesOfSites(
+    projectId: string,
+    siteIds: readonly string[],
+    kinds: readonly DrawingRow['kind'][],
+    at: Date,
+  ): Promise<DrawingStateSource[]> {
+    const rows = await this.published(projectId, inSites({ kind: 'sites', siteIds }));
+    const out: DrawingStateSource[] = [];
+    for (const row of rows) {
+      if (kinds.includes(row.kind)) out.push(await this.load(projectId, row, at));
+    }
+    return out;
+  }
+
   /** The published drawings, each with its latest revision; by site, the General first. */
   private published(projectId: string, where: SQL): Promise<DrawingRow[]> {
     return rowsOf<DrawingRow>(
@@ -193,9 +208,28 @@ export class DrizzleDrawingStateQueries implements DrawingStateReader {
         work.map((line) => line.workOrderItemId),
       ),
       ticks: await this.ticks(projectId, recordedOn, here),
-      numbers: [],
+      numbers: await this.numbers(projectId, stored),
       layers: drawingLayersOf(row.rules),
     };
+  }
+
+  /** The numbers in force the client certificates gave to the boxes and رينج. */
+  private async numbers(
+    projectId: string,
+    elements: readonly ElementRow[],
+  ): Promise<DrawingStateSource['numbers']> {
+    const ids = elements
+      .filter(({ feature_type: type }) => type === 'box' || type === 'ring')
+      .map((element) => element.feature_id);
+    const rows = await rowsOf<{ feature_id: string; code: string }>(
+      this.db,
+      sql`SELECT f.id AS feature_id, n.code
+          FROM features f, LATERAL (SELECT built_number(f.id) AS code) n
+          WHERE f.project_id = ${projectId} AND f.id = ANY(${uuidArray(ids)})
+            AND n.code IS NOT NULL
+          ORDER BY f.id`,
+    );
+    return rows.map((row) => ({ featureId: row.feature_id, code: row.code }));
   }
 
   /**

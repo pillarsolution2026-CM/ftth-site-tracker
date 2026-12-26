@@ -1,20 +1,28 @@
 import {
   addExact,
+  certificateNumberProblems,
   certificateTotals,
   compareExact,
   EVENT_ENTITIES,
   EVENT_TYPES,
+  numberElements,
   type Certificate,
   type CertificateConflictReason,
   type CertificateLine,
   type CertificateListResponse,
+  type CertificateNumberEdit,
+  type CertificateNumberRow,
+  type CertificateNumbersResponse,
   type CertificateOptionsResponse,
   type CertificateScope,
+  type CertificateStageReadiness,
   type CertificateTotals,
   type CreateCertificateRequest,
+  type ElementStage,
   type IssueCertificateRequest,
   type RecordClientApprovalRequest,
   type ReviseCertificateRequest,
+  type SaveCertificateNumbersRequest,
   type UpdateCertificateDraftRequest,
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
@@ -27,8 +35,17 @@ import {
   scopeRefusal,
   statusRefusal,
   type ComputedCertificate,
+  type DrawingKind,
 } from '../domain/certificate.js';
 import type { TakenMaterial } from '../domain/certificate-materials.js';
+import {
+  cabinetReadiness,
+  elementReadiness,
+  elementsToNumber,
+  siteDrawingOf,
+  unfinishedPicks,
+  type SiteDrawing,
+} from '../domain/certificate-readiness.js';
 import type {
   CertificateRecord,
   CertificateTx,
@@ -52,6 +69,9 @@ const MESSAGES: Record<CertificateConflictReason, string> = {
   CLIENT_QUANTITY_ABOVE_CERTIFICATE: 'The client quantity is above the certificate quantity',
   VAT_PERCENT_MISSING: 'The contract has no VAT % yet',
   OVERLAPS_DRAFT: 'Another open draft of the work order holds this pick',
+  CABINET_NOT_FINISHED: 'A cabinet is not finished yet in the work it is picked for',
+  ELEMENT_NOT_FINISHED: 'An element is not finished yet in the work it is picked for',
+  NUMBERS_INVALID: 'The numbers of a cabinet do not run 1, 2, 3… once each',
 };
 
 function conflict(reason: CertificateConflictReason, details: Record<string, unknown> = {}) {
@@ -71,6 +91,9 @@ function normalizeScope(scope: CertificateScope): CertificateScope {
   };
 }
 
+const canonicalEdits = (edits: readonly CertificateNumberEdit[]): CertificateNumberEdit[] =>
+  edits.map(({ featureId, number }) => ({ featureId: featureId.toLowerCase(), number }));
+
 /** Works → علاوة (the work order's %, none when null) → VAT on both → grand total. */
 const totalsOf = (
   lines: readonly CertificateLine[],
@@ -86,6 +109,9 @@ const totalsOf = (
  * ADR-063 part 4: the client certificate. Draft (live) → issue (number of the contract, frozen
  * version 1) → revisions (same number, new frozen version, reason) → client approval (final).
  * Every write holds the project lock (the line review's), so decisions and certificates never race.
+ *
+ * ADR-097: a cabinet or a General element enters only when it is finished in the picked stage, and
+ * the certificate numbers the boxes and رينج of its cabinets.
  */
 export class ClientCertificateUseCases {
   constructor(
@@ -106,19 +132,39 @@ export class ClientCertificateUseCases {
           (line) => match(line) && partCovers('installation', line.workType),
         ),
       });
+      // ADR-097: only what has something to invoice is judged, on the sites that hold it.
+      const working = new Set(
+        facts.lines.filter((line) => line.workType !== 'planning').map((line) => line.siteId),
+      );
+      const drawings = await this.drawingsOf(tx, projectId, [...working], ['general', 'secondary']);
+      const readiness = (
+        { civilOpen, installationOpen }: ReturnType<typeof opens>,
+        judge: (stage: ElementStage) => CertificateStageReadiness,
+      ) => ({
+        ...(civilOpen ? { civil: judge('civil') } : {}),
+        ...(installationOpen ? { installation: judge('installation') } : {}),
+      });
       return {
         sites: facts.sites,
-        cabinets: facts.cabinets.map((cabinet) => ({
-          siteId: cabinet.siteId,
-          cabinetName: cabinet.cabinetName,
-          ...opens((line) => line.siteId === cabinet.siteId && line.cabinetKey === cabinet.key),
-        })),
-        mainElements: facts.elements.map((element) => ({
-          ...element,
-          ...opens(
+        cabinets: facts.cabinets.map(({ siteId, cabinetName, key }) => {
+          const open = opens((line) => line.siteId === siteId && line.cabinetKey === key);
+          return {
+            siteId,
+            cabinetName,
+            ...open,
+            ...readiness(open, (stage) => cabinetReadiness(drawings, siteId, cabinetName, stage)),
+          };
+        }),
+        mainElements: facts.elements.map((element) => {
+          const open = opens(
             (line) => line.drawingKind === 'general' && line.featureId === element.featureId,
-          ),
-        })),
+          );
+          return {
+            ...element,
+            ...open,
+            ...readiness(open, (stage) => elementReadiness(drawings, element.featureId, stage)),
+          };
+        }),
         clientCuts: facts.items
           .filter((item) => compareExact(item.clientCutOpen, '0') > 0)
           .map((item) => ({
@@ -165,8 +211,45 @@ export class ClientCertificateUseCases {
     return this.uow.run(async (tx) => {
       const context = await contextOf(tx, projectId);
       const record = await findOrThrow(tx, projectId, certificateId, false);
-      return view(tx, record, context);
+      return this.view(tx, record, context);
     });
+  }
+
+  /** ADR-097: the As-Built numbers: live on a draft, frozen on an issued version. */
+  numbers(projectId: string, certificateId: string): Promise<CertificateNumbersResponse> {
+    return this.uow.run(async (tx) => {
+      const record = await findOrThrow(tx, projectId, certificateId, false);
+      if (record.status !== 'draft') {
+        const rows = await tx.frozenNumbers(record.id, record.version);
+        return { version: record.version, rows, problems: [] };
+      }
+      const drawings = await this.drawingsOfScope(tx, projectId, record.scope);
+      const rows = numbersOf(record.scope, drawings, record.numbers);
+      return { version: record.version, rows, problems: certificateNumberProblems(rows) };
+    });
+  }
+
+  private async drawingsOf(
+    tx: CertificateTx,
+    projectId: string,
+    siteIds: readonly string[],
+    kinds: readonly DrawingKind[],
+  ): Promise<SiteDrawing[]> {
+    if (siteIds.length === 0 || kinds.length === 0) return [];
+    const sources = await tx.drawingSources(projectId, siteIds, kinds, this.clock.now());
+    return sources.map(siteDrawingOf);
+  }
+
+  /** The drawings the picks of the scope lie on. */
+  private drawingsOfScope(
+    tx: CertificateTx,
+    projectId: string,
+    scope: CertificateScope,
+  ): Promise<SiteDrawing[]> {
+    return this.drawingsOf(tx, projectId, scope.siteIds, [
+      ...(scope.mainElements.length > 0 ? (['general'] as const) : []),
+      ...(scope.cabinets.length > 0 ? (['secondary'] as const) : []),
+    ]);
   }
 
   // ---------- draft ----------
@@ -180,7 +263,8 @@ export class ClientCertificateUseCases {
     return this.uow.run(async (tx) => {
       await tx.lockProject(input.projectId);
       const context = await contextOf(tx, input.projectId);
-      await computeDraftable(tx, input.projectId, context, scope, null);
+      const drawings = await this.drawingsOfScope(tx, input.projectId, scope);
+      await computeDraftable(tx, input.projectId, context, scope, null, drawings);
       await assertNoOverlap(tx, input.projectId, scope, null);
       const record: CertificateRecord = {
         id: this.ids.next(),
@@ -191,6 +275,7 @@ export class ClientCertificateUseCases {
         number: null,
         version: 1,
         scope,
+        numbers: [],
         currency: context.currency,
         createdAt: this.clock.now(),
         issuedAt: null,
@@ -205,7 +290,7 @@ export class ClientCertificateUseCases {
         actorId: input.userId,
         payload: { version: 1, workOrderId: context.workOrderId, scope },
       });
-      return view(tx, record, context);
+      return this.view(tx, record, context, drawings);
     });
   }
 
@@ -221,7 +306,8 @@ export class ClientCertificateUseCases {
       const context = await contextOf(tx, input.projectId);
       const record = await findOrThrow(tx, input.projectId, input.certificateId, true);
       assertAction(record, 'editDraft', input.request.expectedVersion);
-      await computeDraftable(tx, input.projectId, context, scope, null);
+      const drawings = await this.drawingsOfScope(tx, input.projectId, scope);
+      await computeDraftable(tx, input.projectId, context, scope, null, drawings);
       await assertNoOverlap(tx, input.projectId, scope, record.id);
       const version = record.version + 1;
       await tx.updateDraftScope(record.id, scope, version);
@@ -233,7 +319,42 @@ export class ClientCertificateUseCases {
         actorId: input.userId,
         payload: { version, before: record.scope, after: scope },
       });
-      return view(tx, { ...record, scope, version }, context);
+      return this.view(tx, { ...record, scope, version }, context, drawings);
+    });
+  }
+
+  /** ADR-097: the numbers written by hand; what equals the proposal is not kept. */
+  saveNumbers(input: {
+    projectId: string;
+    certificateId: string;
+    userId: string;
+    request: SaveCertificateNumbersRequest;
+  }): Promise<CertificateNumbersResponse> {
+    return this.uow.run(async (tx) => {
+      await tx.lockProject(input.projectId);
+      const record = await findOrThrow(tx, input.projectId, input.certificateId, true);
+      assertAction(record, 'editDraft', input.request.expectedVersion);
+      const drawings = await this.drawingsOfScope(tx, input.projectId, record.scope);
+      const proposed = new Map(
+        numbersOf(record.scope, drawings, []).map((row) => [row.featureId, row.proposed]),
+      );
+      const numbers = canonicalEdits(input.request.numbers).filter((edit) => {
+        const known = proposed.get(edit.featureId);
+        return known !== undefined && known !== edit.number;
+      });
+      const rows = numbersOf(record.scope, drawings, numbers);
+      assertNumbers(rows);
+      const version = record.version + 1;
+      await tx.updateDraftNumbers(record.id, numbers, version);
+      await tx.appendEvent({
+        projectId: input.projectId,
+        entity: EVENT_ENTITIES.certificate,
+        entityId: record.id,
+        type: EVENT_TYPES.certificateDraftChanged,
+        actorId: input.userId,
+        payload: { version, numbersBefore: record.numbers, numbersAfter: numbers },
+      });
+      return { version, rows, problems: [] };
     });
   }
 
@@ -279,14 +400,18 @@ export class ClientCertificateUseCases {
       const record = await findOrThrow(tx, input.projectId, input.certificateId, true);
       assertAction(record, 'issue', request.expectedVersion);
       const vatPercent = vatOf(context);
+      const drawings = await this.drawingsOfScope(tx, input.projectId, record.scope);
       const computed = await computeIssuable(
         tx,
         input.projectId,
         context,
         record.scope,
         null,
+        drawings,
         request.confirmNoPlanning,
       );
+      const numbers = numbersOf(record.scope, drawings, record.numbers);
+      assertNumbers(numbers);
       const materials = await tx.materialsOfLines(record.id, computed.sources);
       const number = await tx.takeNextNumber(context.contractId);
       const frozen = freeze(record.scope, computed, {
@@ -305,6 +430,7 @@ export class ClientCertificateUseCases {
         version: frozen,
         sources: computed.sources,
         materials,
+        numbers,
         userId: input.userId,
         at,
       });
@@ -326,7 +452,7 @@ export class ClientCertificateUseCases {
           version: 1,
           issueDate: request.issueDate,
           confirmedNoPlanning: computed.checks.planningMissing.length > 0,
-          ...snapshotOf(frozen, computed, materials),
+          ...snapshotOf(frozen, computed, materials, numbers),
         },
       });
       const issued: CertificateRecord = {
@@ -334,9 +460,10 @@ export class ClientCertificateUseCases {
         status: 'issued',
         number,
         version: 1,
+        numbers: [],
         issuedAt: at,
       };
-      return view(tx, issued, context);
+      return this.view(tx, issued, context, drawings);
     });
   }
 
@@ -355,15 +482,20 @@ export class ClientCertificateUseCases {
       assertAction(record, 'revise', request.expectedVersion);
       const vatPercent = vatOf(context);
       const previous = await tx.latestVersion(record.id, record.version);
+      const drawings = await this.drawingsOfScope(tx, input.projectId, scope);
       const computed = await computeIssuable(
         tx,
         input.projectId,
         context,
         scope,
         record.id,
+        drawings,
         request.confirmNoPlanning,
       );
       await assertNoOverlap(tx, input.projectId, scope, record.id);
+      // What the earlier versions numbered is proposed again as it is.
+      const numbers = numbersOf(scope, drawings, canonicalEdits(request.numbers));
+      assertNumbers(numbers);
       const materials = await tx.materialsOfLines(record.id, computed.sources);
       const number = record.number ?? previous.number;
       const version = record.version + 1;
@@ -382,6 +514,7 @@ export class ClientCertificateUseCases {
         version: frozen,
         sources: computed.sources,
         materials,
+        numbers,
         userId: input.userId,
         at: this.clock.now(),
       });
@@ -404,10 +537,10 @@ export class ClientCertificateUseCases {
           reason: request.reason,
           issueDate: frozen.issueDate,
           previousScope: record.scope,
-          ...snapshotOf(frozen, computed, materials),
+          ...snapshotOf(frozen, computed, materials, numbers),
         },
       });
-      return view(tx, { ...record, version, scope }, context);
+      return this.view(tx, { ...record, version, scope }, context, drawings);
     });
   }
 
@@ -472,12 +605,64 @@ export class ClientCertificateUseCases {
           })),
         },
       });
-      return view(
+      return this.view(
         tx,
         { ...record, status: 'client_approved', clientApprovedOn: request.approvedOn },
         context,
       );
     });
+  }
+
+  private async view(
+    tx: CertificateTx,
+    record: CertificateRecord,
+    context: WorkOrderContext,
+    known?: readonly SiteDrawing[],
+  ): Promise<Certificate> {
+    const base = {
+      id: record.id,
+      contractId: record.contractId,
+      projectId: record.projectId,
+      number: record.number,
+      status: record.status,
+      version: record.version,
+      currency: record.currency,
+      createdAt: record.createdAt.toISOString(),
+      issuedAt: record.issuedAt?.toISOString() ?? null,
+      clientApprovedOn: record.clientApprovedOn,
+    };
+    // A final certificate is never made again: nothing of the drawings is checked for it.
+    const drawings =
+      record.status === 'client_approved'
+        ? []
+        : (known ?? (await this.drawingsOfScope(tx, record.projectId, record.scope)));
+    const unfinished =
+      record.status === 'client_approved' ? [] : unfinishedPicks(record.scope, drawings);
+    if (record.status === 'draft') {
+      const { lines, totals, computed } = await draftFigures(tx, record, context);
+      const numbers = certificateNumberProblems(numbersOf(record.scope, drawings, record.numbers));
+      return {
+        ...base,
+        issueDate: null,
+        scope: record.scope,
+        lines,
+        totals,
+        history: await tx.draftHistory(record.id),
+        checks: { ...computed.checks, unfinished, numbers },
+      };
+    }
+    const frozen = await tx.latestVersion(record.id, record.version);
+    // The checks a revision of the same scope would hit (its own sources not counted as taken).
+    const { computed } = await compute(tx, record.projectId, context, frozen.scope, record.id);
+    return {
+      ...base,
+      issueDate: frozen.issueDate,
+      scope: frozen.scope,
+      lines: frozen.lines,
+      totals: frozen.totals,
+      history: await tx.versionHistory(record.id),
+      checks: { ...computed.checks, unfinished },
+    };
   }
 }
 
@@ -562,11 +747,18 @@ async function computeDraftable(
   context: WorkOrderContext,
   scope: CertificateScope,
   excludeCertificateId: string | null,
+  drawings: readonly SiteDrawing[],
 ): Promise<ComputedCertificate> {
   const { computed, refusal } = await compute(tx, projectId, context, scope, excludeCertificateId);
   if (refusal) {
     const { reason, ...details } = refusal;
     throw conflict(reason, details);
+  }
+  // ADR-097: only what is finished, and accepted, is picked.
+  const picks = unfinishedPicks(scope, drawings);
+  if (picks.length > 0) {
+    const cabinet = picks.some((pick) => pick.cabinetName !== null);
+    throw conflict(cabinet ? 'CABINET_NOT_FINISHED' : 'ELEMENT_NOT_FINISHED', { picks });
   }
   if (computed.cutsNotAvailable.length > 0) {
     throw conflict('CUT_NOT_AVAILABLE', { items: computed.cutsNotAvailable });
@@ -582,9 +774,17 @@ async function computeIssuable(
   context: WorkOrderContext,
   scope: CertificateScope,
   excludeCertificateId: string | null,
+  drawings: readonly SiteDrawing[],
   confirmNoPlanning: boolean,
 ): Promise<ComputedCertificate> {
-  const computed = await computeDraftable(tx, projectId, context, scope, excludeCertificateId);
+  const computed = await computeDraftable(
+    tx,
+    projectId,
+    context,
+    scope,
+    excludeCertificateId,
+    drawings,
+  );
   if (computed.checks.outsideZone.length > 0) {
     throw conflict('OUTSIDE_ZONE_WORK', { elements: computed.checks.outsideZone });
   }
@@ -592,6 +792,25 @@ async function computeIssuable(
     throw conflict('PLANNING_MISSING', { drawings: computed.checks.planningMissing });
   }
   return computed;
+}
+
+/** The numbers of the boxes and رينج of the scope, with the ones written by hand. */
+function numbersOf(
+  scope: CertificateScope,
+  drawings: readonly SiteDrawing[],
+  edits: readonly CertificateNumberEdit[],
+): CertificateNumberRow[] {
+  const elements = elementsToNumber(scope, drawings);
+  const known = new Set(elements.map((element) => element.featureId));
+  return numberElements(
+    elements,
+    edits.filter((edit) => known.has(edit.featureId)),
+  );
+}
+
+function assertNumbers(rows: readonly CertificateNumberRow[]): void {
+  const problems = certificateNumberProblems(rows);
+  if (problems.length > 0) throw conflict('NUMBERS_INVALID', { problems });
 }
 
 function freeze(
@@ -611,6 +830,7 @@ function snapshotOf(
   frozen: FrozenVersion,
   computed: ComputedCertificate,
   materials: readonly TakenMaterial[],
+  numbers: readonly CertificateNumberRow[],
 ) {
   return {
     header: frozen.header,
@@ -627,6 +847,7 @@ function snapshotOf(
       unit,
       quantity,
     })),
+    numbers: numbers.map(({ featureId, planCode, code }) => ({ featureId, planCode, code })),
   };
 }
 
@@ -637,47 +858,4 @@ async function draftFigures(
 ): Promise<{ lines: CertificateLine[]; totals: CertificateTotals; computed: ComputedCertificate }> {
   const { computed } = await compute(tx, record.projectId, context, record.scope, null);
   return { lines: computed.lines, totals: totalsOf(computed.lines, context), computed };
-}
-
-async function view(
-  tx: CertificateTx,
-  record: CertificateRecord,
-  context: WorkOrderContext,
-): Promise<Certificate> {
-  const base = {
-    id: record.id,
-    contractId: record.contractId,
-    projectId: record.projectId,
-    number: record.number,
-    status: record.status,
-    version: record.version,
-    currency: record.currency,
-    createdAt: record.createdAt.toISOString(),
-    issuedAt: record.issuedAt?.toISOString() ?? null,
-    clientApprovedOn: record.clientApprovedOn,
-  };
-  if (record.status === 'draft') {
-    const { lines, totals, computed } = await draftFigures(tx, record, context);
-    return {
-      ...base,
-      issueDate: null,
-      scope: record.scope,
-      lines,
-      totals,
-      history: await tx.draftHistory(record.id),
-      checks: computed.checks,
-    };
-  }
-  const frozen = await tx.latestVersion(record.id, record.version);
-  // The checks a revision of the same scope would hit (its own sources not counted as taken).
-  const { computed } = await compute(tx, record.projectId, context, frozen.scope, record.id);
-  return {
-    ...base,
-    issueDate: frozen.issueDate,
-    scope: frozen.scope,
-    lines: frozen.lines,
-    totals: frozen.totals,
-    history: await tx.versionHistory(record.id),
-    checks: computed.checks,
-  };
 }

@@ -1,4 +1,11 @@
-import { pointAtMeasure, polylineLength, subLine, type Point, type Polyline } from '@ftth/geo';
+import {
+  pointAtMeasure,
+  polylineLength,
+  subLine,
+  type NetworkPaths,
+  type Point,
+  type Polyline,
+} from '@ftth/geo';
 import type { ProjectXY } from '../common/project-xy.js';
 import type { FeatureType } from '../design/feature-types.js';
 import type { AsBuiltGeometry } from './asbuilt.schemas.js';
@@ -245,9 +252,15 @@ function marksOf(element: ElementDrawing, line: Polyline | null, state: DrawingS
   return out;
 }
 
+/** The shapes the ways of a drawing are measured on. */
+export interface WaysOnShapes {
+  readonly network: NetworkPaths;
+  readonly elements: ReadonlyMap<string, { readonly geometry: AsBuiltGeometry }>;
+}
+
 /** The direction the single has where it reaches its end. */
-function arrivalAngle(endId: string, { paths, network, elements }: DrawingState): number {
-  const singleId = paths.get(endId)?.singleId;
+export function arrivalAngle(endId: string, { network, elements }: WaysOnShapes): number {
+  const singleId = network.paths.get(endId)?.singleId;
   const single = singleId == null ? undefined : network.singles.get(singleId);
   const drawn = singleId == null ? undefined : elements.get(singleId);
   const line = drawn === undefined ? null : lineOf(drawn.geometry);
@@ -255,26 +268,36 @@ function arrivalAngle(endId: string, { paths, network, elements }: DrawingState)
   return pointAtMeasure(line, single.reversed ? 0 : polylineLength(line)).angle;
 }
 
+/** Where a single leaves its bundle; null for one that starts elsewhere. */
+export function connectorPlace(
+  singleId: string,
+  { network, elements }: WaysOnShapes,
+): { bundleId: string; at: ProjectXY; angleRad: number } | null {
+  const origin = network.singles.get(singleId)?.origin;
+  if (origin?.kind !== 'bundle') return null;
+  const way = network.bundles.get(origin.id);
+  const drawn = elements.get(origin.id);
+  const line = drawn === undefined ? null : lineOf(drawn.geometry);
+  if (way === undefined || line === null) return null;
+  const place = pointAtMeasure(line, way.reversed ? way.ownM - origin.atM : origin.atM);
+  return { bundleId: origin.id, at: xy(place.point), angleRad: place.angle };
+}
+
 /** A dot where each single leaves its bundle, strong once its connector is recorded. */
-function connectorMarks({ paths, network, elements }: DrawingState): SceneMark[] {
+function connectorMarks(state: DrawingState): SceneMark[] {
   const out: SceneMark[] = [];
   const seen = new Set<string>();
-  for (const path of paths.values()) {
+  for (const path of state.paths.values()) {
     const step = path.civil?.steps.find((candidate) => candidate.step === 'CONNECTOR');
     if (step === undefined || seen.has(step.elementId)) continue;
-    const origin = network.singles.get(step.elementId)?.origin;
-    if (origin?.kind !== 'bundle') continue;
-    const way = network.bundles.get(origin.id);
-    const drawn = elements.get(origin.id);
-    const line = drawn === undefined ? null : lineOf(drawn.geometry);
-    if (way === undefined || line === null) continue;
+    const place = connectorPlace(step.elementId, state);
+    if (place === null) continue;
     seen.add(step.elementId);
-    const place = pointAtMeasure(line, way.reversed ? way.ownM - origin.atM : origin.atM);
     out.push({
       elementId: step.elementId,
       kind: 'connector',
-      at: xy(place.point),
-      angleRad: place.angle,
+      at: place.at,
+      angleRad: place.angleRad,
       look: step.look === 'done' ? 'strong' : step.look === 'waiting' ? 'waiting' : 'faint',
     });
   }

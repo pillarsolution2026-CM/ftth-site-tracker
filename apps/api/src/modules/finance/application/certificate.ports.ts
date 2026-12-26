@@ -1,12 +1,21 @@
 import type {
   CertificateLine,
+  CertificateNumberEdit,
+  CertificateNumberRow,
   CertificateScope,
   CertificateStatus,
   CertificateTotals,
   CertificateVersionEntry,
+  DrawingStateSource,
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
-import type { Allocation, CandidateLine, ItemFacts, ScopeTargets } from '../domain/certificate.js';
+import type {
+  Allocation,
+  CandidateLine,
+  DrawingKind,
+  ItemFacts,
+  ScopeTargets,
+} from '../domain/certificate.js';
 import type { TakenMaterial } from '../domain/certificate-materials.js';
 
 /** The project's work order and the contract it bills (ADR-063: project = one work order). */
@@ -31,6 +40,8 @@ export interface CertificateRecord {
   /** Draft: edit count. Issued: latest frozen version. */
   version: number;
   scope: CertificateScope;
+  /** ADR-097: the numbers written by hand on a draft; [] once issued (they are frozen rows). */
+  numbers: CertificateNumberEdit[];
   currency: string;
   createdAt: Date;
   issuedAt: Date | null;
@@ -115,6 +126,18 @@ export interface CertificateTx {
   ): Promise<TakenMaterial[]>;
   /** The material lines a frozen version took, in its order. */
   frozenMaterials(certificateId: string, version: number): Promise<TakenMaterial[]>;
+  /**
+   * ADR-097: what the published drawings of these sites are made of, each on its latest revision:
+   * it says what is finished and names the boxes and رينج.
+   */
+  drawingSources(
+    projectId: string,
+    siteIds: readonly string[],
+    kinds: readonly DrawingKind[],
+    at: Date,
+  ): Promise<DrawingStateSource[]>;
+  /** The numbers a version froze, in the certificate's order. */
+  frozenNumbers(certificateId: string, version: number): Promise<CertificateNumberRow[]>;
   /** The live facts a version issued / revised now prints. */
   versionHeader(projectId: string, siteIds: readonly string[]): Promise<CertificateHeader>;
   latestVersion(certificateId: string, version: number): Promise<FrozenVersion>;
@@ -124,6 +147,11 @@ export interface CertificateTx {
   versionHistory(certificateId: string): Promise<CertificateVersionEntry[]>;
   insertDraft(record: CertificateRecord, userId: string): Promise<void>;
   updateDraftScope(certificateId: string, scope: CertificateScope, version: number): Promise<void>;
+  updateDraftNumbers(
+    certificateId: string,
+    numbers: readonly CertificateNumberEdit[],
+    version: number,
+  ): Promise<void>;
   deleteDraft(certificateId: string): Promise<void>;
   /** Next number of the contract, gap-free (the counter row stays locked until commit). */
   takeNextNumber(contractId: string): Promise<number>;
@@ -133,6 +161,7 @@ export interface CertificateTx {
     version: FrozenVersion;
     sources: readonly Allocation[];
     materials: readonly TakenMaterial[];
+    numbers: readonly CertificateNumberRow[];
     userId: string;
     at: Date;
   }): Promise<void>;

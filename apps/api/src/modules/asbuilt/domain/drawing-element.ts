@@ -77,6 +77,7 @@ export function drawingElementOf(stored: StoredElement, drawing: DrawingKind): D
     textHandles: [
       ...new Set([...stored.textHandles, ...Object.values(reading?.texts ?? {}).flat()]),
     ],
+    ...(reading === null ? {} : { textRoles: reading.texts }),
   };
 }
 
