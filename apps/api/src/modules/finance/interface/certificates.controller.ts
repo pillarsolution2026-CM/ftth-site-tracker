@@ -59,6 +59,7 @@ import { ZodValidationPipe } from '../../../common/zod-validation.pipe.js';
 import type { AuthenticatedRequest } from '../../identity/interface/auth-request.js';
 import { JwtAuthGuard } from '../../identity/interface/jwt-auth.guard.js';
 import { ProjectScopeGuard } from '../../identity/interface/project-scope.guard.js';
+import { CertificateRateLimitGuard } from './certificate-rate-limit.guard.js';
 import {
   GetCertificateMaterialsFileUseCase,
   GetCertificateMaterialsUseCase,
@@ -78,7 +79,7 @@ const canonical = (uuid: string): string => uuid.toLowerCase();
 @ApiTags('finance')
 @ApiBearerAuth()
 @Controller('projects/:projectId/certificates')
-@UseGuards(JwtAuthGuard, ProjectScopeGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, CertificateRateLimitGuard, ProjectScopeGuard, PermissionGuard)
 export class CertificatesController {
   constructor(
     @Inject(ClientCertificateUseCases) private readonly certificates: ClientCertificateUseCases,

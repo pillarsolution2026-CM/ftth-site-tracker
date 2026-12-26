@@ -1224,7 +1224,7 @@ describe('As-Built DXF export', () => {
     expect(file.headers['content-type']).toBe('application/dxf');
     expect(file.headers['x-content-type-options']).toBe('nosniff');
     expect(file.headers['content-disposition']).toBe(
-      `attachment; filename="asbuilt-r1-${created.id.slice(0, 8)}.dxf"`,
+      `attachment; filename="asbuilt-general-r1-${created.id.slice(0, 8)}.dxf"`,
     );
     expect(file.headers['content-length']).toBe(String(bytes.length));
   });

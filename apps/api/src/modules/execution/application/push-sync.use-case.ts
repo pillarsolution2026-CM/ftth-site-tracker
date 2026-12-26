@@ -12,11 +12,13 @@ import {
   isGpsProposalFeatureType,
   layerOf,
   lineNeedsDimensions,
+  NEW_ELEMENT_CODE_MAX,
   OP_REJECTION_CODES,
   PART_OFF_ROUTE_M,
   recordsOdfPorts,
   scopeKeyOf,
   takesPart,
+  takesTick,
   type AsBuiltSupport,
   type CorrectLineOp,
   type OpRejectionCode,
@@ -75,6 +77,17 @@ export interface PushInput {
   /** ADR-097: what the phone can read; absent = built before it. */
   asBuilt?: AsBuiltSupport;
 }
+
+/**
+ * Operations judged on the whole drawing (ADR-097): it is read and built again for each, under the
+ * project lock. They have a budget of their own (`sync-rate-limit.guard.ts`).
+ */
+export const readsWholeDrawing = (op: SyncOp): boolean =>
+  op.kind === 'element_state.set'
+    ? op.payload.finished
+    : op.kind === 'asbuilt_edit.record'
+      ? op.payload.kind === 'cancel' || op.payload.kind === 'convert'
+      : op.kind === 'execution_update.record' && op.payload.workType === 'installation';
 
 class Rejection extends Error {
   constructor(
@@ -578,6 +591,9 @@ export class PushSyncUseCase {
     const target = await this.elementTarget(tx, projectId, scope, featureId, designRevisionId);
     await this.againstLatest(tx, projectId, scope, featureId, designRevisionId);
     if (sharedDig && !takesPart(target.featureType)) throw new Rejection('STAGE_NOT_READY');
+    // Before the whole drawing is read: a box, a joint… has no «خلص» of its own.
+    const ticked = target.featureType !== null && takesTick(target.featureType, stage);
+    if (finished && !ticked) throw new Rejection('STAGE_NOT_READY');
     const receivedAt = this.clock.now();
     if (finished) {
       const source = await tx.drawingSource(projectId, designRevisionId, receivedAt);
@@ -1208,15 +1224,17 @@ export class PushSyncUseCase {
     const layer = payload.layer === null ? null : layerOf(place.layers, payload.layer, type);
     // A phone built before ADR-097 sends no layer: the element is kept, without one.
     if (payload.layer !== null && layer === null) throw new Rejection('LAYER_NOT_FOUND');
-    return {
-      layer: layer?.layer ?? null,
-      ...newElementData({
-        type,
-        label: payload.label,
-        layer,
-        drawing: place.drawing,
-        cabinet: place.cabinet,
-      }),
-    };
+    const data = newElementData({
+      type,
+      label: payload.label,
+      layer,
+      drawing: place.drawing,
+      cabinet: place.cabinet,
+    });
+    // A name the database cannot keep would fail again on every resend.
+    if ((data.code?.length ?? 0) > NEW_ELEMENT_CODE_MAX) {
+      throw new Rejection('GEOMETRY_INVALID', { reason: 'INVALID_DATA' });
+    }
+    return { layer: layer?.layer ?? null, ...data };
   }
 }

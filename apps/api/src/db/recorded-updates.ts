@@ -17,6 +17,19 @@ export const JOIN_ELEMENT = sql`LEFT JOIN ${revisionElements(
   sql`u.feature_id`,
 )} df ON true`;
 
+/**
+ * The element as its drawing has it now: in the latest published revision that still has it (what
+ * `buildDrawingState` reads, ADR-097). A box the design gave to another cabinet is judged and
+ * invoiced under that one. `at` = as the drawing was then: what is issued does not follow a
+ * revision published after it.
+ */
+export const joinElementNow = (at?: SQL): SQL => sql`LEFT JOIN LATERAL (
+  SELECT e.* FROM design_revisions x
+  JOIN ${revisionElements(sql`x.id`, sql`u.feature_id`)} e ON true
+  WHERE x.project_id = u.project_id AND x.drawing_id = r.drawing_id AND x.status = 'published'
+    ${at === undefined ? sql`` : sql`AND x.published_at <= ${at}`}
+  ORDER BY x.rev_no DESC LIMIT 1) df ON true`;
+
 export function inScope(
   scope: { kind: 'project' } | { kind: 'sites'; siteIds: readonly string[] },
 ): SQL {

@@ -1,6 +1,9 @@
 import { boxCode } from '../cad/text-roles.js';
 import type { FeatureType } from '../design/feature-types.js';
 
+/** What the server keeps of a name; «cabinet/number» of a long label may pass it. */
+export const NEW_ELEMENT_CODE_MAX = 200;
+
 /**
  * ADR-097: the name of an element added in the As-Built. A box is named «cabinet/number»: «14»
  * beside cabinet 1-4 is 1-4/14, and «1-4/14» says the cabinet itself. One rule for the server

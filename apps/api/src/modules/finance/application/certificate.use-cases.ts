@@ -20,6 +20,7 @@ import {
   type CreateCertificateRequest,
   type ElementStage,
   type IssueCertificateRequest,
+  type MappingRule,
   type RecordClientApprovalRequest,
   type ReviseCertificateRequest,
   type SaveCertificateNumbersRequest,
@@ -27,6 +28,8 @@ import {
 } from '@ftth/shared';
 import { AppError } from '../../../common/app-error.js';
 import type { Clock, IdGenerator } from '../../../common/clock.js';
+import { exportRequested } from '../../asbuilt/application/export.use-cases.js';
+import type { NewExport } from '../../asbuilt/application/ports.js';
 import {
   applyClientApproval,
   computeCertificate,
@@ -46,7 +49,9 @@ import {
   unfinishedPicks,
   type SiteDrawing,
 } from '../domain/certificate-readiness.js';
+import { certificateDrawings } from '../domain/certificate-drawings.js';
 import type {
+  CertificateDrawings,
   CertificateRecord,
   CertificateTx,
   CertificateUnitOfWork,
@@ -110,14 +115,15 @@ const totalsOf = (
  * version 1) → revisions (same number, new frozen version, reason) → client approval (final).
  * Every write holds the project lock (the line review's), so decisions and certificates never race.
  *
- * ADR-097: a cabinet or a General element enters only when it is finished in the picked stage, and
- * the certificate numbers the boxes and رينج of its cabinets.
+ * ADR-097: a cabinet or a General element enters only when it is finished in the picked stage, the
+ * certificate numbers the boxes and رينج of its cabinets, and every version freezes its drawings.
  */
 export class ClientCertificateUseCases {
   constructor(
     private readonly uow: CertificateUnitOfWork,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly drawings: CertificateDrawings,
   ) {}
 
   // ---------- reads ----------
@@ -250,6 +256,49 @@ export class ClientCertificateUseCases {
       ...(scope.mainElements.length > 0 ? (['general'] as const) : []),
       ...(scope.cabinets.length > 0 ? (['secondary'] as const) : []),
     ]);
+  }
+
+  /** A version put in force, then its drawings handed over: only what is committed is written. */
+  private async andDrawings(
+    work: (tx: CertificateTx) => Promise<{ certificate: Certificate; files: NewExport[] }>,
+  ): Promise<Certificate> {
+    const { certificate, files } = await this.uow.run(work);
+    await this.drawings.dispatch(files);
+    return certificate;
+  }
+
+  /**
+   * What every drawing of the version shows, frozen with it: its elements as they stand now, with
+   * the numbers the version gives them.
+   */
+  private async freezeDrawings(
+    tx: CertificateTx,
+    input: { projectId: string; certificateId: string; userId: string },
+    frozen: Pick<FrozenVersion, 'version' | 'scope'>,
+    drawings: readonly SiteDrawing[],
+    numbers: readonly CertificateNumberRow[],
+  ): Promise<NewExport[]> {
+    const mappings = new Map<string, readonly MappingRule[]>();
+    for (const { source } of drawings) {
+      const { id } = source.revision;
+      mappings.set(id, await tx.drawingMapping(input.projectId, id));
+    }
+    const at = this.clock.now();
+    const rows = certificateDrawings(frozen.scope, drawings, numbers, mappings).map(
+      ({ revisionId, model }): NewExport => ({
+        id: this.ids.next(),
+        projectId: input.projectId,
+        revisionId,
+        jobId: this.ids.next(),
+        requestedBy: input.userId,
+        at,
+        model,
+        certificate: { id: input.certificateId, version: frozen.version },
+      }),
+    );
+    await tx.insertDrawings(rows);
+    for (const row of rows) await tx.appendEvent(exportRequested(row));
+    return rows;
   }
 
   // ---------- draft ----------
@@ -394,7 +443,7 @@ export class ClientCertificateUseCases {
     request: IssueCertificateRequest;
   }): Promise<Certificate> {
     const { request } = input;
-    return this.uow.run(async (tx) => {
+    return this.andDrawings(async (tx) => {
       await tx.lockProject(input.projectId);
       const context = await contextOf(tx, input.projectId);
       const record = await findOrThrow(tx, input.projectId, input.certificateId, true);
@@ -463,7 +512,10 @@ export class ClientCertificateUseCases {
         numbers: [],
         issuedAt: at,
       };
-      return this.view(tx, issued, context, drawings);
+      return {
+        certificate: await this.view(tx, issued, context, drawings),
+        files: await this.freezeDrawings(tx, input, frozen, drawings, numbers),
+      };
     });
   }
 
@@ -475,7 +527,7 @@ export class ClientCertificateUseCases {
   }): Promise<Certificate> {
     const { request } = input;
     const scope = normalizeScope(request.scope);
-    return this.uow.run(async (tx) => {
+    return this.andDrawings(async (tx) => {
       await tx.lockProject(input.projectId);
       const context = await contextOf(tx, input.projectId);
       const record = await findOrThrow(tx, input.projectId, input.certificateId, true);
@@ -540,7 +592,10 @@ export class ClientCertificateUseCases {
           ...snapshotOf(frozen, computed, materials, numbers),
         },
       });
-      return this.view(tx, { ...record, version, scope }, context, drawings);
+      return {
+        certificate: await this.view(tx, { ...record, version, scope }, context, drawings),
+        files: await this.freezeDrawings(tx, input, frozen, drawings, numbers),
+      };
     });
   }
 

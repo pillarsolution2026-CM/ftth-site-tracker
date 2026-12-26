@@ -85,9 +85,25 @@ describe('what a certificate may take', () => {
     if (bundle) bundle.status = 'new';
     const ready = () => elementReadiness([siteDrawingOf(source)], BUNDLE_ID, 'civil');
     expect(ready().ready).toBe(false);
-    // An element of no drawing of the site has nothing to hold it.
-    expect(elementReadiness([], BUNDLE_ID, 'civil').ready).toBe(true);
+    // A stage it has nothing to do in holds nothing.
     expect(elementReadiness([siteDrawingOf(source)], CABINET_ID, 'civil').ready).toBe(true);
+  });
+
+  it('nothing that no drawing of the site has any more', () => {
+    const notDrawn = { ready: false, holding: [], holdingCount: 0 };
+    const source = cabinetSource(SITE, 1);
+    installBox(source, 1);
+    const drawings = [siteDrawingOf(source)];
+    expect(cabinetReadiness(drawings, SITE, '9-9', 'civil')).toEqual(notDrawn);
+    expect(cabinetReadiness(drawings, OTHER_SITE, CABINET, 'civil')).toEqual(notDrawn);
+    // A cabinet of the General alone is taken as an element of it.
+    const general = [siteDrawingOf(asGeneral(cabinetSource(SITE, 1)))];
+    expect(cabinetReadiness(general, SITE, CABINET, 'civil')).toEqual(notDrawn);
+    expect(elementReadiness(drawings, BUNDLE_ID, 'civil')).toEqual(notDrawn);
+    const old = scope({ cabinets: [{ siteId: SITE, cabinetName: '9-9', part: 'civil' }] });
+    expect(unfinishedPicks(old, drawings)).toEqual([
+      expect.objectContaining({ cabinetName: '9-9', stage: 'civil', holdingCount: 0 }),
+    ]);
   });
 
   it('tells the picks that are not finished, stage by stage', () => {

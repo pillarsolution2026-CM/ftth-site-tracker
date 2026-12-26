@@ -3,7 +3,7 @@ import { toDecimalText } from '../../../common/decimal-text.js';
 import type { Database } from '../../../db/db.module.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
 import { END_ELEMENT_M, nearestEndElement } from '../../../db/route-ends.js';
-import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
+import { joinElementNow } from '../../../db/recorded-updates.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
 import type { SheetSourceRow, TakeoffSheetQueries } from '../application/takeoff-sheets.ports.js';
 import { pointName, type DrawingNetwork } from '../domain/takeoff-sheets.js';
@@ -53,7 +53,7 @@ export class DrizzleTakeoffSheetQueries implements TakeoffSheetQueries {
           JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
           JOIN site_drawings d
             ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-          ${JOIN_ELEMENT}
+          ${joinElementNow(sql`v.created_at`)}
           WHERE s.project_id = ${projectId} AND s.certificate_id = ${certificateId}
             AND s.version = ${version}
           ORDER BY u.work_date, u.received_at, u.id, s.line_no`,

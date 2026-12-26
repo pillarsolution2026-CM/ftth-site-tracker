@@ -56,7 +56,7 @@ import {
   GetPhotoUploadStatusUseCase,
   PutPhotoChunkUseCase,
 } from '../application/photo-upload.use-cases.js';
-import { PushSyncUseCase } from '../application/push-sync.use-case.js';
+import { PushSyncUseCase, readsWholeDrawing } from '../application/push-sync.use-case.js';
 import {
   GetOfflineBundleUseCase,
   GetRevisionViewUseCase,
@@ -123,6 +123,7 @@ export class SyncController {
     @Inject(GetPhotoUploadStatusUseCase) private readonly photoStatus: GetPhotoUploadStatusUseCase,
     @Inject(PutPhotoChunkUseCase) private readonly photoChunk: PutPhotoChunkUseCase,
     @Inject(EXECUTION_CLOCK) private readonly clock: Clock,
+    @Inject(SyncRateLimitGuard) private readonly rateLimit: SyncRateLimitGuard,
   ) {}
 
   @Post('push')
@@ -137,10 +138,13 @@ export class SyncController {
     @ProjectIdParam() projectId: string,
     @Body(new ZodValidationPipe(SyncPushRequestSchema)) body: SyncPushRequest,
     @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<SyncPushResponse> {
+    const userId = actorIdOf(request);
+    this.rateLimit.countDrawingOps(userId, body.ops.filter(readsWholeDrawing).length, response);
     const results = await this.push.execute({
       projectId: canonical(projectId),
-      userId: actorIdOf(request),
+      userId,
       deviceId: canonical(body.deviceId),
       scope: scopeOrNull(request, 'execution:write'),
       asBuiltScope: scopeOrNull(request, 'asbuilt:write'),

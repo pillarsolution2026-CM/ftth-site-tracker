@@ -23,7 +23,12 @@ import {
   type MaterialJson,
 } from '../../materials/infrastructure/line-materials-sql.js';
 import { DrizzleContractItemGroups } from '../../work-orders/infrastructure/drizzle-contract-item-groups.js';
-import type { AsBuiltScope, DrawingStateReader } from '../application/ports.js';
+import type {
+  AsBuiltScope,
+  DrawingStateReader,
+  DrawingToWrite,
+  ExportTarget,
+} from '../application/ports.js';
 import { drawingElementOf } from '../domain/drawing-element.js';
 import {
   EDIT_COLUMNS,
@@ -143,20 +148,49 @@ export class DrizzleDrawingStateQueries implements DrawingStateReader {
     return out;
   }
 
+  /** The drawing a file is asked of, with the frozen mapping it was read with. */
+  async toWrite(
+    projectId: string,
+    { drawingId, siteId }: ExportTarget,
+    at: Date,
+  ): Promise<DrawingToWrite | null> {
+    const where = drawingId
+      ? sql`d.id = ${drawingId}`
+      : sql`d.drawing_kind = 'general' AND ${siteId ? sql`d.site_id = ${siteId}` : sql`true`}`;
+    const [row] = await this.published(projectId, where, sql`r.published_at DESC, r.rev_no DESC`);
+    if (!row) return null;
+    return { source: await this.load(projectId, row, at), mapping: row.rules };
+  }
+
+  /** The frozen mapping of a revision (which layers draw the network). */
+  async mappingOf(projectId: string, revisionId: string): Promise<MappingRule[]> {
+    const [row] = await rowsOf<{ rules: MappingRule[] }>(
+      this.db,
+      sql`SELECT rules FROM design_revisions
+          WHERE project_id = ${projectId} AND id = ${revisionId}`,
+    );
+    return row?.rules ?? [];
+  }
+
   /** The published drawings, each with its latest revision; by site, the General first. */
-  private published(projectId: string, where: SQL): Promise<DrawingRow[]> {
+  private published(
+    projectId: string,
+    where: SQL,
+    order = sql`s.name NULLS LAST, d.site_id, d.drawing_kind, d.ordinal`,
+  ): Promise<DrawingRow[]> {
     return rowsOf<DrawingRow>(
       this.db,
       sql`SELECT d.id AS drawing_id, d.site_id, s.name AS site_name, d.drawing_kind AS kind,
                  d.ordinal, r.id AS revision_id, r.rev_no, r.crs_epsg, r.cad_file_id, r.rules
           FROM site_drawings d
           JOIN LATERAL (
-            SELECT x.id, x.rev_no, x.crs_epsg, x.cad_file_id, x.rules FROM design_revisions x
+            SELECT x.id, x.rev_no, x.crs_epsg, x.cad_file_id, x.rules, x.published_at
+            FROM design_revisions x
             WHERE x.project_id = d.project_id AND x.drawing_id = d.id AND x.status = 'published'
             ORDER BY x.rev_no DESC LIMIT 1) r ON true
           LEFT JOIN work_order_sites s ON s.project_id = d.project_id AND s.id = d.site_id
           WHERE d.project_id = ${projectId} AND ${where}
-          ORDER BY s.name NULLS LAST, d.site_id, d.drawing_kind, d.ordinal`,
+          ORDER BY ${order}`,
     );
   }
 

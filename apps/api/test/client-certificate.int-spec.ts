@@ -90,7 +90,7 @@ async function setAttrs(revisionId: string, attrs: Record<string, unknown>): Pro
     await client.query('SET LOCAL session_replication_role = replica');
     for (const [featureId, value] of Object.entries(attrs)) {
       await client.query(
-        'UPDATE design_features SET attrs = $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
+        'UPDATE design_features SET attrs = attrs || $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
         [revisionId, featureId, JSON.stringify(value)],
       );
     }
@@ -171,7 +171,7 @@ async function newWorld(
     ],
     1,
     'general',
-    { siteId: siteA },
+    { siteId: siteA, existing: true },
   );
   const s = {
     cab14: id(),
@@ -207,7 +207,7 @@ async function newWorld(
     ],
     1,
     'secondary',
-    { siteId: siteA },
+    { siteId: siteA, existing: true },
   );
   await setAttrs(secondaryRevision, {
     [s.cab14]: { reading: { of: 'cabinet', name: '1-4' } },
@@ -228,7 +228,7 @@ async function newWorld(
     ],
     1,
     'secondary',
-    { siteId: siteB },
+    { siteId: siteB, existing: true },
   );
   await setAttrs(secondaryB, { [b.box21]: { reading: { of: 'box', cabinet: '2-1' } } });
 
@@ -591,7 +591,14 @@ describe('scope', () => {
     const options = CertificateOptionsResponseSchema.parse(res.body);
     expect(options.sites.map((s) => s.id)).toEqual([w.siteA, w.siteB]);
     expect(options.cabinets).toEqual([
-      { siteId: w.siteA, cabinetName: '1-4', civilOpen: true, installationOpen: false },
+      {
+        siteId: w.siteA,
+        cabinetName: '1-4',
+        civilOpen: true,
+        installationOpen: false,
+        // ADR-097: said for the stage that has something to invoice.
+        civil: { ready: true, holding: [], holdingCount: 0 },
+      },
       { siteId: w.siteA, cabinetName: '1-5', civilOpen: false, installationOpen: false },
       { siteId: w.siteB, cabinetName: '2-1', civilOpen: false, installationOpen: false },
     ]);
@@ -1381,8 +1388,8 @@ describe('security fixes (ADR-069)', () => {
     const target = on(a.route14, 'route', a.revisionId);
     const good = await accepted(target, 'civil', [{ item: w.items.C01, quantity: '8' }]);
     const more = await accepted(target, 'civil', [{ item: w.items.C01, quantity: '8' }]);
-    const pending = await record(target, 'civil', [{ item: w.items.C01, quantity: '4' }]);
     const d = await draft(pick());
+    const pending = await record(target, 'civil', [{ item: w.items.C01, quantity: '4' }]);
     const forge = async (over: {
       line?: string;
       source?: string;

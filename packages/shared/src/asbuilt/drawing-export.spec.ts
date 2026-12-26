@@ -97,6 +97,18 @@ describe('the drawing of a certificate', () => {
     );
   });
 
+  it('takes corrected texts, elements with no layer and very long names', () => {
+    const from = finished();
+    const corrected = `FIX-${id('b1')}`;
+    from.elements = from.elements.map((base) =>
+      base.id === id('b1')
+        ? { ...base, layer: '', handles: [corrected], code: `1-4/${'9'.repeat(400)}` }
+        : base,
+    );
+    const model = certificate(from);
+    expect(DrawingExportModelSchema.safeParse(model).error).toBeUndefined();
+  });
+
   it('has the executed values alone, in the places of the design', () => {
     const model = certificate(finished());
     // Bundle: type and digging, then the length.
@@ -204,6 +216,62 @@ describe('the drawing of a certificate', () => {
     // Two boxes were on B: one way more is spare.
     expect(model.counts).toEqual([{ handle: 'B-sp', was: 5, now: 6 }]);
     expect(model.marks.map((mark) => mark.elementId)).not.toContain(id('s2'));
+  });
+
+  describe('a spare text the reading hung on the single at the end of the bundle', () => {
+    /** «SP5» of B stands by the connector of s2, so the drawing's reading has it on s2. */
+    const hungOnSingle = (): DrawingStateSource => {
+      const from = drawn();
+      from.elements = from.elements.map((base) =>
+        base.id === id('B')
+          ? {
+              ...base,
+              spares: null,
+              textRoles: { bundle_label: ['B-label'] },
+              textHandles: ['B-label'],
+            }
+          : base.id === id('s2')
+            ? { ...base, spares: 5, textRoles: { bundle_spare: ['B-sp'] }, textHandles: ['B-sp'] }
+            : base,
+      );
+      return from;
+    };
+
+    it('still counts the ways of the bundle, never those of the single', () => {
+      const from = hungOnSingle();
+      allCivil(from);
+      const model = certificate(from);
+      expect(model.counts).toEqual([]);
+      expect(model.keep).toContain('B-sp');
+      expect(buildAsBuiltExport(from, MAPPING).counts).toEqual([]);
+    });
+
+    it('stays, counted again, when that single is cancelled with its box', () => {
+      const from = hungOnSingle();
+      allCivil(from);
+      approve(from, 'b2', { cancelled: true });
+      approve(from, 's2', { cancelled: true });
+      const model = certificate(from);
+      expect(model.counts).toEqual([{ handle: 'B-sp', was: 5, now: 6 }]);
+      expect(model.keep).toContain('B-sp');
+      expect(model.remove).not.toContain('B-sp');
+      expect(model.remove).toContain('s2');
+      const whole = buildAsBuiltExport(from, MAPPING);
+      expect(whole.counts).toEqual([{ handle: 'B-sp', was: 5, now: 6 }]);
+      expect(whole.faint).not.toContain('B-sp');
+    });
+
+    it('leaves two texts of one route as they are: nothing says which one changed', () => {
+      const from = hungOnSingle();
+      const s2 = from.elements.find((base) => base.id === id('s2')) as DrawingElement;
+      s2.textRoles = { bundle_spare: ['B-sp', 'other-sp'] };
+      s2.textHandles = ['B-sp', 'other-sp'];
+      allCivil(from);
+      approve(from, 'b2', { cancelled: true });
+      approve(from, 's2', { cancelled: true });
+      expect(certificate(from).counts).toEqual([]);
+      expect(certificate(from).keep).toEqual(expect.arrayContaining(['B-sp', 'other-sp']));
+    });
   });
 
   it('a moved box is copied to its new place with its texts, an added one like the others', () => {

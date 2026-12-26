@@ -1,4 +1,5 @@
 import type {
+  AsBuiltExport,
   CertificateLine,
   CertificateNumberEdit,
   CertificateNumberRow,
@@ -7,8 +8,10 @@ import type {
   CertificateTotals,
   CertificateVersionEntry,
   DrawingStateSource,
+  MappingRule,
 } from '@ftth/shared';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
+import type { DownloadedExport, NewExport } from '../../asbuilt/application/ports.js';
 import type {
   Allocation,
   CandidateLine,
@@ -136,6 +139,10 @@ export interface CertificateTx {
     kinds: readonly DrawingKind[],
     at: Date,
   ): Promise<DrawingStateSource[]>;
+  /** The frozen mapping of a published revision: which layers of its file draw the network. */
+  drawingMapping(projectId: string, revisionId: string): Promise<MappingRule[]>;
+  /** ADR-097: the drawings a version froze, to be written after the commit. */
+  insertDrawings(rows: readonly NewExport[]): Promise<void>;
   /** The numbers a version froze, in the certificate's order. */
   frozenNumbers(certificateId: string, version: number): Promise<CertificateNumberRow[]>;
   /** The live facts a version issued / revised now prints. */
@@ -183,6 +190,25 @@ export interface CertificateTx {
     at: Date;
   }): Promise<void>;
   appendEvent(event: DomainEventInput): Promise<void>;
+}
+
+/** The files of a certificate's drawings; the asbuilt module writes and keeps them (ADR-097). */
+export interface CertificateDrawings {
+  /** Hands committed drawings to the CAD worker; never throws. */
+  dispatch(jobs: readonly NewExport[]): Promise<void>;
+  list(projectId: string, certificateId: string, version: number): Promise<AsBuiltExport[]>;
+  retry(input: {
+    projectId: string;
+    certificateId: string;
+    exportId: string;
+    actorId: string;
+  }): Promise<AsBuiltExport>;
+  file(
+    projectId: string,
+    certificateId: string,
+    exportId: string,
+    certificateNumber: number | string,
+  ): Promise<DownloadedExport>;
 }
 
 export interface CertificateUnitOfWork {

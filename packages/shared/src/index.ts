@@ -69,6 +69,7 @@ export * from './finance/takeoff-sheets.schemas.js';
 export * from './finance/certificate-documents.schemas.js';
 export * from './finance/certificate.schemas.js';
 export * from './finance/certificate-numbers.js';
+export * from './finance/certificate-drawings.schemas.js';
 export * from './finance/contractor-certificate.schemas.js';
 export * from './asbuilt/asbuilt.schemas.js';
 export * from './asbuilt/drawing-layers.js';

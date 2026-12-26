@@ -108,7 +108,7 @@ async function world(): Promise<void> {
     ],
     1,
     'secondary',
-    { siteId },
+    { siteId, existing: true },
   );
   const client = await pool.connect();
   try {
@@ -116,7 +116,7 @@ async function world(): Promise<void> {
     await client.query('SET LOCAL session_replication_role = replica');
     const setAttrs = (id: string, attrs: object) =>
       client.query(
-        'UPDATE design_features SET attrs = $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
+        'UPDATE design_features SET attrs = attrs || $3::jsonb WHERE revision_id = $1 AND feature_id = $2',
         [revisionId, id, JSON.stringify(attrs)],
       );
     await setAttrs(f.b1, { reading: { of: 'box', cabinet: 'K-1', number: '1' } });

@@ -3716,6 +3716,10 @@
       "download": "Download DXF",
       "errorCode": "Error code",
       "autoRefresh": "This list refreshes by itself while an export is running",
+      "pickDrawing": "Drawing to export",
+      "drawingColumn": "Drawing",
+      "onlyAccepted": "Only accepted work is written in the file.",
+      "noSite": "Site without a name",
       "error": {
         "NO_PUBLISHED_REVISION": "The project has no published design revision to export."
       }
@@ -4498,7 +4502,13 @@
       "cutAdd": "Quantity to add back",
       "partNone": "None",
       "cutInvalid": "Enter a quantity above zero (up to 4 decimals).",
-      "cutAboveOpen": "The quantity is above the open cut."
+      "cutAboveOpen": "The quantity is above the open cut.",
+      "stageNotFinished": "{stage}: not finished yet",
+      "leftMore": "and {count} more",
+      "leftWaiting": "waiting for review",
+      "noLongerFinished": "No longer finished. Take it out of the certificate.",
+      "takeOut": "Take out",
+      "notInDrawing": "This is no longer in any published drawing of the site, so it cannot be finished."
     },
     "checks": {
       "outsideZone": "Work outside every zone: fix it before issuing",
@@ -4510,7 +4520,18 @@
         "secondary": "Secondary drawing"
       },
       "confirmNoPlanning": "I know there is no accepted planning and I want to go on",
-      "vatMissing": "The contract has no VAT %. The admin must enter it in the contract details before issuing."
+      "vatMissing": "The contract has no VAT %. The admin must enter it in the contract details before issuing.",
+      "unfinished": "Some picks are not finished: fix them before issuing",
+      "unfinishedList": "Picks that are not finished",
+      "unfinishedCabinet": "Cabinet {name} · {stage}",
+      "unfinishedElement": "{name} · {stage}",
+      "numbers": "The numbers of the boxes need correcting before issuing",
+      "numbersList": "Numbers to correct",
+      "numberProblem": {
+        "DUPLICATE": "Two elements hold the same number",
+        "OUT_OF_SEQUENCE": "The numbers must run 1, 2, 3… with no gap"
+      },
+      "unfinishedGeneral": "An element of the General drawing"
     },
     "revise": {
       "open": "Revise",
@@ -4547,7 +4568,10 @@
       "CUT_NOT_AVAILABLE": "The cut you add back is above what is open for the item.",
       "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "The client quantity is above the quantity in the certificate.",
       "VAT_PERCENT_MISSING": "The contract has no VAT % yet. The admin must enter it first.",
-      "OVERLAPS_DRAFT": "These quantities are held by another draft of this work order. Close or delete it first."
+      "OVERLAPS_DRAFT": "These quantities are held by another draft of this work order. Close or delete it first.",
+      "CABINET_NOT_FINISHED": "A picked cabinet is not finished in the stage it was picked for. See what is left on the page.",
+      "ELEMENT_NOT_FINISHED": "A picked element is not finished in the stage it was picked for. See what is left on the page.",
+      "NUMBERS_INVALID": "The numbers of the boxes are not valid: two elements hold one number, or the numbers do not run 1, 2, 3… Correct them in the numbering."
     },
     "sheets": {
       "civil": "Civil works takeoff (Excel)",
@@ -4627,7 +4651,51 @@
     },
     "issueConfirm": "Issue the certificate dated {date}? Once issued it takes its number and is frozen: it cannot be deleted, and any later change is a new version with a reason.",
     "issueYes": "Yes, issue",
-    "issuedDone": "Certificate {number} issued"
+    "issuedDone": "Certificate {number} issued",
+    "numbers": {
+      "title": "Numbering of the As-Built boxes",
+      "hint": "In each cabinet the boxes run 1, 2, 3… and the rings have their own numbers. Typing a number another element holds swaps the two.",
+      "frozen": "The numbers are frozen in this version.",
+      "empty": "No boxes or rings in this certificate.",
+      "saveFirst": "Save the numbering before the issue: the issue does not carry numbers that are not saved.",
+      "cabinet": "Cabinet",
+      "plan": "Design number",
+      "noPlan": "New element",
+      "type": "Type",
+      "kind": {
+        "box": "Box",
+        "ring": "Ring"
+      },
+      "number": "New number",
+      "code": "Written as",
+      "swapped": "The number was swapped with {code}.",
+      "reset": "Back to the proposed order",
+      "save": "Save the numbering",
+      "saved": "The numbering is saved.",
+      "loading": "Loading the numbering…",
+      "revise": "The numbers of the previous version are kept unless you change them here.",
+      "invalidNumber": "Enter a whole number from 1 to 9999."
+    },
+    "drawings": {
+      "title": "Certificate drawings",
+      "draft": "The drawings are made when the certificate is issued.",
+      "none": "This version has no drawings: it was issued before the drawings were added.",
+      "loading": "Loading the drawings…",
+      "drawing": "Drawing",
+      "revision": "Design revision {revNo}",
+      "status": "Status",
+      "size": "Size",
+      "download": "Download DXF",
+      "retry": "Try again",
+      "retrying": "Trying again…",
+      "autoRefresh": "This list refreshes by itself while a drawing is being written.",
+      "noSite": "Site without a name",
+      "reasons": {
+        "NOT_READY": "The file is not ready yet.",
+        "NOT_FAILED": "Only a drawing that failed is written again.",
+        "VERSION_NOT_FOUND": "This version of the certificate does not exist."
+      }
+    }
   },
   "contractorCertificates": {
     "title": "Contractor certificates",
@@ -5220,7 +5288,9 @@
     "updateApp": "Sharing needs a newer version of the app. Install the latest APK and try again.",
     "reasonRequired": "Write the reason for the change.",
     "reviseIssueDate": "Issue date (optional)",
-    "saveRevision": "Save a new version"
+    "saveRevision": "Save a new version",
+    "numberDown": "Decrease the number",
+    "numberUp": "Increase the number"
   },
   "mobilePeople": {
     "teamTitle": "Project team",

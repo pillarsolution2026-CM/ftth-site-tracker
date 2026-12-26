@@ -8,7 +8,9 @@ import { APP_ENV } from '../../config/config.module.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import {
+  CertificateDrawingFiles,
   DownloadAsBuiltExportUseCase,
+  ExportDispatcher,
   GetAsBuiltExportUseCase,
   ListAsBuiltExportsUseCase,
   RequestAsBuiltExportUseCase,
@@ -146,10 +148,26 @@ const providers: Provider[] = [
     useFactory: (uow: AsBuiltReviewUnitOfWork) => new RejectAsBuiltEditUseCase(uow, systemClock),
   },
   {
-    provide: RequestAsBuiltExportUseCase,
+    provide: ExportDispatcher,
     inject: [ASBUILT_EXPORT_UNIT_OF_WORK, ASBUILT_JOB_QUEUE],
     useFactory: (uow: AsBuiltExportUnitOfWork, queue: AsBuiltJobQueue) =>
-      new RequestAsBuiltExportUseCase(uow, queue, systemClock, uuidGenerator),
+      new ExportDispatcher(uow, queue, systemClock),
+  },
+  {
+    provide: RequestAsBuiltExportUseCase,
+    inject: [ASBUILT_EXPORT_UNIT_OF_WORK, ExportDispatcher],
+    useFactory: (uow: AsBuiltExportUnitOfWork, dispatcher: ExportDispatcher) =>
+      new RequestAsBuiltExportUseCase(uow, dispatcher, systemClock, uuidGenerator),
+  },
+  {
+    provide: CertificateDrawingFiles,
+    inject: [ASBUILT_EXPORT_UNIT_OF_WORK, ASBUILT_EXPORT_QUERIES, ExportDispatcher, OBJECT_STORAGE],
+    useFactory: (
+      uow: AsBuiltExportUnitOfWork,
+      queries: AsBuiltExportQueries,
+      dispatcher: ExportDispatcher,
+      storage: ObjectStorage,
+    ) => new CertificateDrawingFiles(uow, queries, dispatcher, storage, systemClock, uuidGenerator),
   },
   {
     provide: ListAsBuiltExportsUseCase,
@@ -180,6 +198,8 @@ const providers: Provider[] = [
     ASBUILT_STATE_READER,
     // The phone reads the same drawing under its own permission (sync module).
     GetDrawingStateUseCase,
+    // ADR-097: the drawings a client certificate freezes with its version (finance module).
+    CertificateDrawingFiles,
   ],
 })
 export class AsBuiltModule implements OnApplicationShutdown {

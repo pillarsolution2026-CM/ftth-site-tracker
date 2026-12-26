@@ -36,6 +36,8 @@ export const stagesOfPart = (part: CertificatePart): readonly ElementStage[] =>
   part === 'both' ? ['civil', 'installation'] : [part];
 
 const READY: CertificateStageReadiness = { ready: true, holding: [], holdingCount: 0 };
+/** Nothing can say that it is finished: no current drawing has it. */
+const NOT_DRAWN: CertificateStageReadiness = { ready: false, holding: [], holdingCount: 0 };
 
 function shown(holding: readonly CertificateHolding[]): CertificateStageReadiness {
   return {
@@ -64,12 +66,16 @@ export function cabinetReadiness(
   stage: ElementStage,
 ): CertificateStageReadiness {
   const key = cabinetNameKey(cabinetName);
+  const drawn = drawings.flatMap((drawing) => {
+    const cabinet =
+      drawing.source.drawing.siteId === siteId ? drawing.state.cabinets.get(key) : undefined;
+    return cabinet === undefined ? [] : [{ drawing, cabinet }];
+  });
+  if (drawn.length === 0) return NOT_DRAWN;
   return shown(
-    drawings.flatMap((drawing) => {
-      if (drawing.source.drawing.siteId !== siteId) return [];
-      const cabinet = drawing.state.cabinets.get(key);
-      return (cabinet?.[stage].holding ?? []).map((held) => named(drawing, held));
-    }),
+    drawn.flatMap(({ drawing, cabinet }) =>
+      cabinet[stage].holding.map((held) => named(drawing, held)),
+    ),
   );
 }
 
@@ -83,7 +89,7 @@ export function elementReadiness(
     ({ source, state }) => source.drawing.kind === 'general' && state.elements.has(featureId),
   );
   const element = drawing?.state.elements.get(featureId);
-  if (drawing === undefined || element === undefined) return READY;
+  if (drawing === undefined || element === undefined) return NOT_DRAWN;
   const own = element[stage];
   const open = (own?.steps ?? []).filter((step) => step.look === 'open');
   if (open.length > 0) {
@@ -129,7 +135,14 @@ export function unfinishedPicks(
   );
   return [...cabinets, ...elements]
     .filter((pick) => !pick.ready)
-    .map(({ ready: _ready, ...pick }) => pick);
+    .map(({ stage, siteId, cabinetName, featureId, holding, holdingCount }) => ({
+      stage,
+      siteId,
+      cabinetName,
+      featureId,
+      holding,
+      holdingCount,
+    }));
 }
 
 /**

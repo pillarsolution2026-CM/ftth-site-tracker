@@ -12,7 +12,11 @@ import {
 } from '@ftth/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { createExecutionFixture, type ExecutionFixture } from './support/execution-fixtures.js';
+import {
+  createExecutionFixture,
+  makeExisting,
+  type ExecutionFixture,
+} from './support/execution-fixtures.js';
 import { createTestContext, type TestContext } from './support/test-app.js';
 
 /**
@@ -309,6 +313,8 @@ describe('the client count of a split line', () => {
       ],
       addClientCuts: [],
     };
+    // ADR-097: the certificate takes finished elements only.
+    await makeExisting(ctx.pool, fx.projectId, fx.revisionId, { box: fx.boxA, route: fx.routeA });
     const res = await as(fx.tokens.pm)(http().post(`/projects/${fx.projectId}/certificates`)).send({
       scope,
     });

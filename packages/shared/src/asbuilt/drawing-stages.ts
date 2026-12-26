@@ -3,6 +3,7 @@ import { cabinetNameKey } from '../cad/text-roles.js';
 import { compareExact, subtractExact } from '../common/exact-decimal.js';
 import type { LineWork } from '../contracts/line-work.js';
 import { END_CAPS_PER_SPARE } from '../design/feature-reading.schemas.js';
+import type { FeatureType } from '../design/feature-types.js';
 import type { ElementStage } from '../execution/element-state.schemas.js';
 import type { DrawingStateSource } from './drawing-state.schemas.js';
 import type { ResolvedElement } from './drawing-resolve.js';
@@ -266,6 +267,12 @@ function boxInstallation(path: BoxPath, civil: StageSteps, work: DrawingWork): S
 /** Works that belong to the civil of a route. */
 const ROUTE_CIVIL: readonly LineWork[] = ['dig', 'crossing', 'lay', 'pull', 'connector', 'end_cap'];
 
+/** The elements a stage may be ticked on (`alone` below says when it is asked). */
+export const takesTick = (type: FeatureType, stage: ElementStage): boolean =>
+  type === 'cabinet'
+    ? stage === 'installation'
+    : type === 'route' || type === 'hhi' || type === 'mh';
+
 /** An element that is no part of a way to a box: every element of a General among them. */
 function alone(element: ResolvedElement, general: boolean, work: DrawingWork): ElementStages {
   const { id, type } = element;
@@ -284,13 +291,16 @@ function alone(element: ResolvedElement, general: boolean, work: DrawingWork): E
     civil === null ? [] : [step('CIVIL', id, isDone(civil))];
 
   if (type === 'cabinet') {
-    const civil = isNew ? [step('CABINET_BASE', id, work.complete(id, 'cabinet_base'))] : null;
-    if (!isNew && !ofStage('installation')) return { civil, installation: null };
+    if (!isNew) {
+      // Its parts are there already: what is added to it is finished when the supervisor says so.
+      return { civil: null, installation: ofStage('installation') ? [tick('installation')] : null };
+    }
+    const civil = [step('CABINET_BASE', id, work.complete(id, 'cabinet_base'))];
     return {
       civil,
       installation: [
         ...civilFirst(civil),
-        step('CABINET_BODY', id, !isNew || work.complete(id, 'cabinet_body')),
+        step('CABINET_BODY', id, work.complete(id, 'cabinet_body')),
         step('CABINET_ODF', id, work.complete(id, 'odf')),
         step('CABINET_SPLITTER', id, work.complete(id, 'splitter')),
         tick('installation'),
@@ -313,7 +323,8 @@ function alone(element: ResolvedElement, general: boolean, work: DrawingWork): E
       civil,
       installation: [
         ...civilFirst(civil),
-        step('CABLE', id, work.complete(id, 'cable')),
+        // Something else installed on a route nobody asked a cable of is only told to be finished.
+        ...(asked || cables.length > 0 ? [step('CABLE', id, work.complete(id, 'cable'))] : []),
         tick('installation'),
       ],
     };
@@ -326,17 +337,16 @@ function alone(element: ResolvedElement, general: boolean, work: DrawingWork): E
       installation: ofStage('installation') ? [...civilFirst(civil), tick('installation')] : null,
     };
   }
-  if (type === 'joint') {
+  if (type === 'joint' || type === 'box') {
+    // One that is there already waits for nothing: what is added to it stands by itself.
+    if (!isNew || (!asked && lines.length === 0)) return NONE;
     return {
       civil: null,
-      installation:
-        asked || lines.length > 0 ? [step('WORK', id, work.complete(id, 'splice'))] : null,
-    };
-  }
-  if (type === 'box') {
-    return {
-      civil: null,
-      installation: asked || lines.length > 0 ? [step('BOX', id, work.complete(id, 'box'))] : null,
+      installation: [
+        type === 'box'
+          ? step('BOX', id, work.complete(id, 'box'))
+          : step('WORK', id, work.complete(id, 'splice')),
+      ],
     };
   }
   return NONE;

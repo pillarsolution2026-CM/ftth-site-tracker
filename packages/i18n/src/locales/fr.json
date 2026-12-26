@@ -3716,6 +3716,10 @@
       "download": "Télécharger le DXF",
       "errorCode": "Code d'erreur",
       "autoRefresh": "Cette liste se met à jour seule pendant un export",
+      "pickDrawing": "Plan à exporter",
+      "drawingColumn": "Plan",
+      "onlyAccepted": "Seul le travail accepté est écrit dans le fichier.",
+      "noSite": "Site sans nom",
       "error": {
         "NO_PUBLISHED_REVISION": "Le projet n'a aucune révision de conception publiée à exporter."
       }
@@ -4498,7 +4502,13 @@
       "cutAdd": "Quantité à réintégrer",
       "partNone": "Aucun",
       "cutInvalid": "Saisissez une quantité supérieure à zéro (4 décimales au plus).",
-      "cutAboveOpen": "La quantité dépasse la retenue ouverte."
+      "cutAboveOpen": "La quantité dépasse la retenue ouverte.",
+      "stageNotFinished": "{stage} : pas encore terminé",
+      "leftMore": "et {count} de plus",
+      "leftWaiting": "en attente de revue",
+      "noLongerFinished": "N’est plus terminé. Retirez-le du certificat.",
+      "takeOut": "Retirer",
+      "notInDrawing": "Cet élément n’est plus dans aucun plan publié du site : il ne peut pas être terminé."
     },
     "checks": {
       "outsideZone": "Travaux hors de toute zone : à corriger avant l’émission",
@@ -4510,7 +4520,18 @@
         "secondary": "Plan secondaire"
       },
       "confirmNoPlanning": "Je sais qu’il n’y a pas de planification acceptée et je continue",
-      "vatMissing": "Le contrat n'a pas de taux de TVA. L'administrateur doit le saisir dans le contrat avant l'émission."
+      "vatMissing": "Le contrat n'a pas de taux de TVA. L'administrateur doit le saisir dans le contrat avant l'émission.",
+      "unfinished": "Des éléments choisis ne sont pas terminés : corrigez avant l’émission",
+      "unfinishedList": "Choix non terminés",
+      "unfinishedCabinet": "Armoire {name} · {stage}",
+      "unfinishedElement": "{name} · {stage}",
+      "numbers": "Les numéros des boîtiers doivent être corrigés avant l’émission",
+      "numbersList": "Numéros à corriger",
+      "numberProblem": {
+        "DUPLICATE": "Deux éléments portent le même numéro",
+        "OUT_OF_SEQUENCE": "Les numéros doivent se suivre 1, 2, 3… sans trou"
+      },
+      "unfinishedGeneral": "Un élément du plan général"
     },
     "revise": {
       "open": "Réviser",
@@ -4547,7 +4568,10 @@
       "CUT_NOT_AVAILABLE": "La retenue réintégrée dépasse ce qui est ouvert pour la ligne.",
       "CLIENT_QUANTITY_ABOVE_CERTIFICATE": "La quantité client dépasse la quantité du décompte.",
       "VAT_PERCENT_MISSING": "Le contrat n'a pas encore de taux de TVA. L'administrateur doit le saisir d'abord.",
-      "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord."
+      "OVERLAPS_DRAFT": "Ces quantités sont retenues par un autre brouillon de cet ordre de travail. Fermez-le ou supprimez-le d’abord.",
+      "CABINET_NOT_FINISHED": "Une armoire choisie n’est pas terminée pour l’étape choisie. Voyez le reste à faire sur la page.",
+      "ELEMENT_NOT_FINISHED": "Un élément choisi n’est pas terminé pour l’étape choisie. Voyez le reste à faire sur la page.",
+      "NUMBERS_INVALID": "Les numéros des boîtiers sont invalides : deux éléments portent un même numéro, ou les numéros ne suivent pas 1, 2, 3… Corrigez-les dans la numérotation."
     },
     "sheets": {
       "civil": "Métré des travaux de génie civil (Excel)",
@@ -4627,7 +4651,51 @@
     },
     "issueConfirm": "Émettre le décompte daté du {date} ? Une fois émis, il prend son numéro et est figé : il ne peut plus être supprimé, et toute modification ultérieure est une nouvelle version avec un motif.",
     "issueYes": "Oui, émettre",
-    "issuedDone": "Décompte {number} émis"
+    "issuedDone": "Décompte {number} émis",
+    "numbers": {
+      "title": "Numérotation des boîtiers As-Built",
+      "hint": "Dans chaque armoire, les boîtiers se suivent 1, 2, 3… et les anneaux ont leurs propres numéros. Saisir un numéro tenu par un autre élément échange les deux.",
+      "frozen": "Les numéros sont figés dans cette version.",
+      "empty": "Aucun boîtier ni anneau dans ce certificat.",
+      "saveFirst": "Enregistrez la numérotation avant l'émission : l'émission ne reprend pas les numéros non enregistrés.",
+      "cabinet": "Armoire",
+      "plan": "Numéro du plan",
+      "noPlan": "Nouvel élément",
+      "type": "Type",
+      "kind": {
+        "box": "Boîtier",
+        "ring": "Anneau"
+      },
+      "number": "Nouveau numéro",
+      "code": "Écrit comme",
+      "swapped": "Le numéro a été échangé avec {code}.",
+      "reset": "Revenir à l’ordre proposé",
+      "save": "Enregistrer la numérotation",
+      "saved": "La numérotation est enregistrée.",
+      "loading": "Chargement de la numérotation…",
+      "revise": "Les numéros de la version précédente restent, sauf si vous les changez ici.",
+      "invalidNumber": "Saisissez un entier de 1 à 9999."
+    },
+    "drawings": {
+      "title": "Plans du certificat",
+      "draft": "Les plans sont créés à l’émission du certificat.",
+      "none": "Cette version n’a pas de plans : elle a été émise avant leur ajout.",
+      "loading": "Chargement des plans…",
+      "drawing": "Plan",
+      "revision": "Révision du plan {revNo}",
+      "status": "État",
+      "size": "Taille",
+      "download": "Télécharger le DXF",
+      "retry": "Réessayer",
+      "retrying": "Nouvel essai…",
+      "autoRefresh": "Cette liste se met à jour seule pendant l’écriture d’un plan.",
+      "noSite": "Site sans nom",
+      "reasons": {
+        "NOT_READY": "Le fichier n’est pas encore prêt.",
+        "NOT_FAILED": "Seul un plan en échec est réécrit.",
+        "VERSION_NOT_FOUND": "Cette version du certificat n’existe pas."
+      }
+    }
   },
   "contractorCertificates": {
     "title": "Décomptes des sous-traitants",
@@ -5220,7 +5288,9 @@
     "updateApp": "Le partage demande une version plus récente de l'application. Installez le dernier APK et réessayez.",
     "reasonRequired": "Indiquez le motif de la modification.",
     "reviseIssueDate": "Date d'émission (facultative)",
-    "saveRevision": "Enregistrer une nouvelle version"
+    "saveRevision": "Enregistrer une nouvelle version",
+    "numberDown": "Diminuer le numéro",
+    "numberUp": "Augmenter le numéro"
   },
   "mobilePeople": {
     "teamTitle": "Équipe du projet",

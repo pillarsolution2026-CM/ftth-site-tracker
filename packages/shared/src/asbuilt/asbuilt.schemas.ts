@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DrawingKindSchema } from '../cad/drawing-kind.schemas.js';
 import { DecimalStringSchema } from '../common/decimal.js';
 import { MAX_ABS_COORDINATE_M, ProjectXYSchema, type ProjectXY } from '../common/project-xy.js';
 import {
@@ -436,13 +437,27 @@ export const ASBUILT_EXPORT_STATUSES = ['queued', 'processing', 'done', 'failed'
 export const AsBuiltExportStatusSchema = z.enum(ASBUILT_EXPORT_STATUSES);
 export type AsBuiltExportStatus = z.infer<typeof AsBuiltExportStatusSchema>;
 
-/** POST …/asbuilt/exports?siteId= (ADR-049 part B): exports the site's General; without it the General published last. */
-export const AsBuiltExportQuerySchema = z.object({ siteId: z.uuid().optional() });
+/**
+ * POST …/asbuilt/exports: the drawing to write (ADR-097), General or Secondary. Without `drawingId`
+ * the General of `siteId` (ADR-049 part B), else the General published last.
+ */
+export const AsBuiltExportQuerySchema = z.object({
+  siteId: z.uuid().optional(),
+  drawingId: z.uuid().optional(),
+});
 export type AsBuiltExportQuery = z.infer<typeof AsBuiltExportQuerySchema>;
 
 export const AsBuiltExportSchema = z.object({
   id: z.uuid(),
   revisionId: z.uuid(),
+  /** ADR-097: the drawing the file is of. */
+  drawing: z.object({
+    drawingId: z.uuid(),
+    siteName: z.string().nullable(),
+    kind: DrawingKindSchema,
+    ordinal: z.number().int().min(1),
+    revNo: z.number().int().min(1),
+  }),
   status: AsBuiltExportStatusSchema,
   requestedBy: z.uuid(),
   requestedAt: z.iso.datetime({ offset: true }),

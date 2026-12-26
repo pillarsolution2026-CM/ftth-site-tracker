@@ -3,6 +3,7 @@ import {
   pointAtMeasure,
   polylineLength,
   subLine,
+  type NetworkPaths,
   type Point,
   type Polyline,
 } from '@ftth/geo';
@@ -14,12 +15,13 @@ import type { CertificatePart } from '../finance/certificate.schemas.js';
 import {
   DRAWING_EXPORT_FORMAT,
   DRAWING_EXPORT_LAYERS,
+  DRAWING_EXPORT_TEXT_MAX,
   type DrawingExportModel,
   type ExportLook,
 } from './drawing-export.schemas.js';
-import { lineOf, pointOf, type ResolvedElement } from './drawing-resolve.js';
+import { lineOf, pathsOf, pointOf, resolveElements } from './drawing-resolve.js';
+import type { ResolvedElement } from './drawing-resolve.js';
 import { arrivalAngle, buildDrawingScene, connectorPlace } from './drawing-scene.js';
-import { sparesOf } from './drawing-stages.js';
 import type { DrawingElement, DrawingStateSource } from './drawing-state.schemas.js';
 import {
   buildDrawingState,
@@ -183,7 +185,7 @@ class Writer {
     const role: readonly TextRole[] = place.beside ? POINT_TEXTS : ROUTE_LABEL;
     this.out.texts.push({
       elementId: base.id,
-      lines: [...lines],
+      lines: lines.map((line) => line.slice(0, DRAWING_EXPORT_TEXT_MAX)),
       replaces,
       like:
         (inFile(base) ? base.textHandles[0] : undefined) ??
@@ -275,6 +277,8 @@ export function buildAsBuiltExport(
   const { out } = writer;
   const bases = new Map(source.elements.map((base) => [base.id, base]));
   const labels = new Map(scene.labels.map((label) => [label.elementId, label]));
+  const spares = spareTexts(source, state.network);
+  const ofBundles = new Set(spares.flatMap((spare) => spare.handles));
 
   for (const element of state.elements.values()) {
     const base = bases.get(element.id) as DrawingElement;
@@ -306,8 +310,15 @@ export function buildAsBuiltExport(
       );
     }
     if (inFile(base) && (!element.strong || cancelled)) {
-      out.faint.push(...base.textHandles.filter((handle) => !writer.isTaken(handle)));
+      out.faint.push(
+        ...base.textHandles.filter((handle) => !writer.isTaken(handle) && !ofBundles.has(handle)),
+      );
     }
+  }
+  for (const spare of spares) {
+    const bundle = state.elements.get(spare.bundleId) as ElementDrawing;
+    if (!bundle.strong || bundle.cancelled !== 'no') out.faint.push(...spare.handles);
+    if (bundle.cancelled === 'no') writeSpareCount(writer, spare);
   }
 
   for (const mark of scene.marks) {
@@ -420,13 +431,20 @@ export function buildCertificateExport(
   const writer = new Writer(source, mapping, 'certificate');
   const { out } = writer;
   const ways = { network: reading.net, elements: reading.elements };
+  const spares = spareTexts(source, reading.net).filter((spare) => parts.has(spare.bundleId));
+  const ofBundles = new Set(spares.flatMap((spare) => spare.handles));
 
   for (const base of source.elements) {
     const element = reading.elements.get(base.id);
     const part = parts.get(base.id);
     if (element !== undefined && part !== undefined) continue;
     // What is on a layer of the network goes with the layer; a symbol on another layer, by name.
-    if (inFile(base)) out.remove.push(...base.handles, ...base.textHandles);
+    if (!inFile(base)) continue;
+    out.remove.push(...base.handles, ...base.textHandles.filter((text) => !ofBundles.has(text)));
+  }
+  for (const spare of spares) {
+    out.keep.push(...spare.handles);
+    writeSpareCount(writer, spare);
   }
 
   const singles = new Set<string>();
@@ -481,7 +499,6 @@ export function buildCertificateExport(
       const texts = elementTexts(element, reading, certificateStyle(part));
       writeRouteTexts(writer, element.base, line, texts, element.moved);
     }
-    writeSpareCount(writer, element, reading);
   }
 
   for (const singleId of singles) {
@@ -620,13 +637,63 @@ function writeTakenPointTexts(
 const hasLabel = (base: DrawingElement): boolean =>
   inFile(base) && textsOf(base, ROUTE_LABEL).length > 0;
 
-/** «SP5(7/3.5)»: the ways no box or رينج takes, as they are now. */
-function writeSpareCount(writer: Writer, element: ResolvedElement, reading: DrawingReading): void {
-  const { base } = element;
-  if (base.spares === null || !inFile(base) || base.textRoles === undefined) return;
-  const now = sparesOf(element, reading.stages.endsOf);
-  if (now === base.spares) return;
-  for (const handle of textsOf(base, SPARE)) {
-    writer.out.counts.push({ handle, was: base.spares, now });
+/** «SP5(7/3.5)»: the spare singles of one bundle, wherever its text stands. */
+interface SpareText {
+  readonly bundleId: string;
+  readonly handles: readonly string[];
+  readonly was: number;
+  readonly now: number;
+}
+
+/**
+ * The text stands at the end of the bundle, so the reading of the drawing hangs it on the last
+ * single there more often than on the bundle: it is the bundle's either way.
+ *
+ * What was written changes by the boxes and رينج that came or went, and by nothing else: a single
+ * the drawing does not join to its bundle never changes a text no one touched.
+ */
+function spareTexts(source: DrawingStateSource, net: NetworkPaths): SpareText[] {
+  const design = pathsOf(
+    source,
+    resolveElements(
+      {
+        ...source,
+        elements: source.elements.filter((base) => base.origin === 'design'),
+        approved: [],
+        pending: [],
+        numbers: [],
+      },
+      'accepted',
+    ),
+  );
+  const bundleOf = new Map<string, string>();
+  for (const { singleId, bundle } of design.paths.values()) {
+    if (singleId !== null && bundle !== null) bundleOf.set(singleId, bundle.id);
   }
+  const endsOn = (paths: NetworkPaths, id: string): number =>
+    [...paths.paths.values()].filter((path) => path.bundle?.id === id).length;
+
+  const texts = new Map<string, { handles: string[]; was: number }>();
+  for (const base of source.elements) {
+    if (base.spares === null || !inFile(base) || base.textRoles === undefined) continue;
+    const bundleId = base.ways === 1 ? bundleOf.get(base.id) : base.id;
+    if (bundleId === undefined) continue;
+    const text = texts.get(bundleId) ?? { handles: [], was: 0 };
+    text.handles.push(...textsOf(base, SPARE));
+    text.was += base.spares;
+    texts.set(bundleId, text);
+  }
+  return [...texts].map(([bundleId, { handles, was }]) => ({
+    bundleId,
+    handles,
+    was,
+    now: Math.max(0, was + endsOn(design, bundleId) - endsOn(net, bundleId)),
+  }));
+}
+
+/** Of two texts nothing says which one changed: both stay as they are. */
+function writeSpareCount(writer: Writer, { handles, was, now }: SpareText): void {
+  const [handle, ...others] = handles;
+  if (handle === undefined || others.length > 0 || now === was) return;
+  writer.out.counts.push({ handle, was, now });
 }

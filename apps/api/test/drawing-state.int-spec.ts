@@ -1,7 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import {
   AsBuiltDrawingListResponseSchema,
+  AsBuiltExportListResponseSchema,
+  AsBuiltExportSchema,
   buildDrawingState,
+  CertificateDrawingListResponseSchema,
+  CertificateNumbersResponseSchema,
+  CertificateOptionsResponseSchema,
+  CertificateSchema,
+  DrawingExportModelSchema,
   DrawingStateSourceSchema,
   OfflineBundleSchema,
   SyncChangesResponseSchema,
@@ -21,6 +30,7 @@ import {
 } from './support/contract-fixtures.js';
 import { E0, N0, publishRevision } from './support/execution-fixtures.js';
 import { ensureMember, eventTypes, loginAs } from './support/helpers.js';
+import { startRedis, type TestRedis } from './support/redis.js';
 import { createTestContext, type TestContext } from './support/test-app.js';
 
 /**
@@ -30,6 +40,8 @@ import { createTestContext, type TestContext } from './support/test-app.js';
  * and added, and the drawing of the site shows it.
  */
 let ctx: TestContext;
+/** The queue of the drawing files; no worker reads it here. */
+let testRedis: TestRedis;
 let contract: FixtureContract;
 const http = () => request(ctx.app.getHttpServer());
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -48,7 +60,8 @@ const GROUPS: Record<string, { main: string; sub: string | null; kind: 'civil' |
   };
 
 beforeAll(async () => {
-  ctx = await createTestContext(inject('databaseUrl'));
+  testRedis = await startRedis();
+  ctx = await createTestContext(inject('databaseUrl'), { REDIS_URL: testRedis.url });
   contract = await createApprovedContract(
     ctx.pool,
     Object.entries(GROUPS).map(([code, group]) => ({
@@ -68,6 +81,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => {
   await ctx?.close();
+  await testRedis?.stop();
 });
 
 type Pt = [number, number];
@@ -109,6 +123,34 @@ const boxed = (number: string) => ({
   },
 });
 
+type Ids = Pick<World, 'cabinet' | 'bundle' | 'single' | 'box'>;
+/** The cabinet with its one way to a box, all of it under `name`. */
+const drawnCabinet = (ids: Ids, name = '1-1', isNew = true) => [
+  { id: ids.cabinet, type: 'cabinet' as const, code: name, wkt: wkt(at(-1, 0)), isNew },
+  {
+    id: ids.bundle,
+    type: 'route' as const,
+    wkt: wkt(at(0, 0), at(100, 0)),
+    isNew,
+    attrs: { ...route(7, '100'), zoneCabinet: name },
+  },
+  {
+    id: ids.single,
+    type: 'route' as const,
+    wkt: wkt(at(100, 0), at(100, 10)),
+    isNew,
+    attrs: { ...route(1, '10', 'bundle_end'), zoneCabinet: name },
+  },
+  {
+    id: ids.box,
+    type: 'box' as const,
+    code: `${name}/1`,
+    wkt: wkt(at(100, 11)),
+    isNew,
+    attrs: { ...boxed('1'), reading: { ...boxed('1').reading, cabinet: name } },
+  },
+];
+
 interface World {
   projectId: string;
   siteId: string;
@@ -119,7 +161,7 @@ interface World {
   single: string;
   box: string;
   items: Record<string, string>;
-  tokens: { supervisor: string; other: string; qc: string };
+  tokens: { supervisor: string; other: string; qc: string; pm: string };
 }
 let w: World;
 
@@ -151,31 +193,7 @@ beforeEach(async () => {
   const revisionId = await publishRevision(
     pool,
     projectId,
-    [
-      { id: cabinet, type: 'cabinet', code: '1-1', wkt: wkt(at(-1, 0)), isNew: true },
-      {
-        id: bundle,
-        type: 'route',
-        wkt: wkt(at(0, 0), at(100, 0)),
-        isNew: true,
-        attrs: route(7, '100'),
-      },
-      {
-        id: single,
-        type: 'route',
-        wkt: wkt(at(100, 0), at(100, 10)),
-        isNew: true,
-        attrs: route(1, '10', 'bundle_end'),
-      },
-      {
-        id: box,
-        type: 'box',
-        code: '1-1/1',
-        wkt: wkt(at(100, 11)),
-        isNew: true,
-        attrs: boxed('1'),
-      },
-    ],
+    drawnCabinet({ cabinet, bundle, single, box }),
     1,
     'secondary',
     {
@@ -190,7 +208,7 @@ beforeEach(async () => {
     'SELECT drawing_id FROM design_revisions WHERE id = $1',
     [revisionId],
   );
-  const member = async (key: string, role: 'qc' | 'supervisor', siteIds: string[] = []) => {
+  const member = async (key: string, role: 'qc' | 'supervisor' | 'pm', siteIds: string[] = []) => {
     const email = `ds-${key}-${tag}@ftth.local`;
     const password = `Ds#${key}12345`;
     await ensureMember(pool, { email, password, role, projectId, siteIds });
@@ -210,6 +228,7 @@ beforeEach(async () => {
       supervisor: await member('sup', 'supervisor', [siteId]),
       other: await member('oth', 'supervisor', [siteB]),
       qc: await member('qc', 'qc'),
+      pm: await member('pm', 'pm'),
     },
   };
 });
@@ -654,6 +673,20 @@ describe('a new element', () => {
     await done(work(idOf(way), 'SEVEN', '60', WHOLE));
   });
 
+  it('with a name too long to keep is refused alone, never the whole push', async () => {
+    const long = addBox('9'.repeat(200));
+    const fine = addBox('3');
+    const res = await http()
+      .post(`/projects/${w.projectId}/sync/push`)
+      .set(auth(w.tokens.supervisor))
+      .send({ deviceId: randomUUID(), asBuilt: '2', ops: [long, fine] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.results).toMatchObject([
+      { outcome: 'rejected', code: 'GEOMETRY_INVALID', details: { reason: 'INVALID_DATA' } },
+      { outcome: 'applied' },
+    ]);
+  });
+
   it('stays on the drawing under a newer revision of it', async () => {
     const add = addBox();
     await done(add);
@@ -668,5 +701,364 @@ describe('a new element', () => {
     const from = await source();
     expect(from.revision.revNo).toBe(2);
     expect(from.elements.map((e) => e.id).sort()).toEqual([w.cabinet, idOf(add)].sort());
+  });
+});
+
+describe('the client certificate of a cabinet (ADR-097)', () => {
+  const url = (suffix = '') => `/projects/${w.projectId}/certificates${suffix}`;
+  const pm = () => auth(w.tokens.pm);
+  const scope = () => ({
+    siteIds: [w.siteId],
+    cabinets: [{ siteId: w.siteId, cabinetName: '1-1', part: 'civil' }],
+    mainElements: [],
+    addClientCuts: [],
+  });
+  const approveAll = async () => {
+    const { rows } = await ctx.pool.query<{ id: string }>(
+      `SELECT u.id FROM execution_updates u WHERE u.project_id = $1
+         AND NOT EXISTS (SELECT 1 FROM execution_line_decisions d WHERE d.update_id = u.id)`,
+      [w.projectId],
+    );
+    for (const row of rows) expect((await decide(row.id, 'approve')).status).toBe(200);
+  };
+  const post = async (suffix: string, body: unknown, status: number) => {
+    const res = await http()
+      .post(url(suffix))
+      .set(pm())
+      .send(body as object);
+    expect(res.status, JSON.stringify(res.body)).toBe(status);
+    return res.body as Record<string, unknown> & { details?: Record<string, unknown> };
+  };
+  const issueBody = (expectedVersion: number) => ({
+    issueDate: '2026-12-26',
+    confirmNoPlanning: true,
+    expectedVersion,
+  });
+  /** The finished, accepted civil of the cabinet, in a draft. */
+  const draftOfFinished = async () => {
+    await finishWay();
+    await done(work(w.cabinet, 'BASE', '1'));
+    await approveAll();
+    return CertificateSchema.parse(await post('', { scope: scope() }, 201));
+  };
+  const drawings = async (id: string, query = '') =>
+    CertificateDrawingListResponseSchema.parse(
+      (
+        await http()
+          .get(url(`/${id}/drawings${query}`))
+          .set(pm())
+      ).body,
+    );
+  /** As the worker ends a job. */
+  const written = async (exportId: string): Promise<Buffer> => {
+    const bytes = Buffer.from(`0\nSECTION\n2\n${exportId}\n0\nEOF\n`, 'utf8');
+    const key = `projects/${w.projectId}/asbuilt/${exportId}.dxf`;
+    await mkdir(dirname(join(ctx.storageRoot, key)), { recursive: true });
+    await writeFile(join(ctx.storageRoot, key), bytes);
+    await ctx.pool.query(
+      `UPDATE asbuilt_exports SET status = 'done', storage_key = $2, size_bytes = $3, sha256 = $4,
+              finished_at = now(),
+              stats = '{"designFeatures":4,"editedFeatures":0,"addedFeatures":0}'::jsonb
+       WHERE id = $1`,
+      [exportId, key, bytes.length, createHash('sha256').update(bytes).digest('hex')],
+    );
+    return bytes;
+  };
+  const failed = (exportId: string) =>
+    ctx.pool.query(
+      `UPDATE asbuilt_exports SET status = 'failed', error_code = 'TEST', finished_at = now()
+       WHERE id = $1`,
+      [exportId],
+    );
+
+  beforeEach(async () => {
+    await ctx.pool.query('UPDATE contracts SET vat_percent = 14 WHERE id = $1', [
+      contract.contractId,
+    ]);
+  });
+
+  it('takes the cabinet only when its civil is finished and accepted, and says what is left', async () => {
+    await finishWay();
+    await approveAll();
+    const refused = await post('', { scope: scope() }, 409);
+    expect(refused.details).toMatchObject({
+      reason: 'CABINET_NOT_FINISHED',
+      picks: [
+        {
+          stage: 'civil',
+          cabinetName: '1-1',
+          holding: [{ featureId: w.cabinet, step: 'CABINET_BASE' }],
+          holdingCount: 1,
+        },
+      ],
+    });
+    const options = async () =>
+      CertificateOptionsResponseSchema.parse((await http().get(url('/options')).set(pm())).body)
+        .cabinets[0];
+    expect((await options())?.civil).toMatchObject({ ready: false, holdingCount: 1 });
+
+    // Recorded, but not accepted yet.
+    await done(work(w.cabinet, 'BASE', '1'));
+    expect((await post('', { scope: scope() }, 409)).details).toMatchObject({
+      reason: 'CABINET_NOT_FINISHED',
+    });
+    await approveAll();
+    expect((await options())?.civil).toEqual({ ready: true, holding: [], holdingCount: 0 });
+    const draft = CertificateSchema.parse(await post('', { scope: scope() }, 201));
+    expect(draft.checks).toMatchObject({ unfinished: [], numbers: [] });
+    expect(draft.lines.map((line) => [line.code, line.quantity])).toEqual([
+      ['DIG', '110'],
+      ['SEVEN', '100'],
+      ['SINGLE', '10'],
+      ['CONN', '1'],
+      ['CAPS', '12'],
+      ['BASE', '1'],
+    ]);
+  });
+
+  it('numbers its boxes, freezes numbers and drawing at the issue, and again at a revision', async () => {
+    const draft = await draftOfFinished();
+    const numbers = async () =>
+      CertificateNumbersResponseSchema.parse(
+        (
+          await http()
+            .get(url(`/${draft.id}/numbers`))
+            .set(pm())
+        ).body,
+      );
+    expect(await numbers()).toMatchObject({
+      version: 1,
+      rows: [{ featureId: w.box, planCode: '1-1/1', number: 1, code: '1-1/1' }],
+      problems: [],
+    });
+    const wrong = await http()
+      .put(url(`/${draft.id}/numbers`))
+      .set(pm())
+      .send({ numbers: [{ featureId: w.box, number: 7 }], expectedVersion: 1 });
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.details).toMatchObject({ reason: 'NUMBERS_INVALID' });
+    expect(await drawings(draft.id)).toEqual({ version: 1, items: [] });
+
+    const issued = CertificateSchema.parse(await post(`/${draft.id}/issue`, issueBody(1), 200));
+    expect(issued.status).toBe('issued');
+    expect((await source()).numbers).toEqual([{ featureId: w.box, code: '1-1/1' }]);
+    const { rows: frozen } = await ctx.pool.query(
+      'SELECT feature_id, number, code FROM client_certificate_numbers WHERE certificate_id = $1',
+      [draft.id],
+    );
+    expect(frozen).toEqual([{ feature_id: w.box, number: 1, code: '1-1/1' }]);
+
+    const [file, ...others] = (await drawings(draft.id)).items;
+    expect(others).toEqual([]);
+    expect(file).toMatchObject({
+      status: 'queued',
+      drawing: { drawingId: w.drawingId, kind: 'secondary', ordinal: 1, revNo: 1 },
+    });
+    const model = async (exportId: string | undefined) => {
+      const { rows } = await ctx.pool.query<{ model: unknown }>(
+        'SELECT model FROM asbuilt_exports WHERE id = $1',
+        [exportId],
+      );
+      return DrawingExportModelSchema.parse(rows[0]?.model);
+    };
+    const first = await model(file?.id);
+    expect(first).toMatchObject({ kind: 'certificate', clearLayers: ['KW-BOX', 'KW-7W'] });
+    const lines = first.texts.flatMap((text) => text.lines);
+    // The number is the design's own, so its text stays as it is.
+    expect(lines).not.toContain('1-1/1');
+    expect(lines).toContain('1 Way 10m* Micro Trench');
+    expect(lines.join(' ')).toContain('7 Way');
+    // Not one of the As-Built page's own files.
+    const own = await http().get(`/projects/${w.projectId}/asbuilt/exports`).set(pm());
+    expect(AsBuiltExportListResponseSchema.parse(own.body).items).toEqual([]);
+    const asOwn = await http()
+      .get(`/projects/${w.projectId}/asbuilt/exports/${file?.id}`)
+      .set(pm());
+    expect(asOwn.status).toBe(404);
+
+    // Another version: its own frozen drawing; the first one stays.
+    const revised = CertificateSchema.parse(
+      await post(
+        `/${draft.id}/revisions`,
+        {
+          scope: scope(),
+          numbers: [],
+          reason: 'سبب تجريبي',
+          confirmNoPlanning: true,
+          expectedVersion: 1,
+        },
+        200,
+      ),
+    );
+    expect(revised.version).toBe(2);
+    expect((await drawings(draft.id)).items.map((item) => item.id)).not.toContain(file?.id);
+    expect((await drawings(draft.id, '?version=1')).items.map((item) => item.id)).toEqual([
+      file?.id,
+    ]);
+    const above = await http()
+      .get(url(`/${draft.id}/drawings?version=3`))
+      .set(pm());
+    expect(above.body.details).toMatchObject({ reason: 'VERSION_NOT_FOUND' });
+  });
+
+  it('gives the file when it is written, and writes a failed one again from the same drawing', async () => {
+    const draft = await draftOfFinished();
+    await post(`/${draft.id}/issue`, issueBody(1), 200);
+    const file = (await drawings(draft.id)).items[0];
+    if (!file) throw new Error('no drawing');
+    const download = (id: string) =>
+      http()
+        .get(url(`/${draft.id}/drawings/${id}/file`))
+        .set(pm())
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        });
+    expect((await download(file.id)).status).toBe(409);
+    expect((await post(`/${draft.id}/drawings/${file.id}/retry`, {}, 409)).details).toMatchObject({
+      reason: 'NOT_FAILED',
+    });
+    await failed(file.id);
+    const again = AsBuiltExportSchema.parse(
+      await post(`/${draft.id}/drawings/${file.id}/retry`, {}, 202),
+    );
+    expect((await drawings(draft.id)).items.map((item) => item.id)).toEqual([again.id]);
+    const { rows } = await ctx.pool.query<{ same: boolean }>(
+      `SELECT a.model = b.model AS same FROM asbuilt_exports a, asbuilt_exports b
+       WHERE a.id = $1 AND b.id = $2`,
+      [file.id, again.id],
+    );
+    expect(rows[0]?.same).toBe(true);
+    // Asked for twice: the second one is being written already.
+    expect((await post(`/${draft.id}/drawings/${file.id}/retry`, {}, 409)).details).toMatchObject({
+      reason: 'NOT_FAILED',
+    });
+
+    const bytes = await written(again.id);
+    const got = await download(again.id);
+    expect(got.status).toBe(200);
+    expect(Buffer.from(got.body as Buffer).equals(bytes)).toBe(true);
+    expect(got.headers['content-type']).toBe('application/dxf');
+    expect(got.headers['content-disposition']).toMatch(
+      /certificate-\d+-v1-secondary-[0-9a-f]{8}\.dxf/,
+    );
+    // A written file is final.
+    await expect(failed(again.id)).rejects.toThrow();
+    // Office only: QC and supervisors see no certificate, nor its drawings.
+    for (const token of [w.tokens.supervisor, w.tokens.qc]) {
+      for (const path of [`/${draft.id}/drawings`, `/${draft.id}/drawings/${again.id}/file`]) {
+        expect((await http().get(url(path)).set(auth(token))).status).toBe(403);
+      }
+    }
+    const other = await http()
+      .get(url(`/${randomUUID()}/drawings/${again.id}/file`))
+      .set(pm());
+    expect(other.status).toBe(404);
+  });
+
+  it('asks again only for the last file of a drawing, also when it never reached the worker', async () => {
+    const draft = await draftOfFinished();
+    await post(`/${draft.id}/issue`, issueBody(1), 200);
+    const first = (await drawings(draft.id)).items[0]?.id ?? '';
+    const retry = (id: string, status: number) =>
+      post(`/${draft.id}/drawings/${id}/retry`, {}, status);
+    const latest = async () =>
+      (await drawings(draft.id)).items.map(({ id, status }) => [id, status]);
+    // It waits since long before any job of it could still come.
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL session_replication_role = replica');
+      await client.query(
+        "UPDATE asbuilt_exports SET requested_at = now() - interval '11 minutes' WHERE id = $1",
+        [first],
+      );
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    const second = AsBuiltExportSchema.parse(await retry(first, 202)).id;
+    expect(await latest()).toEqual([[second, 'queued']]);
+    const { rows } = await ctx.pool.query<{ status: string; error_code: string }>(
+      'SELECT status, error_code FROM asbuilt_exports WHERE id = $1',
+      [first],
+    );
+    expect(rows[0]).toEqual({ status: 'failed', error_code: 'ENQUEUE_FAILED' });
+    // The good file is not hidden by asking for the old failed one.
+    await written(second);
+    expect((await retry(first, 409)).details).toMatchObject({ reason: 'NOT_FAILED' });
+    expect(await latest()).toEqual([[second, 'done']]);
+
+    // The drawing of an issued certificate stays in the database.
+    await expect(
+      ctx.pool.query('DELETE FROM asbuilt_exports WHERE id = $1', [second]),
+    ).rejects.toThrow();
+    await expect(ctx.pool.query('TRUNCATE asbuilt_exports')).rejects.toThrow();
+  });
+
+  it('judges and invoices a cabinet under the name the last revision gives it', async () => {
+    const draft = await draftOfFinished();
+    await publishRevision(ctx.pool, w.projectId, drawnCabinet(w, '2-2', false), 2, 'secondary', {
+      siteId: w.siteId,
+    });
+    // The old name is on no drawing: nothing can say it is finished, so nothing is taken under it.
+    const stale = CertificateSchema.parse(
+      (
+        await http()
+          .get(url(`/${draft.id}`))
+          .set(pm())
+      ).body,
+    );
+    expect(stale.checks.unfinished).toMatchObject([
+      { cabinetName: '1-1', stage: 'civil', holding: [], holdingCount: 0 },
+    ]);
+    expect(stale.lines).toEqual([]);
+    const refused = await post(`/${draft.id}/issue`, issueBody(1), 409);
+    expect(refused.details).toMatchObject({ reason: 'CABINET_NOT_FINISHED' });
+    // Its accepted work is all there under the new one.
+    const renamed = {
+      ...scope(),
+      cabinets: [{ siteId: w.siteId, cabinetName: '2-2', part: 'civil' }],
+    };
+    const fresh = CertificateSchema.parse(await post('', { scope: renamed }, 201));
+    expect(fresh.lines).toEqual(draft.lines);
+  });
+
+  it('writes the As-Built file of a Secondary too, from accepted work only', async () => {
+    await done(work(w.bundle, 'SEVEN', '100', WHOLE));
+    const ask = () =>
+      http()
+        .post(`/projects/${w.projectId}/asbuilt/exports?drawingId=${w.drawingId}`)
+        .set(pm())
+        .send({});
+    const modelOf = async (id: string) =>
+      DrawingExportModelSchema.parse(
+        (
+          await ctx.pool.query<{ model: unknown }>(
+            'SELECT model FROM asbuilt_exports WHERE id = $1',
+            [id],
+          )
+        ).rows[0]?.model,
+      );
+    const before = await ask();
+    expect(before.status, JSON.stringify(before.body)).toBe(202);
+    const first = AsBuiltExportSchema.parse(before.body);
+    expect(first.drawing).toMatchObject({ drawingId: w.drawingId, kind: 'secondary', revNo: 1 });
+    const strong = (model: { texts: { elementId: string; lines: string[] }[] }) =>
+      model.texts.filter((text) => text.elementId === w.bundle).flatMap((text) => text.lines);
+    expect(strong(await modelOf(first.id)).join(' ')).not.toContain('As Built');
+    await failed(first.id);
+    await approveAll();
+    const second = AsBuiltExportSchema.parse((await ask()).body);
+    expect(strong(await modelOf(second.id)).join(' ')).toContain('As Built');
+    // The project has no General: nothing to write without naming a drawing.
+    await failed(second.id);
+    const general = await http()
+      .post(`/projects/${w.projectId}/asbuilt/exports`)
+      .set(pm())
+      .send({});
+    expect(general.body.details).toMatchObject({ reason: 'NO_PUBLISHED_REVISION' });
   });
 });

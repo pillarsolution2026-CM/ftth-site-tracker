@@ -8,6 +8,7 @@ import { DateInputSchema, freeText, IdInputSchema } from '../common/safe-input.j
 import { STAGE_STEPS } from '../asbuilt/drawing-stages.js';
 import { RouteEndsSchema } from '../design/element-name.js';
 import { ElementStageSchema } from '../execution/element-state.schemas.js';
+import { cabinetNameKey } from '../cad/text-roles.js';
 import { addExact, percentOfExact } from '../common/exact-decimal.js';
 import { WORK_TYPES, WorkTypeSchema, type WorkType } from '../work-orders/work-order.schemas.js';
 
@@ -136,7 +137,7 @@ export const CertificateScopeSchema = z
           message: 'The cabinet’s site is not in the certificate',
         });
       }
-      const key = `${cabinet.siteId}:${cabinet.cabinetName}`;
+      const key = `${cabinet.siteId.toLowerCase()}:${cabinetNameKey(cabinet.cabinetName)}`;
       if (cabinetKeys.has(key)) {
         ctx.addIssue({
           code: 'custom',
@@ -366,7 +367,10 @@ export type CertificateHolding = z.infer<typeof CertificateHoldingSchema>;
 export const CertificateStageReadinessSchema = z.object({
   /** Nothing is left and all of it is accepted. */
   ready: z.boolean(),
-  /** The first CERTIFICATE_HOLDING_SHOWN. */
+  /**
+   * The first CERTIFICATE_HOLDING_SHOWN. Not ready with nothing holding it (`holdingCount` 0): no
+   * published drawing of the site has it any more, so nothing can say that it is finished.
+   */
   holding: z.array(CertificateHoldingSchema),
   holdingCount: z.number().int().min(0),
 });

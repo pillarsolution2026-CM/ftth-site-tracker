@@ -4,9 +4,11 @@ import type {
   CertificateScope,
   CertificateVersionEntry,
   DrawingStateSource,
+  MappingRule,
 } from '@ftth/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
+import type { NewExport } from '../../asbuilt/application/ports.js';
 import type { Allocation, CandidateLine, ItemFacts } from '../domain/certificate.js';
 import { boxId, cabinetSource, installBox } from '../domain/certificate-drawing.fixture.js';
 import type { TakenMaterial } from '../domain/certificate-materials.js';
@@ -97,6 +99,14 @@ class FakeTx implements CertificateTx {
   }
   async drawingSources() {
     return this.drawings;
+  }
+  mapping: MappingRule[] = [];
+  async drawingMapping() {
+    return this.mapping;
+  }
+  exports: NewExport[] = [];
+  async insertDrawings(rows: readonly NewExport[]) {
+    this.exports.push(...rows);
   }
   async frozenNumbers(id: string, version: number) {
     return [...(this.frozenRows.get(`${id}:${version}`) ?? [])];
@@ -191,11 +201,22 @@ class FakeTx implements CertificateTx {
 
 let tx: FakeTx;
 let ids = 0;
+/** The files handed to the worker, after the commit. */
+let handedOver: NewExport[] = [];
+const notUsed = () => Promise.reject(new Error('not used here'));
 const useCases = () =>
   new ClientCertificateUseCases(
     { run: (work) => work(tx) },
     { now: () => new Date('2026-11-29T10:00:00Z') },
     { next: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}` },
+    {
+      dispatch: async (jobs) => {
+        handedOver.push(...jobs);
+      },
+      list: notUsed,
+      retry: notUsed,
+      file: notUsed,
+    },
   );
 
 const workLine = (over: Partial<CandidateLine> = {}): CandidateLine => ({
@@ -238,7 +259,12 @@ const reason = (promise: Promise<unknown>) =>
 beforeEach(() => {
   tx = new FakeTx();
   tx.lines = [workLine()];
+  // Its cabinet is drawn and nothing of it is left (ADR-097; the last group is about that).
+  tx.drawings = [cabinetSource(SITE, 0)];
+  handedOver = [];
 });
+
+const certificateEvents = () => tx.events.filter((e) => e.entity === 'certificate');
 
 describe('ClientCertificateUseCases', () => {
   it('creates a live draft with canonical ids, then issues number 1 with frozen totals', async () => {
@@ -269,7 +295,10 @@ describe('ClientCertificateUseCases', () => {
       sites: [{ id: SITE, name: 'A' }],
     });
     expect(tx.events[1]?.payload).toMatchObject({ header: { workOrderNumber: 'WO-1' } });
-    expect(tx.events.map((e) => e.type)).toEqual(['certificate.created', 'certificate.issued']);
+    expect(certificateEvents().map((e) => e.type)).toEqual([
+      'certificate.created',
+      'certificate.issued',
+    ]);
     expect(tx.locks).toBe(2);
     const list = await useCases().list(P);
     expect(list.items).toEqual([
@@ -421,7 +450,7 @@ describe('ClientCertificateUseCases', () => {
     });
     expect(tx.versions.get(`${draft.id}:1`)?.allowancePercent).toBe('12.5');
     expect(issued.totals).toMatchObject({ allowance: '3.75', grandTotal: '38.475' });
-    expect(tx.events.at(-1)?.payload).toMatchObject({ allowancePercent: '12.5' });
+    expect(certificateEvents().at(-1)?.payload).toMatchObject({ allowancePercent: '12.5' });
 
     // The work order changes: the issued version keeps its frozen %; a revision takes the new one.
     tx.context = { ...tx.context, allowancePercent: null };
@@ -469,7 +498,7 @@ describe('ClientCertificateUseCases', () => {
       tx.frozen.get(`${draft.id}:${version}`)?.map((m) => m.materialId);
     expect(ids(1)).toEqual(['m1']);
     const fact = { versionNo: 2, name: 'n', unit: 'u', quantity: '1.5' };
-    expect(tx.events.at(-1)?.payload).toMatchObject({
+    expect(certificateEvents().at(-1)?.payload).toMatchObject({
       materials: [{ materialId: 'm1', ...fact }],
     });
     tx.lines = [line, { ...line, updateId: 'later' }];
@@ -502,7 +531,7 @@ describe('ClientCertificateUseCases', () => {
       request: { issueDate: '2026-11-29', confirmNoPlanning: true, expectedVersion: 1 },
     });
     expect(tx.frozen.get(`${draft.id}:1`)).toEqual([]);
-    expect(tx.events.at(-1)?.payload).toMatchObject({ materials: [] });
+    expect(certificateEvents().at(-1)?.payload).toMatchObject({ materials: [] });
   });
 
   it('edits and deletes drafts only, with the version', async () => {
@@ -535,7 +564,7 @@ describe('ClientCertificateUseCases', () => {
       expectedVersion: 2,
     });
     expect(tx.records.size).toBe(0);
-    expect(tx.events.at(-1)?.type).toBe('certificate.draft_deleted');
+    expect(certificateEvents().at(-1)?.type).toBe('certificate.draft_deleted');
   });
 
   it('lists the options with open flags and open cuts', async () => {
@@ -651,6 +680,60 @@ describe('finished cabinets and their numbers (ADR-097)', () => {
     expect(again.map((row) => [row.featureId, row.code])).toEqual(
       frozen.rows.map((row) => [row.featureId, row.code]),
     );
+  });
+
+  it('freezes the drawing with each version, with its own numbers, and hands it over', async () => {
+    const draft = await create();
+    await useCases().saveNumbers({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: {
+        numbers: [
+          { featureId: boxId(1), number: 2 },
+          { featureId: boxId(2), number: 1 },
+        ],
+        expectedVersion: 1,
+      },
+    });
+    expect(tx.exports).toEqual([]);
+    await issue(draft.id, 2);
+    expect(tx.exports).toHaveLength(1);
+    expect(handedOver).toEqual(tx.exports);
+    const [file] = tx.exports;
+    expect(file).toMatchObject({
+      projectId: P,
+      revisionId: drawing.revision.id,
+      requestedBy: 'pm',
+      certificate: { id: draft.id, version: 1 },
+      model: { kind: 'certificate' },
+    });
+    const written = (id: string) =>
+      file?.model.texts.filter((text) => text.elementId === id).flatMap((text) => text.lines);
+    expect(written(boxId(1))).toContain('1-4/2');
+    expect(written(boxId(2))).toContain('1-4/1');
+    expect(tx.events.at(-1)).toMatchObject({
+      type: 'asbuilt_export.requested',
+      entityId: file?.id,
+      payload: { certificateId: draft.id, certificateVersion: 1 },
+    });
+
+    await useCases().revise({
+      projectId: P,
+      certificateId: draft.id,
+      userId: 'pm',
+      request: revision('again'),
+    });
+    expect(tx.exports.map((row) => row.certificate?.version)).toEqual([1, 2]);
+    expect(handedOver).toHaveLength(2);
+  });
+
+  it('hands nothing over when the issue is refused', async () => {
+    const draft = await create();
+    drawing.work.pop();
+    await caught(issue(draft.id, 1));
+    expect(tx.exports).toEqual([]);
+    expect(handedOver).toEqual([]);
   });
 
   it('tells what holds each cabinet while the scope is picked', async () => {

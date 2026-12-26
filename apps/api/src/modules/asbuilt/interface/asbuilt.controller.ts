@@ -246,7 +246,8 @@ export class AsBuiltController {
   ): Promise<AsBuiltExport> {
     return this.requestExport.execute({
       projectId: canonical(projectId),
-      siteId: query.siteId,
+      siteId: query.siteId?.toLowerCase(),
+      drawingId: query.drawingId?.toLowerCase(),
       actorId: actorIdOf(request),
     });
   }

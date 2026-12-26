@@ -12,6 +12,7 @@ import {
   type CertificateScope,
   type CertificateVersionEntry,
   type DrawingStateSource,
+  type MappingRule,
   type WorkType,
 } from '@ftth/shared';
 import { sql, type SQL } from 'drizzle-orm';
@@ -23,9 +24,11 @@ import { lockProjectForSync } from '../../../common/project-sync-lock.js';
 import type { Database, DbHandle } from '../../../db/db.module.js';
 import { DrizzleEventLog } from '../../../db/drizzle-event-log.js';
 import { cabinetKey, ELEMENT_CABINET } from '../../../db/element-cabinet.js';
-import { JOIN_ELEMENT } from '../../../db/recorded-updates.js';
+import { joinElementNow } from '../../../db/recorded-updates.js';
 import { revisionElements } from '../../../db/revision-elements.js';
 import { rowsOf, uuidArray } from '../../../db/sql.js';
+import type { NewExport } from '../../asbuilt/application/ports.js';
+import { insertExport } from '../../asbuilt/infrastructure/drizzle-asbuilt-export.repository.js';
 import { DrizzleDrawingStateQueries } from '../../asbuilt/infrastructure/drizzle-drawing-state.queries.js';
 import type {
   CertificateHeader,
@@ -238,7 +241,7 @@ export class DrizzleCertificateTx implements CertificateTx {
             JOIN design_revisions r ON r.project_id = u.project_id AND r.id = u.design_revision_id
             JOIN site_drawings d
               ON d.project_id = u.project_id AND d.id = COALESCE(u.drawing_id, r.drawing_id)
-            ${JOIN_ELEMENT}
+            ${joinElementNow()}
             LEFT JOIN contractor_lines cl
               ON cl.project_id = ls.project_id AND cl.id = ls.contractor_line_id
             LEFT JOIN LATERAL (
@@ -508,6 +511,14 @@ export class DrizzleCertificateTx implements CertificateTx {
     at: Date,
   ): Promise<DrawingStateSource[]> {
     return new DrizzleDrawingStateQueries(this.db).sourcesOfSites(projectId, siteIds, kinds, at);
+  }
+
+  drawingMapping(projectId: string, revisionId: string): Promise<MappingRule[]> {
+    return new DrizzleDrawingStateQueries(this.db).mappingOf(projectId, revisionId);
+  }
+
+  async insertDrawings(rows: readonly NewExport[]): Promise<void> {
+    for (const row of rows) await insertExport(this.db, row);
   }
 
   async frozenNumbers(certificateId: string, version: number): Promise<CertificateNumberRow[]> {

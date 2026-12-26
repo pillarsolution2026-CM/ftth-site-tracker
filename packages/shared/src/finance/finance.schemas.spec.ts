@@ -163,6 +163,17 @@ describe('certificate scopes', () => {
         ],
       }).success,
     ).toBe(false);
+    // One cabinet, however its name is spaced or its site is spelled.
+    expect(
+      CertificateScopeSchema.safeParse({
+        siteIds: [SITE, OTHER_SITE],
+        cabinets: [
+          { siteId: SITE, cabinetName: 'a-4', part: 'civil' },
+          { siteId: SITE.toUpperCase(), cabinetName: ' A - 4 ', part: 'installation' },
+          { siteId: OTHER_SITE, cabinetName: 'A-4', part: 'both' },
+        ],
+      }).error?.issues.some((issue) => issue.message === 'A cabinet appears twice'),
+    ).toBe(true);
     expect(
       CertificateScopeSchema.safeParse({
         siteIds: [SITE],

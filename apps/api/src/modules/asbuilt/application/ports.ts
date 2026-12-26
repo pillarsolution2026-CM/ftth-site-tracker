@@ -9,7 +9,9 @@ import type {
   AsBuiltLengthsResponse,
   AsBuiltStateResponse,
   AsBuiltSupport,
+  DrawingExportModel,
   DrawingStateSource,
+  MappingRule,
 } from '@ftth/shared';
 import type { Readable } from 'node:stream';
 import type { DomainEventInput } from '../../../common/event-log.port.js';
@@ -148,27 +150,57 @@ export interface AsBuiltReviewUnitOfWork {
 // ---- export ---------------------------------------------------------------------------------
 
 export interface ExportRecord extends AsBuiltExport {
-  revNo: number;
   storageKey: string | null;
 }
 
+/** Which drawing an As-Built file is of; neither = the General published last. */
+export interface ExportTarget {
+  readonly drawingId?: string | undefined;
+  /** The General of this site (ADR-049 part B). */
+  readonly siteId?: string | undefined;
+}
+
+/** A published drawing as it stands, with the frozen mapping of its revision. */
+export interface DrawingToWrite {
+  readonly source: DrawingStateSource;
+  readonly mapping: readonly MappingRule[];
+}
+
+/** A file to write from `model` (ADR-097); one of a certificate names its frozen version. */
+export interface NewExport {
+  readonly id: string;
+  readonly projectId: string;
+  readonly revisionId: string;
+  readonly jobId: string;
+  readonly requestedBy: string;
+  readonly at: Date;
+  readonly model: DrawingExportModel;
+  readonly certificate: { readonly id: string; readonly version: number } | null;
+}
+/** The same drawing written again: the frozen model is copied as it is kept, never read. */
+export type ExportCopy = Omit<NewExport, 'model'> & { readonly copyOf: string };
+
+export interface CertificateExport {
+  readonly record: ExportRecord;
+  readonly version: number;
+  readonly jobId: string;
+  readonly latest: boolean;
+}
+
 export interface AsBuiltExportTx {
-  /** The latest published General revision of the site (ADR-049 part B), else of the General published last. */
-  latestPublishedRevision(
-    projectId: string,
-    siteId?: string,
-  ): Promise<{ id: string; revNo: number } | null>;
-  insert(input: {
-    id: string;
-    projectId: string;
-    revisionId: string;
-    jobId: string;
-    requestedBy: string;
-    at: Date;
-  }): Promise<void>;
+  /** null when nothing is published. */
+  drawingToWrite(projectId: string, target: ExportTarget, at: Date): Promise<DrawingToWrite | null>;
+  insert(input: NewExport): Promise<void>;
+  insertCopy(input: ExportCopy): Promise<void>;
   /** queued → failed(ENQUEUE_FAILED) only if `jobId` is still the current job. */
   markEnqueueFailed(projectId: string, exportId: string, jobId: string, at: Date): Promise<boolean>;
   find(projectId: string, exportId: string): Promise<ExportRecord | null>;
+  /** The file of a certificate; `latest`: no later one of the same drawing and version. */
+  findOfCertificate(
+    projectId: string,
+    certificateId: string,
+    exportId: string,
+  ): Promise<CertificateExport | null>;
   appendEvent(event: DomainEventInput): Promise<void>;
 }
 
@@ -176,9 +208,12 @@ export interface AsBuiltExportUnitOfWork {
   run<T>(work: (tx: AsBuiltExportTx) => Promise<T>): Promise<T>;
 }
 
+/** The files of the As-Built button; those of certificates are read through the certificate. */
 export interface AsBuiltExportQueries {
   list(projectId: string, limit: number): Promise<AsBuiltExport[]>;
   find(projectId: string, exportId: string): Promise<ExportRecord | null>;
+  /** The latest file of each drawing of a frozen certificate version, by site, the General first. */
+  ofCertificate(projectId: string, certificateId: string, version: number): Promise<ExportRecord[]>;
 }
 
 export interface AsBuiltJobQueue {

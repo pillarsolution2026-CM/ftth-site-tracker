@@ -11,6 +11,8 @@ import { FeatureTypeSchema } from '../design/feature-types.js';
  * The worker reads the entities it copies (`like`, `copyOf`, `replaces`) before it takes any out.
  */
 export const DRAWING_EXPORT_FORMAT = 1;
+/** Characters of one line of text; what is longer is cut, so a file is never refused for a name. */
+export const DRAWING_EXPORT_TEXT_MAX = 250;
 
 /** Layers of what the original has no layer for. */
 export const DRAWING_EXPORT_LAYERS = {
@@ -20,8 +22,10 @@ export const DRAWING_EXPORT_LAYERS = {
   removed: 'ASBUILT_REMOVED',
 } as const;
 
-const Handle = z.string().min(1).max(32);
-const Layer = z.string().min(1).max(255);
+/** Also `FIX-…` of a text a drawing correction added (40 characters). */
+const Handle = z.string().min(1).max(64);
+/** '' = an element of a phone built before ADR-097, which sent no layer. */
+const Layer = z.string().max(255);
 
 /**
  * - `strong`: as the original draws such an element;
@@ -68,7 +72,7 @@ export type ExportMark = z.infer<typeof ExportMarkSchema>;
 export const ExportTextSchema = z.object({
   elementId: z.uuid(),
   /** Latin and digits only, top to bottom. */
-  lines: z.array(z.string().min(1).max(250)).min(1),
+  lines: z.array(z.string().min(1).max(DRAWING_EXPORT_TEXT_MAX)).min(1),
   /**
    * Texts of the original it stands for; they are taken out. With as many of them as lines, each
    * line takes the place of its own; else the lines are stacked from the place of the first.

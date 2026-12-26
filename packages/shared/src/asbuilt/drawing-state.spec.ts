@@ -25,6 +25,7 @@ import {
   type ShownStage,
 } from './drawing-state.js';
 import { drawingLayersOf } from './drawing-layers.js';
+import { takesTick } from './drawing-stages.js';
 
 const drawn = (from: DrawingStateSource, name: string) => {
   const found = buildDrawingState(from).elements.get(id(name));
@@ -384,6 +385,26 @@ describe('the elements of a General', () => {
     expect(open(drawn(scene, 'g1').installation)).toEqual(['TICK_INSTALLATION']);
   });
 
+  it('what is added to an existing cabinet or route is finished by the tick alone', () => {
+    const scene = general();
+    scene.elements.push(
+      element('cab-old', {
+        cabinet: null,
+        type: 'cabinet',
+        status: 'existing',
+        geometry: at(0, 9),
+      }),
+    );
+    expect(drawn(scene, 'cab-old')).toMatchObject({ civil: null, installation: null });
+    record(scene, 'cab-old', 'splitter', '1');
+    expect(drawn(scene, 'cab-old').civil).toBeNull();
+    expect(open(drawn(scene, 'cab-old').installation)).toEqual(['TICK_INSTALLATION']);
+    tick(scene, 'cab-old', 'installation');
+    expect(drawn(scene, 'cab-old').installation).toMatchObject({ finished: true, accepted: true });
+    record(scene, 'old', 'splice', '1');
+    expect(open(drawn(scene, 'old').installation)).toEqual(['TICK_INSTALLATION']);
+  });
+
   it('a room by its tick, a joint by its line', () => {
     const scene = general();
     record(scene, 'room', 'room', '1');
@@ -393,6 +414,37 @@ describe('the elements of a General', () => {
     expect(open(drawn(scene, 'joint').installation)).toEqual(['WORK']);
     record(scene, 'joint', 'splice', '1');
     expect(drawn(scene, 'joint')).toMatchObject({ strong: true, installation: { accepted: true } });
+  });
+
+  it('a box or a joint that is there already waits for nothing', () => {
+    const scene = general();
+    for (const [name, type] of [
+      ['box-old', 'box'],
+      ['joint-old', 'joint'],
+    ] as const) {
+      scene.elements.push(
+        element(name, { cabinet: null, type, status: 'existing', geometry: at(50, 9) }),
+      );
+      record(scene, name, 'fibre', '1');
+      expect(drawn(scene, name).installation).toBeNull();
+    }
+  });
+
+  it('only what `takesTick` names is ever asked for a tick', () => {
+    const scene = general();
+    for (const name of ['g1', 'room', 'joint', 'old']) {
+      record(scene, name, 'splice', '1');
+      const { type, civil, installation } = drawn(scene, name);
+      for (const [stage, shown] of [
+        ['civil', civil],
+        ['installation', installation],
+      ] as const) {
+        const asked = (shown?.steps ?? []).some(({ step }) => step.startsWith('TICK_'));
+        if (asked) expect(takesTick(type, stage)).toBe(true);
+      }
+    }
+    expect(takesTick('box', 'installation')).toBe(false);
+    expect(takesTick('cabinet', 'civil')).toBe(false);
   });
 
   it('a crossing and the concrete layer are written at their place', () => {
