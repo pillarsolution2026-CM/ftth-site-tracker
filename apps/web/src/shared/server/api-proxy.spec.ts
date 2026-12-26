@@ -523,6 +523,19 @@ describe('createApiProxy', () => {
       expect(post.status).toBe(405);
     });
 
+    it('exposes the As-Built state the recording screen works from (ADR-097, GET only)', async () => {
+      const drawing = '7a000000-0000-4000-8000-00000000000b';
+      const state = [PROJECT, 'sync', 'drawings', drawing, 'state'];
+      expect(upstreamPath(state)).toBe(`/projects/${PROJECT}/sync/drawings/${drawing}/state`);
+      expect(upstreamPath([...state, 'x'])).toBeNull();
+      expect(upstreamPath([PROJECT, 'sync', 'drawings', 'abc', 'state'])).toBeNull();
+      const post = await proxy()(
+        request('POST', state.join('/'), { headers: jsonHeaders, body: '{}' }),
+        state,
+      );
+      expect(post.status).toBe(405);
+    });
+
     it('does not expose anything else (changes, traversal, bad ids, extra segments)', () => {
       expect(upstreamPath([PROJECT, 'sync'])).toBeNull();
       expect(upstreamPath([PROJECT, 'sync', 'changes'])).toBeNull();
