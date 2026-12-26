@@ -682,6 +682,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
         note: 'Re-measured',
         materials: null,
         odfPorts: null,
+        part: null,
         expectedDecisionCount: 1,
       },
     });
@@ -715,6 +716,7 @@ describe('supervisor correction of a returned line (ADR-063)', () => {
       note: null,
       materials: null,
       odfPorts: null,
+      part: null,
       expectedDecisionCount: 2,
     });
   });
