@@ -52,6 +52,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon
 
 from cad_worker.domain.design import DesignFeatureDraft, FeatureKey, FeatureType, Xy
 from cad_worker.domain.design_build import MappingRules, SourceCurve, SourceText
+from cad_worker.domain.nearest import NEAREST_KEEP, Nearest, tie_ranks
 from cad_worker.domain.placement import Placer
 from cad_worker.domain.text_links import LINK_MIN_RADIUS_M
 from cad_worker.domain.text_roles import (
@@ -86,7 +87,7 @@ ROLE_LINK_RADIUS_TEXT_HEIGHTS = 20
 # huge text height or stacked entities cannot make the linking quadratic. Pairs stay one-to-one and
 # nearest first; a text whose nearest few all went to nearer texts stays unlinked.
 ROLE_LINK_MAX_RADIUS_M = 250.0
-ROLE_LINK_MAX_CANDIDATES = 16
+ROLE_LINK_MAX_CANDIDATES = NEAREST_KEEP
 # Technical tolerances (ADR-041), set on the Al-Fath Secondary golden run: 1way ends lie on the
 # bundle they leave (185 within 0.05 m, 187 within 0.5 m and still 187 at 1 m; 192 at 2 m), and
 # every box centre is 1.28-1.76 m from the end of its drop.
@@ -294,115 +295,23 @@ def read_drawing(
 # ---------- linking ----------
 
 
-_QUERY_CHUNK = 1024
-# The nearest-features search starts within this reach and widens it by _REACH_GROWTH per round.
-_FIRST_REACH_M = 8.0
-_REACH_GROWTH = 4.0
-
-
-class _Near:
-    """Geometries with a tie rank; the nearest few within a radius."""
-
-    def __init__(self, geoms: Sequence[Point | LineString], ranks: Sequence[int]) -> None:
-        # Of stacked copies of one geometry (same distance to every text) only the lowest ranks
-        # can be among a text's nearest few: the others are left out of the tree.
-        stacked: dict[bytes, list[int]] = {}
-        for i, wkb in enumerate(shapely.to_wkb(list(geoms)).tolist()):
-            stacked.setdefault(wkb, []).append(i)
-        kept = sorted(
-            i
-            for same in stacked.values()
-            for i in sorted(same, key=ranks.__getitem__)[:ROLE_LINK_MAX_CANDIDATES]
-        )
-        self.local: NDArray[np.intp] = np.asarray(kept, dtype=np.intp)
-        self.geoms: NDArray[np.object_] = np.empty(len(kept), dtype=object)
-        self.geoms[:] = [geoms[i] for i in kept]
-        self.ranks: NDArray[np.int64] = np.asarray([ranks[i] for i in kept], dtype=np.int64)
-        self.tree = STRtree(self.geoms)
-
-    def nearest(
-        self, positions: Sequence[Xy], radii: Sequence[float]
-    ) -> list[list[tuple[float, int]]]:
-        """Per position: (distance, local index) of the ROLE_LINK_MAX_CANDIDATES nearest
-        geometries within its radius, nearest first, ties by rank.
-
-        Bulk queries in chunks, reach growing from `_FIRST_REACH_M` up to the radius: a position
-        with enough geometries within its current reach has its nearest few among them (all the
-        others are farther), so dense or stacked scenes are never searched to the full radius."""
-        out: list[list[tuple[float, int]]] = [[] for _ in positions]
-        if not positions:
-            return out
-        xy = np.asarray(positions, dtype=np.float64)
-        radius = np.asarray(radii, dtype=np.float64)
-        reach = np.minimum(radius, _FIRST_REACH_M)
-        pending: NDArray[np.intp] = np.arange(len(positions))
-        while len(pending):
-            unfinished: list[NDArray[np.intp]] = []
-            for start in range(0, len(pending), _QUERY_CHUNK):
-                chunk = pending[start : start + _QUERY_CHUNK]
-                unfinished.append(self._nearest_chunk(xy[chunk], radius, reach, chunk, out))
-            pending = np.concatenate(unfinished)
-            reach[pending] = np.minimum(reach[pending] * _REACH_GROWTH, radius[pending])
-        return out
-
-    def _nearest_chunk(
-        self,
-        xy: NDArray[np.float64],
-        radius: NDArray[np.float64],
-        reach: NDArray[np.float64],
-        chunk: NDArray[np.intp],
-        out: list[list[tuple[float, int]]],
-    ) -> NDArray[np.intp]:
-        """Fills `out` for the chunk's settled positions; returns the unsettled ones."""
-        points = shapely.points(xy)
-        left, right = self.tree.query(points, predicate="dwithin", distance=reach[chunk])
-        found = np.bincount(left, minlength=len(chunk))
-        settled = (found >= ROLE_LINK_MAX_CANDIDATES) | (reach[chunk] >= radius[chunk])
-        mine = settled[left]
-        left, right = left[mine], right[mine]
-        if len(left):
-            dists: NDArray[np.float64] = shapely.distance(points[left], self.geoms[right])
-            order = np.lexsort((self.ranks[right], dists, left))
-            left, right, dists = left[order], right[order], dists[order]
-            # Rank within each position's run; keep the first few.
-            firsts = np.flatnonzero(np.r_[True, left[1:] != left[:-1]])
-            run_start = np.repeat(firsts, np.diff(np.r_[firsts, len(left)]))
-            keep = np.arange(len(left)) - run_start < ROLE_LINK_MAX_CANDIDATES
-            for i, j, d in zip(
-                chunk[left[keep]].tolist(),
-                self.local[right[keep]].tolist(),
-                dists[keep].tolist(),
-                strict=True,
-            ):
-                out[i].append((d, j))
-        return chunk[~settled]
-
-
-def _ranks(keys: Sequence[str]) -> list[int]:
-    """Rank of each key in sorted order (ties between equal distances go to the smallest)."""
-    ranks = [0] * len(keys)
-    for rank, i in enumerate(sorted(range(len(keys)), key=keys.__getitem__)):
-        ranks[i] = rank
-    return ranks
-
-
 class _Index:
     def __init__(self, features: Sequence[DesignFeatureDraft]) -> None:
         self.features = list(features)
         by_type: dict[FeatureType, list[int]] = {}
         for n, f in enumerate(self.features):
             by_type.setdefault(f.feature_type, []).append(n)
-        self._by_type: dict[FeatureType, tuple[list[int], _Near]] = {}
+        self._by_type: dict[FeatureType, tuple[list[int], Nearest]] = {}
         for feature_type, members in by_type.items():
             geoms = [_feature_geom(self.features[n]) for n in members]
-            ranks = _ranks([self.features[n].source_handle for n in members])
-            self._by_type[feature_type] = (members, _Near(geoms, ranks))
+            ranks = tie_ranks([self.features[n].source_handle for n in members])
+            self._by_type[feature_type] = (members, Nearest(geoms, ranks))
 
     def within(
         self, texts: Sequence[RoleText], feature_type: FeatureType
     ) -> list[list[tuple[float, int]]]:
         """Per text: (distance, feature index) of the nearest features of a type within the
-        text's radius (`_Near.nearest`)."""
+        text's radius (`Nearest.nearest`)."""
         entry = self._by_type.get(feature_type)
         if entry is None or not texts:
             return [[] for _ in texts]
@@ -449,7 +358,7 @@ def _pair_cables(cables: Sequence[RoleText], bundles: Sequence[RoleText]) -> dic
     within the cable text's radius)."""
     if not cables or not bundles:
         return {}
-    near = _Near([Point(b.position) for b in bundles], _ranks([b.handle for b in bundles]))
+    near = Nearest([Point(b.position) for b in bundles], tie_ranks([b.handle for b in bundles]))
     pairs: list[tuple[float, str, str, int, int]] = []
     found = near.nearest([c.position for c in cables], [c.radius_m for c in cables])
     for i, (c, hits) in enumerate(zip(cables, found, strict=True)):
