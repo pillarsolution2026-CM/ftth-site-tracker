@@ -1,4 +1,10 @@
-import type { DrawingScene, FeatureType, SceneMark, SceneSymbol } from '@ftth/shared';
+import {
+  sceneSymbolPx,
+  type DrawingScene,
+  type FeatureType,
+  type SceneMark,
+  type SceneSymbol,
+} from '@ftth/shared';
 import {
   backgroundTransform,
   MAP_BG,
@@ -169,8 +175,6 @@ function paintLineChunk(ctx: Ctx, chunk: LineChunk, vp: Viewport): void {
   strokeChunk(ctx, chunk, style.alpha);
 }
 
-const SYMBOL_PX = 9;
-
 function paintSymbol(ctx: Ctx, symbol: SceneSymbol, vp: Viewport, color: string): void {
   const { sx, sy } = toScreen(vp, symbol.at[0], symbol.at[1]);
   if (sx < -30 || sy < -30 || sx > vp.widthPx + 30 || sy > vp.heightPx + 30) return;
@@ -179,14 +183,14 @@ function paintSymbol(ctx: Ctx, symbol: SceneSymbol, vp: Viewport, color: string)
   ctx.fillStyle = color;
   ctx.lineWidth = symbol.role === 'strong' ? 2.5 : 1.5;
   ctx.setLineDash(symbol.role === 'plan' || symbol.waiting ? [4, 3] : []);
-  const r = SYMBOL_PX;
+  const r = sceneSymbolPx(vp.metresPerPixel);
   ctx.beginPath();
   switch (symbol.type) {
     case 'box':
       ctx.rect(sx - r, sy - r, 2 * r, 2 * r);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, r / 3.6, 0, Math.PI * 2);
       ctx.fill();
       break;
     case 'cabinet':

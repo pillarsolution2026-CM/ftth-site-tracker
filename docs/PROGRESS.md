@@ -1201,4 +1201,9 @@ Added because staging had no way to create a project, a user or an assignment. I
   - The circles round the name of a cabinet not executed yet stay strong in the As-Built file.
   - The files were checked with ezdxf and rendered pictures, not yet in AutoCAD.
 - **Tests:** unit 5,192 (web 2,124, API 1,229, shared 879, phone 833, geometry 92, sync 22, i18n 10, tokens 3); API on real PostGIS, Redis and MinIO 782 of 783, 2 skipped (one photo-upload test resets its connection on Windows only); CAD worker 714 and 94 on the database (4 converter tests need Linux); browser tests 22.
-- **Not checked yet:** staging after deploy; the DXF in AutoCAD. Android waits for the teammate's EAS update.
+- **Staging:** PR #177 merged (`/health` 4c1da05). The first look found that the drawing did not open; fixed below. Not checked yet: the DXF in AutoCAD. Android waits for the teammate's EAS update.
+- **Fixes after the first look on staging (web, Android, iPhone):**
+  - The drawing of a real design could not be read: a flattened curve repeats a point (7 routes of the trial work order), and the answer was checked with the rule for what a supervisor draws. Answers now have their own geometry rule (`DrawnGeometrySchema`); edits keep the strict one.
+  - When the original drawing cannot be shown (not prepared, not fitting, switched off), the elements not executed were missing. The scene now draws every element and writes its name.
+  - «بانتظار المراجعة» showed beside «المدني لم يكتمل» when nothing waited.
+  - Texts: executed names first, then the bundle's own text, which slides along its route to find room; a connector is said inside the text of its single; symbols are smaller while the whole site is in view.

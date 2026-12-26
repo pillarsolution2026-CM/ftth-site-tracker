@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDrawingScene, buildDrawingState, type SceneLabel } from '@ftth/shared';
 import { allCivil, approve, id, record, secondary } from '../testing/drawing-fixtures';
-import {
-  blockSize,
-  chipsOf,
-  isEmptyBlock,
-  itemText,
-  labelBlock,
-  labelPriority,
-} from './label-content';
+import { blockSize, chipsOf, isEmptyBlock, itemText, labelBlock } from './label-content';
 
 function labelsOf(from = secondary()) {
   const state = buildDrawingState(from);
@@ -50,6 +43,16 @@ describe('the text block of an element', () => {
     approve(from, 'b2', { cancelled: true });
     record(from, 'b1', 'blow', '495');
     record(from, 'b1', 'box', '1');
+    const { state, of } = labelsOf(from);
+    const [label] = of('b1') as [SceneLabel];
+    const chips = chipsOf(label, state.elements.get(id('b1')));
+    // Everything recorded is accepted: work is left, and nothing waits for a review.
+    expect(chips.map((chip) => chip.kind)).toEqual(['open']);
+  });
+
+  it('adds «بانتظار المراجعة» to it once something of the way waits', () => {
+    const from = secondary();
+    record(from, 'b1', 'box', '1', null, { status: 'pending' });
     const { state, of } = labelsOf(from);
     const [label] = of('b1') as [SceneLabel];
     const chips = chipsOf(label, state.elements.get(id('b1')));
@@ -101,13 +104,11 @@ describe('the text block of an element', () => {
     expect(blockSize(small).height).toBeGreaterThan(0);
   });
 
-  it('ranks a block with a name and a state above a bare one, and drops an empty one', () => {
+  it('drops a block with nothing to say, and keeps one with a name', () => {
     const named = labelBlock(
       { ...minimal(), title: '1-4/1', badge: { state: 'complete', accepted: true } },
       undefined,
     );
-    const bare = labelBlock({ ...minimal(), above: ['7 Way'] }, undefined);
-    expect(labelPriority(named)).toBeGreaterThan(labelPriority(bare));
     expect(isEmptyBlock(labelBlock(minimal(), undefined))).toBe(true);
     expect(isEmptyBlock(named)).toBe(false);
   });
@@ -117,6 +118,7 @@ function minimal(): SceneLabel {
   return {
     elementId: id('b1'),
     at: [0, 0],
+    along: [],
     title: null,
     planTitle: null,
     above: [],

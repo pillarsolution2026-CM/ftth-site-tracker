@@ -9,7 +9,7 @@ import {
   type SyncOp,
   type UnsentCatalog,
 } from '@ftth/shared';
-import { buildBuiltLayers, type BuiltLayers } from './built-layers';
+import { buildBuiltLayers, hasOriginal, type BuiltLayers } from './built-layers';
 
 /** Everything the canvas needs of one drawing as it stands (ADR-097). */
 export interface MapDrawing {
@@ -43,6 +43,6 @@ export function buildMapDrawing(
     merged === source && options.state
       ? options.state
       : buildDrawingState(merged, { metre: options.metre });
-  const scene = buildDrawingScene(merged, state);
+  const scene = buildDrawingScene(merged, state, { original: hasOriginal(merged, view) });
   return { state, scene, layers: buildBuiltLayers(merged, scene, view) };
 }

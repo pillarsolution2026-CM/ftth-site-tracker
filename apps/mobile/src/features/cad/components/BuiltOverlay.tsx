@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { MessageKey } from '@ftth/i18n';
-import type { DrawingScene as BuiltScene, DrawingState } from '@ftth/shared';
+import { sceneSymbolPx, type DrawingScene as BuiltScene, type DrawingState } from '@ftth/shared';
 import { cadPalette, type CadMode } from '@ftth/ui-tokens';
 import { useI18n } from '../../../shared/i18n/I18nProvider';
 import {
@@ -41,7 +41,6 @@ const markColors = (mode: CadMode): MarkColors => ({
   waiting: cadPalette[mode].asbuiltPending,
 });
 const WAIT = '⏳';
-const SYMBOL_PX = 9;
 
 /**
  * The As-Built scene over the faded original (ADR-097, part 4), one SVG for Android and the iPhone
@@ -94,7 +93,12 @@ export const BuiltOverlay = memo(function BuiltOverlay({
         );
       })}
       {symbols.map((symbol) => (
-        <SymbolShape key={symbol.key} symbol={symbol} waitFill={colors.waiting} />
+        <SymbolShape
+          key={symbol.key}
+          symbol={symbol}
+          sizePx={sceneSymbolPx(viewport.metresPerPixel)}
+          waitFill={colors.waiting}
+        />
       ))}
       {marks.map((mark) => (
         <MarkShape key={mark.key} mark={mark} colors={colors} />
@@ -117,9 +121,17 @@ export const BuiltOverlay = memo(function BuiltOverlay({
   );
 });
 
-function SymbolShape({ symbol, waitFill }: { symbol: ScreenSymbol; waitFill: string }) {
+function SymbolShape({
+  symbol,
+  sizePx: r,
+  waitFill,
+}: {
+  symbol: ScreenSymbol;
+  /** Half its size on screen. */
+  sizePx: number;
+  waitFill: string;
+}) {
   const { sx, sy, color, role, waiting } = symbol;
-  const r = SYMBOL_PX;
   const opacity = role === 'strong' ? 1 : role === 'plan' ? 0.4 : 0.55;
   const common = {
     stroke: color,
@@ -135,7 +147,7 @@ function SymbolShape({ symbol, waitFill }: { symbol: ScreenSymbol; waitFill: str
       shape = (
         <>
           <Rect x={sx - r} y={sy - r} width={2 * r} height={2 * r} {...common} />
-          <Circle cx={sx} cy={sy} r={2.5} fill={color} fillOpacity={opacity} />
+          <Circle cx={sx} cy={sy} r={r / 3.6} fill={color} fillOpacity={opacity} />
         </>
       );
       break;

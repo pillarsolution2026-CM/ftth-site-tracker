@@ -6,7 +6,7 @@ import { errorCodeOf } from '@/shared/api/bff-client';
 import { useI18n } from '@/shared/i18n/locale-provider';
 import { useProject } from '@/features/projects/hooks/project-access-context';
 import { useBuiltDrawingList, useDrawingState, useOriginalView } from '../api/queries';
-import { buildBuiltLayers } from '../model/built-layers';
+import { buildBuiltLayers, hasOriginal } from '../model/built-layers';
 import { cabinetRows } from '../model/cabinets-model';
 import { nameOfElement, namesOf } from '../model/element-names';
 import { panelOf, stepElementIds } from '../model/panel-model';
@@ -51,11 +51,16 @@ export function useBuiltDrawing(projectId: string, initialDrawingId: string | nu
     () => (source === null ? null : buildDrawingState(source, { metre })),
     [source, metre],
   );
-  const scene = useMemo(
-    () => (source === null || state === null ? null : buildDrawingScene(source, state)),
-    [source, state],
-  );
+  // Hidden by the user or not available: the scene draws the elements alone.
+  const [showOriginal, setShowOriginal] = useState(true);
   const view = viewQuery.data ?? null;
+  const viewPending = viewQuery.isPending;
+  const scene = useMemo(() => {
+    if (source === null || state === null) return null;
+    // While the original is on its way nothing stands in for it: the drawing does not flash.
+    const original = showOriginal && (viewPending || hasOriginal(source, view));
+    return buildDrawingScene(source, state, { original });
+  }, [source, state, view, viewPending, showOriginal]);
   const layers = useMemo(
     () => (source === null || scene === null ? null : buildBuiltLayers(source, scene, view)),
     [source, scene, view],
@@ -63,7 +68,6 @@ export function useBuiltDrawing(projectId: string, initialDrawingId: string | nu
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showTexts, setShowTexts] = useState(true);
-  const [showOriginal, setShowOriginal] = useState(true);
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
 
   const pickSite = useCallback(
